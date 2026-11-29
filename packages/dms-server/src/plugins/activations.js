@@ -4,6 +4,8 @@
  *
  *     describe(app)                           { installed: [{ name, versions, current, permissions: { <version>: [..] } }],
  *                                               activations: [{ id, plugin, enabled, version, permissions }] }
+ *     activePlugins(app)                      [{ name, version }]: the plugins turned on, a version-less activation
+ *                                             resolved to the current version (the per-site CSS reads their classes)
  *     setActivation({ app, plugin, enabled, version, acceptPermissions, user })
  *                                             make sure the site has its one `plugin_activation` row for the
  *                                             plugin, with these values, listed on its site row. A version asking
@@ -53,6 +55,14 @@ async function describe(app, { dir } = {}) {
   };
 }
 
+/** The plugins a site has turned on, as [{ name, version }]: an activation with no version takes the current one. */
+async function activePlugins(app, { dir = store.pluginsDir() } = {}) {
+  return (await activationRows(app))
+    .filter(r => r.data.plugin && isOn(r.data.enabled))
+    .map(r => ({ name: r.data.plugin, version: r.data.version || store.currentVersion(r.data.plugin, dir) }))
+    .filter(p => p.version);
+}
+
 async function setActivation({ app, plugin, enabled, version, acceptPermissions = false, user = null, dir = store.pluginsDir() }) {
   const name = `${plugin || ''}`.trim();
   if (!/^[a-z][a-z0-9_]*$/.test(name)) throw refuse(400, 'Name the plugin (lowercase letters, digits, underscores)');
@@ -90,4 +100,4 @@ async function setActivation({ app, plugin, enabled, version, acceptPermissions 
   return { id };
 }
 
-module.exports = { describe, setActivation };
+module.exports = { describe, activePlugins, setActivation };

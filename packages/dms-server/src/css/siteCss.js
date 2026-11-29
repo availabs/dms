@@ -9,6 +9,8 @@
  *     app patterns), and per code theme its candidates and `@theme` blocks;
  *   - the themes the site's patterns select (`theme.selectedTheme`); a `:theme` row of that name replaces the
  *     code theme, as it does at render time;
+ *   - the classes of the plugins the site has turned on (each release's `classes.txt`, written by `dms plugin build`;
+ *     a plugin isn't in the build, so neither the manifest nor the content scan has them);
  *   - every class string in the app's content rows (pages, sections, patterns, theme rows), scanned once in the
  *     background and kept current from the change notifications (`noteChange`), persisted in
  *     var/css/<app>/content.json.
@@ -252,6 +254,20 @@ async function themesOf(app, type, entry) {
   return value;
 }
 
+// ---- the site's plugins ----
+// [{ name, candidates }] for each plugin the app has turned on, read from its release's `classes.txt`
+async function pluginsOf(app) {
+  const store = require('../plugins/store');
+  const out = [];
+  for (const { name, version } of await require('../plugins/activations').activePlugins(app)) {
+    const file = store.entryPath(name, version, 'classes');
+    if (!file) continue;
+    try { out.push({ name: `${name} ${version}`, candidates: fs.readFileSync(file, 'utf8').split('\n').map(s => s.trim()).filter(Boolean) }); }
+    catch (e) { console.warn(`[site-css] ${name} ${version}: classes not read (${e.message})`); }
+  }
+  return out;
+}
+
 // ---- sheets ----
 // key `${manifestFile}|${app}+${type}` -> { current: sheet | null, building: Promise | null, dirty: bool }
 const sheets = new Map();
@@ -264,11 +280,13 @@ function dirty(app) {
 async function compileSheet(entry, app, type) {
   const content = contentOf(app, entry);
   const themes = await themesOf(app, type, entry);
+  const plugins = await pluginsOf(app);
   const input = [entry.m.input, ...(entry.m.defaultTailwind || []), ...themes.flatMap(t => t.tailwind)].join('\n');
   // a fresh compiler per sheet: `build` is cumulative, a shared one would carry other sites' classes
   const compiler = await tailwind().compile(input, { base: tw.base, onDependency: () => {} });
   const candidates = new Set(entry.m.core);
   for (const t of themes) for (const c of t.candidates) candidates.add(c);
+  for (const p of plugins) for (const c of p.candidates) candidates.add(c);
   for (const c of content.cands) candidates.add(c);
   // minified and with the same browser fallbacks (rgba next to color-mix, …) as the build sheet: lightningcss
   const css = tailwind().optimize(compiler.build([...candidates]), { minify: true }).code;
@@ -281,7 +299,7 @@ async function compileSheet(entry, app, type) {
   }
   // partial: the content scan hasn't finished (or failed), so content classes may be missing
   const partial = !content.done || !!content.failed;
-  return { hash, css, partial, href: `/_dms/css/${app}/${type}/${hash}.css`, themes: themes.map(t => t.name), tailwind: entry.m.tailwind };
+  return { hash, css, partial, href: `/_dms/css/${app}/${type}/${hash}.css`, themes: themes.map(t => t.name), plugins: plugins.map(p => p.name), tailwind: entry.m.tailwind };
 }
 
 /**
@@ -310,7 +328,7 @@ async function sheetFor({ app, type, manifestFile }) {
       .then(next => {
         rec.current = next;
         if (!before || before.hash !== next.hash) {
-          log(`${app}+${type}: ${next.hash} (${(next.css.length / 1024).toFixed(0)} KB${next.partial ? ', content scan not finished' : ''}; themes ${next.themes.join(', ') || 'none'})`);
+          log(`${app}+${type}: ${next.hash} (${(next.css.length / 1024).toFixed(0)} KB${next.partial ? ', content scan not finished' : ''}; themes ${next.themes.join(', ') || 'none'}; plugins ${next.plugins.join(', ') || 'none'})`);
         }
         return next;
       })
@@ -367,7 +385,10 @@ function noteChange(app, msg) {
   const item = msg && msg.item;
   if (!item) return;
   const kind = String(item.type || '').split('|').pop();
-  if (/:(pattern|theme|site)$/.test(kind) || /^(pattern|theme|site)$/.test(kind)) dirty(app);   // theme choice may change
+  if (/:(pattern|theme|site|plugin_activation)$/.test(kind) || /^(pattern|theme|site)$/.test(kind)) dirty(app);   // theme or plugin choice may change
+  // a `plugin` row (the hub's record of an install or a new current version) changes what any site's version-less
+  // activation resolves to
+  if (/:plugin$/.test(kind)) for (const a of byApp.keys()) dirty(a);
   if (!state || !state.done || item.data == null) return;
   if (msg.revision) state.revision = Math.max(state.revision, Number(msg.revision) || 0);
   let added = 0;
