@@ -829,3 +829,14 @@ All settled 2026-11-23 (D9–D11).
   `test-plugins` 41/42 (the routing one above), `-routes` 18, `-rows` 27, `-installer` 10, `test-formats` 13;
   library plugin tests 22. Not yet seen: an installed release loaded in a browser from an API host.
 
+- 2026-11-29 — **first installed release seen live (hub.wcdb.fm, wcdb 1.0.0 → 1.0.1), two bugs:**
+  (1) **themes resolved before the site's plugins load**: `render/spa/dmsSiteFactory.jsx` `buildRoutes` calls
+  `resolveThemes(config.themes, data, …)` before `await loadSitePlugins(data[0], …)` (single-site and hub-root
+  branches), and in parallel with it (`Promise.all`) in the tenant branch and the client's cached fast path; a theme
+  a plugin registers (`wcdb`) is therefore missing when the patterns' `selectedTheme` is resolved, and pages fall
+  back to the default theme, in the server render and the browser alike. Dev never showed it: `VITE_DMS_DEV_PLUGINS`
+  registers at startup. Fix: load plugins first, then resolve themes, in all four places. (2) The `wcdb` theme's
+  `streamPlayer.jsx` called `new window.Audio()` at import behind only `typeof window`, and SSR's `window` shim has no
+  `Audio`: the plugin "did not load" in SSR. Fixed in the plugin (1.0.1). Also: an activation doesn't refresh the
+  server render (no change notice), filed in `dms-plugin-cli-install-activate.md` Phase 3.
+
