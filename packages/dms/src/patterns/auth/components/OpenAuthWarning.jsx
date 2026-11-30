@@ -25,9 +25,8 @@ export default function OpenAuthWarning({ app, authPermissions = {}, editUrl }) 
 
   return (
     <div role="alert" className={m.openAuthWarning}>
-      Any signed-in user can manage this site's users and groups: the site grants no permissions yet.
-      {' '}Grant <code>auth-users</code> / <code>auth-groups</code> to a group
-      {editUrl ? <> on the <Link className={m.openAuthWarningLink} to={editUrl}>site's Access tab</Link></> : ' on the site\'s Access tab (the Admin pattern)'}.
+      Anyone signed in can manage this site's users and groups.
+      {' '}{editUrl ? <Link className={m.openAuthWarningLink} to={editUrl}>Choose who can</Link> : 'Choose who can in site admin'}.
     </div>
   );
 }

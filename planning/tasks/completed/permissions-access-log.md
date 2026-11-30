@@ -1,6 +1,6 @@
 # Access log: the guards' refusals, counted, for `${app} Admin`
 
-**Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** done (later items optional) · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 From the hub [auth-levels-to-permissions.md](./auth-levels-to-permissions.md), "Next work (2026-10-30)" item 2
 ("Access log admin page (option 1)").
@@ -123,3 +123,6 @@ sysadmin's config change, so the site's admins may read its sources. Built:
       disposable PG 17 container (`tests/postgres-docker.js run`, one-off check script, not kept).
 - [x] Live: log-mode refusal appears after a flush; enforce records `refused`; a non-admin gets 403 (2026-11-02).
 
+## Closed (2026-11-30)
+
+Closed by the owner. 1 checklist item(s) were still unchecked at close and are left as they are.

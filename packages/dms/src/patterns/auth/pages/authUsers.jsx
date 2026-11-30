@@ -363,7 +363,7 @@ export default function UsersAdmin({ app = '', authPermissions = {}, emailTheme:
 
     /* -------------------------------- Render -------------------------------- */
 
-    if (!user?.authed) return <div className={m.notice}>To access this page, you need to login.</div>;
+    if (!user?.authed) return <div className={m.notice}>Sign in to see this page.</div>;
     if (!canManage) return null;
 
     return (

@@ -1,6 +1,6 @@
 # Set Index Column from Metadata UI
 
-**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** done (was: "Phase 1 … ✓ Phase 2 … ✓ Phase 3 … ✓ Phase 4 … ✓ (no status header)"; not moved: the doc's own wording doesn't say done — confirm, then move to completed/) · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 ## Objective
 
@@ -113,3 +113,7 @@ Logic:
 - [ ] No index set: verify all toggle controls render unchecked
 - [ ] Reload after save: verify index toggle state persists
 - [ ] "IDX" badge appears on indexed columns in the column list header
+
+## Closed (2026-11-30)
+
+Closed by the owner. 7 checklist item(s) were still unchecked at close and are left as they are.

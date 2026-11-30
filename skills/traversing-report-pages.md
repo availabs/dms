@@ -399,6 +399,16 @@ now splits into two independently-aligned groups sharing one row (a
     no one-measure ceiling. Pill label reads "N measures", not a measure
     name. `AddGraphModal`'s own Measures field mirrors this (a checklist
     instead of a `<select>`) only when the Table shape card is selected.
+  - **A Table's rows: "One per route" / "One per TMC"** (2026-11-30). In the Add
+    Graph modal it is a "Rows" button pair under the Measures checklist; on a
+    card it sits at the top of the aggregate pill's popover (button title
+    "Rows · one per TMC", pill label "per TMC"). Per TMC: the Routes section
+    reads "route · pick one" (modal: "Route for this table"), the resolution
+    choices and Route Compare disappear, the auto title starts "By TMC:". Live-
+    checked on a scratch report: the stored section has one `tmc` categorize
+    column and no `__series` column, and switching to per route and back
+    leaves no stray column. The Add Graph modal remembers its last pick, rows
+    included, across opens.
   - **The Mode pill's "Difference" option is genuinely `disabled` (not just a
     warning) whenever the card doesn't have exactly 2 routes** — EXCEPT when
     Difference is already the active selection, so an author whose route

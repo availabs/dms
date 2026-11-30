@@ -63,6 +63,15 @@ varies with load. Check what the responses actually ARE — `report_probe.mjs` p
 lost section, none of which these produce. Don't re-capture the baseline to silence it; the counts
 will just drift the other way next run.
 
+**Every entry reporting N "query no longer fires" (Major) paired with N "query fired that the
+baseline does not have" (Info), with no Blocker, is the `&dms_app=<app>` URL parameter** (added
+2026-11-30). Since dms `eb65a87c2` (2026-11-03, "every pattern sends dms_app") the client appends
+`&dms_app=npmrdsv5` to every `/graph` request, and the corpus compares whole decoded URLs, so every
+baseline captured before then mismatches every query, including ones nothing touched (the
+`reports_snap_2` route-list reads). Confirmed by diffing one pair: options JSON identical, the rest
+of the URL identical, only the trailing parameter differs. Re-baselining the corpus (or stripping
+`dms_app` before comparing) clears it; until then judge a run by its Blockers and Layer-3 values.
+
 Three further noise sources are already filtered out (don't re-litigate these if you see them
 mentioned in the task file's history):
 - Generic Falcor/UDA plumbing (site-wide catalog reads, source-picker listings) — excluded from the

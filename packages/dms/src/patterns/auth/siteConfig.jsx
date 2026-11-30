@@ -1,15 +1,16 @@
 import React from "react";
-import {Link, useLocation} from "react-router";
+import {useLocation} from "react-router";
 import UI from "../../ui";
 import {getPatternTheme, getAdminTheme, ThemeContext} from "../../ui/useTheme";
-import DefaultMenu from "./components/menu"
+import { AccessLayout, AccountLayout } from "./components/AccessLayout";
 import authFormat from "./auth.format.js";
 import { lazyComponent } from "../../utils/lazyComponent";
 import { useAuth } from "./context";
-import { siteCan, VIEW_PATTERN_LIST, MANAGE_TENANTS, MANAGE_DOMAINS, AUTH_USERS, AUTH_GROUPS } from "../../utils/adminPermissions";
-import { adminNavOptions } from "../../utils/userMenus";
+import { siteCan, VIEW_PATTERN_LIST, AUTH_USERS, AUTH_GROUPS } from "../../utils/adminPermissions";
 import { setAuthRequestScope } from "./api";
 import OpenAuthWarning from "./components/OpenAuthWarning";
+import { canOpenManagePage } from "../../utils/auth";
+import { siteHomePath } from "../../utils/patternMounts";
 
 // Code-split: auth pages load only when an auth route renders. See
 // planning/tasks/completed/bundle-split-initial-graph.md.
@@ -27,68 +28,23 @@ import {cloneDeep, merge} from "lodash-es";
 
 let authImgI = null;
 
-const AdminLayout = ({buildMenuItems, children, theme, Menu, adminPath}) => {
-    const {Layout, LayoutGroup} = UI;
-    // The live user from AuthContext, not the route's `props.user`: these
-    // manage routes load no data, so nothing re-renders the route wrapper once
-    // the real groups replace the placeholder `['public']` seeded on refresh,
-    // and permission-gated links would stay hidden (found 2026-09-30).
+// Users / Groups / Access log render in the Access shell, Profile in the Account shell
+// (components/AccessLayout.jsx; src/dms/planning/tasks/completed/auth-admin-ui-separation.md). Neither
+// carries the admin SideNav: site admin is one link away, shown only to those who can use it.
+// The live user from AuthContext, not the route's `props.user`: these manage routes load no
+// data, so nothing re-renders the route wrapper once the real groups replace the placeholder
+// `['public']` seeded on refresh, and permission-gated links would stay hidden (found 2026-09-30).
+const ManageShell = ({children, buildTabs, canSiteAdmin, adminPath, accountPath, siteHome}) => {
     const { user } = useAuth();
-    const menuItems = buildMenuItems(user);
-    const { UI: contextUI } = React.useContext(ThemeContext) || {};
-    const { ThemeToggle } = contextUI || {};
     const location = useLocation();
-    // A theme may name the Layout / LayoutGroup styles these pages use
-    // (`auth.authPages.manageLayoutStyle` / `manageLayoutGroupStyle`) and swap
-    // the nav items (`auth.authPages.manage.menuItems`). Unset, the pattern's
-    // default layout options and the manager's Sites / Themes / Auth menu
-    // apply, exactly as before 2026-09-13.
-    const pages = theme?.auth?.authPages || {};
-    // Manage pages (Users/Groups/Profile) get their own themed page background
-    // (`manage.container`) instead of unconditionally reusing the auth
-    // login/signup pages' `container` — that one is a hardcoded light-gray
-    // gradient (never themed, since it predates dark mode) and AdminLayout
-    // always renders through the "default" theme (see manageAuthConfig
-    // below), so leaving it wired to `container` painted every project's
-    // Users/Groups/Profile page with a literal near-white background behind
-    // the (correctly dark-mode-aware) panel cards, regardless of theme.
-    // Falls back to `container` for BC — a theme that hasn't set
-    // `manage.container` yet (MNY hasn't reskinned these pages) renders
-    // exactly as before.
-    const containerClass = pages.manage?.container ?? pages.container;
-    const m = pages.manage || {};
-    // "admin / <page>" breadcrumb (mockups' `<header>` band) — not the shared
-    // Layout's own TopNav (that's gated by a single GLOBAL `layout.options.
-    // topNav.size`, so enabling it here would turn it on for every page in
-    // the app, not just these three). Rendered as a plain themed bar instead,
-    // scoped to just AdminLayout. The current-page label is just the last
-    // path segment — every manage route (`users`/`groups`/`profile`) already
-    // reads correctly as-is, no label map needed.
-    const crumb = location.pathname.split('/').filter(Boolean).pop() || '';
+    if (/\/profile\/?$/.test(location.pathname)) {
+        return <AccountLayout siteHome={siteHome}>{children}</AccountLayout>;
+    }
     return (
-        <div className={containerClass}>
-            <Layout navItems={pages.manage?.menuItems || menuItems} Menu={Menu} activeStyle={pages.manageLayoutStyle} sideNavActiveStyle='admin'>
-                {m.breadcrumbBar && (
-                    <div className={m.breadcrumbBar}>
-                        {adminPath ? (
-                            <Link to={adminPath} className={m.breadcrumbHome}>admin</Link>
-                        ) : (
-                            <span className={m.breadcrumbHome}>admin</span>
-                        )}
-                        <span className={m.breadcrumbSep}>/</span>
-                        <span className={m.breadcrumbCurrent}>{crumb}</span>
-                        <span className='flex-1' />
-                        <div className={m.breadcrumbActions}>
-                            <ThemeToggle />
-                        </div>
-                    </div>
-                )}
-                <LayoutGroup activeStyle={pages.manageLayoutGroupStyle}>
-                    <div className={m.contentWrapper}>{children}</div>
-                </LayoutGroup>
-            </Layout>
-        </div>
-    )
+        <AccessLayout tabs={buildTabs(user)} adminPath={adminPath} showSiteAdmin={canSiteAdmin(user)} accountPath={accountPath} siteHome={siteHome}>
+            {children}
+        </AccessLayout>
+    );
 }
 
 const AuthLayout = ({children, theme, imgI}) => {
@@ -227,7 +183,8 @@ const manageAuthConfig = ({
   authPermissions = {},
   adminAuthPermissions = {},
   datasources = [],
-  rightMenu = <DefaultMenu />,
+  // the site's pattern rows: "View site" / "Back to site" go to the site's home on this host
+  sitePatterns = [],
   API_HOST,
   isMultiTenant = false,
   // the host's normalized subdomain ('' on the root domain; render/spa/utils pattern2routes)
@@ -237,74 +194,30 @@ const manageAuthConfig = ({
   ssrCollect,
 }) => {
 
-    // Icon names are keys in the base registry (ui/icons/icon_defs.jsx) — a
-    // theme's own icon set merges with, rather than replaces, this base set
-    // (see Icon.jsx / theme.Icons), so these render everywhere without
-    // needing per-theme icon work.
-    // Only the links `user` can use — same rules as the admin pattern's own
-    // sidenav (patterns/admin/siteConfig.jsx getMenuItems): every entry reads the
-    // site row's grants; auth-users / auth-groups are site verbs (rule 3).
-    const buildMenuItems = (user) => [
-        // Only on the root domain of a multi-tenant site (admin pages/tenants.jsx); first, above Sites.
-        ...(isMultiTenant && !tenantSubdomain && siteCan(user, app, adminAuthPermissions, MANAGE_TENANTS) ? [{
-            name: 'Tenants',
-            path: `${adminPath}/tenants`,
-            icon: 'Globe'
-        }] : []),
-        ...(siteCan(user, app, adminAuthPermissions, VIEW_PATTERN_LIST) ? [{
-            name: 'Sites',
-            path: `${adminPath}`,
-            icon: 'Home'
-        }] : []),
-        // {
-        //     name: 'Datasets',
-        //     path: `${adminPath}/datasets`
-        // },
-        // No Themes entry: the themes list is deprecated; its route stays (2026-11-13).
-        // This site's settings on a hub: a tenant's on its host, the hub's own on the root (admin pages/siteSettings.jsx).
-        ...(isMultiTenant && siteCan(user, app, adminAuthPermissions, tenantSubdomain ? MANAGE_DOMAINS : MANAGE_TENANTS) ? [{
-            name: 'Settings',
-            path: `${adminPath}/settings`,
-            icon: 'Settings'
-        }] : []),
-        // {
-        //     name: 'Team',
-        //     path:`${adminPath}/team`
-        // },
-        {
-            name: 'Auth',
-            icon: 'AccessControl',
-            defaultOpen: true,
-            subMenus: [
-                {
-                    name: 'Profile',
-                    path: `${baseUrl}/manage/profile`,
-                    icon: 'UserCircle'
-                },
-                ...(siteCan(user, app, adminAuthPermissions, AUTH_USERS) ? [{
-                    name: 'Users',
-                    path: `${baseUrl}/manage/users`,
-                    icon: 'User'
-                }] : []),
-                ...(siteCan(user, app, adminAuthPermissions, AUTH_GROUPS) ? [{
-                    name: 'Groups',
-                    path: `${baseUrl}/manage/groups`,
-                    icon: 'Group'
-                }] : []),
-                // Admins only, as its server route (`${app} Admin` / AVAIL; pages/authAccessLog.jsx)
-                ...((user?.groups || []).some(g => g === `${app} Admin` || g === 'AVAIL') ? [{
-                    name: 'Access log',
-                    path: `${baseUrl}/manage/access-log`,
-                    icon: 'Shield'
-                }] : [])
-            ]
-        }
-    ];
-
-
-
     baseUrl = baseUrl === '/' ? '' : baseUrl;
     setAuthRequestScope({ app });
+
+    // The Access tabs `user` can open: each shows exactly when its page's own gate would let them
+    // in (pages/useManagePageGate.js), so nobody lands on a page with no tabs. The Access log is
+    // for admins only, as its server route (`${app} Admin` / AVAIL; pages/authAccessLog.jsx).
+    const buildTabs = (user) => [
+        ...(canOpenManagePage(user, app, AUTH_USERS, adminAuthPermissions) ? [{
+            name: 'Users', path: `${baseUrl}/manage/users`, icon: 'User'
+        }] : []),
+        ...(canOpenManagePage(user, app, AUTH_GROUPS, adminAuthPermissions) ? [{
+            name: 'Groups', path: `${baseUrl}/manage/groups`, icon: 'Group'
+        }] : []),
+        ...(canOpenManagePage(user, app, null, adminAuthPermissions) ? [{
+            name: 'Access log', path: `${baseUrl}/manage/access-log`, icon: 'Shield'
+        }] : []),
+    ];
+    // "View site" (Access) and "Back to site" (Account): the site's home on this host, not a bare "/",
+    // which is wrong where nothing is mounted at the root. The auth and admin mounts are tools, not the site.
+    const siteHome = siteHomePath(sitePatterns, subdomain, {
+        excludeIds: [pattern?.id, adminPatternRow?.id], excludePaths: [adminPath],
+    });
+    // "Back to site admin" in the Access band: only for someone who can open the site list there.
+    const canSiteAdmin = (user) => siteCan(user, app, adminAuthPermissions, VIEW_PATTERN_LIST);
     // The site's Access tab (the Admin pattern's, which edits the site row), for the open-auth warning
     const accessPatternId = adminPatternRow?.id || pattern?.id;
     const authAccessUrl = accessPatternId
@@ -326,36 +239,6 @@ const manageAuthConfig = ({
         logoTitle: authTheme?.logo?.title || '',
     };
 
-    // ThemeToggle moved into AdminLayout's own breadcrumb bar, matching
-    // patterns/admin/siteConfig.jsx's identical change (2026-09-22) — the
-    // sidenav's own bottomMenu default (Layout.theme.jsx) pairs it with
-    // UserMenu, which these manage pages no longer want; drop it here so
-    // only UserMenu remains at the bottom of the sidenav.
-    theme.layout.options.sideNav.bottomMenu = [{ type: "UserMenu" }];
-
-    // // A theme's own auth pass may already define the nav it wants for these
-    // // manage pages (see mny/auth.js's `navOptions` — sideNav on, topNav off,
-    // // matching the /list/pages and /list/themes admin look) but `theme.auth`
-    // // is a separate branch from `theme.layout` that Layout.jsx never reads on
-    // // its own. Splice it into `layout.options` here, scoped to just this
-    // // manage-page theme object (login/signup and the rest of the site build
-    // // their own `theme` separately and keep the theme's global layout.options
-    // // untouched). A theme that hasn't set `auth.navOptions` (the common case)
-    // // falls through with `theme.layout.options` exactly as resolved before.
-    // if (theme?.auth?.navOptions?.sideNav || theme?.auth?.navOptions?.topNav) {
-    //     theme.layout = {
-    //         ...theme.layout,
-    //         options: {
-    //             ...theme.layout?.options,
-    //             sideNav: theme.auth.navOptions.sideNav || theme.layout?.options?.sideNav,
-    //             topNav: theme.auth.navOptions.topNav || theme.layout?.options?.topNav,
-    //         },
-    //     };
-    // }
-
-    // keeps a saved site user menu, which the admin navOptions would drop
-    theme.navOptions = adminNavOptions(theme)
-    theme.navOptions.sideNav.dropdown = 'top'
   // ----------------------
   return {
     app,
@@ -366,9 +249,9 @@ const manageAuthConfig = ({
         type: (props) => {
           return (
               <ThemeContext.Provider value={{theme, UI}}>
-                  <AdminLayout buildMenuItems={buildMenuItems} theme={theme} Menu={() => <>{rightMenu}</>} adminPath={adminPath}>
-                          {props.children}
-                  </AdminLayout>
+                  <ManageShell buildTabs={buildTabs} canSiteAdmin={canSiteAdmin} adminPath={adminPath} accountPath={`${baseUrl}/manage/profile`} siteHome={siteHome}>
+                      {props.children}
+                  </ManageShell>
               </ThemeContext.Provider>
           )
         },
@@ -392,7 +275,7 @@ const manageAuthConfig = ({
             path: "groups",
           },
             {
-                type: props => <Profile {...props} />,
+                type: props => <Profile {...props} buildTabs={buildTabs} />,
                 path: "profile",
             },
             {

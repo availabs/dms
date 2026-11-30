@@ -374,7 +374,7 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
               <NavigableMenu
                 config={[
                   ...authMenuItems.map(menuItem => ({...menuItem, icon: menuItem.icon || 'PageRound'})),
-                  { name: 'Profile', path: '/auth/manage/profile', type: 'link', icon: 'User' },
+                  { name: 'Account', path: '/auth/manage/profile', type: 'link', icon: 'User' },
                   ...viewAsMenuItems,
                   ...syncMenuItems,
                   { type: 'separator'},
