@@ -1,6 +1,6 @@
 # Page Templates
 
-**Initiatives:** [dms_page_editor_admin](../../../../../planning/initiatives/dms_page_editor_admin.md) · **Status:** built (was: "IN PROGRESS — Phases 1–5 coded") · **Release:** review — testing checklist never run · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_page_editor_admin](../../../../../planning/initiatives/dms_page_editor_admin.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 ## Status: IN PROGRESS — Phases 1–5 coded
 
@@ -378,3 +378,7 @@ In the pattern editor (FormatManager), add a "Page Templates" tab alongside exis
 - [ ] Template manager in pattern editor: lists, deletes user templates correctly
 - [ ] Theme overrides work: a theme can add a `page_templates` array to override the defaults
 - [ ] Submodule: all existing tests still pass (`npm run lint` clean, no Fast Refresh regressions)
+
+## Closed (2026-11-30)
+
+Closed by the owner (marked done). 16 checklist item(s) were still unchecked at close and are left as they are.

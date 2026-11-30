@@ -55,7 +55,7 @@ No single-column index can serve a calculated column, so today this needs a deve
    `dataById` (`uda/utils.js` `idxColumn`; `query_sets/postgres.js resolveFeatureIdColumn`: map popups and the
    datasets map page look features up by it). So indexing a filter column (`owner_type`) would break feature
    lookups for that source. Separate them: an index is only an index; the feature/row id comes from the real
-   primary key ([set_primary_col_from_meta.md](./set_primary_col_from_meta.md)) or an explicit flag of its own.
+   primary key ([set_primary_col_from_meta.md](../completed/set_primary_col_from_meta.md)) or an explicit flag of its own.
    **Actions Cleaned (source 12453 → `action_id`, 2026-09-29)** relies on today's behaviour and must keep working.
 6. **The UI: an Indexes panel on the source**, listing the indexes that exist on the source's tables (from
    `pg_indexes`, including ones made outside DMS, read-only), and letting an author add (columns, or an

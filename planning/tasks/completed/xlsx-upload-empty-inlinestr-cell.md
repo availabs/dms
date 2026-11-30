@@ -1,6 +1,6 @@
 # XLSX upload fails on empty inline-string cell
 
-**Initiatives:** [mny_county_plan_transcription](../../../../../planning/initiatives/mny_county_plan_transcription.md) (primary), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** built (was: "(no status line; Chosen approach … testing checklist unchecked)") · **Release:** deploy — dms-server deploy, then live re-upload check · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [mny_county_plan_transcription](../../../../../planning/initiatives/mny_county_plan_transcription.md) (primary), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 ## Objective
 
@@ -60,3 +60,7 @@ Don't upgrade the dependency. Instead, in `dama/upload/processors/excel.js`, cat
 - [ ] Live verify: re-attempt the upload at
       `http://localhost:5173/cenrep/internal_source/1029065/upload/1074456` and confirm the
       `/dama-admin/hazmit_dama/gis-dataset/.../layers` call succeeds.
+
+## Closed (2026-11-30)
+
+Closed by the owner (deployed with the client and dms-server deploys since it was built). 3 checklist item(s) were still unchecked at close and are left as they are.

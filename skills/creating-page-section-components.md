@@ -264,6 +264,10 @@ debounce or a chained second request doesn't print a half-loaded section:
 dataWrapper does this from `useDataLoader`'s `fetching` (its `loading`, minus the hold while a section waits for
 a `requireResolved` page param, which may never arrive in a headless export). Don't leave the attribute on for a
 state that waits on user input: the exporter would wait out its per-page budget (120 s) on every such page.
+`AvlMap` (the map runtime) does it too: its outer element carries the attribute from mount until maplibre's first
+`idle`, and again after a resize or new data, capped at 30 s. The exporter waits once more after switching to print
+media, because the print layout resizes maps and they redraw. Controls meant only for the screen (a map's zoom
+buttons, its layer panel) carry the `pdf-hidden` class, which the exporter hides.
 The exporter also hides the site nav (`[data-dms-chrome]`, set by `Layout`) and swaps each `canvas` for a
 picture of itself, since headless print draws WebGL blank.
 

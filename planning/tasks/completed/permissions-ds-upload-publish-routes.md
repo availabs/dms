@@ -1,6 +1,6 @@
 # Datasets: permission checks on upload, publish, validate and file upload routes
 
-**Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** built · **Release:** commit — committed on master 2026-10-21, not pushed; deploy pending · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
+**Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Depends on
 [permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md) (vocabulary: `create-source`,
@@ -87,3 +87,7 @@ task 6.
   create wizard shows `PermissionError` messages where it already catches them (upload.jsx); the rest is task 10.
 - [ ] Blast radius: the active uploaders from [permissions-inventory.md](../completed/permissions-inventory.md) hold the
   grants before `enforce` (the access-diff audit, 1b).
+
+## Closed (2026-11-30)
+
+Closed by the owner (deployed with the client and dms-server deploys since it was built). 7 checklist item(s) were still unchecked at close and are left as they are.

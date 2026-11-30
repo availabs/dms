@@ -5,7 +5,8 @@
  * Readiness is waited for, not guessed. Page sections load their data after the document does, and a
  * slow query can take a while, so a page is ready when, for QUIET_MS straight, no HTTP request is in
  * flight AND nothing in the DOM carries `data-dms-loading` (the client's loading contract: dataWrapper
- * sets it while it fetches). Ported from avail-falcor's dama/routes/data_types/pdf-generator, which
+ * sets it while it fetches, AvlMap while maplibre draws). The same wait runs again after the switch to print
+ * media, since the print layout resizes maps and they redraw. Ported from avail-falcor's dama/routes/data_types/pdf-generator, which
  * printed on `networkidle2` (two requests may still be open) with a 60 s cap and a new browser per page.
  *
  * Paper comes last. Each page prints as one sheet as tall as the page (Chrome's own pagination
@@ -344,6 +345,10 @@ async function renderPage(context, url, { token, isCancelled = () => false } = {
     ready = (await waitForReady(page, deadline)) && ready;
     await page.emulateMediaType('print');
     await page.evaluate(() => document.fonts.ready);
+    // The print layout resizes sections, and a map redraws at its new size (tiles for the larger area
+    // included). AvlMap carries `data-dms-loading` until it is idle again, so wait for that before the
+    // canvases are photographed; otherwise a map was caught mid-redraw.
+    ready = (await waitForReady(page, deadline)) && ready;
     await freezeCanvases(page);
     const look = await pageLook(page);
     const pdf = await printTall(page);

@@ -1,6 +1,6 @@
 # The page pattern's section catalog: built-ins only; MNY's header, footer and PDF Generator ship with the mny theme
 
-**Initiatives:** [mny_county_template_r2](../../../../../planning/initiatives/mny_county_template_r2.md) · **Status:** built (2026-11-25, not committed; widened by the owner from the mnyHeader deletion to the whole catalog; the other-app pre-flight is the owner's to run, below) · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
+**Initiatives:** [mny_county_template_r3](../../../../../planning/initiatives/mny_county_template_r3.md) · **Status:** built (2026-11-25, not committed; widened by the owner from the mnyHeader deletion to the whole catalog; the other-app pre-flight is the owner's to run, below) · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 **Topic:** patterns/page — ComponentRegistry · **Status:** READY, blocked only on a pre-flight ·
 **Raised:** 2026-09-09
