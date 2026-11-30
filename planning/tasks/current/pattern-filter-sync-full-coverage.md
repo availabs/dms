@@ -1,6 +1,6 @@
 # pattern-filter-sync — full coverage (published scope, pageFilters, clearKeys)
 
-**Initiatives:** [mny_county_template_r2](../../../../../planning/initiatives/mny_county_template_r2.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** doing (was: "Plan: [x] filter-leaf-walk … [x] Re-verified … [ ] Client: expose scope … [ ] Tests") · **Created by:** unknown · **Edited by:** amuro@albany.edu
+**Initiatives:** [mny_county_template_r3](../../../../../planning/initiatives/mny_county_template_r3.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** doing (was: "Plan: [x] filter-leaf-walk … [x] Re-verified … [ ] Client: expose scope … [ ] Tests") · **Created by:** unknown · **Edited by:** amuro@albany.edu
 
 ## Objective
 
