@@ -33,7 +33,7 @@ export default function AdminMenu ({title, children}) {
     return (
         <>
             {!user?.authed ?
-                <Link className={t.loginLink} to="/auth/login" state={{from: location?.pathname}}>Login</Link> :
+                <Link className={t.loginLink} to="/auth/login" state={{from: location?.pathname}}>Sign in</Link> :
                 <NavigableMenu
                     showTitle={false}
                     config={[
@@ -60,7 +60,7 @@ export default function AdminMenu ({title, children}) {
                         },
                         ...(!user.fake ? [{
                             type: 'link',
-                            name: 'Logout',
+                            name: 'Sign out',
                             path: '/auth/logout',
                         }] : []),
                     ]}

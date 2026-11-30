@@ -44,7 +44,7 @@ export default function AuthMenu ({title, children}) {
     return (
         <>
             {!user.authed ?
-                <Link className={m.loginLink} to="/auth/login" state={{from: location?.pathname}}>Login</Link> :
+                <Link className={m.loginLink} to="/auth/login" state={{from: location?.pathname}}>Sign in</Link> :
                 <NavigableMenu
                     showTitle={false}
                     config={[
@@ -71,7 +71,7 @@ export default function AuthMenu ({title, children}) {
                         },
                         ...(!user.fake ? [{
                             type: 'link',
-                            name: 'Logout',
+                            name: 'Sign out',
                             path: '/auth/logout',
                         }] : []),
                     ]}
