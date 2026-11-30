@@ -20,6 +20,11 @@ Consequence: anything meant to join against the NPMRDS ClickHouse fact data must
 ClickHouse table (any CH database on `neptune.availabs.org:8123` is fine) — never a Postgres/DMS
 dataset.
 
+**Exception since gap #16 (2026-08-21): a `pgFederated` join source** reads a live Postgres table
+into the ClickHouse query through ClickHouse's own `postgresql()` table function (dms-server
+`uda/utils.js` `buildJoin`). Used by the Table's LOTTR/TTTR columns (PM3 source 1410) and the
+travel time indices (PM3 source 2135, below).
+
 ## Registered DAMA sources (joinable via `join.sources` in an `avl_graph_template`)
 
 | source_id | view_id | name | CH database.table (or PG) | contents | notes |
@@ -131,6 +136,7 @@ arc" for the full investigation and fix.
 | ~~length, aadt (old, pre-2026-08-12)~~ | ~~583 (WHERE-scoping only) + 455/3464 (default join, unmodified)~~ | ~~read straight off whatever the base template's default join happened to be~~ | superseded — see the row above |
 | LOTTR, TTTR, freeflow (`speed_pctl_85`) — Route/TMC Info Box reliability only | 583 (WHERE-scoping only) + **1410 PM3** (Postgres, `pgFederated`, one view per year) | The only cross-engine (CH↔PG) join in the catalog; year-matched to the report's own max year, never substituted for a different year's data (round 17 product decision) | `PM3_VIEW_BY_YEAR`, `ensure_pm3_join_template()` (`:201`, `:1633-1720`) — see [[project_npmrds_1410_vs_2001_backfill]] for why 1410 was picked over 2001/1722 |
 | dataQuality | 583 only | Reads `data_density_*` straight off the fact table row | n/a — plain column pick, no join or calc constant |
+| travelTimeIndex, planningTimeIndex, freeflowTravelTime, percentile95TravelTime (any graph type + Info Box) — added 2026-11-30 | 583 (fact) + **2135 PM3 v6, all-years view 3741** (Postgres, `pgFederated`, alias `pm3ff`, year-matched per row) | Free-flow speed (`speed_pctl_85`) and `miles` per TMC-year; full methodology in "Travel time indices" below | `vocabulary.json`'s `joins.PM3_FREEFLOW_JOIN` and the four `measures.*.expr` |
 
 **Deliberately excluded from combination — Info Box multi-measure (2026-08-12)**: `reliability`
 (the 1410 PM3 row above) can't be combined with any other Info Box measure in one box — it's the
@@ -144,6 +150,119 @@ been verified. See `check_info_box_measure_combo()`/`INFO_BOX_MULTI_JOIN_GROUP`
 wiring work (new join config + calc rewrite), not an edit to an existing constant — 2001/1722 in
 particular were evaluated as LOTTR/TTTR alternatives to 1410 and passed over (narrower schema, see
 their rows below).
+
+## Travel time indices: Travel Time Index (TTI) and Planning Time Index (PTI) — formulas and source data (2026-11-30)
+
+The report measures `travelTimeIndex`, `planningTimeIndex`, `freeflowTravelTime` and
+`percentile95TravelTime` (MeasurePicker `vocabulary.json`). Added for NYSDOT's grant-NOFO request
+(TTI ≥ 1.07 or PTI ≥ 1.35); task: `planning/transportny/tasks/current/npmrds-reports-tti-pti-measures.md`.
+
+### Definitions
+
+The formulas are FHWA's (Traffic Analysis Toolbox Vol. VI addendum; Urban Congestion Trends) and
+the old NPMRDS reports tool's (avail-falcor `services/routeDataRetrievers/getIndices.js`,
+`indicesByDateRangeQuery`; transportNY `tmc_graphs/utils/dataTypes.js`, `INDICES` + `indexReducer`):
+
+| Measure | Formula (per TMC *i*) | Unit |
+|---|---|---|
+| Free-flow travel time | FF<sub>i</sub> = miles<sub>i</sub> × 3600 ÷ S85<sub>i</sub> | seconds (shown as M:SS) |
+| Travel Time Index | TTI<sub>i</sub> = mean(TT<sub>i</sub>) ÷ FF<sub>i</sub> | ratio |
+| 95th percentile travel time | P95<sub>i</sub> = 95th percentile of TT<sub>i</sub> | seconds (shown as M:SS) |
+| Planning Time Index | PTI<sub>i</sub> = P95<sub>i</sub> ÷ FF<sub>i</sub> | ratio |
+
+- **TT<sub>i</sub>** — the TMC's NPMRDS travel times for **all vehicles**, one value per 5-minute
+  record (TMC × date × 5-minute epoch), restricted to the graph's window: its date range, its
+  weekdays, and its time of day. Records are unweighted (not volume-weighted); holidays are not
+  excluded; missing records are simply absent (no imputation).
+- **S85<sub>i</sub>** — the TMC's **free-flow speed**: the 85th percentile of the calendar year's
+  15-minute average speeds, over **all hours and every day** of that year (PM3 calculator
+  `speedPercentilesCalculator.js`, reporting bin `ALL`). Each 15-minute speed is the mean of
+  `miles ÷ travel_time_all_vehicles × 3600` over the bin's three 5-minute records; the percentile is
+  linearly interpolated (R type 7). The 85th-percentile speed is the same thing as the
+  15th-percentile travel time, the old tool's free-flow (`tt_15_pct`, PM3 `FREEFLOW` calculator) —
+  PROVENANCE §3 (`data-types/pm3/PROVENANCE.md`).
+- **miles<sub>i</sub>** — the TMC's length for that year, from PM3's own row (TMC network
+  shapefile, `npmrds_geometry.s582_v1312_npmrds_tmc_network_shapefile_enhanced_v6_geometry`).
+- **Year matching** — every 5-minute record is paired with the PM3 row of its own calendar year
+  (`toYear(date) = year`), so a window spanning two years uses each year's own free-flow.
+- **95th percentile** — ClickHouse `quantileExact(0.95)`: an observed value (not interpolated), at
+  0-based position ⌊0.95·n⌋ of the sorted travel times. The old tool used Postgres
+  `PERCENTILE_DISC(0.95)` (1-based position ⌈0.95·n⌉), one rank lower when 0.95·n is a whole
+  number; with ~12,000 records per TMC in a year of weekday peaks the difference is negligible.
+- **Which records count** — a record counts toward a TMC only when its travel time is > 0 and PM3
+  has a free-flow speed > 0 and miles > 0 for that TMC-year. (The old tool's inner join to
+  `pm3.authoritative_freeflow` dropped TMCs without a free-flow the same way.)
+
+**Route (corridor) value** — the length-weighted average of the per-TMC indices, as the old tool's
+`indexReducer`:
+
+> TTI<sub>route</sub> = Σ<sub>i</sub> miles<sub>i</sub> × TTI<sub>i</sub> ÷ Σ<sub>i</sub> miles<sub>i</sub>
+> PTI<sub>route</sub> = Σ<sub>i</sub> miles<sub>i</sub> × PTI<sub>i</sub> ÷ Σ<sub>i</sub> miles<sub>i</sub>
+
+over the TMCs with at least one counting record in the window. The route's free-flow and
+95th-percentile **travel times** are sums over its TMCs (Σ FF<sub>i</sub>, Σ P95<sub>i</sub>), as
+the old tool's `percentile95` column was. So Σ P95<sub>i</sub> is the sum of each segment's own
+95th percentile, not the 95th percentile of the whole trip, and the route PTI is a length-weighted
+average, not Σ P95 ÷ Σ FF: the parts in a report table won't divide out exactly to the index.
+
+### Source data
+
+| What | Where | id |
+|---|---|---|
+| 5-minute travel times (`travel_time_all_vehicles`, seconds) | ClickHouse `npmrds.s583_v982_NPMRDS_V6` | DAMA source 583, view 982 |
+| Free-flow speed (`speed_pctl_85`, mph) and `miles`, per TMC-year | Postgres `npmrds2` (neptune:5758), view `pm3.s2135_v3741_pm3_v6_all_years` — UNION ALL of the per-year views `s2135_v3732_pm3_v6_2017` … `s2135_v3740_pm3_v6_2025`, each its `_metrics` table joined to the network geometry | DAMA source 2135 (PM3 v6), view 3741; years 2017–2025 |
+
+The PM3 table is read live into the ClickHouse query through ClickHouse's `postgresql()` table
+function (dms-server's `pgFederated` join, the same mechanism the Table's LOTTR/TTTR columns use),
+as join alias `pm3ff`, `LEFT JOIN … ON ds.tmc = pm3ff.tmc AND toYear(ds.date) = pm3ff.year`. It
+costs ~2 s per query: the view reads ~420k rows across 9 per-year views (one year's `_metrics`
+table alone reads in 0.05 s).
+
+**Why `speed_pctl_85` and not PM3's explicit free-flow travel-time column**:
+`phed_freeflow_tt_15_pct` (and `ted_…`, `…_anchored`) exist only for PHED/TED-eligible TMCs —
+21,245 of 51,677 in 2025 — while `speed_pctl_85` covers all 51,677. On the eight Grand Central
+Pkwy TMCs the two agree to within 0.1 s (miles × 3600 ÷ S85 = 8.4 s vs `tt_15_pct` 8.46 s).
+The `_anchored` variant (fixed Jun 2023–Jul 2024 reference) was not used: the FHWA definition and
+the old tool both use the measured year's own free-flow.
+
+### The SQL (vocabulary.json, verbatim structure)
+
+Per-TMC free-flow speed and miles are constants, so ratio<sub>i</sub> × miles<sub>i</sub> =
+mean(TT<sub>i</sub>) × S85<sub>i</sub> ÷ 3600, and a quantile scales with a positive constant. Both
+indices therefore fold into one per-TMC map:
+
+```sql
+-- C = ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0
+-- TTI
+arraySum(mapValues(avgMapIf(map(ds.tmc, tt * s85 / 3600), C)))
+  / nullIf(arraySum(mapValues(maxMapIf(map(ds.tmc, miles), C))), 0)
+-- PTI: the same with quantileExactMapIf(0.95) in place of avgMapIf
+-- Free-flow travel time (min): arraySum(mapValues(maxMapIf(map(ds.tmc, miles * 3600 / s85), C))) / 60
+-- 95th percentile travel time (min): arraySum(mapValues(quantileExactMapIf(0.95)(map(ds.tmc, tt), C))) / 60
+```
+
+(`tt`, `s85`, `miles` are `toFloat64(...)` of `ds.travel_time_all_vehicles`,
+`coalesce(pm3ff.speed_pctl_85, 0)`, `coalesce(pm3ff.miles, 0)`.) Grouped by TMC (an Info Box with
+`grain: "tmc"`), each map has one key and the expressions reduce to the per-TMC formulas above.
+
+### Reading them
+
+- **PTI needs many days in its window.** Its 95th percentile is "the bad day you plan for": read it
+  as a summary over a month or a year, or as a time-of-day profile over a year (each slot across all
+  days). PTI for a single day measures within-day spread, not reliability.
+- **TTI compares against free-flow, not against midday.** On the Grand Central Pkwy corridor the
+  weekday PM-peak mean is 0.94× the weekday-midday mean (as slow at midday as at rush hour), while its
+  TTI against free-flow is 2.20.
+- Not carried over from the old tool: its by-resolution variant divided by the window's own
+  30th-percentile travel time instead of free-flow.
+
+### Verification (2026-11-30)
+
+Independent ClickHouse query (`scratchpad/npmrds-gcp-tti-pti/test_measures.py`) vs the rendered
+report (page 2226918, Grand Central Pkwy EB, 8 TMCs, 2025 weekdays): identical to 0.01 on all 16
+per-TMC values and both corridor rows (AM 6–10: TTI 2.13, PTI 4.74; PM 4–8: TTI 2.20, PTI 4.33).
+Cross-check by the whole-trip method (TMCs summed per 5-minute epoch, complete epochs only, 85th
+percentile of the trip time as free-flow): TTI 2.07 / 2.12, PTI 4.23 / 3.99.
 
 ## Other active old-DAMA NPMRDS sources (user-provided 2026-07-08, bank for future joins — NOT yet
 individually investigated beyond what's below)
