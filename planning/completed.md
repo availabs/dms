@@ -292,6 +292,7 @@
 - [data-fetch-mode.md](./tasks/completed/data-fetch-mode.md) - Data fetch mode: one Cache / Smart / Force select replaces `preventDuplicateFetch` + `readyToLoad` in Card, Spreadsheet and Graph (2026-11-30)
 - [migrate-legacy-graph-to-graph-new.md](./tasks/completed/migrate-legacy-graph-to-graph-new.md) - Legacy `Graph` sections moved onto `graph_new` (registry key repointed), with three post-ship fixes (2026-11-30)
 - [page-templates.md](./tasks/completed/page-templates.md) - Page Templates (2026-11-30)
+- [pdf-export-route-missing-on-dms-server.md](./tasks/completed/pdf-export-route-missing-on-dms-server.md) - PDF export runs on dms-server (`/pdf/export`); the old avail-falcor route is no longer called (2026-11-30)
 
 ### patterns/datasets
 
