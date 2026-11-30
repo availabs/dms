@@ -625,9 +625,9 @@ levels); the first survey was 2026-09-30.
    sends `Authorization`. **Ship before any REST route enforces.**
 
 **2. Datasets server enforcement** (each depends on 2; the REST ones also on 3)
-4. [permissions-ds-uda-falcor-writes.md](./permissions-ds-uda-falcor-writes.md): `sources.update`, source/view sets,
+4. [permissions-ds-uda-falcor-writes.md](../completed/permissions-ds-uda-falcor-writes.md): `sources.update`, source/view sets,
    setIndex, setPrimaryKey, clearData, settings, DMS-env deletes; column whitelists.
-5. [permissions-ds-upload-publish-routes.md](./permissions-ds-upload-publish-routes.md): gis/csv upload and publish,
+5. [permissions-ds-upload-publish-routes.md](../completed/permissions-ds-upload-publish-routes.md): gis/csv upload and publish,
    file_upload (dama and dms-admin), DMS publish/validate.
 6. [permissions-ds-downloads-and-files.md](./permissions-ds-downloads-and-files.md): create/delete download,
    PM tiles, the public `/files` mount (decision).
@@ -708,7 +708,7 @@ Each is owned by the task in brackets; answer there.
   the same `jwt.js`.
 - [route-auth-check-judges-placeholder-user.md](./route-auth-check-judges-placeholder-user.md): client gates run on
   the placeholder user while sign-in loads; affects task 10's gates.
-- [external-source-editable-crud.md](./external-source-editable-crud.md): built `uda.data.*` (login-only); task 11.
+- [external-source-editable-crud.md](../completed/external-source-editable-crud.md): built `uda.data.*` (login-only); task 11.
 - [admin-granular-permissions.md](../completed/admin-granular-permissions.md): the site/pattern vocabulary
   (`view-pattern-list`, `create-pattern`, `edit-pattern`, `auth-users`, `auth-groups`, `view-as`).
 

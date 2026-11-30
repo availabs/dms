@@ -92,11 +92,11 @@ modes, token-only user id. `test-uda` (141) and `test-datatypes` (9) still pass.
 - **Callers sending the pattern:** the library's REST calls send `?dms_pattern=` since
   [permissions-dama-admin-client-auth-headers.md](./permissions-dama-admin-client-auth-headers.md) (2026-10-20).
   Falcor `uda.*` calls still don't; they get it as an argument in
-  [permissions-ds-uda-falcor-writes.md](./permissions-ds-uda-falcor-writes.md). Until then, those calls get no
+  [permissions-ds-uda-falcor-writes.md](../completed/permissions-ds-uda-falcor-writes.md). Until then, those calls get no
   pattern grants on external sources under the strict rule, and `log` reports it.
 - **New-source grants from the token user / no user → no create:** `createDamaSource` takes `user_id`
   from its callers, which read the body. Switching them to `requestUserId` is route work in
-  [permissions-ds-upload-publish-routes.md](./permissions-ds-upload-publish-routes.md).
+  [permissions-ds-upload-publish-routes.md](../completed/permissions-ds-upload-publish-routes.md).
 - Plugin routes adopting `requirePatternPermission('create-source')`:
   [datatype-plugin-route-permissions.md](../../../../../planning/shared/tasks/current/datatype-plugin-route-permissions.md).
 

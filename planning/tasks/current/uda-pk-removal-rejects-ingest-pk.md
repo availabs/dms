@@ -22,7 +22,7 @@ one case it currently refuses.
 
 **Out of scope**
 - Composite primary keys, and auto-generating a synthetic PK — both already out
-  of scope in [`set_primary_col_from_meta.md`](./set_primary_col_from_meta.md).
+  of scope in [`set_primary_col_from_meta.md`](../completed/set_primary_col_from_meta.md).
 
 ## Current State
 
@@ -110,7 +110,7 @@ so no additional change is needed there.
 | `packages/dms-server/src/routes/uda/uda.controller.js` | move/relax the guard at :602 |
 | `packages/dms/src/patterns/datasets/pages/dataTypes/gis_dataset/pages/metadata.jsx:50` | only if option 2 — pass `null` when removing |
 | `packages/dms-server/tests/test-uda.js` | regression test |
-| `src/dms/planning/tasks/current/set_primary_col_from_meta.md` | note the fix against its "removal is in scope" section |
+| `src/dms/planning/tasks/completed/set_primary_col_from_meta.md` | note the fix against its "removal is in scope" section |
 
 ## Testing Checklist
 

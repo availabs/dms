@@ -1,6 +1,6 @@
 # Robust Audit Logging
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built (was: "Phase 1 ✅ DONE (2026-06-30) … Phase 2 ✅ DONE … Phase 3 ✅ DONE") · **Release:** deploy — manual verification on mitigat-ny-prod after the dms-server deploy · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 ## Objective
 
@@ -145,3 +145,7 @@ While not strictly "logging", this closes the vector that caused the June 28 inc
 - [ ] Page visit fires on navigation, inserts row with correct `page_id`, `ip`, `action` (manual verify)
 - [ ] Denied visit (no-access or insufficient perms) records `action='denied'` with null `page_id` where applicable (manual verify)
 - [ ] Edit page access records `action='edit'` (manual verify)
+
+## Closed (2026-11-30)
+
+Closed by the owner (deployed with the client and dms-server deploys since it was built). 6 checklist item(s) were still unchecked at close and are left as they are.
