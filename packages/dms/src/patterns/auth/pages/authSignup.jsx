@@ -10,6 +10,7 @@ import { provisionTemplatePatterns, createCorePatterns } from "../../../utils/te
 import SiteTemplatePicker from "../../admin/pages/SiteTemplatePicker";
 import { stampSiteRow } from "../../registry";
 import { hostTenant, getRootDomain } from '../../../utils/hostResolver';
+import { authedFetch } from '../../../utils/authedFetch';
 
 const RESERVED_SUBDOMAINS = ['www', 'api', 'admin', 'mail', 'smtp', 'ftp', 'dev', 'staging', 'test', 'app', 'portal'];
 const SUBDOMAIN_RE = /^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$/;
@@ -87,7 +88,8 @@ export default function AuthSignup({ disableSignup, adminPath }) {
                 const tenantType = `${siteInstance}|${slug}:tenant`;
                 const tenantRes = await falcor.call(
                     ['dms', 'data', 'create'],
-                    [masterApp, tenantType, { name: tenantName, subdomain: slug, app: slug }]
+                    // email_verified: false until the welcome email's link is followed (dms-server routes/tenants/welcome.js)
+                    [masterApp, tenantType, { name: tenantName, subdomain: slug, app: slug, email_verified: false }]
                 );
                 const tenantId = Object.keys(tenantRes?.json?.dms?.data?.byId || {}).find(k => k !== '$__path');
                 if (!tenantId) throw new Error('Failed to create tenant row');
@@ -147,7 +149,39 @@ export default function AuthSignup({ disableSignup, adminPath }) {
                 if (allEnvRefs.length) siteUpdate.dms_envs = allEnvRefs;
                 await falcor.call(['dms', 'data', 'edit'], [slug, +tenantSiteId, siteUpdate]);
 
-                // 7. Full-page redirect to subdomain login (different origin — can't use navigate)
+                // 7. The welcome email (the site's address, sign-in and admin links, "Confirm your email"), sent to
+                // the new admin's own address by dms-server's POST /tenants/welcome. A failure here doesn't stop
+                // the signup: the site exists and works; the email is a courtesy and a later confirmation.
+                try {
+                    const login = await callAuthServer(`${AUTH_HOST}/login`, { email: credentials.email, password: credentials.password, project: slug });
+                    if (login?.user?.token) {
+                        const res = await authedFetch(`${AUTH_HOST}/tenants/welcome`, {
+                            user: { token: login.user.token },
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                tenant: slug, authPath: baseUrl, adminPath,
+                                // the hub's email branding, as the other auth emails carry it (the server fills siteOrigin)
+                                emailTheme: {
+                                    ...(theme?.auth?.emailTheme || {}),
+                                    logoUrl: theme?.auth?.emailTheme?.logoUrl || theme?.logo?.img || '',
+                                    logoTitle: theme?.logo?.title || PROJECT_NAME,
+                                },
+                            }),
+                        });
+                        // authedFetch throws only on 401/403: anything else that isn't ok is said here, not lost
+                        // (a server not in multi-tenant mode has no /tenants routes and answers with its page)
+                        if (!res.ok) {
+                            const body = await res.json().catch(() => ({}));
+                            console.warn(`Welcome email not sent (${res.status}):`, body.error || 'no /tenants/welcome on this server');
+                        }
+                    } else {
+                        console.warn('Welcome email not sent: could not sign in as the new admin', login?.error || '');
+                    }
+                } catch (e) {
+                    console.warn('Welcome email not sent:', e?.message || e);
+                }
+                // 8. Full-page redirect to subdomain login (different origin — can't use navigate)
                 const { protocol, host } = window.location;
                 window.location.href = `${protocol}//${slug}.${host}${baseUrl}/login`;
             } catch (err) {

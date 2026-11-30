@@ -21,6 +21,7 @@ const AuthUsers = lazyComponent('auth/AuthUsers', () => import("./pages/authUser
 const AuthGroups = lazyComponent('auth/AuthGroups', () => import("./pages/authGroups"));
 const AuthResetPassword = lazyComponent('auth/AuthResetPassword', () => import("./pages/authResetPassword"));
 const AuthForgotPassword = lazyComponent('auth/AuthForgotPassword', () => import("./pages/authForgotPassword"));
+const AuthVerifyEmail = lazyComponent('auth/AuthVerifyEmail', () => import("./pages/authVerifyEmail"));
 const Profile = lazyComponent('auth/Profile', () => import("./pages/profile"));
 const AuthAccessLog = lazyComponent('auth/AuthAccessLog', () => import("./pages/authAccessLog"));
 import {cloneDeep, merge} from "lodash-es";
@@ -165,6 +166,11 @@ const authConfig = ({
           {
               type: props => <AuthForgotPassword {...props} />,
               path: "password/forgot",
+          },
+          {
+              // the new tenant's welcome email links here (pages/authVerifyEmail.jsx)
+              type: props => <AuthVerifyEmail {...props} />,
+              path: "verify-email",
           },
         ]
       }

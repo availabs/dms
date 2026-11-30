@@ -28,6 +28,11 @@
  *
  * Those two: hub staff (`manage-tenants`) or `activate-plugins` on the site's own row.
  *
+ * A new tenant's welcome email and its "Confirm your email" link (./welcome.js; tenant-signup-production-readiness.md):
+ *
+ *     POST /tenants/welcome { tenant, authPath?, adminPath? }   the new admin, signed in: mails their own address
+ *     POST /tenants/verify  { token }                           marks the tenant row email_verified
+ *
  * `:tenant` is the tenant's subdomain. Who may: hub staff (`manage-tenants` on the hub's site row),
  * judged here whatever DMS_AUTH_MODE says. Per dms-server's rule for destructive routes, the delete takes
  * no preview flag: the preview is its own read-only route. One delete runs at a time. Attaching a pgEnv
@@ -45,6 +50,7 @@ const fs = require('fs');
 const { deleteTenant, planTenantDelete, authRows, backupRoot } = require('./delete');
 const { getDb } = require('../../db');
 const pgEnvs = require('./pgEnvs');
+const { sendWelcome, confirmEmail } = require('./welcome');
 
 const hubApp = () => process.env.DMS_APP || process.env.VITE_DMS_APP || '';
 const hubType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE || '';
@@ -197,6 +203,23 @@ function registerTenantRoutes(app) {
   } catch (e) {
     console.warn(`[tenants] cannot write delete backups to ${dir} (${e.code || e.message}): tenant deletes will refuse until it can`);
   }
+
+  // Not `/tenants/:tenant/…`: these two take no subdomain in the path (welcome names it in the body, verify in its token).
+  app.post('/tenants/welcome', async (req, res) => {
+    try {
+      const user = requireUser(req, res);
+      if (!user) return;
+      const out = await sendWelcome(req, user);
+      console.log(`[tenants] welcome email for ${req.body && req.body.tenant} sent to ${out.to}`);
+      res.json(out);
+    } catch (e) { fail(res, e); }
+  });
+
+  app.post('/tenants/verify', async (req, res) => {
+    try {
+      res.json(await confirmEmail(req));
+    } catch (e) { fail(res, e); }
+  });
 
   app.post('/tenants/:tenant/delete/plan', async (req, res) => {
     try {
