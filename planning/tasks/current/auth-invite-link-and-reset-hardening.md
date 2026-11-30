@@ -231,6 +231,8 @@ hard-coded dev secret). `createUserToken` puts `{ email, password: <bcrypt hash>
 - [ ] Rename the client route `password/reset` → `password/change` (it's "change my password while logged
   in"). The name clash is what made the server endpoint's behaviour easy to misread. Keep a redirect from the
   old path, and update `profile.jsx:91`.
+  **2026-11-30:** the Account page no longer links there; it changes the password in place
+  (`../completed/account-change-password-inline.md`). The route itself is unchanged.
 - [ ] Update the auth docs in `src/dms/documentation/` if any describe these flows.
 
 ## Open Questions (for the user)

@@ -7,6 +7,8 @@ import { createSiteTheme } from './pages/createSite.theme'
 import { editSiteTheme } from './pages/editSite.theme'
 import { domainsCardTheme } from './components/domainsCard.theme'
 import { pgEnvsCardTheme } from './components/pgEnvsCard.theme'
+import { pluginsCardTheme } from './components/pluginsCard.theme'
+import { pluginsPageTheme } from './pages/plugins.theme'
 import { appSettingsCardTheme } from './components/appSettingsCard.theme'
 import { patternEditorTheme } from './pages/patternEditor/patternEditor.theme'
 import { settingsEditorTheme } from './pages/patternEditor/default/settings.theme'
@@ -17,6 +19,8 @@ import { themeListTheme } from './pages/themes/list.theme'
 import { editThemeTheme } from './pages/themes/editTheme.theme'
 import { sectionGroupTheme } from './siteConfig.theme'
 import { storageTheme } from './components/storage.theme'
+import { settingsPagesTheme } from './pages/settingsPages.theme'
+import { perfTabTheme } from './pages/patternEditor/pages/perfTab.theme'
 
 export default {
     navOptions: {
@@ -48,6 +52,10 @@ export default {
     editSite: editSiteTheme,
     domainsCard: domainsCardTheme,
     pgEnvsCard: pgEnvsCardTheme,
+    pluginsCard: pluginsCardTheme,
+    pluginsPage: pluginsPageTheme,
+    settingsPages: settingsPagesTheme,
+    perfTab: perfTabTheme,
     appSettingsCard: appSettingsCardTheme,
     patternEditor: patternEditorTheme,
     settingsEditor: settingsEditorTheme,

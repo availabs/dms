@@ -582,10 +582,10 @@ Built with the planned default for 1, 2 and 4; change any of them if you disagre
   "nothing happens", and the point rule's bounds message would be invisible too. It's a library
   primitive change, so it needs its own task and must stay backwards-compatible.
 - **Related tasks:**
-  - [`set_primary_col_from_meta.md`](./set_primary_col_from_meta.md) (Set primary key from the
+  - [`set_primary_col_from_meta.md`](../completed/set_primary_col_from_meta.md) (Set primary key from the
     metadata UI): the DDL-from-settings pattern this follows; it lists an auto-generated PK as a
     future idea.
-  - [`external-source-editable-crud.md`](./external-source-editable-crud.md) (external source
+  - [`external-source-editable-crud.md`](../completed/external-source-editable-crud.md) (external source
     editable CRUD): the write path.
   - [`dms-server-real-transactions.md`](./dms-server-real-transactions.md) (Real DB transactions):
     `withTransaction`, which this task depends on.

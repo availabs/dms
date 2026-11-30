@@ -5,7 +5,8 @@
  * Readiness is waited for, not guessed. Page sections load their data after the document does, and a
  * slow query can take a while, so a page is ready when, for QUIET_MS straight, no HTTP request is in
  * flight AND nothing in the DOM carries `data-dms-loading` (the client's loading contract: dataWrapper
- * sets it while it fetches). Ported from avail-falcor's dama/routes/data_types/pdf-generator, which
+ * sets it while it fetches, AvlMap while maplibre draws). The same wait runs again after the switch to print
+ * media, since the print layout resizes maps and they redraw. Ported from avail-falcor's dama/routes/data_types/pdf-generator, which
  * printed on `networkidle2` (two requests may still be open) with a 60 s cap and a new browser per page.
  *
  * Paper comes last. Each page prints as one sheet as tall as the page (Chrome's own pagination
@@ -15,6 +16,7 @@
 const fs = require('fs');
 const puppeteer = require('puppeteer-core');
 const { PDFDocument, StandardFonts, rgb, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = require('pdf-lib');
+const { COOKIE } = require('../auth/session');
 
 const PAGE_TIMEOUT_MS = +process.env.DMS_PDF_PAGE_TIMEOUT_MS || 120_000;
 const QUIET_MS = 1000;
@@ -74,13 +76,16 @@ async function launchBrowser() {
 
 /**
  * A fresh tab in the job's (incognito) context. In `self` mode the caller's token is in localStorage
- * before the site's code runs, so pages render as that person; in `public` mode there is none.
+ * before the site's code runs, and in the session cookie for `url`'s host, so the server renders the page as
+ * that person too (without the cookie it rendered signed out and the browser re-rendered); in `public` mode
+ * there is neither.
  */
-async function openTab(context, token) {
+async function openTab(context, token, url) {
   const page = await context.newPage();
   await page.setViewport({ width: LAYOUT_WIDTH, height: 1000 });
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   if (token) await page.evaluateOnNewDocument(t => localStorage.setItem('userToken', t), token);
+  if (token && url) await page.setCookie({ name: COOKIE, value: encodeURIComponent(token), url, httpOnly: true, sameSite: 'Lax' });
   // A site with local sync on (VITE_DMS_SYNC) downloads the whole pattern into the browser on every
   // load (/sync/bootstrap, ~30 s on MitigateNY), and the page waited for it. Printing never reads that
   // mirror: refused, the client reads from the API as it does with sync off (its offline fallback).
@@ -321,7 +326,7 @@ async function printTall(page) {
  * it (sign-in), or it shows the page pattern's no-access screen (`data-dms-no-access`).
  */
 async function renderPage(context, url, { token, isCancelled = () => false } = {}) {
-  const page = await openTab(context, token);
+  const page = await openTab(context, token, url);
   const deadline = Date.now() + PAGE_TIMEOUT_MS;
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS });
@@ -340,6 +345,10 @@ async function renderPage(context, url, { token, isCancelled = () => false } = {
     ready = (await waitForReady(page, deadline)) && ready;
     await page.emulateMediaType('print');
     await page.evaluate(() => document.fonts.ready);
+    // The print layout resizes sections, and a map redraws at its new size (tiles for the larger area
+    // included). AvlMap carries `data-dms-loading` until it is idle again, so wait for that before the
+    // canvases are photographed; otherwise a map was caught mid-redraw.
+    ready = (await waitForReady(page, deadline)) && ready;
     await freezeCanvases(page);
     const look = await pageLook(page);
     const pdf = await printTall(page);
@@ -356,7 +365,7 @@ const escapeHtml = (s) => `${s ?? ''}`.replace(/[&<>"']/g, c => ({ '&': '&amp;',
  * Opened while the pages print, so the contents page doesn't wait for a page load at the end.
  */
 async function openStyleTab(context, styleUrl, { token } = {}) {
-  const page = await openTab(context, token);
+  const page = await openTab(context, token, styleUrl);
   try {
     await page.goto(styleUrl, { waitUntil: 'domcontentloaded', timeout: PAGE_TIMEOUT_MS });
     await waitForReady(page, Date.now() + 30_000);

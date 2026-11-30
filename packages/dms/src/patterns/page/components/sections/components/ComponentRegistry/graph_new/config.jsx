@@ -175,7 +175,7 @@ const graphConfig = {
     // NOTE: keep this 'AVL Graph' — sectionMenuExtensions.js/sectionHeaderExtensions.js
     // (npmrdsMeasureMenu/npmrdsQuickControls in src/themes/transportny/theme.js) are
     // registered under this exact string. See
-    // src/dms/planning/tasks/current/migrate-legacy-graph-to-graph-new.md for why the
+    // src/dms/planning/tasks/completed/migrate-legacy-graph-to-graph-new.md for why the
     // sectionMenu.jsx name-gated checks (Pivot/view-mode-switch) are patched directly
     // instead of renaming this field.
     "name": 'Graph',

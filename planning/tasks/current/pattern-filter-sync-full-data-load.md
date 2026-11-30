@@ -1,6 +1,6 @@
 # pattern-filter-sync stores only the first page of a Graph's rows
 
-**Initiatives:** [mny_county_template_r2](../../../../../planning/initiatives/mny_county_template_r2.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** deploy — dms-server + client build (owner) · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [mny_county_template_r3](../../../../../planning/initiatives/mny_county_template_r3.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** deploy — dms-server + client build (owner) · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 **Topic:** dms-server · **Found:** 2026-11-10 · **Siblings:** [pattern-filter-sync-full-coverage.md](./pattern-filter-sync-full-coverage.md), [pattern-filter-sync-history-clobber.md](./pattern-filter-sync-history-clobber.md)
 

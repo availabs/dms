@@ -9,7 +9,7 @@ hand-written index ("we always want to empower the author even if figuring it ou
 
 **The case.** Every MitigateNY hazard risk-profile page (`/assess_risk/natural_hazards/<hazard>/risk_profile`, 18
 pages) took ~30 s to server-render and hit dms-server's 30 s request timeout; a budget on the section preload now
-renders them in 4–7 s ([ssr-lexical-view-html.md](./ssr-lexical-view-html.md), *Risk profiles timed out*), but the
+renders them in 4–7 s ([ssr-lexical-view-html.md](../completed/ssr-lexical-view-html.md), *Risk profiles timed out*), but the
 slow sections still take 20–28 s in the visitor's browser. They are a Card and Spreadsheets over **AVAIL BILD 2026
 V1** (`hazmit_dama` source 1649, view 2354, table `gis_datasets.s1649_v2354_parcel_to_footprint_ny_v_2`: 43 GB,
 7.2 M rows), filtered on an author's **calculated column**:
@@ -55,7 +55,7 @@ No single-column index can serve a calculated column, so today this needs a deve
    `dataById` (`uda/utils.js` `idxColumn`; `query_sets/postgres.js resolveFeatureIdColumn`: map popups and the
    datasets map page look features up by it). So indexing a filter column (`owner_type`) would break feature
    lookups for that source. Separate them: an index is only an index; the feature/row id comes from the real
-   primary key ([set_primary_col_from_meta.md](./set_primary_col_from_meta.md)) or an explicit flag of its own.
+   primary key ([set_primary_col_from_meta.md](../completed/set_primary_col_from_meta.md)) or an explicit flag of its own.
    **Actions Cleaned (source 12453 → `action_id`, 2026-09-29)** relies on today's behaviour and must keep working.
 6. **The UI: an Indexes panel on the source**, listing the indexes that exist on the source's tables (from
    `pg_indexes`, including ones made outside DMS, read-only), and letting an author add (columns, or an

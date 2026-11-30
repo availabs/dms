@@ -4,49 +4,152 @@ import {ThemeContext} from "../../../ui/useTheme";
 import {AuthContext} from "../context";
 import { rankUserGroups } from "../../../utils/auth";
 import { PatternAuthContext } from "../../../utils/patternAuthContext";
+import { callAuthServer, syncSessionCookie } from "../api";
 
-// The signed-in user's own account: their groups on this site (from their sign-in, ranked like the user
-// menu) and a reset-password link. Nothing here needs an admin grant.
-export default function Profile () {
+const EMPTY_PASSWORDS = { current: '', password: '', confirm: '' };
+
+// Change password, in place: the current password and a new one, saved by the auth server's
+// /password/update (no email link; it sends a short "your password was changed" notice). The new
+// password makes the old token invalid, so the token it returns replaces the old one everywhere the
+// session keeps it: localStorage, the auth context, and the page host's session cookie.
+// Task: src/dms/planning/tasks/completed/account-change-password-inline.md
+function ChangePassword({ a }) {
+    const { theme, UI } = React.useContext(ThemeContext);
+    const { user, setUser, AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext);
+    const { Button, Input, FieldLabel, Icon } = UI;
+    const [open, setOpen] = React.useState(false);
+    const [fields, setFields] = React.useState(EMPTY_PASSWORDS);
+    const [error, setError] = React.useState('');
+    const [saving, setSaving] = React.useState(false);
+    const [done, setDone] = React.useState(false);
+
+    const set = (key) => (e) => { setFields(f => ({ ...f, [key]: e.target.value })); setError(''); };
+    const mismatch = fields.confirm !== '' && fields.password !== fields.confirm;
+    const ready = fields.current && fields.password && fields.password === fields.confirm && !saving;
+    const close = () => { setOpen(false); setFields(EMPTY_PASSWORDS); setError(''); };
+
+    const save = async () => {
+        setSaving(true);
+        const emailTheme = {
+            ...(theme?.auth?.emailTheme || {}),
+            logoUrl: theme?.auth?.emailTheme?.logoUrl || theme?.logo?.img || '',
+            logoTitle: theme?.logo?.title || PROJECT_NAME,
+            siteOrigin: window.location.origin,
+        };
+        try {
+            const res = await callAuthServer(`${AUTH_HOST}/password/update`, {
+                token: user.token, current: fields.current, password: fields.password, project: PROJECT_NAME, emailTheme,
+            });
+            if (res?.error || !res?.token) {
+                setError(res?.error || 'Password not changed.');
+                return;
+            }
+            try { window.localStorage.setItem('userToken', res.token); } catch { /* private window: the context still has it */ }
+            setUser({ ...user, token: res.token });
+            await syncSessionCookie(res.token);
+            close();
+            setDone(true);
+        } catch {
+            setError('Cannot contact the authentication server.');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className={a.passwordRow}>
+            <div className={a.passwordHead}>
+                <div className={a.rowText}>
+                    <p className={a.label}>Password</p>
+                    {done && !open ? <p className={a.success}>Your password has been changed.</p> : null}
+                </div>
+                {!open ? (
+                    <Button activeStyle="action" onClick={() => { setOpen(true); setDone(false); }}>
+                        <Icon icon="Key" className={a.actionIcon} />
+                        Change password
+                    </Button>
+                ) : null}
+            </div>
+            {open ? (
+                <div className={a.passwordForm}>
+                    <div className={a.passwordFields}>
+                        <FieldLabel text="Current password" htmlFor="account-pw-current" />
+                        <Input id="account-pw-current" type="password" autoComplete="current-password"
+                               value={fields.current} onChange={set('current')} />
+                        <FieldLabel text="New password" htmlFor="account-pw-new" />
+                        <Input id="account-pw-new" type="password" autoComplete="new-password"
+                               value={fields.password} onChange={set('password')} />
+                        <FieldLabel text="Confirm new password" htmlFor="account-pw-confirm" />
+                        <Input id="account-pw-confirm" type="password" autoComplete="new-password"
+                               value={fields.confirm} onChange={set('confirm')} />
+                    </div>
+                    {mismatch || error ? <p className={a.error}>{error || "Passwords don't match."}</p> : null}
+                    <div className={a.passwordActions}>
+                        <Button activeStyle="action" onClick={close}>Cancel</Button>
+                        <Button activeStyle="primary" disabled={!ready} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
+                    </div>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+// The signed-in person's own page, in the Account shell (components/AccessLayout.jsx AccountLayout;
+// mockup design_system_v6/pages/account-profile.html): their groups on this site (from their
+// sign-in, ranked like the user menu), change password, sign out, and "Manage access" for those
+// who may. Nothing here needs an admin grant.
+//   buildTabs  the Access tabs a user may open (siteConfig.jsx); the first is where "Manage access" goes
+export default function Profile ({ buildTabs }) {
     const {theme, UI} = React.useContext(ThemeContext);
     const { user, baseUrl } = React.useContext(AuthContext);
     const patternAuth = React.useContext(PatternAuthContext);
     const {Icon} = UI;
     const groups = rankUserGroups({ user, ...patternAuth });
+    const accessPath = buildTabs?.(user)?.[0]?.path;
+    const a = theme?.auth?.authPages?.account || {};
 
-    // Manage-page chrome from `theme.auth.authPages.manage`; fallbacks are the
-    // literals this page carried before the keys existed.
-    const m = {
-        profileWrapper: "flex flex-col",
-        headerRow: "w-full flex justify-between border-b-2 border-blue-400",
-        headerTitle: "text-2xl font-semibold text-gray-700",
-        avatar: "hidden",
-        notice: "",
-        profileLink: "",
-        profileActions: "",
-        profileActionsLabel: "hidden",
-        profileField: "flex items-baseline gap-3 mb-3",
-        profileFieldLabel: "text-xs text-gray-500 w-16",
-        profileFieldValue: "text-sm",
-        ...(theme?.auth?.authPages?.manage || {}),
-    };
-    if(!user?.authed) return <div className={m.notice}>To access this page, you need to login.</div>
+    if(!user?.authed) return <div className={a.notice}>Sign in to see your account.</div>
 
     return (
-        <div className={m.profileWrapper}>
-            <div className={m.headerRow}>
-                <span className={m.avatar}>{(user.email || '?')[0].toUpperCase()}</span>
-                <div className={m.headerTitle}>{user.email}</div>
-            </div>
-            <div className={m.profileActions}>
-                <div className={m.profileField}>
-                    <span className={m.profileFieldLabel}>groups</span>
-                    <span className={m.profileFieldValue}>{groups.length ? groups.join(' · ') : 'none on this site'}</span>
+        <div>
+            <div className={a.identity}>
+                <span className={a.avatar}>{(user.email || '?')[0].toLowerCase()}</span>
+                <div className={a.identityText}>
+                    <h1 className={a.title}>{user.email}</h1>
                 </div>
-                <Link to={`${baseUrl}/password/reset`} className={m.profileLink}>
-                    <Icon icon="Key" className="w-4 h-4" />
-                    Reset Password
-                </Link>
+            </div>
+
+            <section className={a.card}>
+                <ChangePassword a={a} />
+                <div className={a.row}>
+                    <div className={a.rowText}>
+                        <p className={a.label}>Your groups on this site</p>
+                        {groups.length ? (
+                            <div className={a.groups}>
+                                {groups.map(g => <span key={g} className={a.group}>{g}</span>)}
+                            </div>
+                        ) : (
+                            <p className={a.none}>None</p>
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            <div className={a.footer}>
+                {!user.fake ? (
+                    <Link to={`${baseUrl}/logout`} className={a.signOut}>
+                        <Icon icon="Logout" className={a.actionIcon} />
+                        Sign out
+                    </Link>
+                ) : null}
+                <span className={a.spacer} />
+                {accessPath ? (
+                    <Link to={accessPath} className={a.manageLink}>
+                        <Icon icon="Key" className={a.smallIcon} />
+                        Manage access
+                        <Icon icon="ArrowUpRight" className={a.smallIcon} />
+                    </Link>
+                ) : null}
             </div>
         </div>
     )

@@ -399,6 +399,16 @@ now splits into two independently-aligned groups sharing one row (a
     no one-measure ceiling. Pill label reads "N measures", not a measure
     name. `AddGraphModal`'s own Measures field mirrors this (a checklist
     instead of a `<select>`) only when the Table shape card is selected.
+  - **A Table's rows: "One per route" / "One per TMC"** (2026-11-30). In the Add
+    Graph modal it is a "Rows" button pair under the Measures checklist; on a
+    card it sits at the top of the aggregate pill's popover (button title
+    "Rows · one per TMC", pill label "per TMC"). Per TMC: the Routes section
+    reads "route · pick one" (modal: "Route for this table"), the resolution
+    choices and Route Compare disappear, the auto title starts "By TMC:". Live-
+    checked on a scratch report: the stored section has one `tmc` categorize
+    column and no `__series` column, and switching to per route and back
+    leaves no stray column. The Add Graph modal remembers its last pick, rows
+    included, across opens.
   - **The Mode pill's "Difference" option is genuinely `disabled` (not just a
     warning) whenever the card doesn't have exactly 2 routes** — EXCEPT when
     Difference is already the active selection, so an author whose route
@@ -1109,7 +1119,7 @@ Crop with `page.screenshot({ clip })` only to SHOW a human, never to judge a few
   Real Chrome/Edge print preview does draw the map.
 - **maplibre does not resize for print.** The canvas keeps its on-screen inline px size through
   `beforeprint`/`afterprint`. The Map section's print-only classes scale it to the page width instead
-  (dms-template `src/patterns/mapeditor/section/index.jsx`, task `map-section-print-layout.md`). Before that fix, the
+  (dms-template `src/plugins/mapeditor/section/index.jsx`, task `map-section-print-layout.md`). Before that fix, the
   default `"full"` map height (`95vh` = a whole printed page) pushed the map onto its own page
   and clipped the right part of the route.
 - **"Graphs missing from the printout"** has had two innocent causes. One is printing before the

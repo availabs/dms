@@ -542,7 +542,7 @@ The script is idempotent — re-running it skips already-migrated rows.
 
 Renders a list of site pages to one PDF in headless Chrome, as a background job (`src/pdf/`). A job, not one
 request, because nginx in front of the server cuts proxied requests at 120 s and a large plan takes minutes.
-Client: the page pattern's PDF Generator section (`patterns/page/components/saveAsPDF/pdfExport.js`).
+Client: the PDF Generator section, shipped by dms-template's MNY theme (`src/themes/mny/components/pdfGenerator/pdfExport.js`).
 
 | Route | |
 |---|---|
@@ -558,7 +558,8 @@ Client: the page pattern's PDF Generator section (`patterns/page/components/save
 - Validation: 1–1000 http(s) pages on one origin, equal to the request's `Origin` when there is one, and that
   host must resolve to a public address (the browser runs inside the server's network).
 - Readiness: a page prints when no request has been in flight and no element has carried `data-dms-loading` for
-  1 s, before and after scrolling through it. Layout 1200 CSS px wide, scaled onto US Letter; print media;
+  1 s, before and after scrolling through it, and again after the switch to print media (maps redraw at their print
+  size; `AvlMap` sets the attribute until maplibre is idle). Elements with `pdf-hidden` are hidden. Layout 1200 CSS px wide, scaled onto US Letter; print media;
   site nav (`[data-dms-chrome]`) hidden; canvases swapped for screenshots; margins painted with the page's
   background; content sheets numbered from 1; contents page styled from the first page's heading and text.
 

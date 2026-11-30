@@ -63,6 +63,24 @@ varies with load. Check what the responses actually ARE — `report_probe.mjs` p
 lost section, none of which these produce. Don't re-capture the baseline to silence it; the counts
 will just drift the other way next run.
 
+**Every entry reporting N "query no longer fires" (Major) paired with N "query fired that the
+baseline does not have" (Info), with no Blocker, is the `&dms_app=<app>` URL parameter** (added
+2026-11-30). Since dms `eb65a87c2` (2026-11-03, "every pattern sends dms_app") the client appends
+`&dms_app=npmrdsv5` to every `/graph` request, and the corpus compares whole decoded URLs, so every
+baseline captured before then mismatches every query, including ones nothing touched (the
+`reports_snap_2` route-list reads). Confirmed by diffing one pair: options JSON identical, the rest
+of the URL identical, only the trailing parameter differs. **Re-baselined 2026-11-30** (Ryan: keep
+`dms_app` in the keys, don't strip it), all nine entries, after diffing old vs new with `dms_app` set
+aside. That diff found two other changes, both absorbed: (1) the dynamic reports' Info Box tables
+now request a full 50-row page (`dataByIndex {from:0,to:49}`) where they used to request exactly
+their row count (`to:1`/`3`/`4`) — query options otherwise identical; (2) on the five static
+entries, ReportRouteList's own snap-row read (`reports_snap_2`, by `report_id`) and its TMC-miles
+read (983 `tmc,miles,year`) now fire twice, once at ~3 s and again at ~9 s after load — a refetch,
+not a duplicate mount. Neither changed a section's content. The refetch is an open perf nit, not
+chased. Diff script: dms-template `scratchpad/npmrds-gcp-tti-pti/diff_baselines.py`. The first run
+against the new baselines passed except `golden_corpus_routemap`'s non-200 count (3 → 4: 204 tiles
+and `track/visit`) — the Map jitter described above, so not re-captured.
+
 Three further noise sources are already filtered out (don't re-litigate these if you see them
 mentioned in the task file's history):
 - Generic Falcor/UDA plumbing (site-wide catalog reads, source-picker listings) — excluded from the

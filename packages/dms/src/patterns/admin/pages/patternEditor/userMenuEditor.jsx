@@ -265,7 +265,7 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
     return (q ? iconNames.filter(n => n.toLowerCase().includes(q)) : iconNames).slice(0, 160);
   }, [iconNames, iconQuery]);
 
-  // Preview: what one viewer sees (userMenu.jsx order: links, Profile, …, Logout).
+  // Preview: what one viewer sees (userMenu.jsx order: links, Account, …, Sign out).
   const viewerGroups = viewer ? [viewer] : [];
   const visible = sanitizeMenuItems(items.filter(it =>
     it?.type === 'separator' || !it?.groups?.length || it.groups.some(g => viewerGroups.includes(g))
@@ -526,10 +526,10 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
                   </div>
                   <ul className={t.builtinsList}>
                     {[
-                      ['User', 'Profile', 'everyone'],
+                      ['User', 'Account', 'everyone'],
                       ['Group', 'View As User…', 'view-as permission'],
                       ['Refresh', 'Sync status & actions', 'when sync is on'],
-                      ['Logout', 'Logout', 'everyone'],
+                      ['Logout', 'Sign out', 'everyone'],
                     ].map(([icon, name, note]) => (
                       <li key={name} className={t.builtinRow}>
                         <span className={t.builtinIconWrap}><Icon icon={icon} className={t.builtinIcon} /></span>
@@ -586,7 +586,7 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
                       ))}
                     <div className={t.previewItem}><Icon icon="User" className={t.previewItemIcon} /><span className={t.previewItemName}>Profile</span></div>
                     <div className={t.previewSep} />
-                    <div className={t.previewItem}><Icon icon="Logout" className={t.previewItemIcon} /><span className={t.previewItemName}>Logout</span></div>
+                    <div className={t.previewItem}><Icon icon="Logout" className={t.previewItemIcon} /><span className={t.previewItemName}>Sign out</span></div>
                   </div>
                   <p className={t.previewNote}>
                     {hiddenCount
