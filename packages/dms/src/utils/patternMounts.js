@@ -69,3 +69,23 @@ export function mountsForSubdomain(pattern, subdomain) {
         return { ...mount, navPrefix };
     });
 }
+
+/**
+ * Where "View site" / "Back to site" should go on this subdomain: the site's home path. A pattern
+ * mounted at "/" wins; otherwise the first mount, in site order, of a pattern that belongs to this
+ * subdomain (a '*' mount answers on every host, so it is only a last resort). `exclude` drops mounts
+ * that are tools rather than the site (the auth pattern's own rows, the admin path). Decided by
+ * mounts only, never by pattern type. Falls back to "/".
+ */
+export function siteHomePath(sitePatterns = [], subdomain = '', { excludeIds = [], excludePaths = [] } = {}) {
+    const norm = (u) => `/${(u || '').replace(/^\/|\/$/g, '')}`;
+    const skipIds = new Set(excludeIds.filter(Boolean).map(String));
+    const skipPaths = new Set(excludePaths.filter(Boolean).map(norm));
+    const mounts = sitePatterns
+        .filter(p => p && p.id !== 'no-access' && !skipIds.has(String(p.id)))
+        .flatMap(p => mountsForSubdomain(p, subdomain))
+        .map(m => ({ path: norm(m.base_url), wildcard: m.subdomain === '*' }))
+        .filter(m => !skipPaths.has(m.path));
+    if (mounts.some(m => m.path === '/')) return '/';
+    return (mounts.find(m => !m.wildcard) || mounts[0])?.path || '/';
+}

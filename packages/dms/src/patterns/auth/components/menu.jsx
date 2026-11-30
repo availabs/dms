@@ -63,6 +63,12 @@ export default function AuthMenu ({title, children}) {
                             path: item.path,
                             icon: item.icon,
                         })),
+                        // Your own page (auth pattern's Account shell): reset password, your groups
+                        {
+                            type: 'link',
+                            name: 'Account',
+                            path: `${baseUrl}/manage/profile`,
+                        },
                         ...(!user.fake ? [{
                             type: 'link',
                             name: 'Logout',

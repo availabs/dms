@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AuthContext } from "../context";
-import { isUserAuthed } from "../../../utils/auth";
+import { canOpenManagePage } from "../../../utils/auth";
 import { PatternAuthContext } from "../../../utils/patternAuthContext";
 
 // In-page gate for the auth manage pages (Users, Groups). Their routes declare
@@ -29,11 +29,7 @@ export function useManagePageGate(reqPermission, authPermissions = {}) {
   const { app } = React.useContext(PatternAuthContext);
   const navigate = useNavigate();
   const location = useLocation();
-  const groups = (user?.groups || []).filter(g => g !== 'public');
-  const allowed = Boolean(user?.authed) && groups.length > 0
-    && (groups.includes(`${app} Admin`) || (reqPermission == null
-      ? groups.includes('AVAIL')
-      : isUserAuthed({ user, reqPermissions: [reqPermission], authPermissions })));
+  const allowed = canOpenManagePage(user, app, reqPermission, authPermissions);
 
   React.useEffect(() => {
     if (!user?.authed) {

@@ -5,48 +5,71 @@ import {AuthContext} from "../context";
 import { rankUserGroups } from "../../../utils/auth";
 import { PatternAuthContext } from "../../../utils/patternAuthContext";
 
-// The signed-in user's own account: their groups on this site (from their sign-in, ranked like the user
-// menu) and a reset-password link. Nothing here needs an admin grant.
-export default function Profile () {
+// The signed-in person's own page, in the Account shell (components/AccessLayout.jsx AccountLayout;
+// mockup design_system_v6/pages/account-profile.html): their groups on this site (from their
+// sign-in, ranked like the user menu), reset password, sign out, and "Manage access" for those
+// who may. Nothing here needs an admin grant.
+//   buildTabs  the Access tabs a user may open (siteConfig.jsx); the first is where "Manage access" goes
+export default function Profile ({ buildTabs }) {
     const {theme, UI} = React.useContext(ThemeContext);
     const { user, baseUrl } = React.useContext(AuthContext);
     const patternAuth = React.useContext(PatternAuthContext);
     const {Icon} = UI;
     const groups = rankUserGroups({ user, ...patternAuth });
+    const accessPath = buildTabs?.(user)?.[0]?.path;
+    const a = theme?.auth?.authPages?.account || {};
 
-    // Manage-page chrome from `theme.auth.authPages.manage`; fallbacks are the
-    // literals this page carried before the keys existed.
-    const m = {
-        profileWrapper: "flex flex-col",
-        headerRow: "w-full flex justify-between border-b-2 border-blue-400",
-        headerTitle: "text-2xl font-semibold text-gray-700",
-        avatar: "hidden",
-        notice: "",
-        profileLink: "",
-        profileActions: "",
-        profileActionsLabel: "hidden",
-        profileField: "flex items-baseline gap-3 mb-3",
-        profileFieldLabel: "text-xs text-gray-500 w-16",
-        profileFieldValue: "text-sm",
-        ...(theme?.auth?.authPages?.manage || {}),
-    };
-    if(!user?.authed) return <div className={m.notice}>To access this page, you need to login.</div>
+    if(!user?.authed) return <div className={a.notice}>Sign in to see your account.</div>
 
     return (
-        <div className={m.profileWrapper}>
-            <div className={m.headerRow}>
-                <span className={m.avatar}>{(user.email || '?')[0].toUpperCase()}</span>
-                <div className={m.headerTitle}>{user.email}</div>
-            </div>
-            <div className={m.profileActions}>
-                <div className={m.profileField}>
-                    <span className={m.profileFieldLabel}>groups</span>
-                    <span className={m.profileFieldValue}>{groups.length ? groups.join(' · ') : 'none on this site'}</span>
+        <div>
+            <div className={a.identity}>
+                <span className={a.avatar}>{(user.email || '?')[0].toLowerCase()}</span>
+                <div className={a.identityText}>
+                    <h1 className={a.title}>{user.email}</h1>
                 </div>
-                <Link to={`${baseUrl}/password/reset`} className={m.profileLink}>
-                    <Icon icon="Key" className="w-4 h-4" />
-                    Reset Password
-                </Link>
+            </div>
+
+            <section className={a.card}>
+                <div className={a.row}>
+                    <div className={a.rowText}>
+                        <p className={a.label}>Password</p>
+                        <p className={a.hint}>We'll email you a link to set a new one.</p>
+                    </div>
+                    <Link to={`${baseUrl}/password/reset`} className={a.action}>
+                        <Icon icon="Key" className={a.actionIcon} />
+                        Reset password
+                    </Link>
+                </div>
+                <div className={a.row}>
+                    <div className={a.rowText}>
+                        <p className={a.label}>Your groups on this site</p>
+                        {groups.length ? (
+                            <div className={a.groups}>
+                                {groups.map(g => <span key={g} className={a.group}>{g}</span>)}
+                            </div>
+                        ) : (
+                            <p className={a.none}>None</p>
+                        )}
+                    </div>
+                </div>
+            </section>
+
+            <div className={a.footer}>
+                {!user.fake ? (
+                    <Link to={`${baseUrl}/logout`} className={a.signOut}>
+                        <Icon icon="Logout" className={a.actionIcon} />
+                        Sign out
+                    </Link>
+                ) : null}
+                <span className={a.spacer} />
+                {accessPath ? (
+                    <Link to={accessPath} className={a.manageLink}>
+                        <Icon icon="Key" className={a.smallIcon} />
+                        Manage access
+                        <Icon icon="ArrowUpRight" className={a.smallIcon} />
+                    </Link>
+                ) : null}
             </div>
         </div>
     )

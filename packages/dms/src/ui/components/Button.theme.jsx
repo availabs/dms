@@ -103,6 +103,8 @@ const TOGGLE = `group inline-flex items-center gap-2 cursor-pointer select-none 
 // drawer.closeButton
 const DRAWER_CLOSE = 'relative rounded-md text-[var(--t-pencil)] hover:text-[var(--t-ink)] cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--t-ink)]';
 // themeToggle.button
+// the same toggle on a dark (board) band — the auth Access shell (patterns/auth/components/AccessLayout.jsx)
+const THEME_TOGGLE_ON_DARK = 'w-8 h-8 shrink-0 rounded-md border border-[#3a3e48] flex items-center justify-center text-[var(--t-chalk-dim)] hover:text-[var(--t-chalk)] cursor-pointer transition-colors duration-150';
 const THEME_TOGGLE = 'w-8 h-8 shrink-0 rounded-md border border-[var(--t-rule)] flex items-center justify-center text-[var(--t-graphite)] hover:text-[var(--t-ink)] hover:border-[var(--t-rule-strong)] cursor-pointer transition-colors duration-150';
 // topnav.mobileButton
 const NAV_MOBILE = 'lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-md border border-[var(--t-rule)] text-[var(--t-graphite)] hover:text-[var(--t-ink)] hover:border-[var(--t-rule-strong)] cursor-pointer transition-colors duration-150';
@@ -276,6 +278,8 @@ export const buttonTheme = {
     { name: 'swatchOn',             button: SWATCH_ON },
     { name: 'swatchFlat',           button: SWATCH },
     { name: 'swatchFlatOn',         button: SWATCH_ON },
+    // the theme toggle on a dark band (auth Access shell, patterns/auth/components/AccessLayout.jsx)
+    { name: 'themeToggleOnDark',    button: THEME_TOGGLE_ON_DARK },
   ]
 }
 

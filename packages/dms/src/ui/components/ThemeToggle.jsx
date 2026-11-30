@@ -49,7 +49,7 @@ export default function ThemeToggleComp(props) {
   }
 
   return (
-    <Button activeStyle={theme.buttonStyle} onClick={toggle} aria-label="Toggle dark mode">
+    <Button activeStyle={props.buttonStyle || theme.buttonStyle} onClick={toggle} aria-label="Toggle dark mode">
       <Icon icon={isDark ? 'Sun' : 'Moon'} className={theme.icon} />
     </Button>
   )
