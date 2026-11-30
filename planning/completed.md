@@ -354,6 +354,7 @@
 - [email-redesign.md](./tasks/completed/email-redesign.md) - Email Redesign (2026-11-30)
 - [permissions-ds-uda-falcor-writes.md](./tasks/completed/permissions-ds-uda-falcor-writes.md) - Datasets: permission checks on every UDA Falcor write (source, view, index, PK, clear, settings) (2026-11-30)
 - [permissions-ds-upload-publish-routes.md](./tasks/completed/permissions-ds-upload-publish-routes.md) - Datasets: permission checks on upload, publish, validate and file upload routes (2026-11-30)
+- [account-change-password-inline.md](./tasks/completed/account-change-password-inline.md) - Account page: change your password in place with your current password (`/password/update`), no reset link; stays signed in with the new token (2026-11-30)
 
 ## Swept 2026-09-25 · Flight Levels adoption
 
