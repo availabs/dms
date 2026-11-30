@@ -159,9 +159,21 @@ The report measures `travelTimeIndex`, `planningTimeIndex`, `freeflowTravelTime`
 
 ### Definitions
 
-The formulas are FHWA's (Traffic Analysis Toolbox Vol. VI addendum; Urban Congestion Trends) and
-the old NPMRDS reports tool's (avail-falcor `services/routeDataRetrievers/getIndices.js`,
-`indicesByDateRangeQuery`; transportNY `tmc_graphs/utils/dataTypes.js`, `INDICES` + `indexReducer`):
+The formulas are FHWA's (Traffic Analysis Toolbox Vol. VI addendum; Urban Congestion Trends), with
+the corridor aggregation of the old NPMRDS reports tool (transportNY `tmc_graphs/utils/dataTypes.js`,
+`INDICES` + `indexReducer`).
+
+**The old tool had two reference points, and only the older one is free-flow** (checked
+2026-11-30):
+- Postgres era, avail-falcor `services/routeDataRetrievers/getIndices.js`, `indicesByDateRangeQuery`:
+  TTI = mean ÷ free-flow, PTI = P95 ÷ free-flow, free-flow = `pm3.authoritative_freeflow.tt_15_pct`.
+  This is what these measures reproduce.
+- ClickHouse era (the last deployed version), avail-falcor
+  `routes/data_manager/data_type/npmrds/route_data/routeDataRetrievers/getIndices.js`: both
+  divide by the **30th-percentile travel time of the report's own window** (`quantilesExact(0.3, …)`),
+  not free-flow, and the column it labels `freeflow` is actually the window's 80th percentile. Within
+  a peak window the 30th percentile is already congested, so it gives lower indices than free-flow.
+  It is not FHWA's definition and was not carried over.
 
 | Measure | Formula (per TMC *i*) | Unit |
 |---|---|---|
@@ -253,8 +265,8 @@ arraySum(mapValues(avgMapIf(map(ds.tmc, tt * s85 / 3600), C)))
 - **TTI compares against free-flow, not against midday.** On the Grand Central Pkwy corridor the
   weekday PM-peak mean is 0.94× the weekday-midday mean (as slow at midday as at rush hour), while its
   TTI against free-flow is 2.20.
-- Not carried over from the old tool: its by-resolution variant divided by the window's own
-  30th-percentile travel time instead of free-flow.
+- Not carried over from the old tool: the 30th-percentile reference of its by-resolution variant
+  and of its whole final ClickHouse version (see Definitions).
 
 ### Verification (2026-11-30)
 
@@ -263,6 +275,26 @@ report (page 2226918, Grand Central Pkwy EB, 8 TMCs, 2025 weekdays): identical t
 per-TMC values and both corridor rows (AM 6–10: TTI 2.13, PTI 4.74; PM 4–8: TTI 2.20, PTI 4.33).
 Cross-check by the whole-trip method (TMCs summed per 5-minute epoch, complete epochs only, 85th
 percentile of the trip time as free-flow): TTI 2.07 / 2.12, PTI 4.23 / 3.99.
+
+**Against the old tool:** old-prod Falcor (graph.availabs.org, `routes.npmrds2.view[982].data[…]`,
+`dataType: indices-byDateRange`, same TMCs and windows) returned **identical** per-TMC mean and 95th
+percentile travel times (e.g. `120-05185` AM: 121.17 s and 225.21 s), from its own code on the same
+table. Its indices are lower because of its 30th-percentile reference: AM TTI 1.28–2.46 and PTI
+2.38–5.78, PM TTI 1.38–1.86 and PTI 2.67–4.27, still well past 1.07 and 1.35.
+
+**Against other freeways** (same formula, 2025 weekdays, TMCs with ≥ 3,000 of the ~12,500 possible
+records; `scratchpad/npmrds-gcp-tti-pti/peer_compare.py`):
+
+| | TTI median / 75th / 90th | PTI median / 75th / 90th | share passing TTI ≥ 1.07 · PTI ≥ 1.35 |
+|---|---|---|---|
+| NYC freeways, AM (1,565 TMCs) | 1.52 / 2.02 / 2.69 | 2.84 / 4.46 / 6.38 | 99% · 89% |
+| NYC freeways, PM (1,563) | 1.80 / 2.55 / 3.50 | 3.79 / 5.64 / 8.22 | 100% · 94% |
+| Rest-of-NY freeway sample, AM (479) | 1.10 / 1.17 / 1.38 | 1.28 / 1.51 / 2.33 | 70% · 38% |
+| Rest-of-NY freeway sample, PM (478) | 1.11 / 1.21 / 1.63 | 1.31 / 1.62 / 3.19 | 72% · 42% |
+
+The eight Grand Central Pkwy TMCs sit at the 48th–91st percentile of NYC freeways in the AM and the
+50th–76th in the PM: high, not outliers. Every one had 12,347–12,528 records (≈ 99–100% of the
+possible 5-minute slots), so the values don't rest on sparse data.
 
 ## Other active old-DAMA NPMRDS sources (user-provided 2026-07-08, bank for future joins — NOT yet
 individually investigated beyond what's below)
