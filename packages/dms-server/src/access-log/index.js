@@ -24,7 +24,7 @@
  * Retention: rows not seen for DMS_ACCESS_LOG_DAYS (default 90) are deleted, at most once a day, on a flush.
  * DMS_ACCESS_LOG=off turns recording off. Outside the server (scripts, tests without a db) nothing is written.
  *
- * Task: planning/tasks/current/permissions-access-log.md (library planning).
+ * Task: planning/tasks/completed/permissions-access-log.md (library planning).
  */
 
 const FLUSH_MS = 60 * 1000;
