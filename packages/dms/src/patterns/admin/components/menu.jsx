@@ -22,7 +22,7 @@ const UserMenu = ({user}) => {
 }
 
 export default function AdminMenu ({title, children}) {
-    const { user, baseUrl, UI } = React.useContext(AdminContext)
+    const { user, baseUrl, authPath, UI } = React.useContext(AdminContext)
     const { theme } = React.useContext(ThemeContext)
     const { NavigableMenu } = UI;
     const location = useLocation();
@@ -52,6 +52,12 @@ export default function AdminMenu ({title, children}) {
                             path: item.path,
                             icon: item.icon,
                         })),
+                        // Your own page (auth pattern's Account shell): reset password, your groups
+                        {
+                            type: 'link',
+                            name: 'Account',
+                            path: `${authPath || '/auth'}/manage/profile`,
+                        },
                         ...(!user.fake ? [{
                             type: 'link',
                             name: 'Logout',

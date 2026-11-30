@@ -14,17 +14,17 @@ const PAGE_SIZE = 100;
 const DAY = 24 * 60 * 60 * 1000;
 const OUTCOMES = [
     { label: 'all', value: 'all' },
-    { label: 'would deny', value: 'would-deny' },
-    { label: 'refused', value: 'refused' },
+    { label: 'would be blocked', value: 'would-deny' },
+    { label: 'blocked', value: 'refused' },
 ];
 const GUARDS = [
     { label: 'all', value: 'all' },
-    { label: 'data (rows, pages, patterns)', value: 'data' },
-    { label: 'source (datasets writes)', value: 'source' },
-    { label: 'read (datasets reads)', value: 'read' },
-    { label: 'upload', value: 'upload' },
-    { label: 'file', value: 'file' },
-    { label: 'auth (users and groups)', value: 'auth' },
+    { label: 'pages and content', value: 'data' },
+    { label: 'dataset changes', value: 'source' },
+    { label: 'dataset reads', value: 'read' },
+    { label: 'uploads', value: 'upload' },
+    { label: 'files', value: 'file' },
+    { label: 'users and groups', value: 'auth' },
 ];
 const SINCE = [
     { label: '90 days', value: '90' },
@@ -125,20 +125,20 @@ export default function AuthAccessLog({ app, API_HOST }) {
                 <p className={m.accessLogPrimary}>{when(d.row.last_seen)}</p>
                 <p className={m.accessLogLabel}>first {day(d.row.first_seen)}</p>
             </div></div> },
-        { name: 'outcome', display_name: 'outcome', show: true, type: 'ui',
+        { name: 'outcome', display_name: 'result', show: true, type: 'ui',
             Comp: d => <div className={d.className}>
                 <Pill activeStyle={d.row.outcome === 'refused' ? 'status_brick' : 'status_amber'}
-                      text={d.row.outcome === 'refused' ? 'refused' : 'would deny'} />
+                      text={d.row.outcome === 'refused' ? 'blocked' : 'would be blocked'} />
             </div> },
-        { name: 'guard', display_name: 'guard', show: true, type: 'text' },
-        { name: 'what', display_name: 'what · permission', show: true, type: 'ui',
+        { name: 'guard', display_name: 'area', show: true, type: 'text' },
+        { name: 'what', display_name: 'what · needed', show: true, type: 'ui',
             Comp: d => <div className={d.className}><div className={m.accessLogCellStack}>
                 <p className={m.accessLogLabel}>{[d.row.kind, d.row.perms].filter(Boolean).join(' · ')}</p>
                 <p className={m.accessLogTarget} title={d.row.target}>{d.row.target}</p>
             </div></div> },
         { name: 'who', display_name: 'who', show: true, type: 'ui',
             Comp: d => <div className={d.className}><div className={m.accessLogCellStack}>
-                <p className={m.accessLogPrimary}>{d.row.principal === 'anon' ? '(anonymous)' : (d.row.user_email || `user ${d.row.principal}`)}</p>
+                <p className={m.accessLogPrimary}>{d.row.principal === 'anon' ? '(not signed in)' : (d.row.user_email || `user ${d.row.principal}`)}</p>
                 <div className={m.accessLogGroups}>
                     {String(d.row.groups || '').split('|').filter(g => g && g !== 'public').map(g =>
                         <Pill key={g} activeStyle='marker' text={g} />)}
@@ -148,15 +148,15 @@ export default function AuthAccessLog({ app, API_HOST }) {
             Comp: d => <div className={d.className}><div className={m.accessLogReason}>
                 <span>{String(d.row.reason || '').split(';')[0]}</span>
                 {BLANK_ROW.test(d.row.reason || '') &&
-                    <span title="refused only by the 2026-10-29 rule: a row with no grants is read-only">
-                        <Pill activeStyle='marker' text='blank row' />
+                    <span title="Blocked only because no one has been given edit rights here yet">
+                        <Pill activeStyle='marker' text='no editors set' />
                     </span>}
             </div></div> },
         { name: 'count', display_name: 'times', show: true, type: 'ui',
             Comp: d => <div className={d.className}><div className={m.accessLogTimes}>{d.row.count}</div></div> },
     ];
 
-    if (!user?.authed) return <div className={m.notice}>To access this page, you need to login.</div>;
+    if (!user?.authed) return <div className={m.notice}>Sign in to see this page.</div>;
     if (!canView) return null;
 
     const since = SINCE.find(s => s.value === filters.since)?.label || '90 days';
@@ -165,17 +165,17 @@ export default function AuthAccessLog({ app, API_HOST }) {
             <div className={m.headerRow}>
                 <div className="min-w-0">
                     <div className={m.headerTitle}>Access log</div>
-                    <p className={m.headerSubtitle}>requests the permission rules refused, or would refuse once enforced · {since === 'today' ? 'today' : `last ${since}`}</p>
+                    <p className={m.headerSubtitle}>Actions people were blocked from · {since === 'today' ? 'today' : `last ${since}`}</p>
                 </div>
                 <span className="flex-1" />
                 <div className={m.headerStats}>
                     <div className={m.headerStatsItem}>
                         <p className={m.headerStatsValue}>{summary.wouldDeny}</p>
-                        <p className={m.headerStatsLabel}>would deny</p>
+                        <p className={m.headerStatsLabel}>would be blocked</p>
                     </div>
                     <div className={m.headerStatsItem}>
                         <p className={m.headerStatsValue}>{summary.refused}</p>
-                        <p className={m.headerStatsLabel}>refused</p>
+                        <p className={m.headerStatsLabel}>blocked</p>
                     </div>
                     <div className={m.headerStatsItem}>
                         <p className={m.headerStatsValue}>{summary.users}</p>
@@ -188,14 +188,14 @@ export default function AuthAccessLog({ app, API_HOST }) {
             </div>
 
             <div className={m.accessLogFilters}>
-                <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>outcome</span>
+                <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>result</span>
                     <Select value={filters.outcome} options={OUTCOMES} onChange={set('outcome')} /></label>
-                <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>guard</span>
+                <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>area</span>
                     <Select value={filters.guard} options={GUARDS} onChange={set('guard')} /></label>
                 <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>user</span>
-                    <Input value={filters.user} onChange={set('user')} placeholder='email or id…' /></label>
-                <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>target</span>
-                    <Input value={filters.target} onChange={set('target')} placeholder='row id, source, route…' /></label>
+                    <Input value={filters.user} onChange={set('user')} placeholder='email' /></label>
+                <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>page or dataset</span>
+                    <Input value={filters.target} onChange={set('target')} placeholder='id or address' /></label>
                 <label className={m.accessLogFilter}><span className={m.accessLogFilterLabel}>since</span>
                     <Select value={filters.since} options={SINCE} onChange={set('since')} /></label>
             </div>
@@ -203,7 +203,7 @@ export default function AuthAccessLog({ app, API_HOST }) {
             {error ? <div className={m.accessLogError}>{error}</div> : (
                 <div className={m.pageWrapper}>
                     {result && !rows.length ? (
-                        <div className={m.accessLogEmpty}>Nothing refused for these filters.</div>
+                        <div className={m.accessLogEmpty}>Nothing blocked for these filters.</div>
                     ) : (
                         <Table gridRef={gridRef} data={rows} columns={columns} allowEdit={false} activeStyle="list" />
                     )}
@@ -220,9 +220,9 @@ export default function AuthAccessLog({ app, API_HOST }) {
                 </div>
             )}
             <p className={m.accessLogNote}>
-                One row per distinct refusal: the same user refused the same thing again adds to “times”. “would deny”
-                happened (the server is in log mode) but is refused once the rules are enforced; “blank row” means
-                only the rule “a row with no grants is read-only” refuses it.
+                One row per person and action; repeats add to “times”. “Would be blocked” is allowed today but
+                will be blocked once the new rules are switched on. “No editors set” means it was blocked only
+                because no one has been given edit rights there yet.
             </p>
         </>
     );
