@@ -1,6 +1,6 @@
 # A performance test for DMS sites: every page of a pattern, in every mode that matters
 
-**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** phase 1 built, uncommitted · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** done (2026-12-01, owner, at the close of the initiative: phase 1, the runner, reports and comparison, built and in use; phases 2 to 7 are not needed) · **Created by:** amuro@albany.edu · **Edited by:** —
 
 Research and design, 2026-11-18; decisions from the owner's review the same day are folded in ("Decided"). To be built **before** [rsc-view-pages.md](../completed/rsc-view-pages.md), so that task
 starts from a baseline and its spike is judged with this tool.

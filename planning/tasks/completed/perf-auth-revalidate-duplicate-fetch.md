@@ -26,7 +26,7 @@ questions before attempting a fix.
 
 **The actual fix for the measured duplicate-fetch/LCP regression is split
 out to a new task**:
-[route-build-duplicate-falcor-instances.md](../current/route-build-duplicate-falcor-instances.md)
+[route-build-duplicate-falcor-instances.md](./route-build-duplicate-falcor-instances.md)
 — `dmsSiteFactory.jsx` builds routes twice (a fast path from cached/SSR
 data, then an unconditional full-fetch pass), and each pass's
 `dmsPageFactory()` call constructs its own fresh, empty-cache Falcor

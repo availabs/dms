@@ -9,7 +9,7 @@
 An admin opens a pattern, goes to its **Performance** tab, presses **Run**, and later reads the report: how
 long visitors wait on that pattern's pages, the scorecard and where the time goes, as the `dms perf` report
 already shows. Past runs stay listed so two can be compared. This is phase 6 of
-[perf-measurement-tool.md](../current/perf-measurement-tool.md) ("results … with a report page"), with a Run button.
+[perf-measurement-tool.md](./perf-measurement-tool.md) ("results … with a report page"), with a Run button.
 
 ## Decided (owner, 2026-11-25)
 

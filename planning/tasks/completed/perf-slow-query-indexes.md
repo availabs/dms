@@ -1,6 +1,6 @@
 # Indexes for the slowest queries left after the RSC work
 
-**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** indexes built and measured (2026-11-22); three proposals await the owner's decision · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
+**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** done (2026-12-01, owner, at the close of the initiative: the indexes are built and measured; the three proposals that are not index fixes were not taken up) · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 Follow-up 2 from the RSC measurement (`rsc-view-pages.md`, 2026-11-22), the same kind of work as S7a (indexes on
 the slowest data sources, "Indexes added" in that doc). No code changes.

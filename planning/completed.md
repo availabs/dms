@@ -498,3 +498,12 @@
 - [SSR: logged-in users get a mismatched first render, and production mode may serve stale pages](./tasks/completed/ssr-logged-in-render-and-stale-cache.md) · done · committed and deployed by the owner (2026-11-27)
 - [SSR: rich-text (Lexical) sections render empty in server HTML](./tasks/completed/ssr-lexical-view-html.md) · done · committed and deployed by the owner (2026-11-27)
 - [Rich text in view mode sets its content twice on mount](./tasks/completed/lexical-view-double-set-state.md) · dropped
+
+## Closed 2026-12-01 · `dms_page_load_performance` (done)
+
+- [Page load — the site bootstrap payload (and two related fetch problems)](./tasks/completed/site-bootstrap-payload-and-pattern-lookup.md) · done · closed with `dms_page_load_performance`
+- [Rich text in view mode: mount the live editor off the page, keep the look](./tasks/completed/lexical-view-keep-empty-text-paragraphs.md) · done · closed with `dms_page_load_performance`
+- [Perf: fast-path + full-fetch route rebuilds duplicate the entire page data fetch (separate Falcor instances)](./tasks/completed/route-build-duplicate-falcor-instances.md) · dropped · closed with `dms_page_load_performance`
+- [Server result cache for dataset (UDA) queries](./tasks/completed/uda-result-cache.md) · done · closed with `dms_page_load_performance`
+- [A performance test for DMS sites: every page of a pattern, in every mode that matters](./tasks/completed/perf-measurement-tool.md) · done · closed with `dms_page_load_performance`
+- [Indexes for the slowest queries left after the RSC work](./tasks/completed/perf-slow-query-indexes.md) · done · closed with `dms_page_load_performance`

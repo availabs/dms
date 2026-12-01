@@ -1,6 +1,6 @@
 # Perf: fast-path + full-fetch route rebuilds duplicate the entire page data fetch (separate Falcor instances)
 
-**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** next (was: "NOT STARTED (scoped 2026-09-02).") · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** dropped (2026-12-01, owner, at the close of the initiative: not started and not needed; view pages are served as static HTML with islands and no longer boot the full site) · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 ## Status
 

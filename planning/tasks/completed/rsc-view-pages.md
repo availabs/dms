@@ -284,7 +284,7 @@ endpoint that does its own access check (React Router's docs say the same).
 
 ## Measuring the task
 
-Every phase is measured with `dms perf` ([perf-measurement-tool.md](../current/perf-measurement-tool.md)) on a local
+Every phase is measured with `dms perf` ([perf-measurement-tool.md](./perf-measurement-tool.md)) on a local
 production build of the hub, so each gain (or loss) is tied to the phase that made it. Harness, scripts and
 runs live in `dms-template/scratchpad/perf-rsc/` (gitignored, so they exist on one machine only, and runs
 are only comparable on the machine and port they were taken on).
