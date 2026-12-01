@@ -260,8 +260,14 @@ and the server check it can no longer overwrite anything.
 - [x] `dms-server/src/scripts/README.md` "Writing rows from a script (the stale-write guard)";
       `documentation/dms-server-env.md` and dms-template `.env.example`: `DMS_STALE_WRITES`. Module docs:
       `dms-server/src/routes/sync/CLAUDE.md`, `dms/src/sync/CLAUDE.md`.
-- [ ] Deploy to hub.wcdb.fm with `DMS_STALE_WRITES=enforce` (D2), and watch the on-air PC's next load: its legacy
-      queued push should get 428 and be dropped.
+- [x] Deployed to hub.wcdb.fm 2026-12-01 10:16 EST with `DMS_STALE_WRITES=enforce` (D2): image
+      `wcdb-hub-ssr:t4b63a41a-d5565026a-c1f018f` (dms `5565026a`, local branch `stale-write-guard`, not pushed).
+      Live check, signed in as an admin: bootstrap rows carry `tag`; the incident's push (site row, `patterns: [2, 3]`,
+      no base) → 428 `DMS_BASE_REQUIRED`, and with an old base → 409 `DMS_STALE_BASE`, both with the current row;
+      the site row kept its 5 patterns.
+- [ ] Watch the on-air PC's next load (its legacy queued push should get 428 and be dropped), and a real browser
+      edit through the new client (no "not saved" notice; the edit lands).
+- [ ] Push `stale-write-guard` and merge (owner's call), then `enforce` on other hubs once their clients are updated.
 
 ## Decisions (owner)
 
