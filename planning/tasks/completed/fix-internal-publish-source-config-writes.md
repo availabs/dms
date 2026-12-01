@@ -1,6 +1,6 @@
 # Internal publish: new columns never reach the source, and the upload page makes stray source rows
 
-**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** commit — committed on master 2026-10-21, not pushed; client + dms-server deploy pending · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 Found 2026-10-21 during [permissions-ds-upload-publish-routes.md](./permissions-ds-upload-publish-routes.md)'s live
 check. Neither bug comes from that task.
@@ -125,3 +125,7 @@ is the DMS row (`id`, no `source_id`). `getSourceData` used to add `source_id`; 
 - Callers of `components/upload.jsx`: only the internal source upload page changes behaviour (its id was undefined).
   `internal_table` sourceCreate already passes both `id` and `source_id`; the page section `Upload` is a different
   module (`forms/components/upload`).
+
+## Closed (2026-11-30)
+
+Closed by the owner (deployed with the client and dms-server deploys since it was built). 0 checklist item(s) were still unchecked at close and are left as they are.

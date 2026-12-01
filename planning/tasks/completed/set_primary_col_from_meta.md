@@ -1,6 +1,6 @@
 # Set Primary Key Column from Metadata UI
 
-**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** built (was: "implemented and live-confirmed working (set, remove, and badge/switch sync against a real external s…") · **Release:** review — remaining isEditable live tests · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 **Status: implemented and live-confirmed working (set, remove, and badge/switch sync against a real external source) — 2026-07-07. One known limitation remains deliberately unfixed (console-only error notification, deferred to the team — see below). A few lower-priority checklist items are still unexercised (see Testing Checklist).**
 
@@ -212,3 +212,7 @@ No live Postgres/DAMA pgEnv was available in this sandbox — the local `dms-sql
 - A standalone script required `uda.controller.js`/`query_sets/postgres.js` directly and drove `setPrimaryKeyColumn`, `getSourcePrimaryKeyInfo`, and `detectRealPrimaryKey` against a hand-written stub `db.query` covering: happy path, validation failure, `isDms` guard, non-Postgres guard, and all three `pkeyInfo` response shapes. All 8 checks passed (see items marked `[x]` above).
 - `npx eslint` diff on the three touched frontend files shows only the same pre-existing `react/prop-types` pattern already present 165 times across this file set (this codebase doesn't enforce PropTypes in practice) — no new categories of lint error introduced.
 - The frontend wiring (`MetadataComp`, `RenderField.jsx`, `metadata.jsx`, `admin.jsx`) was reviewed for correctness but not exercised in a running browser — whoever picks this up next should click through the checklist items still marked `[ ]` against a real external/DAMA source with a running dev server.
+
+## Closed (2026-11-30)
+
+Closed by the owner (marked done). 5 checklist item(s) were still unchecked at close and are left as they are.

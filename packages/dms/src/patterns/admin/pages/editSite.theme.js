@@ -94,6 +94,8 @@ export const editSiteTheme = {
     tenantName: 't-proseSM font-medium text-[var(--t-ink)]',
     tenantNameLink: 't-proseSM font-medium text-[var(--t-ink)] hover:text-[var(--t-cobalt)] hover:underline',
     rootPill: 't-metaXS text-[var(--t-graphite)] border border-[var(--t-rule)] rounded-full px-2 py-0.5 ml-1.5',
+    // a root-domain signup whose admin hasn't confirmed their email yet (tenant row email_verified: false)
+    unverifiedPill: 't-metaXS text-[var(--t-amber)] bg-[var(--t-amber-soft)] rounded-full px-2 py-0.5 ml-1.5',
     tenantSubline: 't-metaXS text-[var(--t-pencil)] mt-0.5',
     tenantSubdomain: 'flex items-center px-2 t-metaSM text-[var(--t-graphite)]',
     tenantSubdomainEmpty: 'flex items-center px-2 t-metaSM text-[var(--t-pencil)]',

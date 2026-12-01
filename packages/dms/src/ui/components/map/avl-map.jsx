@@ -13,6 +13,8 @@ const getNewId = () => `avl-thing-${ ++idCounter }`;
 
 const EmptyArray = [];
 const EmptyObject = {};
+// Longest a map may report itself as still drawing (data-dms-loading) without reaching `idle`.
+const BUSY_CAP_MS = 30000;
 
 const PIN_OUTLINE_LAYER_SUFFIX = 'pin_outline'
 
@@ -586,6 +588,14 @@ export const AvlMapInner = ({
 
   const [state, dispatch] = React.useReducer(Reducer, InitialState);
 
+  // The page's loading contract (skills/creating-page-section-components.md, "The loading contract"): the
+  // map's outer element carries `data-dms-loading` while maplibre is still drawing, from mount until its
+  // first `idle`, and again after a resize or new data until the next `idle`. The PDF exporter waits on
+  // it before taking its picture of the canvas (a print layout resizes the map). Set on the element, not
+  // in React state, so tile events don't re-render the map. A map that never reaches `idle` (no WebGL)
+  // drops it after BUSY_CAP_MS, so an export doesn't wait out its whole per-page budget.
+  const busyRef = React.useRef(null);
+
 // INITIALIZE MAP
   React.useEffect(() => {
     const {
@@ -622,6 +632,21 @@ export const AvlMapInner = ({
       maplibreMap.addControl(new maplibre.NavigationControl(), navigationControl);
     }
 
+    let busyTimer = null;
+    const setBusy = (busy) => {
+      clearTimeout(busyTimer);
+      if (busy) {
+        busyRef.current?.setAttribute("data-dms-loading", "true");
+        busyTimer = setTimeout(() => busyRef.current?.removeAttribute("data-dms-loading"), BUSY_CAP_MS);
+      } else {
+        busyRef.current?.removeAttribute("data-dms-loading");
+      }
+    };
+    setBusy(true);
+    maplibreMap.on("idle", () => setBusy(false));
+    maplibreMap.on("resize", () => setBusy(true));
+    maplibreMap.on("dataloading", () => setBusy(true));
+
     maplibreMap.on("move", e => {
       dispatch({ type: "update-state", moving: true });
     });
@@ -641,6 +666,7 @@ export const AvlMapInner = ({
     });
 
     return () => {
+      setBusy(false);
       dispatch({ type: "map-removed" })
       maplibreMap.remove();
     };
@@ -939,7 +965,7 @@ export const AvlMapInner = ({
   const mapIcons = useMapTheme();
 
   return (
-    <div className="block relative w-full h-full max-w-full max-h-full overflow-hidden text-gray-800">
+    <div ref={ busyRef } className="block relative w-full h-full max-w-full max-h-full overflow-hidden text-gray-800">
       <div ref={ setRef } id={ containerId } className="w-full h-full relative"/>
 
       <div id={ `${ containerId }-box-select-blocker` }
@@ -991,7 +1017,8 @@ export const AvlMapInner = ({
           // flex item sits exactly at the content box's right edge), so `flex-1` spans
           // the whole overlay. Anything already bottom-right inside `flex-1` (e.g. a
           // plugin's own dock pill) must offset itself out of the controls' corner.
-          <div className={ floatMapActions ? "relative w-0" : "relative pl-4" }>
+          // pdf-hidden: the zoom / navigation controls are for the screen, not a PDF export (dms-server src/pdf)
+          <div className={ `pdf-hidden ${ floatMapActions ? "relative w-0" : "relative pl-4" }` }>
             <div className={ floatMapActions
                   ? "absolute bottom-0 right-0 flex flex-col justify-end"
                   : "flex flex-col h-full justify-end flex-end"

@@ -1,6 +1,6 @@
 # Tenant Signup — Production Readiness
 
-**Initiatives:** [tes_self_service_signup](../../../../../planning/initiatives/tes_self_service_signup.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** next (was: "(no status line) five-phase plan written 2026-09-23; nothing checked off") · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [tes_self_service_signup](../../../../../planning/initiatives/tes_self_service_signup.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** next (was: "(no status line) five-phase plan written 2026-09-23; nothing checked off") · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 ## Objective
 
@@ -154,6 +154,28 @@ Problems:
   assets, cdn, blog, email, root, …) and keep one copy shared by client and server.
 - [ ] Split into two steps: account (email/password) → site (name, subdomain, template with preview).
   People who fail on a password rule shouldn't lose their site details.
+- [ ] **Welcome email** (owner 2026-11-30): once the tenant is created, email the new admin their site's
+  address, a sign-in link and an admin link, plus a "Confirm your email" link. Owner chose **create now, verify
+  after**: the site goes live at once and is marked unverified until the link is clicked (hub admins see it on the
+  Tenants list); suspending unconfirmed tenants after N days is a later step. **Built 2026-11-30** (uncommitted):
+  - dms-server `routes/tenants/welcome.js`: `POST /tenants/welcome { tenant, authPath, adminPath, emailTheme }`
+    (signed in; only the tenant's `<app> Admin` members; mails ONLY the caller's own address; only while the row
+    has `email_verified: false` and no `welcome_sent_at`; links built from the request Origin as
+    `<protocol>//<sub>.<host>`; a send that fails or a server with no SMTP_HOST records nothing and answers 503)
+    and `POST /tenants/verify { token }` (7-day signed token `from: 'tenant-verify'`, sets `email_verified: true`
+    + `email_verified_at`). Registered in `routes/tenants/index.js` (multi-tenant servers only).
+  - `authSignup.jsx`: the tenant row is created with `email_verified: false`; after provisioning it signs in as
+    the new admin and calls `/tenants/welcome` (a failure is logged, never blocks the signup).
+  - `pages/authVerifyEmail.jsx` at `<auth>/verify-email` (the email's link): confirms on page load, not on the
+    link's GET, so mail scanners that prefetch links don't confirm.
+  - Tenant format: `email_verified`, `email_verified_at`, `welcome_sent_at`. Hub Tenants list
+    (`tenantList.jsx`): an "unverified" pill when `email_verified === false` (mockup `admin-tenants.html`).
+  - Tested on the rig (multi-tenant, SMTP → a local sink): non-admin 403, signed out 401, send → 1 mail to the
+    admin with the site, sign-in, admin and confirm links, second send 409, bad token 400, confirm → row
+    `email_verified: true`, confirm again → `already`. Throwaway tenant row removed after.
+  - **Gap:** the `false` is written by the browser, since provisioning still runs there; a tampered signup
+    could leave it out (no welcome, not flagged). Phase 1's `POST /tenants` should set it server-side.
+  - Needs SMTP_HOST / SMTP_FROM on the hub's server, or no welcome email goes out (signup still works).
 - [ ] "Find my site": a root-domain lookup that emails someone the subdomains they administer, for
   people who forget their URL. Email only, so it doesn't reveal which tenants exist.
 

@@ -44,7 +44,7 @@ export default function AuthMenu ({title, children}) {
     return (
         <>
             {!user.authed ?
-                <Link className={m.loginLink} to="/auth/login" state={{from: location?.pathname}}>Login</Link> :
+                <Link className={m.loginLink} to="/auth/login" state={{from: location?.pathname}}>Sign in</Link> :
                 <NavigableMenu
                     showTitle={false}
                     config={[
@@ -63,9 +63,15 @@ export default function AuthMenu ({title, children}) {
                             path: item.path,
                             icon: item.icon,
                         })),
+                        // Your own page (auth pattern's Account shell): reset password, your groups
+                        {
+                            type: 'link',
+                            name: 'Account',
+                            path: `${baseUrl}/manage/profile`,
+                        },
                         ...(!user.fake ? [{
                             type: 'link',
-                            name: 'Logout',
+                            name: 'Sign out',
                             path: '/auth/logout',
                         }] : []),
                     ]}

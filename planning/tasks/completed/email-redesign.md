@@ -1,6 +1,6 @@
 # Email Redesign
 
-**Initiatives:** [tes_self_service_signup](../../../../../planning/initiatives/tes_self_service_signup.md) · **Status:** built (was: "Status: COMPLETE") · **Release:** review — email testing checklist never run; then close · **Created by:** ssangdod@albany.edu · **Edited by:** amuro@albany.edu
+**Initiatives:** [tes_self_service_signup](../../../../../planning/initiatives/tes_self_service_signup.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** amuro@albany.edu
 
 ## Status: COMPLETE
 
@@ -75,3 +75,7 @@ emailTheme: {
 - [ ] SMTP unconfigured → all flows succeed silently (no error thrown)
 
 > **Re-linked 2026-10-13** from `dms_dormant_tracks` (closed at the initiative review) to `tes_self_service_signup`.
+
+## Closed (2026-11-30)
+
+Closed by the owner (marked done). 9 checklist item(s) were still unchecked at close and are left as they are.

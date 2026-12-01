@@ -199,6 +199,12 @@ export const tenant = {
     // lookup (utils/hostResolver.js setDomainAliases).
     { key: "aliases", type: "json", required: false, default: [] },
     { key: "primary", type: "text", required: false },
+    // Root-domain signup (tenant-signup-production-readiness.md, "Welcome email"): the signup page writes
+    // email_verified: false; dms-server's /tenants/welcome stamps welcome_sent_at and /tenants/verify sets
+    // email_verified: true + email_verified_at (routes/tenants/welcome.js). Absent = made before this: not flagged.
+    { key: "email_verified", type: "boolean", required: false },
+    { key: "email_verified_at", type: "text", required: false },
+    { key: "welcome_sent_at", type: "text", required: false },
     {
       key: "authPermissions",
       type: "json",

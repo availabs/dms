@@ -366,7 +366,7 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
           to="/auth/login"
           state={{ from: location?.pathname }}>
             <Icon icon={'Login'} className={menuTheme.loginIcon} />
-            <span className={menuTheme.loginText || 'hidden'}>Login</span>
+            <span className={menuTheme.loginText || 'hidden'}>Sign in</span>
         </Link> :
         (
           <div className={menuTheme.authContainer}>
@@ -374,11 +374,11 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
               <NavigableMenu
                 config={[
                   ...authMenuItems.map(menuItem => ({...menuItem, icon: menuItem.icon || 'PageRound'})),
-                  { name: 'Profile', path: '/auth/manage/profile', type: 'link', icon: 'User' },
+                  { name: 'Account', path: '/auth/manage/profile', type: 'link', icon: 'User' },
                   ...viewAsMenuItems,
                   ...syncMenuItems,
                   { type: 'separator'},
-                  { name: 'Logout', path: '/auth/logout', type: 'link', icon: 'Logout' },
+                  { name: 'Sign out', path: '/auth/logout', type: 'link', icon: 'Logout' },
                 ]}
                 showTitle={false}
                 activeStyle={navigableMenuActiveStyle}

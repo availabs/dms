@@ -13,6 +13,7 @@ import DefaultMenu from "./components/menu";
 
 import adminFormat, { pattern, themeFormat } from "./admin.format.js";
 import { siteCan, patternCan, tabPermission, VIEW_PATTERN_LIST, MANAGE_TENANTS, MANAGE_STORAGE, AUTH_USERS, AUTH_GROUPS, EDIT_PATTERN } from "../../utils/adminPermissions";
+import { canOpenManagePage } from "../../utils/auth";
 import { adminNavOptions } from "../../utils/userMenus";
 
 import { lazyComponent } from "../../utils/lazyComponent";
@@ -469,7 +470,7 @@ const getMenuItems = (baseUrl, authPath, user, { app, authPermissions, isMultiTe
     //     path: `${baseUrl}/datasets`
     // },
     // No Themes entry: the themes list (`${baseUrl}/themes`) is deprecated; its route stays (2026-11-13).
-    // This app's Settings (pages/siteSettings.jsx): one entry per sub page, as the Auth group below. Storage and the
+    // This app's Settings (pages/siteSettings.jsx): one entry per sub page. Storage and the
     // server's Plugins page were root entries until 2026-11-25; they are Settings sub pages now.
     ...(settingsPages.length ? [{
       name: "Settings",
@@ -480,30 +481,20 @@ const getMenuItems = (baseUrl, authPath, user, { app, authPermissions, isMultiTe
   ];
 
   if (user?.authed) {
-    // auth-users / auth-groups are site verbs (rule 3): the site row's grants decide
-    const canAuth = perm => siteCan(user, app, authPermissions, perm);
-    menuItems.push({
-      name: "Auth",
-      icon: 'AccessControl',
-      defaultOpen: true,
-      subMenus: [
-        {
-          name: "Profile",
-          path: `${authPath}/manage/profile`,
-          icon: 'UserCircle',
-        },
-        ...(canAuth(AUTH_USERS) ? [{
-          name: "Users",
-          path: `${authPath}/manage/users`,
-          icon: 'User',
-        }] : []),
-        ...(canAuth(AUTH_GROUPS) ? [{
-          name: "Groups",
-          path: `${authPath}/manage/groups`,
-          icon: 'Group',
-        }] : []),
-      ],
-    });
+    // auth-users / auth-groups are site verbs (rule 3): the site row's grants decide.
+    // One link out to the auth pattern's Access shell (Users / Groups), which has its own
+    // tabs; Profile moved to the user menu as "Account" (auth-admin-ui-separation.md).
+    // Shown exactly when the page would open (utils/auth.js canOpenManagePage, the pages' own gate).
+    const canAuth = perm => canOpenManagePage(user, app, perm, authPermissions);
+    const accessPath = canAuth(AUTH_USERS) ? `${authPath}/manage/users`
+      : canAuth(AUTH_GROUPS) ? `${authPath}/manage/groups` : null;
+    if (accessPath) {
+      menuItems.push({
+        name: "Access",
+        path: accessPath,
+        icon: 'Key',
+      });
+    }
   }
   return menuItems;
 };

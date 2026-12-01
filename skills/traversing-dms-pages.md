@@ -525,6 +525,14 @@ Found 2026-10-22 (permissions live pass, `scratchpad/verify/authcheck/flow-pagee
   harness logs it as `non200: 204` (not an error), and a dump lists non-graph calls only in
   `badResponses`. Pass `--track track/visit` to record every visit POST with its `pageId`. The token
   injection also loads the site root first, which can log a visit for the root page (2026-09-30).
+- **A "hide if empty" section can be hidden for good by its own saved state.** With
+  `display.hideIfNull` on, dataWrapper computes `display.hideSection` from the fetched data
+  (`dataWrapper/index.jsx` "Hide section logic"). If the section is *saved* while its data is empty,
+  `hideSection: true` is persisted into `element-data`, and `sectionArray.jsx`'s
+  `hideSectionCondition` drops the section before it mounts, so the recompute never runs: the
+  section stays invisible in view mode even after its row has content. Seen 2026-11-02 on the MNY
+  county annex pages ("Other Hazards", "Cascading Impacts from Hazards" on Hamilton and Niagara).
+  Before calling a Card's content "missing", read the published section's `element-data.display`.
 
 ## 5. Extending this doc
 

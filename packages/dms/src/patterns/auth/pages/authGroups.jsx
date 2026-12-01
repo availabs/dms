@@ -125,7 +125,7 @@ export default function AuthGroups ({ authPermissions = {} }) {
     ]
     const filteredLinkable = (linkable || []).filter(g => !searchLink || g.name.toLowerCase().includes(searchLink.toLowerCase()));
 
-    if(!user?.authed) return <div className={m.notice}>To access this page, you need to login.</div>
+    if(!user?.authed) return <div className={m.notice}>Sign in to see this page.</div>
     if (!canManage) return null;
 
     return (

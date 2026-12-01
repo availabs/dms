@@ -1,6 +1,6 @@
 # PDF export: the client calls a route dms-server doesn't have
 
-**Initiatives:** [mny_pdf_exporter_ux](../../../../../planning/initiatives/mny_pdf_exporter_ux.md) · **Status:** todo (owner 2026-10-22: fix it in the PDF export redesign sweep, not on its own) · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [mny_pdf_exporter_ux](../../../../../planning/initiatives/mny_pdf_exporter_ux.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 **Project:** DMS library (`src/dms` submodule): `packages/dms` (client) + `packages/dms-server` · **Topics:** patterns/page, dms-server
 
@@ -36,3 +36,10 @@ sweep (initiative above), not as a standalone port.
 - [ ] Export from `ExportPdf` and PrintWell against a local dms-server
 - [ ] Anon gets a sign-in / permission message, not a silent failure
 - [ ] Same on a deployed dms-server site
+
+## Closed (2026-11-30)
+
+Done in the PDF exporter redesign. dms-server renders exports itself: `POST /pdf/export` plus status and file routes
+(`packages/dms-server/src/pdf/index.js`, headless Chromium in `render.js`), and the client (`src/themes/mny/components/
+pdfGenerator/pdfExport.js` in dms-template) calls it. No client code calls `/dama-admin/hazmit_dama/downloadpdf` any more;
+only old mockups mention it. Testing checklist items were not re-run at close.

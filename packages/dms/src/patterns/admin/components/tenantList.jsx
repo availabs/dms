@@ -74,6 +74,7 @@ export function TenantList({
 							// the tenant's settings (pages/tenantOverview.jsx)
 							: <Link to={`${baseUrl}/tenants/${d.row.id}`} className={t.tenantNameLink}>{d.row.name || d.row.subdomain}</Link>}
 						{d.row.isRoot && <span className={t.rootPill}>root</span>}
+						{d.row.email_verified === false && <span className={t.unverifiedPill} title="The admin hasn't confirmed their email yet">unverified</span>}
 					</div>
 					<p className={t.tenantSubline}>app {d.row.app || '—'} · id {d.row.id}</p>
 				</div>
@@ -378,7 +379,8 @@ export function DeleteTenantModal({ tenant, onClose, onDeleted }) {
 				</div>
 				{plan && (
 					<ul className={t.deletePlanList}>
-						<li className={t.deletePlanItem}>its site and data{plan.schema ? `: schema ${plan.schema}, ${plan.tables} tables` : ' (no schema found)'}</li>
+						{/* No schema names here (owner 2026-11-30): the plan still lists them for the server, the dialog doesn't */}
+						<li className={t.deletePlanItem}>its site and data: every schema and table that belongs to it</li>
 						<li className={t.deletePlanItem}>its domain aliases and its row on this hub</li>
 						{plan.files > 0 && (
 							<li className={t.deletePlanItem}>{plan.files} uploaded file{plan.files === 1 ? '' : 's'} (copied into the backup, then removed from storage)</li>

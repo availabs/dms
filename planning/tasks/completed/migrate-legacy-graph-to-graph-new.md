@@ -1,6 +1,6 @@
 # Migrate legacy `Graph` sections onto the new `graph_new` (AVL Graph) component
 
-**Initiatives:** [dms_author_primitives](../../../../../planning/initiatives/dms_author_primitives.md) · **Status:** done (was: "STATUS: IMPLEMENTED, with three post-ship fixes. … Live-render verification (the Testing Checklist) …"; not moved: the doc's own wording doesn't say done — confirm, then move to completed/) · **Created by:** ssangdod@albany.edu · **Edited by:** rdubowsky@albany.edu
+**Initiatives:** [dms_author_primitives](../../../../../planning/initiatives/dms_author_primitives.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** rdubowsky@albany.edu
 
 **STATUS: IMPLEMENTED, with three post-ship fixes.** All files changed as planned, `npm run build` passes. One design deviation from the original plan (see below). Live-render verification (the Testing Checklist) still pending, except the QuickControls/Measure-menu item below, now confirmed via fix #3.
 
@@ -214,3 +214,7 @@ if (compName === 'AVL Graph') {
 - [ ] A section with `graphType: 'ScatterPlot'` (if one exists) shows the "Unknown Graph Type" state rather than crashing or silently becoming a bar chart.
 - [ ] Pivot menu now appears for Graph-typed sections (accepted side effect of the `sectionMenu.jsx` check update) — confirm it doesn't break anything for a plain (non-pivot) Graph section that never touches it.
 - [x] On the transportny theme specifically: confirm `npmrdsMeasureMenu`/`npmrdsQuickControls` still appear on AVL Graph sections — **this WAS broken, found and fixed 2026-08-05, see "Post-ship bug + fix #3" above.** Live-verified after the fix.
+
+## Closed (2026-11-30)
+
+Closed by the owner. 7 checklist item(s) were still unchecked at close and are left as they are.

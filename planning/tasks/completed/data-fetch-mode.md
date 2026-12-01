@@ -1,6 +1,6 @@
 # Task: Data Fetch Mode — 3-behavior selector
 
-**Initiatives:** [dms_author_primitives](../../../../../planning/initiatives/dms_author_primitives.md) · **Status:** done (was: "(no status line; all Files items checked, Testing checklist unchecked)"; not moved: the doc's own wording doesn't say done — confirm, then move to completed/) · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_author_primitives](../../../../../planning/initiatives/dms_author_primitives.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 ## Objective
 
@@ -124,3 +124,7 @@ Edit mode is unchanged (always `readyToLoad: isValidState`, dedup active).
 - [ ] Graph defaults: still cache mode (no behavior change)
 - [ ] Pagination / infinite scroll still works (setReadyToLoad transient flag functional)
 - [ ] Edit mode unchanged (data loads on valid state)
+
+## Closed (2026-11-30)
+
+Closed by the owner. 8 checklist item(s) were still unchecked at close and are left as they are.

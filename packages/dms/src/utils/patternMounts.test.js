@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getPatternMounts, mountsForSubdomain } from './patternMounts';
+import { getPatternMounts, mountsForSubdomain, siteHomePath } from './patternMounts';
 
 const subs = (pattern, sub) => mountsForSubdomain(pattern, sub).map(m => `${m.subdomain ?? ''}:${m.base_url}:${m.navPrefix}`);
 
@@ -34,5 +34,29 @@ describe('mountsForSubdomain', () => {
     it('drops invalid and duplicate locations', () => {
         const p = { subdomain: 'a', base_url: '/x/', locations: [null, 'bad', {}, { subdomain: 'a', base_url: 'x' }, { subdomain: 'b', base_url: '/y' }] };
         expect(getPatternMounts(p).map(m => `${m.subdomain}:${m.base_url}`)).toEqual(['a:/x/', 'b:/y']);
+    });
+});
+
+describe('siteHomePath', () => {
+    const admin = { id: 1, subdomain: '*', base_url: '/list' };
+    const auth = { id: 2, subdomain: '*', base_url: '/auth' };
+    const opts = { excludeIds: [2], excludePaths: ['/list'] };
+
+    it('prefers a pattern mounted at the root', () => {
+        const pages = { id: 3, subdomain: '', base_url: '/' };
+        const docs = { id: 4, subdomain: '', base_url: '/docs' };
+        expect(siteHomePath([admin, auth, docs, pages], '', opts)).toBe('/');
+    });
+
+    it("uses the first of this subdomain's own mounts when nothing is at the root", () => {
+        const data = { id: 5, subdomain: '*', base_url: '/data' };
+        const plan = { id: 6, subdomain: 'county', base_url: '/plan' };
+        expect(siteHomePath([admin, auth, data, plan], 'county', opts)).toBe('/plan');
+    });
+
+    it("ignores other subdomains' patterns and the excluded tools", () => {
+        const other = { id: 7, subdomain: 'other', base_url: '/' };
+        expect(siteHomePath([admin, auth, other], 'county', opts)).toBe('/');
+        expect(siteHomePath([admin, auth, { id: 8, subdomain: '*', base_url: '/data' }], 'county', opts)).toBe('/data');
     });
 });

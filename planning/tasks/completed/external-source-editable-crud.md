@@ -1,6 +1,6 @@
 # External Source Editable CRUD
 
-**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** built (was: "Status (2026-07-08): implemented, stub-DB verified, not yet live-tested.") · **Release:** review — run the live Postgres/browser checklist · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 **Status (2026-07-08): implemented, stub-DB verified, not yet live-tested.** No Postgres or browser was reachable in this sandbox (same constraint as [[set_primary_col_from_meta]]); Docker was present but its daemon wasn't running, so the `test:pg` path couldn't be used either. See "Verification Notes" at the end of this file.
 
@@ -267,3 +267,7 @@ No live Postgres/DAMA pgEnv or browser was reachable in this sandbox (same const
 - `npx eslint` on the two modified server files reports only pre-existing errors (`no-undef` on every `require`/`module` in the file — an ESLint flat-config/env mismatch affecting the whole file, not something this change introduced) and pre-existing `no-unused-vars` on code this task didn't touch; the modified frontend files (`dataWrapper/index.jsx`, `Card.jsx`) are excluded by this workspace's ESLint ignore patterns entirely.
 - `npm test` (full suite) fails at `test-sqlite.js` on a pre-existing, unrelated config mismatch (confirmed identical symptom to the one documented in [[set_primary_col_from_meta]]: the local `dms-sqlite` config resolves to a real Postgres adapter instead of SQLite, so a raw `?`-placeholder SQLite query fails against Postgres) — this reproduces with or without this task's changes and is a machine-local environment issue, not a code regression.
 - **Not exercised at all**: any real Postgres DDL/DML (the `INSERT`/`UPDATE`/`DELETE` SQL text was verified as *text*, not executed against a real table), the frontend wiring end-to-end in a running browser (Card/Spreadsheet add/edit/delete against a real editable external source), and the `test:pg` Docker-based Postgres integration path. Whoever picks this up next should run through the `[ ]` checklist items above against a real external/DAMA Postgres source with `isEditable: true` and a running dev server — ideally by first finishing the remaining live-testing checklist items on [[set_primary_col_from_meta]] (isEditable toggle click-through was itself never live-tested) since this task's live testing depends on that toggle actually working end-to-end in the browser first.
+
+## Closed (2026-11-30)
+
+Closed by the owner (marked done). 9 checklist item(s) were still unchecked at close and are left as they are.

@@ -66,6 +66,21 @@ export function mergeAuthPermissions (base = {}, override) {
     return { groups, users };
 }
 
+// Whether `user` may open one of the auth pattern's manage pages (Users, Groups, Access log) —
+// the gate those pages run (patterns/auth/pages/useManagePageGate.js), here so links to them (the
+// Access tabs, the admin menu's Access link) show exactly when the page would open.
+// Same rule as the server's permission path (dms-server auth/utils/permissions.js authority): the
+// user belongs to this project (a group of it besides `public`), and is `${app} Admin` or holds the
+// permission on the site's grants via isUserAuthed, which allows any member while those grants
+// give nothing beyond `public`. `reqPermission` null: admins only (`${app} Admin`, or AVAIL).
+export function canOpenManagePage (user, app, reqPermission, authPermissions = {}) {
+    const groups = (user?.groups || []).filter(g => g !== 'public');
+    return Boolean(user?.authed) && groups.length > 0
+        && (groups.includes(`${app} Admin`) || (reqPermission == null
+            ? groups.includes('AVAIL')
+            : isUserAuthed({ user, reqPermissions: [reqPermission], authPermissions })));
+}
+
 export function isUserAuthed ({user={}, reqPermissions=[], authPermissions={}}) {
     if(!reqPermissions?.length) return true;
     const authedGroups = authPermissions.groups || {};
