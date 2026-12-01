@@ -339,3 +339,20 @@ Two more steps in `setup-app.js`, both a report until `--apply`:
 
 Add the checks only after every server writing to the database runs the code that stores grants as objects
 (`routes/auth/grants.js normaliseGrants`); an older server's permission saves would be refused.
+
+## Writing rows from a script (the stale-write guard)
+
+Browsers keep a local copy of a site's rows and push edits made on it. Since `planning/tasks/current/sync-stale-write-guard.md`
+every row the sync routes serve carries a `tag` (a hash of its `data`, `routes/sync/rowTag.js`), and a browser's
+edit names the tag it was made on; the server refuses an edit whose row has changed since (409) and the browser
+takes the current row. So a script's change is protected from stale browsers with nothing to do for the guard:
+
+- **Through the server** (Falcor `dms.data.edit` / `/sync/push` as a signed-in user, or the dms CLI): nothing to add.
+  `dms.data.edit` takes an optional 5th argument `{ base }` to have the server refuse the script's own edit when the
+  row changed after the script read it (`rowTag(data)` of what it read).
+- **Direct SQL** (copy and migration scripts): the tag changes with the data, so open browsers' edits made on the
+  old copy are refused. Still append a `dms.change_log` row per written row (`I`/`U`, the data snapshot, as
+  `changeLogData` stores it) so browsers' deltas pick the change up, and restart the server (or have it send a
+  change notice) so the server render's route cache drops a changed site, pattern, theme or dmsenv row. Worked
+  example: dms-template `src/plugins/wcdb/theme/scripts/copy-site-from-mercury.mjs`.
+

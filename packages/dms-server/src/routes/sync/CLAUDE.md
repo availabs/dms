@@ -40,6 +40,16 @@ Client mutation endpoint. Body: `{ action, item }` where action is `I` (insert),
 
 Response: `{ item: {...}, revision: N }`
 
+### The stale-write guard (`rowTag.js`; `planning/tasks/current/sync-stale-write-guard.md`)
+
+Every row these routes serve carries `tag`, a hash of its `data` (sorted keys, so Postgres and SQLite agree):
+bootstrap items, delta changes, the push response and every `change` broadcast (stripped with `data` where the
+socket withholds data). A push onto a stored row (`U`, `D`, `I` with an existing id) names the tag it was made on
+as `item.base`. After the permission guard: a base that isn't the stored row's tag → **409**
+`{ code: 'DMS_STALE_BASE', current }`; no base → allowed and logged under `DMS_STALE_WRITES=log` (default),
+**428** `{ code: 'DMS_BASE_REQUIRED', current }` under `enforce`. `current` is the stored row with its tag; the
+client corrects itself from it (`packages/dms/src/sync/sync-manager.js healStale`). Creates need no base.
+
 ## WebSocket
 
 Endpoint: `ws://.../sync/subscribe` (via `WebSocketServer` on the HTTP server)

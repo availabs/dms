@@ -166,10 +166,23 @@ export async function removeState(key) {
 
 // --- data_items: reads ---
 
+/**
+ * The other spelling of a row id. Postgres serves bigint ids as strings (`"1"`), SQLite as numbers, and callers
+ * pass either; IndexedDB keys are type-strict, so a lookup by the wrong spelling finds nothing. That is how a
+ * pushed mutation queued under `1` was never removed after the server answered with `"1"`, and was replayed on
+ * every load (sync-stale-write-guard.md, F3). Every by-id lookup here tries both spellings.
+ */
+export function altId(id) {
+  if (typeof id === 'number' && Number.isInteger(id)) return String(id);
+  if (typeof id === 'string' && /^\d+$/.test(id)) return Number(id);
+  return null;
+}
+
 export async function getItem(id) {
   const s = await store('data_items');
   const row = await promisifyRequest(s.get(id));
-  return row || null;
+  if (row || altId(id) === null) return row;
+  return promisifyRequest(s.get(altId(id)));
 }
 
 export async function getItemsByIds(ids) {
@@ -259,13 +272,14 @@ export function sqliteNow() {
  * the existing row, not overwritten. A blind put() can't express that (it
  * always writes the whole record), so this reads first and merges.
  */
-export async function upsertItemNow({ id, app, type, data }) {
+export async function upsertItemNow({ id, app, type, data, tag }) {
   const s = await store('data_items', 'readwrite');
   const existing = await promisifyRequest(s.get(id));
   const now = sqliteNow();
+  // `tag`: the server's version of the row (dms-server routes/sync/rowTag.js), the base of this client's next edit
   const record = existing
-    ? { ...existing, app, type, data, updated_at: now }
-    : { id, app, type, data, created_at: now, created_by: null, updated_at: now, updated_by: null };
+    ? { ...existing, app, type, data, updated_at: now, ...(tag ? { tag } : {}) }
+    : { id, app, type, data, created_at: now, created_by: null, updated_at: now, updated_by: null, ...(tag ? { tag } : {}) };
   await promisifyRequest(s.put(record));
 }
 
@@ -290,7 +304,7 @@ export async function upsertItemsFromServer(items) {
         s.get(item.id).onsuccess = (e) => {
           const existing = e.target.result;
           const record = existing
-            ? { ...existing, app: item.app, type: item.type, data: item.data, updated_at: item.updated_at }
+            ? { ...existing, app: item.app, type: item.type, data: item.data, updated_at: item.updated_at, tag: item.tag }
             : item;
           s.put(record);
         };
@@ -322,8 +336,8 @@ export async function applyChangeBatch(ops) {
       s.get(op.id).onsuccess = (e) => {
         const existing = e.target.result;
         const record = existing
-          ? { ...existing, app: op.app, type: op.type, data: op.data, updated_at: now }
-          : { id: op.id, app: op.app, type: op.type, data: op.data, created_at: now, created_by: null, updated_at: now, updated_by: null };
+          ? { ...existing, app: op.app, type: op.type, data: op.data, updated_at: now, tag: op.tag }
+          : { id: op.id, app: op.app, type: op.type, data: op.data, created_at: now, created_by: null, updated_at: now, updated_by: null, tag: op.tag };
         s.put(record);
       };
     }
@@ -353,7 +367,8 @@ export async function deleteItemsByIds(ids) {
  */
 export async function updateItemData(id, data, updatedAt) {
   const s = await store('data_items', 'readwrite');
-  const existing = await promisifyRequest(s.get(id));
+  let existing = await promisifyRequest(s.get(id));
+  if (!existing && altId(id) !== null) existing = await promisifyRequest(s.get(altId(id)));
   if (!existing) return;
   await promisifyRequest(s.put({ ...existing, data, updated_at: updatedAt }));
 }
@@ -403,9 +418,10 @@ export async function reassignItemId(oldId, newId) {
 
 // --- pending_mutations ---
 
+/** Queue a mutation; returns its pending_mutations id. */
 export async function addPendingMutation(fields) {
   const s = await store('pending_mutations', 'readwrite');
-  await promisifyRequest(s.add({ created_at: new Date().toISOString(), ...fields }));
+  return promisifyRequest(s.add({ created_at: new Date().toISOString(), ...fields }));
 }
 
 export async function deletePendingMutationById(id) {
@@ -420,11 +436,74 @@ export async function deletePendingMutationById(id) {
  * lookup is simpler than a compound index for a rarely-hot path).
  */
 export async function findFirstPendingMutation(itemId, action) {
+  const rows = await getPendingMutationsForItem(itemId);
+  const matches = rows.filter(r => r.action === action).sort((a, b) => a.id - b.id);
+  return matches[0] || null;
+}
+
+/** Every queued mutation of a row, under either spelling of its id, oldest first. */
+export async function getPendingMutationsForItem(itemId) {
   const s = await store('pending_mutations');
   const idx = s.index('by_item_id');
   const rows = await promisifyRequest(idx.getAll(IDBKeyRange.only(itemId)));
-  const matches = rows.filter(r => r.action === action).sort((a, b) => a.id - b.id);
-  return matches[0] || null;
+  const alt = altId(itemId);
+  const more = alt === null ? [] : await promisifyRequest(idx.getAll(IDBKeyRange.only(alt)));
+  return [...rows, ...more].sort((a, b) => a.id - b.id);
+}
+
+export async function getPendingMutation(id) {
+  const s = await store('pending_mutations');
+  return (await promisifyRequest(s.get(id))) || null;
+}
+
+/** Drop every queued mutation of a row (the server refused one as stale: the rest were made on the same old copy). */
+export async function deletePendingMutationsForItem(itemId) {
+  const rows = await getPendingMutationsForItem(itemId);
+  if (!rows.length) return 0;
+  const s = await store('pending_mutations', 'readwrite');
+  for (const r of rows) s.delete(r.id);
+  await new Promise((resolve, reject) => { s.transaction.oncomplete = resolve; s.transaction.onerror = () => reject(s.transaction.error); });
+  return rows.length;
+}
+
+/**
+ * After this client's own push of a row lands, its other queued mutations of that row that were made on the
+ * same version now build on the version the server answered with: move their base along.
+ */
+export async function rebasePendingMutations(itemId, fromTag, toTag) {
+  if (!fromTag || !toTag || fromTag === toTag) return;
+  const rows = (await getPendingMutationsForItem(itemId)).filter(r => r.base === fromTag);
+  if (!rows.length) return;
+  const s = await store('pending_mutations', 'readwrite');
+  for (const r of rows) s.put({ ...r, base: toTag });
+  await new Promise((resolve, reject) => { s.transaction.oncomplete = resolve; s.transaction.onerror = () => reject(s.transaction.error); });
+}
+
+/** Record the server's version of a row (a push's answer), without touching its data. */
+export async function setItemTag(id, tag) {
+  if (!tag) return;
+  const s = await store('data_items', 'readwrite');
+  let existing = await promisifyRequest(s.get(id));
+  if (!existing && altId(id) !== null) existing = await promisifyRequest(s.get(altId(id)));
+  if (existing) await promisifyRequest(s.put({ ...existing, tag }));
+}
+
+/**
+ * Forget every revision watermark, so the next bootstrap of each scope is a full one. Run once on a mirror made
+ * before rows carried tags: its rows would otherwise stay untagged until they next changed, and an edit of an
+ * untagged row names no base.
+ */
+export async function clearRevisionWatermarks() {
+  const db = await initDB();
+  await promisifyTx(db.transaction('sync_state', 'readwrite'), (tx) => {
+    tx.objectStore('sync_state').openCursor().onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (!cursor) return;
+      const k = String(cursor.key);
+      if (k === 'last_revision' || k.startsWith('rev:')) cursor.delete();
+      cursor.continue();
+    };
+  });
 }
 
 export async function countAllPendingMutations() {

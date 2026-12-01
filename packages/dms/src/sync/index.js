@@ -16,7 +16,8 @@ import { configure, bootstrapSkeleton, bootstrapPattern, isPatternLoaded,
          onInvalidate, onStatusChange, getStatus, getWS, onWSChange, getPendingCount,
          isCollabReady,
          registerCollabRoom, unregisterCollabRoom, updateCollabPeers, getCollabInfo, onCollabChange,
-         resetAndRebootstrap, clearPendingMutations } from './sync-manager.js';
+         resetAndRebootstrap, clearPendingMutations, ensureTaggedMirror,
+         getConflicts, onConflict, dismissConflicts } from './sync-manager.js';
 import { isLocal, addToScope, getSyncedTypes, clearScope } from './sync-scope.js';
 
 let _ready = false;
@@ -53,6 +54,9 @@ export async function initSync(app, apiHost = '', siteType = '') {
     if (_DEV && typeof globalThis !== 'undefined') {
       globalThis.__dmsSyncDump = dumpAll;
     }
+
+    // a mirror made before rows carried tags is re-fetched in full once (the stale-write guard's versions)
+    await ensureTaggedMirror();
 
     if (_DEV) console.log('[sync]   skeleton bootstrap...');
     await bootstrapSkeleton();
@@ -109,6 +113,9 @@ export function getSyncAPI() {
     isCollabReady,
     resetAndRebootstrap,
     clearPendingMutations,
+    getConflicts,
+    onConflict,
+    dismissConflicts,
   };
 }
 
@@ -136,4 +143,7 @@ export {
   isCollabReady,
   resetAndRebootstrap,
   clearPendingMutations,
+  getConflicts,
+  onConflict,
+  dismissConflicts,
 };

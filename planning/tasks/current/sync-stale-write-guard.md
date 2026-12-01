@@ -179,7 +179,17 @@ restart or notify the server so the SSR route cache drops (`noteChange`). Worked
 
 ## Phases
 
-### Phase 0: Reproduce F3 — NOT STARTED
+### Phase 0: Reproduce F3 — PARTLY (root cause found by reading; no live reproduction)
+
+**Finding (2026-12-01):** Postgres serves bigint ids as strings (the hub's `/sync/bootstrap` answers `"id": "1"`),
+the editor calls `localUpdate` with whichever spelling it holds, and IndexedDB keys are type-strict. A `U` queued
+under `1` was pushed, accepted, and then `removePending(serverItem.id = "1")` found nothing
+(`findFirstPendingMutation`: `IDBKeyRange.only("1")`), so the mutation stayed queued and `flushPending` (run at the
+end of every skeleton bootstrap, i.e. every page load) pushed it again: the identical payload (md5
+`f9e9d3db…`) on every load, 2026-11-29 to 2026-12-01. Fixed in Phase 3 (pushes remove their queue row by its own
+id; every by-id lookup tries both spellings). What queued the stale full-row copy of the site row in the first
+place (which editor wrote the site row on 11-29 with `patterns: [2, 3]`) is not identified; with patches, bases
+and the server check it can no longer overwrite anything.
 
 - [ ] Local dms-server + Vite with `VITE_DMS_SYNC=1`, a site whose site row a browser has loaded; change the row
       outside the server (SQL); restart the server; watch `/sync/push` from the browser (DevTools network +
@@ -190,30 +200,68 @@ restart or notify the server so the SSR route cache drops (`noteChange`). Worked
 
 ### Phase 1: Decide D1 (version) and D2 (rollout) — DONE (B; enforce on the hub; R1 added)
 
-### Phase 2: Server guard — NOT STARTED
+### Phase 2: Server guard — DONE (2026-12-01; env docs pending)
 
-- [ ] Version on reads (D1) in bootstrap, delta, push responses and Falcor `byId`.
-- [ ] Base check in `/sync/push` (`U`, `D`, `I`-as-update) and `setDataById`; 409 with the current row.
-- [ ] `DMS_STALE_WRITES` (`log`/`enforce`), documented in `documentation/dms-server-env.md` and dms-template's
-      `.env.example`.
-- [ ] Tests in `tests/test-sync.js` and the graph harness: stale base refused; fresh base accepted; no base logged
-      then refused under `enforce`; replayed `I` on an existing id refused when stale.
+- [x] `src/routes/sync/rowTag.js` (new): `rowTag(data)` = sha1 (base64url, 22 chars) of the parsed data with keys
+      sorted, so Postgres jsonb and SQLite text give the same tag; `withTag(item)`; `staleWritesMode()`.
+- [x] Tags on every row the sync routes serve: bootstrap items, delta changes (`changes.map(withTag)`, after the
+      reach filter), the push response and its broadcast, and the controller's `appendChangeLog` broadcast. The
+      WebSocket strips `tag` wherever it strips `data` (split rows, reach-limited rows).
+- [x] `/sync/push`: on a stored row (`U`, `D`, and `I` onto an existing id), after the permission guard (so only an
+      editor is shown the row): `item.base` ≠ the stored row's tag → **409** `{ code: 'DMS_STALE_BASE', current }`;
+      no base → logged under `log`, **428** `{ code: 'DMS_BASE_REQUIRED', current }` under `enforce`. `current` is
+      the stored row with its tag. The stored-row read is now `SELECT *` (the 409 needs the whole row). A retry after
+      `DMS_STALE_ROW` re-reads, so a concurrent write turns into a 409, never an overwrite.
+- [x] `dms.data.edit` takes an optional 5th argument `{ base }`: a stale base throws (`status 409`, `stale: …`).
+      **Design note:** only `/sync/push` enforces a missing base. Falcor edits are direct and not queued, and the
+      browser's Falcor reads carry no tags yet, so requiring a base there would refuse every non-sync edit, the CLI
+      and scripts. Follow-up: tags on Falcor `byId` reads and `dmsDataEditor` sending them.
+- [ ] `DMS_STALE_WRITES` in `documentation/dms-server-env.md` and dms-template's `.env.example`.
+- [x] Tests (`tests/test-sync.js`): `testServedRowsCarryTags`, `testStaleBaseIsRefused` (U, D, replayed I; the row
+      is not overwritten; 409 carries the current row), `testNoBaseModes` (log allows; enforce 428 with the current
+      row; a create needs no base; a based update passes), `testFalcorEditTakesABase`. SQLite and Postgres
+      (`postgres-docker.js`, port 5499): 135 passed, 2 failed — the 2 are pre-existing (same on `master` without
+      these changes: `testServerNotifyWiringReachesTheRouteController`, "src/index.js sets notifyChange on
+      dms.route.js's exported controller").
 
-### Phase 3: Client — NOT STARTED
+### Phase 3: Client — DONE (2026-12-01)
 
-- [ ] Base stored per item; patches + base in `pending_mutations`; push sends them.
-- [ ] 409 handling (heal + user-visible notice); delta overtaking queued mutations; id normalization.
-- [ ] `flushPending` limited to `_app` (`sync-discard-local-data.md` Phase 4).
-- [ ] Queue owner + age (F3, F4): record the user on each `pending_mutations` row; flush only the current user's;
-      drop (with notice) mutations older than the limit.
-- [ ] Tests: the incident as a test: queued full-doc update of a site row, server row changed externally, reconnect →
-      nothing overwritten, user told. And the second: queued signed out, refused with 401, then a sign-in → the
-      mutation is not pushed as the new user.
+- [x] `idb-store.js`: records keep `tag` (`upsertItemNow`, `upsertItemsFromServer`, `applyChangeBatch`); `altId`
+      and both-spellings lookups (`getItem`, `updateItemData`, `findFirstPendingMutation`,
+      `getPendingMutationsForItem`); `addPendingMutation` returns the queue id; new `getPendingMutation`,
+      `deletePendingMutationsForItem`, `rebasePendingMutations`, `setItemTag`, `clearRevisionWatermarks`.
+- [x] `sync-manager.js`: tags carried in from bootstrap / delta / broadcast / push answers; `localUpdate` queues
+      and pushes the **patch** (keys passed) with `base` = the record's tag and `user`; `localDelete` too;
+      `pushSerialized` (one push per row at a time); `pushMutation(action, item, mutationId)` reads the base at
+      send time and removes its queue row by id; on success `setItemTag` + `rebasePendingMutations`.
+- [x] R1: `healStale` on 409/428 with `current`: server row into the mirror (one copy, the server's id spelling)
+      and the Yjs doc (`applyRemote`), every queued edit of the row dropped, invalidation, `reportConflict`.
+      `getConflicts` / `onConflict` / `dismissConflicts` (exported from `sync/index.js` too). 428 added to
+      `PERMANENT_PUSH_STATUSES` (a 428 without `current` is discarded, not retried).
+- [x] User menu (`userMenu.jsx`, theme keys `syncConflictWrapper/Icon/Label`, in the defaults spread under site
+      themes): "N edits were not saved: changed elsewhere first, so the latest version is shown. Dismiss", and the
+      ring turns red (`syncRingStale`) while any are listed.
+- [x] F3/F4 in `flushPending`: edits older than 24 h dropped (`expired`); another user's held (`user` ≠ the token's
+      email; `'anon'` signed out); legacy rows (no `user`, no `base`) pushed once, which an `enforce` server answers
+      with 428 → healed. Status stops showing "syncing" for held edits.
+- [x] `ensureTaggedMirror()` (run by `initSync` before the skeleton): once per profile, clears the revision
+      watermarks so every scope re-bootstraps in full and every row gets a tag.
+- [ ] `flushPending` limited to `_app` (`sync-discard-local-data.md` Phase 4) — not done here.
+- [ ] Delta overtaking queued edits: not rebased; a queued edit whose row changed remotely is refused at push and
+      healed (conservative: the edit is reported, not merged).
+- [x] Tests `packages/dms/tests/syncStaleWriteGuard.test.js` (vitest, 9/9): patch + base; a second queued edit
+      rebased, not refused; 409 and 428 heal (server row in mirror and Yjs, queue emptied, one push, conflict
+      reported, dismiss); another user's edit held; a day-old edit dropped and reported; a legacy edit pushed once
+      and healed on 428; a broadcast sets the tag; the one-time re-fetch. Existing sync tests unchanged
+      (`syncDeltaConvergence` 2 and `userMenus` 2 failures are pre-existing: same on `master`).
 
-### Phase 4: External writers + rollout — NOT STARTED
+### Phase 4: External writers + rollout — IN PROGRESS
 
-- [ ] Scripts README section; the WCDB copy script already follows it.
-- [ ] Deploy with `log`; watch the access log; switch hubs to `enforce`.
+- [x] `dms-server/src/scripts/README.md` "Writing rows from a script (the stale-write guard)";
+      `documentation/dms-server-env.md` and dms-template `.env.example`: `DMS_STALE_WRITES`. Module docs:
+      `dms-server/src/routes/sync/CLAUDE.md`, `dms/src/sync/CLAUDE.md`.
+- [ ] Deploy to hub.wcdb.fm with `DMS_STALE_WRITES=enforce` (D2), and watch the on-air PC's next load: its legacy
+      queued push should get 428 and be dropped.
 
 ## Decisions (owner)
 
@@ -258,3 +306,8 @@ restart or notify the server so the SSR route cache drops (`noteChange`). Worked
   (401/403 retried until a sign-in), F4 added (queued mutations have no owner). Owner asked for the gaps to be
   patched; decided D1 = B (content tag), D2 = enforce on the hub now, and added R1 (the client corrects itself
   when the server says it's stale). Status → doing.
+- 2026-12-01 — overnight the same browser (now seen as 169.226.167.184) pushed the stale row again at 14:47 UTC;
+  restored, and a background job restores the site row's patterns within 15 s until the guard is live (the
+  nginx stopgap for the old IP was dropped: its config failed `nginx -t` and the browser had moved address).
+  Built Phase 2 (server) and Phase 3 (client), F3 root cause found (Phase 0). Server tests SQLite + Postgres,
+  client tests 9/9.

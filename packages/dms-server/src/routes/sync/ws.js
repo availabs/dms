@@ -567,6 +567,7 @@ function stripSplitRowData(msg) {
   if (!type || !isSplitType(type) || msg.item.data === undefined) return msg;
   const item = { ...msg.item, dataOmitted: true };
   delete item.data;
+  delete item.tag;
   return { ...msg, item };
 }
 
@@ -597,6 +598,7 @@ async function stripReachLimited(app, msg) {
   if (!limited) return msg;
   const out = { ...item, dataOmitted: true, reachLimited: true };
   delete out.data;
+  delete out.tag;   // a hash of data the socket may not show
   return { ...msg, item: out };
 }
 

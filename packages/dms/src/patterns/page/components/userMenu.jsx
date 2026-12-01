@@ -26,7 +26,7 @@ const ROOM_RECHECK_MS = 30000;
 // the whole default style: site themes that override pages.userMenu (mny admin,
 // tessera v6, landbank, wcdb, transportny) must keep rendering exactly as before.
 const roomHealthThemeDefaults = Object.fromEntries(
-  Object.entries(userMenuTheme.styles[0]).filter(([k]) => k === 'syncRingStale' || k.startsWith('syncRoom') || k.startsWith('syncDiscard'))
+  Object.entries(userMenuTheme.styles[0]).filter(([k]) => k === 'syncRingStale' || k.startsWith('syncRoom') || k.startsWith('syncDiscard') || k.startsWith('syncConflict'))
 );
 
 const UserMenu = ({activeStyle, syncStatus, roomStale}) => {
@@ -108,13 +108,16 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
   const [syncStatus, setSyncStatus] = React.useState(null);
   const [syncPending, setSyncPending] = React.useState(0);
   const [syncCollab, setSyncCollab] = React.useState({ rooms: 0, peers: 0 });
+  // edits the server refused as made on an out-of-date copy (sync-manager.js healStale)
+  const [syncConflicts, setSyncConflicts] = React.useState([]);
 
   React.useEffect(() => {
     if (!DMS_SYNC_ENABLED) return;
     let cancelled = false;
     let unsubStatus = () => {};
     let unsubCollab = () => {};
-    import('../../../sync/sync-manager.js').then(({ onStatusChange, getPendingCount, onCollabChange, getCollabInfo }) => {
+    let unsubConflict = () => {};
+    import('../../../sync/sync-manager.js').then(({ onStatusChange, getPendingCount, onCollabChange, getCollabInfo, onConflict, getConflicts }) => {
       if (cancelled) return;
       setSyncCollab(getCollabInfo());
       unsubStatus = onStatusChange(async (s) => {
@@ -122,9 +125,16 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
         setSyncPending(await getPendingCount());
       });
       unsubCollab = onCollabChange(setSyncCollab);
+      setSyncConflicts(getConflicts());
+      unsubConflict = onConflict((list) => setSyncConflicts([...list]));
     });
-    return () => { cancelled = true; unsubStatus(); unsubCollab(); };
+    return () => { cancelled = true; unsubStatus(); unsubCollab(); unsubConflict(); };
   }, []);
+
+  const handleDismissConflicts = async () => {
+    const { dismissConflicts } = await import('../../../sync/sync-manager.js');
+    dismissConflicts();
+  };
 
   // Page-room health (sync/room-health.js): is the page room this tab has open
   // (edit mode only) the same as the page's saved sections? Checked once when
@@ -307,6 +317,17 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
             </div>
           ),
         },
+        ...(syncConflicts.length ? [{
+          type: () => (
+            <div className={menuTheme.syncConflictWrapper} onClick={handleDismissConflicts}>
+              <Icon icon={'Alert'} className={menuTheme.syncConflictIcon} />
+              <span className={menuTheme.syncConflictLabel}>
+                {syncConflicts.length === 1 ? '1 edit was' : `${syncConflicts.length} edits were`} not saved: changed
+                elsewhere first, so the latest version is shown. Dismiss
+              </span>
+            </div>
+          ),
+        }] : []),
         ...roomHealthItems,
       ]
     : [];
@@ -384,7 +405,7 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
                 activeStyle={navigableMenuActiveStyle}
               >
                 <div className={menuTheme.userMenuWrapper}>
-                  <UserMenu activeStyle={activeStyle} syncStatus={syncStatus} roomStale={roomHealth.status === 'stale'} />
+                  <UserMenu activeStyle={activeStyle} syncStatus={syncStatus} roomStale={roomHealth.status === 'stale' || syncConflicts.length > 0} />
                 </div>
               </NavigableMenu>
               <EditControl activeStyle={activeStyle} />
