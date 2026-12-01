@@ -38,7 +38,7 @@ cli/
 │       ├── output.js       # Output routing (stdout/file, format dispatch)
 │       └── room-sync.js    # Syncs a page's live-edit Yjs room after draft_sections writes (WebSocket)
 ├── test/
-│   ├── run.js              # Integration test runner (39 tests; Phases 5 and 6 run a second server as a stack)
+│   ├── run.js              # Integration test runner (42 tests; Phases 5 to 7 run a second server as a stack)
 │   ├── room-client.js      # Browser stand-in for a page's live-edit room (tests)
 │   ├── harness.js          # Test harness (server lifecycle, CLI runner, assertions)
 │   ├── seed.js             # Seed script (populates test DB via Falcor HTTP)
