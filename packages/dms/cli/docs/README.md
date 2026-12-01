@@ -352,7 +352,7 @@ dms stack diff --stack <url> --since 2026-11-09T23:50:03Z      # a stack deploye
 | `change` | Changed in the stack; production hasn't touched it since the copy. For a page, `fields` lists the changed draft-side fields, settings, and published-side fields (never promoted) |
 | `delete` | Deleted in the stack; production hasn't touched it since the copy |
 | `conflict` | Production changed it after the copy, deleted it, or holds a different row under that id. A promotion refuses while there is any |
-| `skip` | Not carried: created and deleted in the stack, or a section copy that publishing in the stack made (production makes its own) |
+| `skip` | Not carried: created and deleted in the stack; a section copy that publishing in the stack made (production makes its own); or a section the stack deleted that a production page still lists on its published side. A publish in the stack replaces a page's published copies and the stack's server deletes the old ones, but production's live page still shows them, so they go only when someone publishes there |
 
 A note also marks a row pointing at a file on the stack's own storage, which a promotion can't carry.
 
@@ -395,7 +395,9 @@ It reads the rows' data from the stack, so **the stack has to exist when it runs
 a full address; without it, a path. The addresses need the site's type (`--type` / `DMS_TYPE`).
 
 Before each write to an existing row it reads the row's `updated_at` again and stops (exit 3) if it changed. The
-writes already made stay, and each step in the output says `done` or not.
+writes already made stay, and each step in the output says `done` or not. A row a delete step finds already gone
+counts as done ("already gone in production"): when the stack took a section out of a page's draft, production's
+server deletes it itself as the page's draft is written (its child sweep).
 
 After a promotion the same stack diffs as conflicts, because production's rows are now newer than the copy.
 

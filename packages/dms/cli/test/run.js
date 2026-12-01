@@ -604,6 +604,89 @@ async function run() {
     if (existsSync(file)) unlinkSync(file);
   });
 
+  // ================================================================
+  // PHASE 7 — stack apply with the server's child sweep on
+  // ================================================================
+  // dms-server deletes a section that a page save drops from the page's lists (DMS_CHILD_SWEEP_MODE, default
+  // `delete`), for a pattern that declares its children. Live sites declare them; this site's fixtures don't, so the
+  // page pattern gets the declaration here, last, where it changes no earlier phase.
+
+  await describeAsync('Phase 7 — stack apply: a publish in the stack, with the child sweep on', async () => {
+    const docs = manifest.patterns.find((p) => p.pattern_type === 'page');
+    const sectionType = runCli(`raw get ${manifest.sections[0].id}`).json.type;
+    const pageType = runCli(`raw get ${manifest.pages[0].id}`).json.type;
+    const ref = (id) => ({ id: String(id), ref: `${manifest.app}+${sectionType}` });
+    const data = (id, opts) => { const d = runCli(`raw get ${id}`, opts).json?.data; return typeof d === 'string' ? JSON.parse(d) : d; };
+    const exists = (id, opts = {}) => runCli(`raw get ${id}`, { ...opts, expectError: true }).exitCode === 0;
+    const ids = (list) => (list || []).map((x) => String(x.id));
+
+    runCli(`raw update ${docs.id} --data '${JSON.stringify({ childRefs: { page: { sections: 'component', draft_sections: 'component' } } })}'`);
+    // The server keeps a pattern's declaration from its first lookup (dms.controller.js childRefsForType), and the
+    // earlier phases' saves looked this one up before it existed. A restart reads it again.
+    stopServer(server);
+    server = await startServer({ fresh: false });
+    // In production before the copy: a page with two sections, published, so production has its own published copies.
+    const kept = runCli(`raw create ${manifest.app} "${sectionType}" --data '{"title":"Kept, retitled in the stack"}'`).json.id;
+    const dropped = runCli(`raw create ${manifest.app} "${sectionType}" --data '{"title":"Removed from the draft in the stack"}'`).json.id;
+    const page = runCli(`raw create ${manifest.app} "${pageType}" --data '${JSON.stringify({
+      title: 'Swept', url_slug: 'swept_in_the_stack', index: 98, published: '', draft_sections: [ref(kept), ref(dropped)],
+    })}'`).json.id;
+    runCli(`page publish ${page}`);
+    const before = data(page);
+    const oldCopies = ids(before.sections);
+
+    stopServer(stackServer);
+    stopServer(server);
+    await sleep(1100);
+    const copiedAt = copyAsStack();
+    server = await startServer({ fresh: false });
+    stackServer = await startServer({ port: STACK_PORT, dbEnv: 'cli-test-stack', sqlitePath: STACK_SQLITE_PATH, fresh: false });
+    const inStack = { host: STACK_HOST };
+
+    // The stack's work, as an editor does it: retitle one section, take the other out of the draft, publish.
+    runCli(`raw update ${kept} --data '{"title":"Retitled in the stack"}'`, inStack);
+    runCli(`raw update ${page} --data '${JSON.stringify({ draft_sections: [ref(kept)], has_changes: true })}'`, inStack);
+    runCli(`page publish ${page}`, inStack);
+
+    test('setup: production has its own published copies, and the stack\'s sweep removed them and the dropped section');
+    let ok = assertEqual(oldCopies.length, 2, 'two published copies in production');
+    ok = assert(oldCopies.every((id) => ![String(kept), String(dropped)].includes(id)), 'the copies are rows of their own') && ok;
+    ok = assert(!exists(dropped, inStack), 'the stack swept the dropped section') && ok;
+    ok = assert(oldCopies.every((id) => !exists(id, inStack)), 'the stack swept the old published copies') && ok;
+    if (ok) pass();
+
+    const file = join(tmpdir(), `dms-cli-stack-sweep-${process.pid}.json`);
+    runCli(`--output ${file} stack diff --stack ${STACK_HOST} --since ${copiedAt}`);
+
+    test('dry run: the old published copies are skipped, never deleted');
+    let r = runCli(`stack apply ${file}`);
+    let steps = r.json?.steps || [];
+    const stepOf = (id) => steps.find((x) => String(x.stack_id) === String(id));
+    const skipOf = (id) => (r.json?.skipped || []).find((x) => String(x.id) === String(id));
+    ok = assertEqual(stepOf(kept)?.op, 'edit', 'the retitled section: edit');
+    ok = assertEqual(stepOf(page)?.op, 'edit', 'the page: edit') && ok;
+    ok = assertEqual(stepOf(dropped)?.op, 'delete', 'the dropped section: delete') && ok;
+    ok = assert(oldCopies.every((id) => !stepOf(id)), 'no step for an old published copy') && ok;
+    ok = assert(oldCopies.every((id) => /published page still shows it/.test(skipOf(id)?.reason || '')), 'each old copy skipped, with the reason') && ok;
+    if (ok) pass();
+
+    test('--apply: every step runs, and production\'s live page keeps its sections');
+    r = runCli(`stack apply ${file} --apply`, { expectError: true });
+    steps = r.json?.steps || [];
+    const after = data(page);
+    ok = assertEqual(r.exitCode, 0, 'exit code');
+    ok = assertEqual(r.json?.stopped, undefined, 'no stop') && ok;
+    ok = assert(steps.length === 3 && steps.every((x) => x.done), 'all three steps done') && ok;
+    ok = assertEqual(JSON.stringify(ids(after.sections)), JSON.stringify(oldCopies), 'the published side is unchanged') && ok;
+    ok = assert(oldCopies.every((id) => exists(id)), 'every row it lists is still there') && ok;
+    ok = assertEqual(JSON.stringify(ids(after.draft_sections)), JSON.stringify([String(kept)]), 'the draft lists the kept section only') && ok;
+    ok = assertEqual(after.has_changes, true, 'the page has changes to publish') && ok;
+    ok = assertEqual(data(kept)?.title, 'Retitled in the stack', 'the retitled section') && ok;
+    ok = assert(!exists(dropped), 'the dropped section is gone') && ok;
+    if (ok) pass();
+    if (existsSync(file)) unlinkSync(file);
+  });
+
   const exitCode = summary();
 
   stopServer(stackServer);

@@ -151,6 +151,30 @@ function markPublishedCopies(results, rows) {
   }
 }
 
+/**
+ * Deleted sections that a production page still lists on its published side: never deleted by a promotion. A publish
+ * in the stack replaces a page's published copies, and the stack's server deletes the old ones (its child sweep), but
+ * production's are what its live page shows, and apply never writes a page's published side. They go when someone
+ * publishes in production. The pages checked are the ones in the diff, plus the page each row's `parent_id` names.
+ */
+async function markLivePublishedCopies(config, results, prod) {
+  const deleted = results.filter((r) => r.result === 'delete' && r.kind === 'section');
+  if (!deleted.length) return;
+  const pages = new Map([...prod].filter(([, row]) => getKind(row.type) === 'page'));
+  const parents = [...new Set(deleted.map((r) => String(prod.get(String(r.id))?.data?.parent_id ?? '')))]
+    .filter((id) => id && !pages.has(id));
+  if (parents.length) {
+    for (const [id, row] of await productionRows(config, parents)) if (getKind(row.type) === 'page') pages.set(id, row);
+  }
+  const live = new Set();
+  for (const row of pages.values()) refIds(row.data?.sections).forEach((id) => live.add(id));
+  for (const r of deleted) {
+    if (!live.has(String(r.id))) continue;
+    r.result = 'skip';
+    r.reason = 'production\'s published page still shows it; it goes when someone publishes there';
+  }
+}
+
 function summaryText(report) {
   const order = { conflict: 0, new: 1, change: 2, delete: 3, skip: 4 };
   const lines = [
@@ -180,6 +204,7 @@ async function buildReport(config, stackUrl, since) {
   const stackHost = new URL(stack).host;
   const results = rows.map((r) => classify(r, prod.get(r.id), copiedAtMs, stackHost));
   markPublishedCopies(results, rows);
+  await markLivePublishedCopies(config, results, prod);
   const counts = {};
   for (const r of results) counts[r.result] = (counts[r.result] || 0) + 1;
   const report = {
@@ -467,6 +492,13 @@ export async function apply(file, config, options = {}) {
           if (s.op !== 'create') {
             // A fresh client, so the read isn't the one cached when the plan was made.
             const now = await fetchById(makeClient(config), config.app, s.id, ['id', 'type', 'updated_at']);
+            // A section the stack took out of a page's draft is gone already when production's server deleted it
+            // on the page's save above (its child sweep). Gone is what this step wanted.
+            if (s.op === 'delete' && !now?.type) {
+              shown[i].done = true;
+              shown[i].notes = [...(shown[i].notes || []), 'already gone in production'];
+              continue;
+            }
             if (!now || now.updated_at !== s.expect) {
               process.exitCode = CONFLICT_EXIT;
               result.stopped = `${s.kind} ${s.id} changed in production while this ran (${now ? now.updated_at : 'deleted'}; the plan saw ${s.expect}). The writes marked done stay; the rest were not made`;
