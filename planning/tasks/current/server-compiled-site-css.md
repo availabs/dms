@@ -109,7 +109,9 @@ the app build.
   rebuilds in the background and keeps serving the previous sheet until the new one is ready.
 - **Restart:** each app's content classes are saved in `var/css/<app>/content.json` with the change-log revision they
   cover; a restart loads them and catches up from `dms.change_log` (30-day retention); a gap older than that rescans.
-- **Plugin activation** (later): add the plugin's `classes.txt`.
+- **Plugin activation** (done 2026-11-29): each plugin the site has turned on adds its release's `classes.txt`
+  (`plugins/activations.js activePlugins`; a version-less activation takes the current version). A
+  `plugin_activation` row marks the app's sheets dirty, a `plugin` row (install / new current) every app's.
 - The hash changes only when the sheet does, so browsers re-fetch rarely.
 
 ### 4. The editor
@@ -137,7 +139,7 @@ Done: `index.html` no longer loads `@tailwindcss/browser`, its `text/tailwindcss
 - [x] **P2 (linking)** (2026-11-22): SSR, RSC, hosted static builds; the build-time link for Netlify-served sites;
       the in-browser compiler only in the page editor and dev, or with a partial sheet.
 - [x] **P3 (rebuilds)** (2026-11-22): change-notification rebuilds, restart catch-up from the change log. The plugin
-      activation hook waits for the plugin system.
+      activation hook waits for the plugin system (done 2026-11-29, see the progress log).
 - [x] **P4 (template literals)** (2026-11-22): a search of component code (outside theme objects, which evaluation
       resolves) for classes built at render time found one: `ColumnControls.jsx`'s ``w-[${width}]`` (an editor
       control; ten fixed rem widths), now a literal `widthClass` per entry. The two other P0 hits
@@ -357,3 +359,9 @@ blocked, and every element's computed style compared (25 properties). Scripts an
   from this laptop) are longer than the wait, so after deploying to a fresh server keep `DMS_CSS_DIR` on a lasting
   volume and ask for each site's sheet once before its build goes live. Test `test-site-css.js` 6b (29/29): a
   slowed scan, the first answer complete with the wait and partial without it. Not committed.
+- 2026-11-29 — **plugins' classes.** Found on hub.wcdb.fm: with the `wcdb` plugin (1.0.1) turned on, its theme
+  rendered but 51 of the home page's classes had no rule (`bg-[var(--page-bg)]`, the ink and font classes, …): the
+  sheet read the build manifest's code themes, theme rows and content, and a plugin is in none of them. `compileSheet`
+  now adds each active plugin's release `classes.txt`; `noteChange` marks sheets dirty for a `plugin_activation` row
+  (the app's) or a `plugin` row (every app's). Test `test-site-css.js` 7 (33/33): on adds the classes, off removes
+  them. A plugin's own `@theme` blocks are not read (wcdb has none; its tokens are plain CSS variables).

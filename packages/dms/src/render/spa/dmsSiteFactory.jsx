@@ -169,10 +169,9 @@ export function DmsSite (config) {
         if (!cached?.length) return;
         let isStale = false;
         (async () => {
-            const [resolvedThemes] = await Promise.all([
-                resolveThemes(themes, cached, { falcor, app: firstRenderConfig?.app }),
-                loadSitePlugins(cached[0], (name, version) => clientPluginUrl(API_HOST, name, version)),
-            ]);
+            // plugins first: one may register a theme a pattern selects (buildRoutes says why)
+            await loadSitePlugins(cached[0], (name, version) => clientPluginUrl(API_HOST, name, version));
+            const resolvedThemes = await resolveThemes(themes, cached, { falcor, app: firstRenderConfig?.app });
             if (isStale || routesFinalizedRef.current) return;
             // `themes` (still the raw lazy loader here) doubles as adminThemesLoader
             // so the admin pattern-theme-picker (themeEditor.jsx) can fetch the full
@@ -465,14 +464,18 @@ export default async function dmsSiteFactory(config) {
     // before building routes. adminThemesLoader carries the raw, unresolved
     // loader through for the one consumer (themeEditor.jsx) that needs every
     // theme name. See planning/shared/bundle-size-log.md.
-    const resolvedThemes = await resolveThemes(config.themes, data, { falcor, app: dmsConfigUpdated.app });
-    const resolvedConfig = { ...config, themes: resolvedThemes, adminThemesLoader: config.themes };
+    //
     // plugins installed at run time that a site turns on are registered before its routes are built
-    // (plugins/load.js): from the API host in the browser, from their version folder on the server (SSR)
+    // (plugins/load.js): from the API host in the browser, from their version folder on the server (SSR).
+    // They load BEFORE the themes resolve: a plugin may register the very theme a pattern selects
+    // (seen live 2026-11-29: the wcdb plugin's `wcdb` theme, resolved first, fell back to
+    // the default theme).
     const resolvePluginUrl = config.resolvePluginUrl || ((name, version) => clientPluginUrl(API_HOST, name, version));
+    const baseConfig = { ...config, adminThemesLoader: config.themes };
 
     if (!isMultiTenant) {
         await loadSitePlugins(data?.[0], resolvePluginUrl);
+        const resolvedConfig = { ...baseConfig, themes: await resolveThemes(config.themes, data, { falcor, app: dmsConfigUpdated.app }) };
         onResolvedSyncApp?.(dmsConfig.app);
         onResolvedSiteData?.(dmsConfig.app, siteType, data);
         return pattern2routes(data, resolvedConfig)
@@ -502,6 +505,7 @@ export default async function dmsSiteFactory(config) {
         // Platform admin (root domain) — serve master site routes.
         // Phase 3 will render TenantList inside editSite when !subdomain && isMultiTenant.
         await loadSitePlugins(data?.[0], resolvePluginUrl);
+        const resolvedConfig = { ...baseConfig, themes: await resolveThemes(config.themes, data, { falcor, app: dmsConfigUpdated.app }) };
         onResolvedSyncApp?.(dmsConfig.app);
         onResolvedSiteData?.(dmsConfig.app, siteType, data);
         return pattern2routes(data, resolvedConfig)
@@ -555,13 +559,11 @@ export default async function dmsSiteFactory(config) {
     )
 
     // Step 5 — build routes scoped to the tenant
-    const [tenantResolvedThemes] = await Promise.all([
-        resolveThemes(config.themes, tenantData, { falcor, app: tenantDmsConfigUpdated.app }),
-        loadSitePlugins(tenantData?.[0], resolvePluginUrl),
-    ]);
+    await loadSitePlugins(tenantData?.[0], resolvePluginUrl);
+    const tenantResolvedThemes = await resolveThemes(config.themes, tenantData, { falcor, app: tenantDmsConfigUpdated.app });
     onResolvedSyncApp?.(tenantApp);
     onResolvedSiteData?.(tenantApp, siteType, tenantData);
     // On a domain alias the login project is the tenant's app; the host label means nothing there.
-    const PROJECT_NAME = resolveHost(currentHost)?.alias ? tenantApp : resolvedConfig.PROJECT_NAME;
-    return pattern2routes(tenantData, { ...resolvedConfig, PROJECT_NAME, dmsConfig: tenantDmsConfig, themes: tenantResolvedThemes })
+    const PROJECT_NAME = resolveHost(currentHost)?.alias ? tenantApp : baseConfig.PROJECT_NAME;
+    return pattern2routes(tenantData, { ...baseConfig, PROJECT_NAME, dmsConfig: tenantDmsConfig, themes: tenantResolvedThemes })
 }

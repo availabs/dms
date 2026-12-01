@@ -14,6 +14,8 @@
  *      while partial; the routes serve the hashed sheet (immutable) and the site's current one (ETag, 304).
  *   6b. The site route, asked during an app's first content scan, waits for it and answers complete
  *      (DMS_CSS_SITE_WAIT_MS=0: at once, partial).
+ *   7. A plugin the site turns on adds its release's `classes.txt` to the sheet (a version-less activation takes the
+ *      current version); turning it off takes them out again.
  *
  * Needs the app's Tailwind (dms-template's node_modules); skips when it isn't there.
  * Database: DMS_TEST_DB=dms-sqlite-test (default) or dms-postgres-test.
@@ -27,6 +29,7 @@ const DB_NAME = process.env.DMS_TEST_DB || 'dms-sqlite-test';
 process.env.DMS_DB_ENV = DB_NAME;
 const CSS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'site-css-'));
 process.env.DMS_CSS_DIR = CSS_DIR;
+process.env.DMS_PLUGINS_DIR = path.join(CSS_DIR, 'plugins');
 
 const TEST_APP = 'sitecss' + Date.now();
 const SITE_TYPE = 'prod';
@@ -210,6 +213,24 @@ async function main() {
   check('DMS_CSS_SITE_WAIT_MS=0: answers at once, partial and briefly cached', noWait.status === 200 && /-p"$/.test(noWait.headers.etag || '') && /max-age=10/.test(noWait.headers['cache-control']));
   delete process.env.DMS_CSS_SITE_WAIT_MS;
   await sleep(3000);   // let the last scan finish before the folder goes
+
+  console.log('\n7. a plugin the site turns on');
+  // an installed release, as the installer leaves it (store.js releaseIndex)
+  const rel = path.join(process.env.DMS_PLUGINS_DIR, 'csstest', '1.0.0');
+  fs.mkdirSync(rel, { recursive: true });
+  fs.writeFileSync(path.join(rel, 'classes.txt'), 'bg-[var(--plugin-bg)]\nmax-md:text-[31px]\nnot-a-class\n');
+  fs.writeFileSync(path.join(rel, 'index.json'), JSON.stringify({ name: 'csstest', version: '1.0.0', entries: { classes: 'classes.txt' }, files: [{ path: 'classes.txt' }] }));
+  fs.writeFileSync(path.join(rel, '.dms-release.json'), '{}');
+  fs.writeFileSync(path.join(process.env.DMS_PLUGINS_DIR, 'csstest', 'current.json'), JSON.stringify({ version: '1.0.0' }));
+  const before = await waitComplete(siteCss, site);
+  check('not in the sheet before it is turned on', !before.css.includes(sel('bg-[var(--plugin-bg)]')));
+  const [act] = await controller.createData([TEST_APP, `${SITE_TYPE}|csstest:plugin_activation`, { plugin: 'csstest', enabled: true }], USER, null);
+  const on = await waitHashChange(siteCss, site, before.hash);
+  check('turned on: the plugin\'s classes are in the sheet', on.css.includes(sel('bg-[var(--plugin-bg)]')) && on.css.includes(sel('max-md:text-[31px]')));
+  check('the sheet names the plugin and its version', (on.plugins || []).includes('csstest 1.0.0'));
+  await controller.setDataById(act.id, { enabled: false }, USER, TEST_APP, `${SITE_TYPE}|csstest:plugin_activation`);
+  const off = await waitHashChange(siteCss, site, on.hash);
+  check('turned off: they are gone again', !off.css.includes(sel('bg-[var(--plugin-bg)]')) && !(off.plugins || []).length);
 
   fs.rmSync(CSS_DIR, { recursive: true, force: true });
   console.log(`\n${passed} passed, ${failed} failed`);
