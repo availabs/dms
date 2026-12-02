@@ -202,6 +202,16 @@ export function DmsSite (config) {
                 dmsConfig,
                 onResolvedSiteData: (resolvedApp, resolvedType, resolvedData) => {
                     fetchedSiteData = resolvedData;
+                    // Web analytics: tell the page's tracker (public/analytics.js) which site this is, now that
+                    // the tenant is known, and whether the site's analytics are on (Settings → Analytics). Also
+                    // left in window.__DMS_ANALYTICS__ for a tracker that loads after this runs.
+                    // platform-web-analytics.md §3.
+                    if (resolvedApp && resolvedType) {
+                        const settings = parseIfJSON(resolvedData?.[0]?.analytics_settings, {}) || {};
+                        const analytics = { app: resolvedApp, type: resolvedType, apiHost: API_HOST, disabled: settings.enabled === false, doNotTrack: Boolean(settings.do_not_track) };
+                        window.__DMS_ANALYTICS__ = { ...(window.__DMS_ANALYTICS__ || {}), ...analytics };
+                        window.dmsAnalytics?.configure(analytics);
+                    }
                     routeProps.onResolvedSiteData?.(resolvedApp, resolvedType, resolvedData);
                 },
                 // Single-tenant: fires with the same value resolvedSyncApp already

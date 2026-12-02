@@ -117,6 +117,7 @@ const OverviewPage = lazyComponent('admin/settings/Overview', () => import('./pa
 const PluginsPage = lazyComponent('admin/settings/Plugins', () => import('./pages/settings/plugins'))
 const StoragePage = lazyComponent('admin/settings/Storage', () => import('./pages/siteStorage'))
 const ServerPluginsPage = lazyComponent('admin/settings/ServerPlugins', () => import('./pages/plugins'))
+const AnalyticsPage = lazyComponent('admin/settings/Analytics', () => import('./pages/settings/analytics'))
 
 /** The server's hub and a user with install-plugins on it; never a tenant host (pages/plugins.jsx). */
 export const mayInstallPlugins = (user, { app, authPermissions, isMultiTenant = false, tenantSubdomain = '' } = {}) =>
@@ -133,6 +134,12 @@ const core = [
     // turning plugins on and off for this app (components/pluginsCard.jsx)
     name: 'Plugins', path: 'plugins', icon: 'Puzzle', order: 10, forTenant: true, component: PluginsPage,
     can: ({ user, app, authPermissions, own, staff }) => !own || staff || siteCan(user, app, authPermissions, ACTIVATE_PLUGINS),
+  },
+  {
+    // the app's pageviews, from its own analytics table; tracking on/off; showing them in a DataManager
+    // (pages/settings/analytics.jsx; platform-web-analytics.md). manage-themes, as App settings (decision D5).
+    name: 'Analytics', path: 'analytics', icon: 'Eye', order: 15, forTenant: true, component: AnalyticsPage,
+    can: ({ user, app, authPermissions, own, staff }) => !own || staff || siteCan(user, app, authPermissions, MANAGE_THEMES),
   },
   {
     // what the app's rows take up, and cleaning up the ones nothing can reach (was /list/storage)
