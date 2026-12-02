@@ -840,3 +840,13 @@ All settled 2026-11-23 (D9–D11).
   `Audio`: the plugin "did not load" in SSR. Fixed in the plugin (1.0.1). Also: an activation doesn't refresh the
   server render (no change notice), filed in `dms-plugin-cli-install-activate.md` Phase 3.
 
+- 2026-12-02 — **A plugin's theme on an islands page hydrated as the default theme.** On the hub, `opdgig` uses the
+  `nydos` theme from an installed plugin. The server render was right, because the server loads the site's plugins
+  before it renders. The islands browser entry, though, loaded plugins only for live sections (`islands.plugins`), so
+  `loadThemes(['nydos'])` came back empty: React error #418 (hydration mismatch), then the default chrome. Fixed:
+  - `servePage.js` names the theme's owning plugin as `island.themePlugin` (`contributionOwners.themes`).
+  - `entry.browser.jsx` loads it before the first render and before each navigation's chrome.
+  - New `render/islands/islandPlugins.js` holds the one plugin loader that it and `IslandHost.jsx` share, since a
+    second `registerPlugin` throws.
+  - Test added in `tests/islandsServePage.test.js` (19/19 pass); the client build compiles. Not committed or
+    deployed.

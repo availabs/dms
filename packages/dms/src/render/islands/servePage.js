@@ -18,7 +18,7 @@ import StaticSlot from './StaticSlot.jsx'
 import { SlotHtmlContext } from './slotHtmlContext.js'
 import { getIslandsClientConfig } from './clientConfig.js'
 import { buildIsland, headKey } from './islandData.js'
-import { pluginsOfSections } from '../../plugins/registries.js'
+import { pluginsOfSections, contributionOwners, pluginRecords } from '../../plugins/registries.js'
 
 // Pages this path can't serve, remembered for a while: deciding means a capture render, and a page that
 // can't be served is then rendered again by today's path. Only "can't serve" is remembered: a stale entry
@@ -93,6 +93,10 @@ export function createIslandsRenderer({ ensureRoutes, capture, setStubLocation }
       const plugins = pluginsOfSections(sections.map((s) => islandPage.item?.sections?.[s.index]))
       if (plugins.length) island.sectionIslands.plugins = plugins
     }
+    // a theme a plugin registered: the browser loads that plugin before its first render, or the chrome
+    // hydrates with an empty theme (entry.browser.jsx; seen live 2026-12-02, the nydos plugin on the hub)
+    const themeOwner = contributionOwners.themes?.get(island.selection)
+    if (themeOwner) island.themePlugin = { name: themeOwner, version: pluginRecords.get(themeOwner)?.version || '' }
     const { loadThemes } = getIslandsClientConfig()
     if (island.selection !== 'default' && loadThemes) {
       // the browser rebuilds the theme from code themes only; a theme saved in the database stays on today's path

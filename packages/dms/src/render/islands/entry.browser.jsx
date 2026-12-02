@@ -13,6 +13,7 @@ import '@dms-host/widgets'
 import { API_HOST } from '@dms-host/api-host'
 import pluginLoaders from '@dms-host/plugins'
 import { configureIslandsClient } from './clientConfig.js'
+import { loadIslandPlugins } from './islandPlugins.js'
 import ClientChrome, { preloadChromeTheme } from './ClientChrome.jsx'
 import StaticSlot from './StaticSlot.jsx'
 import { readIslandData, isShownPage, NAV_HEADER } from './islandData.js'
@@ -44,6 +45,7 @@ function makeLoader(first) {
     const response = await fetch(url.pathname + url.search, { headers: { [NAV_HEADER]: '1' }, signal: request.signal })
     const next = response.ok && (response.headers.get('content-type') || '').includes('json') ? await response.json() : null
     if (!next?.island || next.island.headKey !== first.island.headKey) throw redirectDocument(url.pathname + url.search + url.hash)
+    if (next.island.themePlugin) await loadIslandPlugins([next.island.themePlugin])
     await preloadChromeTheme(next.island.selection)
     if (next.title) document.title = next.title
     shown = { bare: !url.search, data: { island: next.island, slots: next.slots, key: url.pathname + url.search } }
@@ -61,7 +63,9 @@ async function start() {
     // the host's plugins, each loaded only by a page whose live sections need it (IslandHost)
     pluginLoaders,
   })
-  // the server rendered with the theme loaded; so must the first render here
+  // the server rendered with the theme loaded; so must the first render here, and a theme a plugin
+  // registers is there only once that plugin is (servePage.js names it)
+  if (first.island.themePlugin) await loadIslandPlugins([first.island.themePlugin])
   await preloadChromeTheme(first.island.selection)
   const router = createBrowserRouter(
     [{ id: ROUTE_ID, path: '*', Component: Page, loader: makeLoader(first) }],

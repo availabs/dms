@@ -11,30 +11,12 @@
 // ClientChrome keys this component by the page's URL: a navigation replaces the slot HTML, and with it the
 // elements the islands mount into.
 import React from 'react'
-import { getIslandsClientConfig } from './clientConfig.js'
+import { loadIslandPlugins } from './islandPlugins.js'
 
 const loadIslandCode = () => import('./islandCode.js')
 
 // what the reader does to a section before anything in it can respond: point at it, focus into it, touch it
 const WAKE_EVENTS = ['pointerover', 'focusin', 'touchstart']
-
-// A plugin is loaded once: one compiled into the app by its loader (clientConfig `pluginLoaders`), one
-// installed at run time from the API host. A plugin that fails to load leaves its section's server HTML in
-// place (SectionIslands does not mount a type nothing registered).
-const pluginLoads = new Map()   // plugin name -> promise
-function loadPlugins(list = []) {
-  const { pluginLoaders, API_HOST } = getIslandsClientConfig()
-  return Promise.all(list.map(({ name, version }) => {
-    if (!pluginLoads.has(name)) {
-      const compiledIn = pluginLoaders?.[name]
-      // the plugin's own code downloads beside the island code; the plugin host comes with the island code
-      pluginLoads.set(name, Promise.all([loadIslandCode(), compiledIn?.()]).then(([host, entry]) =>
-        (entry ? host.registerPlugin(entry.default) : host.loadPlugins([{ name, version, url: host.clientPluginUrl(API_HOST, name, version) }])),
-      ).catch((e) => console.error(`[islands] plugin ${name} did not load`, e)))
-    }
-    return pluginLoads.get(name)
-  }))
-}
 
 export default function IslandHost({ islands }) {
   // null until mounted (nothing renders during hydration), then the keys of the waiting sections now in use
@@ -73,7 +55,7 @@ export default function IslandHost({ islands }) {
     // late (FUSION, 2026-11-25). So the section types' chunks are fetched here, with the rest, and
     // SectionIslands is rendered from the loaded module, not through React.lazy.
     const types = islands.sections.map((s) => islands.page?.item?.sections?.[s.index]?.element?.['element-type']).filter(Boolean)
-    Promise.all([loadIslandCode(), loadPlugins(islands.plugins)])
+    Promise.all([loadIslandCode(), loadIslandPlugins(islands.plugins)])
       .then(([loaded]) => loaded.preloadSectionComponents(types).then(() => loaded))
       .then((loaded) => { if (current) setCode(loaded) })
     return () => { current = false }

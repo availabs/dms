@@ -139,6 +139,15 @@ describe("the plugins a page's sections need", () => {
     expect(page.island.sectionIslands.plugins).toEqual([{ name: "mapeditor", version: "1.2.0" }]);
     expect([page.islands, page.mountNow, page.plugins]).toEqual([2, 1, ["mapeditor"]]);
   });
+
+  it("names the plugin that registered the page's theme, so the browser loads it before hydrating", async () => {
+    contributionOwners.themes = new Map([["code", "branding"]]);
+    pluginRecords.set("branding", { name: "branding", version: "1.0.1" });
+    const themed = await setup({ result: eligibleCapture({ island: { selection: "code" } }) }).renderer.render(req(), {}, { nav: true });
+    expect(themed.island.themePlugin).toEqual({ name: "branding", version: "1.0.1" });
+    const plain = await setup().renderer.render(req(), {}, { nav: true });
+    expect(plain.island.themePlugin).toBeUndefined();
+  });
 });
 
 describe("islands renderer", () => {
