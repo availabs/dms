@@ -28,6 +28,8 @@ registerColumnType('filter_control', {
     name: 'Filter Control',
     EditComp: FilterControlCell,
     ViewComp: FilterControlCell,
+    // the reader uses it: a Card holding one stays live on an islands page (Card.config.jsx cardServerStatic)
+    interactive: true,
 });
 import SearchButton from "./components/search/index";
 import DefaultMenu from "./components/userMenu";

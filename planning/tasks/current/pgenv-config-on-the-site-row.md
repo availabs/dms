@@ -131,9 +131,10 @@ Rewritten 2026-11-13 for the mirror's removal. None started.
       Source for the list: the 7 targets in `dms-template/deploy/targets.json` that set `VITE_DMS_PG_ENVS`.
 
 ### Phase 1 — read the rows (no behaviour change for an attached site)
-- [ ] `pattern2routes`: derive `pgEnvs` from `dmsEnvs`; the prop is the fallback, with a warning that names
-      `attach-pgenv.js`.
-- [ ] SSR handler: same derivation; `handlerConfig.pgEnvs` becomes the fallback.
+- [x] `pattern2routes`: derive `pgEnvs` from `dmsEnvs`; the prop is the fallback (2026-12-02; no warning added:
+      every site but opdgig still runs on the prop, so it would fire everywhere).
+- [x] SSR handler: same derivation; `handlerConfig.pgEnvs` becomes the fallback (2026-12-02: free, SSR builds its
+      routes with `pattern2routes`).
 - [ ] Tests: a site with env rows and no prop gets the external datasources; a site with neither gets none;
       prop-only still works and warns.
 
@@ -269,3 +270,18 @@ may get pluggable sub pages like the pattern editor's.
 - 2026-11-13 (detach): plan and detach routes, the remove control on the card, tests. Not run on `hub-dms`.
 - 2026-11-13 (hub site): `/hub/pgenvs` routes; `/list/settings`, cog and menu entry on the hub's root.
 - 2026-11-13 (production): Phase 0 run on `dms-mercury-3` at the owner's request: seven apps attached.
+- 2026-12-02: **Phase 1 built, and attach now lists the env row (Design 3, step 4).** Found on the hub: tenant
+  `opdgig` was attached to `nysdos` (env row #349), but every hub tenant shares one build with
+  `VITE_DMS_PG_ENVS=hazmit_dama,npmrds2`. Its source pages, datasets list and map popups all asked
+  `hazmit_dama`. The server side was already right: as opdgig, signed out, `uda.nysdos.sources.byId` and
+  `viewsById…dataById` both answer.
+  - `render/spa/utils/index.js pattern2routes`: `pgEnvs` = the listed env rows that name a pgEnv, in
+    `dms_envs` order; else the prop. Test: `tests/sitePgEnvs.test.js`.
+  - `routes/tenants/pgEnvs.js attach`: lists the env row on its site row (the `parent_id` site, else the app's
+    one site), and a repeat adds a missing ref (`result.listed`). Two tests added to `test-pgenv-auth.js`
+    (31/31).
+  - Audit before changing (hub-dms and dms-mercury-3): no site lists a pgEnv env row in `dms_envs` today, so
+    nothing changes for any site until an attach lists one. Heads-up: once a site's list names any pgEnv, the
+    prop no longer applies to it. Re-attaching `hazmit_dama` on `mny` would leave it without `npmrds2` unless
+    that is attached too.
+  - Not committed or deployed.

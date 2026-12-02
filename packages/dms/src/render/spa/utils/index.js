@@ -332,6 +332,12 @@ export function pattern2routes (siteData, props) {
       if (env.id) dmsEnvById[env.id] = env;
     }
 
+    // The site's pgEnvs are its env rows that name one, in `dms_envs` order (pgenv-config-on-the-site-row.md,
+    // Phase 1): what a hub tenant attached, which the build's list (the `pgEnvs` prop, VITE_DMS_PG_ENVS) can't
+    // know. A site that lists none keeps the prop. The first is the `pgEnv` every pattern gets.
+    const attachedPgEnvs = [...new Set(dmsEnvs.map(env => env?.pgEnv).filter(Boolean))];
+    if (attachedPgEnvs.length) pgEnvs = attachedPgEnvs;
+
     // Source links (Attribution, "view source") need a mount that serves
     // source/:id and internal_source/:id — only the `datasets` pattern type does.
     const datasetsMount = (p) => {

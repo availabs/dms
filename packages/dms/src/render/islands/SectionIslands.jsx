@@ -27,7 +27,7 @@ import { listPatternTypes } from '../../patterns/registry'
 
 // What the page pattern's siteConfig registers at module load and per theme (patterns/page/siteConfig.jsx),
 // and the pattern types' theme hooks (render/spa/utils pattern2routes).
-registerColumnType('filter_control', { name: 'Filter Control', EditComp: FilterControlCell, ViewComp: FilterControlCell })
+registerColumnType('filter_control', { name: 'Filter Control', EditComp: FilterControlCell, ViewComp: FilterControlCell, interactive: true })
 const registeredThemes = new WeakSet()
 function registerThemeParts(theme) {
   if (!theme || registeredThemes.has(theme)) return
