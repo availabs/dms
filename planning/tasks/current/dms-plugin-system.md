@@ -850,3 +850,11 @@ All settled 2026-11-23 (D9–D11).
     second `registerPlugin` throws.
   - Test added in `tests/islandsServePage.test.js` (19/19 pass); the client build compiles. Not committed or
     deployed.
+- 2026-12-02 (later) — **That fix broke every islands page at load:** `ReferenceError: Cannot access 'Dw' before
+  initialization` in the shared `apiHost` chunk. `islandPlugins.js` had imported `plugins/index.js` dynamically.
+  The build then emitted that module's frozen namespace object in the shared chunk, ahead of `clientPluginUrl`,
+  because `plugins/index.js` and `plugins/load.js` import each other. The chrome never hydrated and the nav links
+  (click handlers, not anchors) did nothing. Now it imports `./islandCode.js`, which re-exports the plugin host, as
+  IslandHost always did. Checked by loading live opdgig with this build's JS swapped in: the plugin loads from the
+  API host, there is no #418, the nydos header holds, and the Maps nav item navigates. Lesson: never
+  dynamic-import `plugins/index.js` from code that shares a chunk with `plugins/load.js`.

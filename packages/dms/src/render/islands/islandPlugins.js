@@ -17,7 +17,10 @@ export function loadIslandPlugins(list = []) {
   return Promise.all(list.map(({ name, version }) => {
     if (!pluginLoads.has(name)) {
       const compiledIn = pluginLoaders?.[name]
-      pluginLoads.set(name, Promise.all([import('../../plugins/index.js'), compiledIn?.()]).then(([host, entry]) =>
+      // the plugin host comes with the island code (./islandCode.js re-exports it). Not `import('../../plugins/index.js')`:
+      // the build then puts that module's namespace in the shared chunk, where it reads `clientPluginUrl` before
+      // plugins/load.js (which imports index.js back) has defined it, and the page dies at load (opdgig, 2026-12-02)
+      pluginLoads.set(name, Promise.all([import('./islandCode.js'), compiledIn?.()]).then(([host, entry]) =>
         (entry ? host.registerPlugin(entry.default) : host.loadPlugins([{ name, version, url: host.clientPluginUrl(API_HOST, name, version) }])),
       ).catch((e) => console.error(`[islands] plugin ${name} did not load`, e)))
     }
