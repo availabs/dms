@@ -1,15 +1,20 @@
 export const defaultCheck = ( checkAuth, {user}, activeConfig, navigate ,path) =>  {
       
+  // `configs` is the matched chain, [pattern route, ...children]. The requirements add up down the chain; the
+  // grants are the nearest route's that has any, so a child that doesn't repeat them keeps its pattern's. A
+  // child's `{}` used to replace them: no grants, so a signed-out visitor was sent to login on every datasets
+  // page whatever the pattern granted `public` (defect A, auth-permission-chain-and-unguarded-writes.md).
   const getReqAuth = (configs) => {
     return configs.reduce((out,config) => {
       let reqPermissions = config.reqPermissions || [];
-      let authPermissions = config.authPermissions || {};
+      const own = config.authPermissions;
+      const hasOwn = own && typeof own === 'object' && Object.keys(own).length > 0;
       return {
         reqPermissions: [...new Set([...reqPermissions, ...out.reqPermissions])],
-        authPermissions // same for a pattern
+        authPermissions: hasOwn ? own : out.authPermissions
       }
-    }, {reqPermissions: [], authPermissions: []})
-  } 
+    }, {reqPermissions: [], authPermissions: {}})
+  }
   let {reqPermissions, authPermissions} = getReqAuth(activeConfig)
 
   checkAuth({user, reqPermissions, authPermissions}, navigate, path)

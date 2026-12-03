@@ -7,6 +7,9 @@ export { collectThemeNames } from "./render/spa/utils";
 export { lazyComponent, preloadLazyComponents } from "./utils/lazyComponent";
 export { CMSContext, PageContext, ComponentContext } from './patterns/page/context'
 export { useAuth } from './patterns/auth/context';
+// grants checks an app pattern needs for its own rows (the map editor's per-map access, 2026-12-02)
+export { isUserAuthed, mergeAuthPermissions } from './utils/auth';
+export { dataItemsNav } from './utils/nav';
 export { withAuth, authProvider } from './patterns/auth/providers';
 export { default as adminConfig }  from './patterns/admin/siteConfig'
 export { registerComponents } from "./patterns/page/components/sections/componentRegistry"

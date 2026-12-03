@@ -55,11 +55,14 @@ async function redactSourceRow({ env, sourceId, row, user, subdomain = '', app =
     const mode = authMode();
     const site = app || null;
     if (!row) return row;
-    if (row.statistics != null && !(await authorize({ env, sourceId, verb: SECRET_EDITORS, user, subdomain, app: site })).allow) {
+    // Editor verbs asked to shape a READ, not to write: judged on the snapshot (`fresh: false`), as the
+    // read itself was. Judged fresh, a catalog listing reloaded the site's whole snapshot once per source
+    // (393 sources ≈ 106 s on the hub, 2026-12-02).
+    if (row.statistics != null && !(await authorize({ env, sourceId, verb: SECRET_EDITORS, user, subdomain, app: site, fresh: false })).allow) {
         row.statistics = dropSecrets(row.statistics);
     }
     if (mode === 'enforce' && row.auth_permissions != null
-        && !(await authorize({ env, sourceId, verb: GRANT_EDITORS, user, subdomain, app: site })).allow) {
+        && !(await authorize({ env, sourceId, verb: GRANT_EDITORS, user, subdomain, app: site, fresh: false })).allow) {
         row.auth_permissions = trimGrants(row.auth_permissions, user);
     }
     return row;

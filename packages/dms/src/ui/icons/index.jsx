@@ -169,6 +169,16 @@ const iconList = [
   { icon: "Spinner" },
   { icon: "Sun" },
   { icon: "Moon" },
+  // tessera v6 glyphs the map editor draws (2026-12-02, v6-glyphs-for-the-map-editor.md)
+  { icon: "ChevronUp" },
+  { icon: "EyeOff" },
+  { icon: "Folder" },
+  { icon: "GripVertical" },
+  { icon: "Info" },
+  { icon: "Maximize" },
+  { icon: "Pencil" },
+  { icon: "Star" },
+  { icon: "Zap" },
 
 ]
 

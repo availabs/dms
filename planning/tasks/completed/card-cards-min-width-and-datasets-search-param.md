@@ -1,11 +1,11 @@
 # Card `cardsMinWidth` (responsive multi-card grids) + datasets list reads `?search=`
 
-**Initiatives:** [plat_nydos_gateway](../../../../../planning/initiatives/plat_nydos_gateway.md) · **Status:** built · **Release:** commit + deploy (ships with the nydos site build) · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [plat_nydos_gateway](../../../../../planning/initiatives/plat_nydos_gateway.md) · **Status:** done (2026-12-02: committed and live on opdgig) · **Created by:** amuro@albany.edu · **Edited by:** —
 
 ## Objective
 
 These are two small, backward-compatible library changes that the NYDOS Gateway home page needed (the site task is
-`dms-template/planning/nydos/tasks/current/nydos-theme-and-home-page.md`):
+`dms-template/planning/nydos/tasks/completed/nydos-theme-and-home-page.md`):
 
 1. **Responsive Card grids.** Card grids (`cardsGridSize`) had a fixed column count, so a 4-up tile row stayed 4-up on
    a 390px phone. The new optional display setting `cardsMinWidth` gives an auto-fit grid of cards at least that wide,

@@ -362,3 +362,25 @@ was found) and its memory note
 `~/.claude/projects/-home-ryan-code-dms-template/memory/project_report_build_mjs_draft_sections_gap.md`
 (written before the root cause was known — superseded by this section, not deleted, since it still
 records the originally-observed symptom accurately).
+
+## Defect A fixed — 2026-12-02 (owner: "Fix A + gate admin pages")
+
+Found live on the hub: opdgig's datasets pattern grants `public: ["view-sources","view-pattern"]`, and signed-out
+visitors were still sent to login. A patched bundle logged `checkAuth` receiving `authPermissions: {}` from the
+`/datasets/` child route.
+- `dms-manager/_auth.js defaultCheck`: the grants are now the nearest route's that has any. A child without them
+  keeps its pattern's; a child's own grants still win. The requirements still add up down the chain. The
+  `.every` / `.some` split between `sendToLogin` and `sendToHome` (symptom 2) is unchanged on purpose: the page
+  pattern's edit route lists alternatives.
+- Blast radius, read from every route that declares `reqPermissions`: the page, qa and chat routes carry their own
+  grants, and the auth routes carry none, so all four are unchanged. Only the datasets children change.
+- Datasets admin routes: `create` now requires `create-source` and `settings` requires `edit-pattern`, so a
+  signed-out visitor goes to login. A signed-in user still meets each page's own gate (CreatePage `canCreate`,
+  SettingsPage read-only). Tasks already says "Sign in to see tasks".
+- Test: `tests/routeAuthChain.test.js`. Live check, with the fix applied to the hub's own bundle in Playwright:
+  signed out, opdgig `/datasets` lists 1,051 datasets and `/datasets/source/500` renders.
+- Not committed or deployed.
+- **To finish** (moved here from `plat_nydos_gateway` when it closed, 2026-12-02): once the owner commits `src/dms`,
+  bumps the submodule and rolls the hub, re-check opdgig signed out: `/datasets` and a source page load, the home
+  search lands on `/datasets?search=…`, and `/datasets/create` and `/datasets/settings` go to sign-in. Not yet seen
+  live: a map popup showing attributes, and a source page signed in.

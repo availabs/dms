@@ -154,12 +154,17 @@ const datasetsConfig = ({
                     {
                         type: props => <CreatePage {...props} />,
                         path: "create",
-                        action: "edit"
+                        action: "edit",
+                        // on top of the pattern's view-sources: a signed-out visitor goes to login, not
+                        // to a form they can't use (the page's own gate tells a signed-in one why not)
+                        reqPermissions: ['create-source'],
                     },
                     {
                         type: props => <SettingsPage {...props} />,
                         path: "settings",
-                        action: "view"
+                        action: "view",
+                        // as Create: the page itself shows a signed-in non-editor its settings read-only
+                        reqPermissions: ['edit-pattern'],
                     },
                     {
                         type: props => <UdaTasks {...props} />,

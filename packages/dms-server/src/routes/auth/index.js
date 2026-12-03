@@ -119,14 +119,17 @@ function rulesWrite(snap, row, op, keys, user, subdomain) {
  * data to store) for an edit judged against its stored row. Pure: the caller applies the mode.
  *
  * `fields`: the keys an edit changes (default: `planEdit(row, patch).keys`). `fresh`: skip the
- * snapshot cache (a write path). `app`: for an external env, the site whose env row locates it.
+ * snapshot cache (a write path); by default any verb but `read` is judged fresh. A caller asking about
+ * another verb only to decide what a READ shows (sourceRedaction.js: may this reader see the secrets?)
+ * passes `fresh: false`, or a listing reloads the app snapshot once per row. `app`: for an external
+ * env, the site whose env row locates it.
  */
-async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read', fields, patch, replace = false, user = null, app, subdomain = '', fresh = false }) {
+async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read', fields, patch, replace = false, user = null, app, subdomain = '', fresh }) {
   const op = Array.isArray(verb) ? verb : String(verb);
   // A write is judged on what is stored now. A read may use the snapshot; on a miss it retries on a
   // recent one (one reload per app per few seconds, shared by every miss in that window), so a
   // listing of unmirrored sources can't reload the snapshot once per source.
-  fresh = fresh || op !== 'read';
+  fresh = fresh ?? op !== 'read';
   let subject = await owners.snapshotFor({ row, env, sourceId, viewId, app, patternId, fresh }).catch(e => ({ error: `lookup failed: ${e.message}` }));
   if (subject.error && !fresh) subject = await owners.snapshotFor({ row, env, sourceId, viewId, app, patternId, fresh: 'recent' }).catch(e => ({ error: `lookup failed: ${e.message}` }));
   if (subject.error) return deny(subject.error);

@@ -54,6 +54,11 @@ sends it as `Bearer`. There is no login command; the transportny QA tools log in
 `noteChange` for site/pattern/theme/dmsenv rows (`render/ssr2/dataVersions.js`; the 5-minute `maxAgeMs` refreshes
 page data, not routes). Seen on hub.wcdb.fm 2026-11-29: activated at 20:33 UTC, server render had no plugin until a
 restart.
+The same gap hits any write that doesn't go through the running server's dms controller: scripts writing the DB
+directly, and `pgEnvs.attach`, which uses its own controller instance. Seen on opdgig 2026-12-02: a pattern's
+`authPermissions` written by script stayed as the old `no_access` stub in the anonymous route cache
+(`ssr2/handler.jsx routeCache`, no TTL) until an admin re-save. Phase 3 should cover attach too, and the cache may
+want a TTL as a backstop (moved here from `plat_nydos_gateway` when it closed).
 
 ## Proposed design
 
