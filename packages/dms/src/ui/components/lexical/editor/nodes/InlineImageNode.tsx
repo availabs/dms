@@ -271,6 +271,14 @@ export class InlineImageNode extends DecoratorNode<JSX.Element> {
         span.style.lineHeight = '0';
         span.style.display = 'inline-block';
         span.style.verticalAlign = 'bottom';
+        // Pin the decorator span: @lexical/react portals `decorate()` output (the
+        // image wrapper AND its resize squares) INTO this span, so the squares'
+        // `absolute` offsets (±6px, 48%) resolve against its nearest POSITIONED
+        // ancestor. Without this they anchor to the paragraph (m-0 relative) and
+        // neither sit on the image's corners nor track it mid-drag (#110). Upstream
+        // pins the same span in playground CSS (`.editor-shell span.editor-image`);
+        // this port has no such stylesheet, so pin it here, theme-independently.
+        span.style.position = 'relative';
         return span;
     }
 
