@@ -1,8 +1,8 @@
 # External source rows: owners may edit their own rows
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** commit + deploy — branch `external-row-ownership`, uncommitted; hub redeploy with `--dms` once pushed · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** deploy — merged to dms `master` by the owner 2026-12-04 (`11061f73`, merge `157c10cf`); hub redeploy pending · **Created by:** amuro@albany.edu · **Edited by:** —
 
-**Topic:** dms-server / auth · **Started:** 2026-12-04 · **Branch:** `external-row-ownership` (off `stale-write-guard`)
+**Topic:** dms-server / auth · **Started:** 2026-12-04 · **Merged:** dms `master`, 2026-12-04 (by the owner)
 · **Client task:** [dj-self-service-profiles.md](../../../../../planning/wcdb/tasks/current/dj-self-service-profiles.md)
 
 ## Objective
@@ -78,7 +78,7 @@ above loads the accounts and sets the owner columns.
 **Client.** Nothing is needed for the write path, because the Card already shows edit controls from its flags. The
 refusal comes back as a Falcor error, and the Card's error handling shows it.
 
-## Files — BUILT 2026-12-04 (uncommitted, branch `external-row-ownership`)
+## Files — BUILT 2026-12-04 (merged to `master` by the owner)
 
 - [x] `packages/dms-server/src/routes/uda/rowWriteAuth.js` (new): `authorizeExternalRowWrite(router, { env, viewId, op, id, row })`
   returns `{ only: [...] | null }`.
