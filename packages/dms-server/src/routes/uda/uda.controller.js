@@ -310,7 +310,8 @@ async function getSourceById(env, ids, attributes) {
 const METADATA_CAS_ATTEMPTS = 5;
 
 // Metadata keys only their own write paths may change; updateSource keeps the stored values.
-const SERVER_OWNED_METADATA_KEYS = ['authority', 'rules', 'indexes'];
+// `rowOwnership` is a permission setting: only setRowOwnership writes it (edit-source-permissions).
+const SERVER_OWNED_METADATA_KEYS = ['authority', 'rules', 'indexes', 'rowOwnership'];
 
 // The stored metadata as text (the CAS token) plus its parsed value ({} when absent or not an object).
 async function readSourceMetadata(ess, sourceId) {
@@ -369,6 +370,44 @@ async function mutateSourceMetadata(ess, sourceId, mutate) {
     if (rows.length) return rows;
   }
   throw new Error(`Source ${sourceId}: metadata kept changing during the write; try again`);
+}
+
+// ------------------------------------------------ row ownership ------------------------------------------------
+// `metadata.rowOwnership = { column, columns? }` (external-source-row-ownership.md): a signed-in user
+// without `edit-source-data` may edit a row whose `column` holds their auth user id, changing only
+// `columns`. Judged in routes/uda/rowWriteAuth.js. Written only here; the caller checks
+// `edit-source-permissions`. `value` null removes it.
+
+const OWNERSHIP_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function normalizeRowOwnership(value, declared) {
+  const v = parseJsonish(value);
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('rowOwnership must be an object: { column, columns? }');
+  const known = new Set(declared.map(c => c && c.name).filter(Boolean));
+  const { column, columns } = v;
+  if (typeof column !== 'string' || !OWNERSHIP_IDENTIFIER.test(column)) throw new Error('rowOwnership.column must name a column');
+  if (!known.has(column)) throw new Error(`rowOwnership.column "${column}" is not one of the source's columns`);
+  const out = { column };
+  if (columns !== undefined && columns !== null) {
+    if (!Array.isArray(columns) || columns.some(c => typeof c !== 'string')) throw new Error('rowOwnership.columns must be a list of column names');
+    const unknown = columns.filter(c => !known.has(c));
+    if (unknown.length) throw new Error(`rowOwnership.columns names columns the source doesn't have: ${unknown.join(', ')}`);
+    if (columns.includes(column)) throw new Error(`rowOwnership.columns can't include the owner column "${column}"`);
+    out.columns = [...new Set(columns)];
+  }
+  return out;
+}
+
+async function setRowOwnership(env, sourceId, value) {
+  const ess = await getEssentials({ env });
+  const rows = await mutateSourceMetadata(ess, sourceId, (stored) => {
+    const next = { ...stored };
+    if (value === null || value === undefined) delete next.rowOwnership;
+    else next.rowOwnership = normalizeRowOwnership(value, Array.isArray(stored.columns) ? stored.columns : []);
+    return next;
+  });
+  const meta = parseJsonish(ess.isDms ? (parseJsonish(rows[0].data) || {}).metadata : rows[0].metadata) || {};
+  return meta.rowOwnership || null;
 }
 
 // ------------------------------------------------ authoritative views ------------------------------------------------
@@ -1139,7 +1178,7 @@ async function resolveEditableTable(env, view_id) {
   if (db.type !== 'postgres') throw new Error('External row writes are only supported on PostgreSQL sources');
 
   const { rows } = await db.query(
-    `SELECT v.table_schema, v.table_name, s.metadata
+    `SELECT v.table_schema, v.table_name, v.source_id, s.metadata
      FROM data_manager.views v
      LEFT JOIN data_manager.sources s ON s.source_id = v.source_id
      WHERE v.view_id = $1`,
@@ -1176,7 +1215,23 @@ async function resolveEditableTable(env, view_id) {
     }
   }
 
-  return { db, table_schema: view.table_schema, table_name: view.table_name, columns: metadata.columns || [], pkCol };
+  return {
+    db, table_schema: view.table_schema, table_name: view.table_name, columns: metadata.columns || [], pkCol,
+    source_id: view.source_id, metadata,
+  };
+}
+
+// The stored row a write names, with the source it belongs to: what routes/uda/rowWriteAuth.js judges an
+// external row write on (the source's grants, and its `rowOwnership` declaration). `stored` is null when
+// no id is given (a create) or no row has it.
+async function readExternalRow(env, view_id, id) {
+  const { db, table_schema, table_name, columns, pkCol, source_id, metadata } = await resolveEditableTable(env, view_id);
+  let stored = null;
+  if (id !== undefined && id !== null && id !== '') {
+    const { rows } = await db.query(`SELECT * FROM "${table_schema}"."${table_name}" WHERE "${pkCol}" = $1`, [id]);
+    stored = rows[0] || null;
+  }
+  return { sourceId: source_id, metadata, columns, pkCol, stored };
 }
 
 // Coerce a value for a column of the given bare-Postgres type (metadata.columns[].type, e.g.
@@ -1240,11 +1295,14 @@ function requireRowId(id) {
   if (id === undefined || id === null || id === '') throw new Error('A row id is required');
 }
 
-async function updateExternalRow(env, view_id, id, row) {
+// `only`: the columns this write may set (an owner's edit, routes/uda/rowWriteAuth.js); null sets every
+// declared column the row carries.
+async function updateExternalRow(env, view_id, id, row, { only = null } = {}) {
   requireRowId(id);
   const { db, table_schema, table_name, columns, pkCol } = await resolveEditableTable(env, view_id);
   const payload = buildRowPayload(row, columns);
   delete payload[pkCol]; // never let a row update overwrite the primary key
+  if (only) for (const key of Object.keys(payload)) if (!only.includes(key)) delete payload[key];
 
   const cols = Object.keys(payload);
   if (!cols.length) throw new Error('No editable columns in the provided row');
@@ -1329,6 +1387,9 @@ module.exports = {
   createExternalRow,
   updateExternalRow,
   deleteExternalRow,
+  readExternalRow,
+  buildRowPayload,
+  setRowOwnership,
 
   // Views
   getViewLengthBySourceId,
