@@ -3,12 +3,12 @@
 > Opened 2026-09-22. Owner's Lighthouse run on a built MNY `dist` (FCP 1.8 s, LCP 5.9 s, TBT 770 ms)
 > showed that once the network is throttled, **JS transfer dominates** — see the 2026-09-22 entry in
 > [`planning/shared/bundle-size-log.md`](../../../../planning/shared/bundle-size-log.md) and the
-> throttled trace in [`site-bootstrap-payload-and-pattern-lookup.md`](../current/site-bootstrap-payload-and-pattern-lookup.md).
+> throttled trace in [`site-bootstrap-payload-and-pattern-lookup.md`](./site-bootstrap-payload-and-pattern-lookup.md).
 > The data-layer work in that task took `/cenrep` from 1,350,149 B to 453,318 B; this task is about
 > the 1.47 MB of JS that arrives before any of it matters.
 
 **STATUS: CLOSED 2026-09-24 — implemented + verified; NOT committed/deployed (owner).** Follow-ups under
-*Remaining* are deferred until the page-load task (`../current/site-bootstrap-payload-and-pattern-lookup.md`)
+*Remaining* are deferred until the page-load task (`./site-bootstrap-payload-and-pattern-lookup.md`)
 shows whether more JS splitting is the next bottleneck. Eager JS
 **4,730,660 → 2,087,562 B raw, 1,393,628 → 636,077 B gzip (−54%)**; Slow-4G FCP/LCP on MNY `/` 13.5 s → 10.2 s.
 Optional follow-ups listed under *Remaining* below. Attribution below is from a real sourcemap analysis, not a
@@ -296,7 +296,7 @@ Raw bytes from the final build's sourcemap; gzip ≈ 30% of raw for our code (th
    MNY `/`) before the *whole* page renders, including a hero that doesn't need it. Kicking the
    preload off without awaiting (sections briefly show their Suspense fallback) would take that hop
    off LCP. Found during the 2026-09-24 Lighthouse diagnosis, see
-   `../current/site-bootstrap-payload-and-pattern-lookup.md`.
+   `./site-bootstrap-payload-and-pattern-lookup.md`.
 8. **Pre-existing, found here (own tasks):**
    - **SSR portal failure on most MNY inner pages.** Most likely culprit: `ui/components/MultiSelect.jsx`
      compact mode portals its menu to `document.body` on *every* render (not only when open), guarded by

@@ -158,10 +158,25 @@ async function run() {
         assert.match(d.attached[0].type, /^site\|.+:dmsenv$/);
         assert.strictEqual((await can({ sourceId: open }, viewer, 'read', FRESH)).allow, true);
     });
-    await t('attaching again is a no-op', async () => {
+    const siteEnvRefs = async () => {
+        const tbl = require('../src/db/table-resolver').resolveTable(FRESH, '', dms.type, splitMode).fullName;
+        const row = (await dms.query(`SELECT id, data FROM ${tbl} WHERE app = $1 AND type = 'site:site'`, [FRESH])).rows[0];
+        const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+        return { site: row, refs: data.dms_envs || [] };
+    };
+    await t('attach lists the env row in the site row\'s dms_envs (what the client reads its pgEnvs from)', async () => {
+        const env = (await tenantPgEnvs.describe(FRESH)).attached[0];
+        assert.deepStrictEqual((await siteEnvRefs()).refs, [{ ref: `${FRESH}+${env.type}`, id: env.id }]);
+    });
+    await t('attaching again is a no-op, and lists the env row again if its ref went missing', async () => {
         const r = await tenantPgEnvs.attach({ app: FRESH, pgEnv: DAMA_DB });
-        assert.strictEqual(r.already, true);
+        assert.deepStrictEqual([r.already, r.listed], [true, false]);
         assert.strictEqual((await tenantPgEnvs.describe(FRESH)).attached.length, 1);
+        const { site } = await siteEnvRefs();
+        await controller.setDataById(site.id, { dms_envs: [] }, null, FRESH, 'site:site');
+        const again = await tenantPgEnvs.attach({ app: FRESH, pgEnv: DAMA_DB });
+        assert.deepStrictEqual([again.already, again.listed], [true, true]);
+        assert.strictEqual((await siteEnvRefs()).refs.length, 1);
     });
     await t('an app with no site row is refused', async () => {
         await assert.rejects(tenantPgEnvs.attach({ app: `pgenvauth_nosite_${stamp}`, pgEnv: DAMA_DB }), e => e.status === 409);

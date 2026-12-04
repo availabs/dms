@@ -1,9 +1,9 @@
 # Page load — the site bootstrap payload (and two related fetch problems)
 
-**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** doing (was: "STATUS (2026-09-22): findings 1, 2, 4 SHIPPED + the trigram index APPLIED TO LIVE `dms3`. Finding 3 …") · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** done (2026-12-01, owner, at the close of the initiative: findings 1, 2 and 4 shipped and finding 3 covered by datawrapper-view-bound-source-only; the pattern-row projection, the waterfall depth and the two dead themes arrays are not needed) · **Created by:** amuro@albany.edu · **Edited by:** —
 
 > Diagnosis task, opened 2026-09-17 after the `file_upload` exclusion
-> ([`datasets-exclude-file-upload-sources.md`](./datasets-exclude-file-upload-sources.md)) cut the
+> ([`datasets-exclude-file-upload-sources.md`](../current/datasets-exclude-file-upload-sources.md)) cut the
 > MitigateNY datasets list from 11,423 sources to 366 and the page was **still** slow. Measured with
 > a real logged-in Chromium against a local dms-server + vite on the live mercury DB, so these are
 > observed numbers, not estimates.

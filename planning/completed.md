@@ -2,6 +2,7 @@
 
 ## ui
 
+- [card-cards-min-width-and-datasets-search-param.md](./tasks/completed/card-cards-min-width-and-datasets-search-param.md) - Card `cardsMinWidth` (responsive multi-card grids: tiles reflow 4-up to 1-up by width) and the datasets list reads `?search=`, for the NYDOS Gateway home page. Committed and live on opdgig; closed with `plat_nydos_gateway` (2026-12-02)
 - [card-format-functions-registry-and-filter-labels.md](./tasks/completed/card-format-functions-registry-and-filter-labels.md) - Card `formatFn` becomes an extendable registry: `theme.formatFunctions` (mirroring `theme.columnTypes`), the per-column Format control served from it, the column's `formatFn` applied to `filter_control`/multiselect option labels (values stay raw), and a `preserveSpaces` opt-out so a label formatter keeps its spaces. Programmatic registry test 12/12; live verification pending a frontend rebuild (2026-10-20)
 - [tessera-component-theme-port.md](./tasks/completed/tessera-component-theme-port.md) - Port tessera_v6 into the library's own default component themes: Phase A (shared UI component themes, incl. table, nestable / draggableNav), Phase B (page / datasets / auth pattern themes, via the datasets + page and admin ports), insulation of project themes, dark-mode wiring. Page / site templates not applicable (data); MNY manage-page reskin superseded by getAdminTheme; `map` deferred. Closing fix: Button theme-editor settings (wrong labels, Add Style typo, edits went to the wrong style) (2026-10-15)
 - [admin-pattern-v6-port.md](./tasks/completed/admin-pattern-v6-port.md) - Admin pattern v6 port: Sites, Themes, Pattern Editor (sidenav restructure, Overview, Access, Pages, Activity, Data, Theme, Filters, Page Templates, Format Manager, User Menu), Users / Groups / Profile, access-control fixes, per-project admin logo, and the New site (create-site) page from its v6 mockup; closing sanity pass on project themes' admin keys (2026-10-15)
@@ -498,3 +499,12 @@
 - [SSR: logged-in users get a mismatched first render, and production mode may serve stale pages](./tasks/completed/ssr-logged-in-render-and-stale-cache.md) · done · committed and deployed by the owner (2026-11-27)
 - [SSR: rich-text (Lexical) sections render empty in server HTML](./tasks/completed/ssr-lexical-view-html.md) · done · committed and deployed by the owner (2026-11-27)
 - [Rich text in view mode sets its content twice on mount](./tasks/completed/lexical-view-double-set-state.md) · dropped
+
+## Closed 2026-12-01 · `dms_page_load_performance` (done)
+
+- [Page load — the site bootstrap payload (and two related fetch problems)](./tasks/completed/site-bootstrap-payload-and-pattern-lookup.md) · done · closed with `dms_page_load_performance`
+- [Rich text in view mode: mount the live editor off the page, keep the look](./tasks/completed/lexical-view-keep-empty-text-paragraphs.md) · done · closed with `dms_page_load_performance`
+- [Perf: fast-path + full-fetch route rebuilds duplicate the entire page data fetch (separate Falcor instances)](./tasks/completed/route-build-duplicate-falcor-instances.md) · dropped · closed with `dms_page_load_performance`
+- [Server result cache for dataset (UDA) queries](./tasks/completed/uda-result-cache.md) · done · closed with `dms_page_load_performance`
+- [A performance test for DMS sites: every page of a pattern, in every mode that matters](./tasks/completed/perf-measurement-tool.md) · done · closed with `dms_page_load_performance`
+- [Indexes for the slowest queries left after the RSC work](./tasks/completed/perf-slow-query-indexes.md) · done · closed with `dms_page_load_performance`

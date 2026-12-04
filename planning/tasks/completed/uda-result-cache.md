@@ -1,6 +1,6 @@
 # Server result cache for dataset (UDA) queries
 
-**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** in progress: phases 1 and 2 built and measured 2026-11-25 (in-flight sharing, serving from memory for external Postgres sources that are not editable), not committed, off by default; ClickHouse, the count twin and turning it on anywhere remain · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
+**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** done (2026-12-01, owner, at the close of the initiative: phases 1 and 2 built, off by default; ClickHouse, the count twin and turning it on are not needed for now) · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 This is step 1 (server result cache) of
 [section-data-query-repeats.md](./section-data-query-repeats.md), which the owner deferred until the repeats,
@@ -8,7 +8,7 @@ indexes and summary datasets were done. They are (2026-11-25). The plan was also
 for the owner; this file is the source of truth.
 
 **Prerequisite, done 2026-11-25 (uncommitted, not deployed):**
-[source-editable-flag-everywhere.md](./source-editable-flag-everywhere.md). Every source, internal and external,
+[source-editable-flag-everywhere.md](../current/source-editable-flag-everywhere.md). Every source, internal and external,
 now carries `isEditable` in the same place (`metadata.isEditable`), new sources get a value when they are
 created, and the backfill has run on every database configured here. The cache's gate reads that one flag:
 **only queries whose every table belongs to a source with `isEditable` not true are kept** (owner, 2026-11-25).

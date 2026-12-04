@@ -17,6 +17,7 @@ const attachPgEnv = require('./attach-pgenv');
 const AUTH = require('../src/routes/auth');
 // Reply shaping is UDA's: it decides no access, only which columns an already-allowed reply carries.
 const RED = require('../src/routes/uda/sourceRedaction');
+const OWNERS = require('../src/routes/auth/owners');
 // The read surface: `canRead` applies the mode around `authorize({ verb: 'read' })`; `readableSources`
 // judges a listing. `patternId` names the datasets pattern the caller pointed at (with its `app`).
 // Every read names the site (`dms_app`): `SITE` is the fixture's app; a test passes `app: null` to name none.
@@ -308,6 +309,19 @@ async function run() {
             assert.deepStrictEqual(r.auth_permissions.users, {});
             const e = await RED.redactSourceRow({ env: E, sourceId: granted, row: row(), user: editor, app: APP });
             assert.ok(e.auth_permissions.groups.Editors && e.auth_permissions.users[1]);
+        });
+    });
+    await t('redaction is judged on the snapshot: a listing of rows reloads nothing (was one reload per row)', async () => {
+        await withMode('enforce', async () => {
+            await RED.redactSourceRow({ env: E, sourceId: granted, row: row(), user: viewer, app: APP });   // warm
+            const before = OWNERS.snapshotLoads();
+            for (let i = 0; i < 10; i++) {
+                await RED.redactSourceRow({ env: E, sourceId: granted, row: row(), user: i % 2 ? editor : viewer, app: APP });
+            }
+            assert.strictEqual(OWNERS.snapshotLoads() - before, 0, 'redacting 10 rows loaded the snapshot');
+            // a write-path question with no `fresh` still loads now
+            await AUTH.authorize({ env: E, sourceId: granted, verb: ['update-source'], user: editor, app: APP });
+            assert.ok(OWNERS.snapshotLoads() - before >= 1, 'an editor verb with no `fresh` is still judged fresh');
         });
     });
 

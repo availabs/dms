@@ -66,6 +66,9 @@ siteCss.registerRoutes(app, { defaultManifest: cssManifest });
 const pluginRoutes = require('./plugins/routes');
 const pluginStore = require('./plugins/store');
 pluginRoutes.registerFileRoutes(app);
+// The web analytics collector (routes/analytics; platform-web-analytics.md): public, before the hosted sites, so a
+// site's tracker posts to its own host as well as to this API host
+require('./routes/analytics').registerAnalyticsCollector(app, { sitesDir: `${appRoot}-sites` });
 // an activation names an installed version (or gets the current one): checked on every general write of one
 require('./routes/dms/write-checks').registerWriteCheck('plugin_activation', pluginStore.activationWriteCheck());
 
@@ -206,6 +209,11 @@ pluginRoutes.registerAdminRoutes(app, {
 // A site's icon, app name and colours; its manifest, icons and service worker by Host (routes/appSettings;
 // site-app-settings-pwa.md)
 require('./routes/appSettings').registerAppSettingsRoutes(app);
+
+// An app's Analytics settings page, and the hourly copy into DataManagers that asked for one (routes/analytics;
+// platform-web-analytics.md)
+require('./routes/analytics').registerAnalyticsRoutes(app);
+require('./routes/analytics/expose').startCopyJob();
 
 // Deleting a pattern or a theme with what it owns, plan first, backup first (routes/dms/ownerDeleteHttp.js;
 // safe-delete-removes-rows.md)
@@ -479,7 +487,8 @@ async function setupAndListen() {
       clientDir: path.join(distDir, 'client'),
       serverBundle: path.join(distDir, 'server', 'entry-ssr.js'),
       // the site's manifest, icons and service worker in the page head (routes/appSettings)
-      getHeadTags: require('./routes/appSettings').headTags,
+      // and the analytics tracker's app and type (routes/analytics)
+      getHeadTags: async (req) => (await require('./routes/appSettings').headTags(req)) + (await require('./routes/analytics').headTag(req).catch(() => '')),
       // the site's server-compiled sheet (css/siteCss.js), for the build's <link data-dms-site-css>
       getSiteCss: async (req) => siteCss.headInfo(await siteCss.sheetFor({
         app: await require('./routes/appSettings/store').appForHost(req.headers.host),

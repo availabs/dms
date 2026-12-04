@@ -1,6 +1,6 @@
 # Rich text in view mode: mount the live editor off the page, keep the look
 
-**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** done (2026-12-01, owner, at the close of the initiative: built, measured and deployed; the four hand checks in the testing checklist were not run) · **Created by:** amuro@albany.edu · **Edited by:** —
 
 ## Objective
 

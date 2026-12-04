@@ -18,10 +18,12 @@
  * own sources, views and their grants are in the pgEnv and are not touched. It is refused while the row
  * has internal sources under it (a row adopted by name can) or a pattern points at it.
  *
- * Not here yet: attach writing the site row's `dms_envs` ref.
+ * Attaching also lists the env row in the site row's `dms_envs` (a repeat adds it when missing): the client and
+ * SSR take a site's pgEnvs from the env rows listed there (render/spa/utils/index.js pattern2routes), so an
+ * unlisted row is judged by auth but never queried.
  */
 const { findConfigsByRole } = require('../../db/config');
-const { envRowOf, envRowsOf, envRowUsage, ensureEnvRow } = require('../../dama/pgEnv');
+const { envRowOf, envRowsOf, envRowUsage, ensureEnvRow, siteRowsOf } = require('../../dama/pgEnv');
 
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 
@@ -43,9 +45,27 @@ async function attach({ app, pgEnv, user = null }) {
   let result;
   try { result = await ensureEnvRow({ app, pgEnv: name, apply: true, user }); }
   catch (e) { throw e.status ? e : refuse(409, e.message); }   // e.g. the app has no single :site row
+  const listed = await listOnSite({ app, row: result.row || await envRowOf(app, name), user });
   // The app's snapshot predates the row: without this, reads keep missing until it ages out.
   require('../auth/owners').clearSnapshots();
-  return { created: !!result.create, adopted: !!result.adopt, already: !!result.id };
+  return { created: !!result.create, adopted: !!result.adopt, already: !!result.id, listed };
+}
+
+/**
+ * Lists the env row in its site row's `dms_envs`, if it is not there yet: the site it names as `parent_id`, else
+ * the app's one site row. Returns whether it added the ref.
+ */
+async function listOnSite({ app, row, user }) {
+  if (!row) return false;
+  const { sites } = await envRowUsage(app, row);
+  if (sites.length) return false;   // already listed
+  const ctl = require('../dms/dms.controller').createController(process.env.DMS_DB_ENV || 'dms-sqlite');
+  const all = await siteRowsOf(app);
+  const site = all.find(r => `${r.id}` === `${row.data.parent_id}`) || (all.length === 1 ? all[0] : null);
+  if (!site) return false;
+  const current = Array.isArray(site.data.dms_envs) ? site.data.dms_envs : [];
+  await ctl.setDataById(site.id, { dms_envs: [...current, { ref: `${app}+${row.type}`, id: +row.id }] }, user, app, site.type);
+  return true;
 }
 
 const parse = (v) => { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch { return null; } };

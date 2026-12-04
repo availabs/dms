@@ -387,3 +387,10 @@ needed for islands to serve pages. Make a task of any of it when it matters.
 - Less JavaScript: a chrome-sized `UI` with the heavy members lazy; icons, falcor, lodash-es.
 - Phases 2–5 (one wire format, navigation by merging HTML, streaming late sections, cleanup) and open questions 2–3.
 - Whether `DMS_ISLANDS=1` is on in production.
+
+- 2026-12-02 (follow-up, after completion): **A theme's interactive column type made its Card static.**
+  `cardServerStatic` named `filter_control`, so the nydos `site_search` hero field (a theme column type) became
+  plain HTML on opdgig, and Enter reloaded the page. Column types now declare `interactive: true`, and the rule
+  asks the registry. `filter_control` declares it at both registrations (page siteConfig, SectionIslands), so its
+  behaviour is unchanged. Documented in `documentation/extension-points.md`. Test:
+  `tests/cardServerStatic.test.js`. Not committed.

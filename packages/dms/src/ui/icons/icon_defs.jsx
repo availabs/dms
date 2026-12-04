@@ -923,3 +923,69 @@ export const TextFormat = (props) => (
 export const At = (props) => (
   <svg width={24} height={24} {...T6} {...props}><circle cx="12" cy="12" r="3.5"/><path d="M15.5 12v1.25a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.4 6.8"/></svg>
 )
+
+// tessera v6 glyphs the map editor draws with UI.Icon (src/plugins/mapeditor, 2026-12-02): every site gets the
+// editor's v6 look, so a theme without its own Icons.<name> must not fall back to the shield. Same paths as
+// design_system_v6/theme/icons.js. Task: planning/tasks/current/v6-glyphs-for-the-map-editor.md
+export const ChevronUp = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M6 14.5l6-6 6 6"/>
+  </svg>
+)
+
+export const EyeOff = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M4 4l16 16"/>
+    <path d="M9.9 5.9A9.4 9.4 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.4M6.6 6.6A16.4 16.4 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 3.4-.7"/>
+  </svg>
+)
+
+export const Folder = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-12Z"/>
+  </svg>
+)
+
+export const GripVertical = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <circle cx="9" cy="6" r="1" fill="currentColor" stroke="none"/>
+    <circle cx="9" cy="12" r="1" fill="currentColor" stroke="none"/>
+    <circle cx="9" cy="18" r="1" fill="currentColor" stroke="none"/>
+    <circle cx="15" cy="6" r="1" fill="currentColor" stroke="none"/>
+    <circle cx="15" cy="12" r="1" fill="currentColor" stroke="none"/>
+    <circle cx="15" cy="18" r="1" fill="currentColor" stroke="none"/>
+  </svg>
+)
+
+export const Info = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M12 11v5"/>
+    <circle cx="12" cy="8" r="0.9" fill="currentColor" stroke="none"/>
+  </svg>
+)
+
+export const Maximize = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+  </svg>
+)
+
+export const Pencil = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M4 20l.9-3.6L16.4 4.9a2 2 0 0 1 2.8 0l-.1-.1a2 2 0 0 1 0 2.8L7.6 19.1 4 20Z"/>
+    <path d="M14.5 6.8l2.7 2.7"/>
+  </svg>
+)
+
+export const Star = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M12 4.5l2.2 4.9 5.3.5-4 3.6 1.2 5.2L12 16l-4.7 2.7 1.2-5.2-4-3.6 5.3-.5L12 4.5Z"/>
+  </svg>
+)
+
+export const Zap = (props) => (
+  <svg width={24} height={24} {...T6} {...props}>
+    <path d="M13 3.5L5 13.5h6l-1 7 8-10h-6l1-7Z"/>
+  </svg>
+)

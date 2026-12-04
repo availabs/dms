@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) (primary), [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) · **Status:** built, all five phases (2026-11-25, not committed); the backfill is applied to every database configured on this machine and must be re-run at each deploy; not checked in a browser; a `documentation/` page is not written · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
-Prerequisite for [uda-result-cache.md](./uda-result-cache.md): the cache serves only sources whose flag is
+Prerequisite for [uda-result-cache.md](../completed/uda-result-cache.md): the cache serves only sources whose flag is
 false, so the flag has to mean the same thing, and be present, on every source.
 
 ## Objective (owner, 2026-11-25)

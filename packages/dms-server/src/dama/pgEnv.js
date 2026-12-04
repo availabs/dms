@@ -48,6 +48,12 @@ async function envRowsOf(app) {
   return rows.map(r => ({ ...r, data: parseJson(r.data) || {} })).filter(r => r.data.pgEnv);
 }
 
+/** The app's `:site` rows, with their data. */
+async function siteRowsOf(app) {
+  const rows = await select(`SELECT id, type, data FROM ${table(app)} WHERE app = $1 AND type LIKE '%:site' ORDER BY id`, [app]);
+  return rows.map(r => ({ ...r, data: parseJson(r.data) || {} }));
+}
+
 /**
  * What else in `app` leans on an env row: the internal sources under it (by type path, and the ids its
  * `sources` list names), the patterns whose `dmsEnvId` is the row, and whether the site row's `dms_envs`
@@ -96,4 +102,4 @@ async function ensureEnvRow({ app, pgEnv, apply = false, log = () => {}, user = 
   return { create: type, row: apply ? await envRowOf(app, pgEnv) : null };
 }
 
-module.exports = { sourcesTable, viewsTable, envRowOf, envRowsOf, envRowUsage, ensureEnvRow };
+module.exports = { sourcesTable, viewsTable, envRowOf, envRowsOf, envRowUsage, ensureEnvRow, siteRowsOf };

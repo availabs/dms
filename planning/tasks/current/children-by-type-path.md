@@ -767,7 +767,7 @@ build; both branches are merged; the old databases are released by the owner.
 - [site-ref-list-atomic-ops.md](./site-ref-list-atomic-ops.md), [delete-cascade-source-view-orphans.md](./delete-cascade-source-view-orphans.md), [pattern-duplicate-copies-dead-rows.md](./pattern-duplicate-copies-dead-rows.md), [prune-unlisted-views-deletes-mirror-rows.md](./prune-unlisted-views-deletes-mirror-rows.md) — the problems these fix do not exist in this model; decide per task whether to finish it on `master` or drop it for this.
 - [concurrent-page-editing-data-loss.md](./concurrent-page-editing-data-loss.md) — Bug 1 (lost section creates) is removed structurally; its test matrix is this task's acceptance test for editing.
 - [row-auth-parentage.md](./row-auth-parentage.md), [row-auth-schema.md](./row-auth-schema.md), [row-auth-production-cutover.md](./row-auth-production-cutover.md) — the `parent_id` work this retires; its cleaned clone (`rowauth-test`) is the first migration input.
-- [site-bootstrap-payload-and-pattern-lookup.md](./site-bootstrap-payload-and-pattern-lookup.md), [dms-server-real-transactions.md](./dms-server-real-transactions.md) — overlap with the site boot and with `deleteSubtree`.
+- [site-bootstrap-payload-and-pattern-lookup.md](../completed/site-bootstrap-payload-and-pattern-lookup.md), [dms-server-real-transactions.md](./dms-server-real-transactions.md) — overlap with the site boot and with `deleteSubtree`.
 
 ## Progress
 

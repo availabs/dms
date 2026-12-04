@@ -5,7 +5,7 @@
 **Status:** Items 1-3 + the request-logger fix IMPLEMENTED and tested 2026-09-16, awaiting
 deploy. Item 4's code fixes are in; item 4's one-time **data cleanup is still outstanding** and
 now tracked separately as
-[`mny-prod-dead-content-cleanup`](../../../../../planning/mitigateny/tasks/current/mny-prod-dead-content-cleanup.md)
+[`mny-prod-dead-content-cleanup`](../../../../../planning/mitigateny/tasks/completed/mny-prod-dead-content-cleanup.md)
 (MitigateNY project — it is site data, not library code). Diagnosed 2026-09-16 while the server
 was crash-looping.
 **Found:** 2026-09-16, diagnosing "the server is having performance issues again" on

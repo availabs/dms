@@ -788,7 +788,9 @@ function cardServerStatic(elementData) {
     if (display.allowEditInView || display.allowAdddNew || display.allowDelete) return false
     const fns = display._functions || {}
     if ([...(fns.providers || []), ...(fns.subscribers || [])].some((f) => f?.enabled)) return false
-    if ((state?.columns || []).some((c) => c?.type === 'filter_control' || c?.liveEdit)) return false
+    // a column the reader types into or clicks: liveEdit, or a column type that declares `interactive` (filter_control,
+    // a theme's search field). Asked of the registry, never by name: a theme's or plugin's column type says so itself.
+    if ((state?.columns || []).some((c) => c?.liveEdit || columnTypes[c?.type]?.interactive)) return false
     if (display.usePagination !== false && !(Number(display.totalLength) <= Number(display.pageSize || 5))) return false
     return true
 }

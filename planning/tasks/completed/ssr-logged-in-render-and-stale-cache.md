@@ -73,7 +73,7 @@ then served from memory. `invalidateRoutes()` exists, but nothing calls it. The 
    - (b) keep the route tree cached but give page loads a fresh model;
    - (c) clear the cache when data changes. The SSR mount runs inside dms-server, which sees every write.
 
-   Decide together with [route-build-duplicate-falcor-instances.md](../current/route-build-duplicate-falcor-instances.md),
+   Decide together with [route-build-duplicate-falcor-instances.md](./route-build-duplicate-falcor-instances.md),
    which is about the same per-`dmsPageFactory` model.
 
 ## Files
