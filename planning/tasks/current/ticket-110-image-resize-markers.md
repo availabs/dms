@@ -1,6 +1,6 @@
 # Ticket #110: image resize markers don't move as expected (MitigateNY, Guide Home)
 
-**Initiatives:** [dms_qa_support](../../../../../planning/initiatives/dms_qa_support.md) (primary), [plat_qa_automation](../../../../../planning/initiatives/plat_qa_automation.md) · **Status:** doing · **Created by:** rdubowsky@albany.edu · **Edited by:** —
+**Initiatives:** [dms_qa_support](../../../../../planning/initiatives/dms_qa_support.md) (primary), [plat_qa_automation](../../../../../planning/initiatives/plat_qa_automation.md) · **Status:** built · **Release:** deploy — the owner merges `agent/110` (net: `ae5a3101` + this doc) into dms `master`, then the dms-server + client production deploys carry it · **Created by:** rdubowsky@albany.edu · **Edited by:** —
 
 **Project:** MitigateNY (library fix) · **Topic:** ui — rich text editor · **Started:** 2026-12-04
 
@@ -63,9 +63,9 @@ Agent run: ticket #110, worked per [`src/plugins/qa/skills/agent-ticket-run.md`]
 - [x] Step 3: after the fix, locally (same script, `measurements_after_fix_sec2413357.json`): `spanPos: relative`, every square's `offsetParent` is the decorator span; the E square hugs the image's right edge (6px, its offset); **mid-drag the squares track** (E 717.7→643.2, W 342→416.5, N/S follow the new edges); resize still persists (`imgStyle` 221.667/119.275px, same as before the fix).
 - [x] Step 3: subset unchanged after the fix (`subset_diff.json`): view-mode image boxes **identical** on all three pages, edit-mode image box identical, only the squares' `offsetParent` changed (`P.m-0.relative` → `SPAN.inline-editor-image.position-full`).
 - [x] Finished-when 5: no theme change needed — the fix is in `createDOM`, so it works with the `mny-db` DB theme (measured, its style 0 sets no `inlineImage` key) and the mny code theme as they stand.
-- [ ] Step 5: the same on preview1's build of `agent/110` (Firefox, the reporter's browser)
-- [ ] Step 5: view-mode pages render unchanged on the stack's build
-- [ ] Finished-when 3, live spot-check of a `relative`-carrying theme style ("Annotation Image Card"): verified by code-read (the theme class and the inline style agree on `relative`, so anchoring is identical) + identical view boxes; a dedicated live pass wasn't run — question for the owner at stop 2
+- [x] Step 5: the same on preview1's build of `agent/110` (Firefox, the reporter's browser) — build `20261204-155351-te02c7609-d50d18818`, `measurements_stack-check_sec2413357.json`: identical numbers to the local after-fix run (`spanPos: relative`, squares' `offsetParent` the span, E square hugging at 6px, mid-drag tracking, resize persists).
+- [x] Step 5: view-mode pages render unchanged on the stack's build — `subset_stack_diff.json`: view-mode image boxes identical to the before-fix capture on all three subset pages, edit-mode image box identical.
+- [x] Finished-when 3, "Annotation Image Card": the owner accepted the code-read verification at stop 2 (2026-12-04, "good enough") — the theme key and the inline style agree on `relative`, so anchoring is identical; no dedicated live pass.
 
 ## What steps 2–3 found (2026-12-04)
 
@@ -73,7 +73,7 @@ Agent run: ticket #110, worked per [`src/plugins/qa/skills/agent-ticket-run.md`]
 - **The fix (one line):** `span.style.position = 'relative'` in `InlineImageNode.createDOM`, beside the display/lineHeight that call already hardcodes — the port of upstream's playground CSS rule (`.editor-shell span.editor-image`) into the only place that renders this span. Theme-independent; the `inlineImage` theme key stays as the brand hook for margins etc.
 - **One behaviour change, noted:** a theme key that set `inlineImage` to a **non-relative** position (none does today: mny style 3, nydos, avail all use `relative` or a bare marker) would now be overridden by the inline style. All standing styles are `relative` or bare, so nothing changes for them.
 - **The stack's data:** my repro inserted one test image into section 2413341 through the local client (it lands in preview1's database only; nothing reaches production; the stack is disposable). The repro otherwise used the reporter's own image.
-- **Automation facts (folded into `traversing-dms-pages.md` §2):** the Settings popup's action pills are icon-only buttons (`[title="Edit"]`, no text — `getByText` fails); the trigger needs the documented native-click workaround; a raw Playwright `mouse.click` at an image below the fold needs a `scrollIntoView` first (its coordinates were 200px past the 893px viewport).
+- **Automation facts** (written into `traversing-dms-pages.md` §2 by this run): the Settings popup's action pills are icon-only buttons (`[title="Edit"]`, no text — `getByText` fails); the trigger needs the documented native-click workaround; a raw Playwright `mouse.click` at an image below the fold needs a `scrollIntoView` first (its coordinates were 200px past the 893px viewport). **That note is NOT on this branch** (owner, 2026-12-04: non-#110 docs stay out of the agent branch and its merge): it lives in `50d18818` and as a patch in the run's scratchpad (`scratchpad/mitigateny/ticket110/traversing-skill-note.patch`) until the owner takes it.
 
 ## Notes
 
@@ -82,4 +82,11 @@ Agent run: ticket #110, worked per [`src/plugins/qa/skills/agent-ticket-run.md`]
 
 ## Found on the way (not #110's scope)
 
-- (none yet)
+- (none)
+
+## Close-out (2026-12-04, under the owner's go)
+
+- **#110 is Resolved**: `dms qa set 110 --status resolved --outcome fixed --via agent --apply` through the local server (production data, covered by the go; history row marked `agent`). The owner verified the fix himself after the stack check, then gave the go.
+- The root `.env` is restored (`agent_stack.mjs restore`; the stack's API settings removed, sync back on) and the stack storage-state files are deleted.
+- The pre-push guard (`deploy/agent_pre_push.mjs --install`) stays installed in both repos; it acts only under `DMS_AGENT_RUN=1`.
+- **Left for the owner:** the merge of `agent/110` (a squash is fine — net `ae5a3101` + this doc; the traversing §2 note is reverted off the branch, see above); the production deploys (dms-server + client); a planning refresh from the dms-template root after the merge (this run's refresh ran against the branch's task doc, so the root hub's generated tables show the final `built` state); releasing preview1 (lease to 2026-12-07T15:57Z) if nothing else needs it; and the root repo's own uncommitted planning/docs changes, untouched by this run.
