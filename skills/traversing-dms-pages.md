@@ -186,14 +186,6 @@ few pixels of each other). Workarounds:
   `document.querySelectorAll('button')` filtered to `display:none`, click the
   one inside the section you want (first-in-DOM-order if there's only one
   section on the page).
-- The Settings popup's own action pills (the pencil **Edit**, Save, Cancel,
-  Move, Refresh) are icon-only `UI.Button`s from `ActionBtn`
-  (`section_components.jsx`): they carry `title`/`aria-label` but **no inner
-  text**, so `getByText('Edit')` finds nothing. Select by `[title="Edit"]`
-  (or `getByRole('button', { name: 'Edit' })` — the aria-label) and click
-  natively. The menu's config rows below them are `div`s with onClick
-  (`NavigableMenu`), not buttons — same native-click treatment. Found
-  2026-12-04 driving the #110 repro (Firefox/Playwright, guide edit page).
 - `claude-in-chrome`: if `computer` click fails silently or lands on the
   wrong element, fall back to the same `javascript_tool` native-click
   approach.
