@@ -17,6 +17,9 @@ const topNavTheme = {
     "centerMenuContainer": `hidden lg:flex items-center flex-1 h-full overflow-visible gap-1`,
     "rightMenuContainer": "hidden md:flex h-full items-center gap-3 min-w-[320px] justify-end shrink-0",
     "mobileNavContainer": "px-6 py-3 bg-[var(--t-paper)] border-b border-[var(--t-rule)]",
+    // the open mobile menu's own breakpoint: where it hides again. Match it to `centerMenuContainer`'s, or the
+    // menu opens empty between the two (a theme that shows its links at `lg` sets 'lg:hidden')
+    "mobileNavOpen": "md:hidden",
     // mobile button: a UI.Button named style (2026-10-17, raw-HTML pass), 'navMobile' in Button.theme.jsx; a project
     // theme's own `mobileButton` classes are lifted into a style of its own (src/themes/_legacy/ui.js liftPatternRoles)
     "mobileButtonStyle": 'navMobile',
@@ -73,6 +76,7 @@ const themeClasses = {
     "centerMenuContainer",
     "rightMenuContainer",
     "mobileNavContainer",
+    "mobileNavOpen",
     //
     "mobileButtonStyle",
     "menuOpenIcon",
