@@ -2,58 +2,78 @@ import React, { useState } from "react";
 import { useNavigate, Link, useLocation, matchPath } from "react-router";
 import Icon from './Icon'
 import Button from './Button'
-import { MobileMenu } from './TopNav'
 import { ThemeContext, getComponentTheme } from '../useTheme'
 import { ABSOLUTE_URL } from '../../utils/nav'
 // import menu from "../../patterns/datasets/components/menu";
 
 const NOOP = () => { return {} }
 
-const MobileSidebar = ({
-   open,
-   toggle,
-   topMenu=null,
-   mainMenu=null,
-   bottomMenu=null,
-   menuItems = [],
+// Below the desktop breakpoint the rail is hidden (`layoutContainer2`'s `max-lg:hidden`), so a layout whose only
+// navigation is the side nav (no top nav: an admin pattern) had no way to reach it on a phone. This is that way: a
+// bar with a menu button, opening the same rail (its top menu, items and bottom menu, in `sidenavWrapper`'s look) as
+// a drawer. Layout renders it in the top nav's place when `topNav.size` is 'none'; it sits above the row that holds
+// the rail and the page, so it never squeezes the page sideways. Closes on navigation, Escape or the backdrop.
+// Theme keys: mobileBar (which carries the breakpoint: keep it matching layoutContainer2), mobileBarMenu,
+// mobileButtonStyle (a UI.Button style), menuOpenIcon, menuCloseIcon, mobileDrawer, mobileBackdrop,
+// mobileDrawerPanel, mobileCloseWrapper.
+export const SideNavMobile = ({
+	activeStyle,
+	topMenu = null,
+	mainMenu = null,
+	bottomMenu = null,
+	menuItems = [],
 }) => {
+	const [open, setOpen] = useState(false);
 	const { theme: fullTheme } = React.useContext(ThemeContext);
-	const theme = getComponentTheme(fullTheme, 'sidenav')
-	// console.log('test 123', theme, fullTheme['sidenav'])
-  mainMenu = mainMenu ? mainMenu : <VerticalMenu menuItems={ menuItems } />
-	// theme = props.theme || theme;
+	const theme = getComponentTheme(fullTheme, 'sidenav', activeStyle);
+	const { pathname } = useLocation();
+	React.useEffect(() => { setOpen(false); }, [pathname]);
+	React.useEffect(() => {
+		if (!open) return;
+		const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [open]);
+	// The bar is sticky, so page content scrolls under it and it needs a solid background. A theme can give it one
+	// (`mobileBar`); the default gives none, and the bar takes the background of the nearest ancestor that has one
+	// (the page's), so it matches whatever colours the site's theme sets without naming them.
+	const barRef = React.useRef(null);
+	React.useEffect(() => {
+		const bar = barRef.current;
+		if (!bar) return;
+		const clear = (c) => !c || c === 'transparent' || /^rgba\(.*,\s*0\)$/.test(c);
+		bar.style.backgroundColor = '';
+		if (!clear(getComputedStyle(bar).backgroundColor)) return;
+		for (let el = bar.parentElement; el; el = el.parentElement) {
+			const c = getComputedStyle(el).backgroundColor;
+			if (!clear(c)) { bar.style.backgroundColor = c; return; }
+		}
+	}, [theme?.mobileBar]);
+	mainMenu = mainMenu ? mainMenu : <VerticalMenu menuItems={menuItems} activeStyle={activeStyle} />;
 
 	return (
 		<>
-			<div className="md:hidden" onClick={() => toggle(!open)}>
-				<span className={open ? theme?.menuIconOpen : theme?.menuIconClosed} />
+			<div ref={barRef} className={theme?.mobileBar}>
+				<Button activeStyle={theme?.mobileButtonStyle} onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
+					<Icon icon={theme?.menuOpenIcon || 'Menu'} className='size-5' />
+				</Button>
+				<div className={theme?.mobileBarMenu}>{topMenu}</div>
 			</div>
-			<div style={{ display: open ? "block" : "none" }} className={`md:hidden`} >
-				<div className="fixed inset-0 z-20 transition-opacity ease-linear duration-300">
-					<div className="absolute inset-0 opacity-75" />
-				</div>
-				<div className={`fixed inset-0 flex z-40 ${theme?.contentBgAccent}`}>
-					<div className={`flex-1 flex flex-col max-w-xs w-full transform ease-in-out duration-300 ${theme?.contentBg}`}>
-						<div className="absolute top-0 right-0 -mr-14 p-1">
-							{/* was a raw button with an `os-icon-x` icon-font class (no such font loaded); 2026-10-17 raw-HTML pass */}
-							<Button activeStyle='iconTool' onClick={() => toggle(!open)} aria-label="Close menu">
-								<Icon icon='XMark' className='size-5' />
+			{open && (
+				<div className={theme?.mobileDrawer} role="dialog" aria-modal="true" aria-label="Menu">
+					<div className={theme?.mobileBackdrop} onClick={() => setOpen(false)} />
+					<div className={`${theme?.sidenavWrapper} ${theme?.mobileDrawerPanel}`}>
+						<div className={theme?.mobileCloseWrapper}>
+							<Button activeStyle='iconTool' onClick={() => setOpen(false)} aria-label="Close menu">
+								<Icon icon={theme?.menuCloseIcon || 'XMark'} className='size-5' />
 							</Button>
 						</div>
-						<div
-							className={`flex-1 h-0 pt-2 pb-4 overflow-y-auto overflow-x-hidden flex`}
-						>subMenuWrappers
-							<div>{topMenu}</div>
-							<nav className="flex-1">
-							  {mainMenu}
-							</nav>
-							<div className={theme.bottomMenuWrapper}>
-								{bottomMenu}
-							</div>
-						</div>
+						<div className={theme?.topMenuWrapper || 'contents'}>{topMenu}</div>
+						<nav className={theme?.itemsWrapper}>{mainMenu}</nav>
+						<div className={theme?.bottomMenuWrapper}>{bottomMenu}</div>
 					</div>
 				</div>
-			</div>
+			)}
 		</>
 	);
 };
@@ -119,18 +139,10 @@ const DesktopSidebar = ({
 	);
 };
 
+// The rail itself, from the desktop breakpoint up. The phone menu is SideNavMobile (rendered by Layout). The old
+// `mobile` prop's paths (a topnav-style MobileMenu nothing could open, and a drawer with no visible toggle) are gone.
 export default function SideNav (props) {
-	const [open, setOpen] = useState(false);
-	return (
-		<>
-			<DesktopSidebar {...props} open={open} toggle={setOpen} />
-			  {props.mobile === 'side'  ?
-					<MobileSidebar open={open} toggle={setOpen} {...props} /> :
-					<MobileMenu open={open} {...props} />
-				}
-
-		</>
-	);
+	return <DesktopSidebar {...props} />;
 };
 
 export const VerticalMenu = ({ menuItems = [], activeStyle }) => {

@@ -21,6 +21,12 @@ export const lexicalTheme = {
     viewScroller: "border-0 flex relative outline-0 z-0 resize-none",
     editorContainer: "relative block min-h-[50px]",
     editorShell: "font-sans text-base leading-[1.6] text-[var(--t-ink)]",
+    // The field frame round an editor that asks for one (`showBorder`: a rich text cell being edited in a Card or
+    // form). Matches the default text area (Input.theme.js `textarea`): its border, fill and padding, so a rich text
+    // field sits in a form like the other fields. A theme whose fields look different sets its own. No fill, and
+    // borders in the text colour faded, so the default frame also fits a theme that never sets it (on a dark page,
+    // a light fill would put the theme's light text on white).
+    editorFrame: "rounded-md border border-current/20 bg-transparent px-2.5 py-2 hover:border-current/40 focus-within:border-current/60 transition-colors duration-150",
     card: 'overflow-hidden p-[12px] shadow-[0px_0px_6px_0px_rgba(0,0,0,0.02),0px_2px_4px_0px_rgba(0,0,0,0.08)]',
     paragraph: "font-sans text-base leading-[1.6] text-[var(--t-ink)] mb-4",
     contentEditable: 'border-none relative [tab-size:1] outline-none outline-0',
@@ -578,7 +584,7 @@ export function buildLexicalInternalTheme(flatTheme) {
 
   // Handle simple top-level keys
   const simpleKeys = [
-    'editorScroller', 'viewScroller', 'editorContainer', 'editorShell', 'card',
+    'editorScroller', 'viewScroller', 'editorContainer', 'editorShell', 'editorFrame', 'card',
     'paragraph', 'contentEditable', 'quote', 'blockCursor', 'characterLimit',
     'layoutContainer', 'layoutItem', 'layoutItemEditable', 'code', 'hashtag', 'image', 'indent',
     'inlineImage', 'link', 'ltr', 'rtl', 'tableScrollableWrapper', 'table',

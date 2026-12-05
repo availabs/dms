@@ -60,6 +60,15 @@ export const dataCardTheme = {
             // (primary / action / danger / dangerSolid), not Card keys.
             formEditButtonsWrapper: 'col-span-full w-fit justify-self-end self-end flex items-center gap-2',
             formAddNewItemWrapper: 'col-span-full w-fit justify-self-end self-end',
+            // Reordering records (`display.reorderBy`): each record sits in `reorderRow` beside `reorderControls`
+            // (a drag handle and up/down buttons, UI.Button `iconTool`); `reorderItem` is added to the record.
+            // `reorderHandle` needs `touch-none` so a finger drags the record instead of scrolling the page.
+            reorderRow: 'flex items-stretch gap-2',
+            reorderItem: 'flex-1 min-w-0',
+            reorderControls: 'flex flex-col items-center justify-center gap-0.5 shrink-0',
+            reorderHandle: 'touch-none select-none cursor-grab active:cursor-grabbing p-1 rounded opacity-60 hover:opacity-100',
+            reorderDragging: 'opacity-50',
+            reorderDropTarget: 'outline-2 outline-dashed outline-current/40 rounded-md',
 
             justifyTextLeft: 'text-start justify-items-start  rounded-md',
             justifyTextRight: 'text-end justify-items-end rounded-md',
@@ -90,7 +99,14 @@ export const dataCardTheme = {
             img6XL: "max-w-80 max-h-80",
             img7XL: "max-w-96 max-h-96",
             img8XL: "max-w-128 max-h-128",
-            imgDefault: 'max-w-[50px] max-h-[50px]'
+            imgDefault: 'max-w-[50px] max-h-[50px]',
+            // image column, edit mode (ui/columnTypes/image.jsx ImageEdit): the empty upload box, the
+            // filled cell (image + Replace / Remove), the action row, and the two status lines
+            imgEditEmpty: 'w-full flex flex-col items-center justify-center gap-1 p-3 border border-dashed border-slate-300 rounded-md text-sm',
+            imgEditFilled: 'flex flex-col items-start gap-2',
+            imgEditActions: 'flex items-center gap-2',
+            imgEditHint: 'text-xs text-slate-500',
+            imgEditError: 'text-xs text-red-500',
         },
         // v2 layout model — the predictable box model (opt-in). Pick per
         // section via the "Card style" control, or site-wide by putting

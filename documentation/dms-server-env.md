@@ -116,6 +116,7 @@ no flag: the rules interpreter (`judge.js`) is the only judge.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `DMS_LOOKUP_HOSTS` | — (lookups off) | Host names the `lookup` column type may search, comma-separated (e.g. `api.deezer.com`). `GET /_dms/lookup?url=` passes a signed-in user's https GET to one of them and answers its JSON (no redirects, 1 MB cap, cached 1 hour, 30 calls per user per 10 s). Empty: the route answers 503. `src/routes/lookup`. |
 | `DMS_STORAGE_TYPE` | `local` | File storage: `local` or `s3`. |
 | `DAMA_SERVER_FILESTORAGE_PATH` | `var/dama-files` | Root of local file storage. |
 | `AWS_ENDPOINT_URL`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET`, `AWS_BUCKET_URL` | — | S3 storage (with `DMS_STORAGE_TYPE=s3`). |

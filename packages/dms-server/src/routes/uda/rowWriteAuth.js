@@ -8,6 +8,10 @@
  *      and the row's `column` holds the caller's auth user id. Only `columns` may change (every declared
  *      column but the owner column and the PK when `columns` is absent). The write is narrowed to the
  *      columns that actually changed, because a DataWrapper sends every editable column on each edit.
+ *      With `create: true` the caller may also create rows: the server writes their id into `column`, whatever
+ *      the row says, and keeps only `columns` plus `createColumns`. Whether the new row may point where it
+ *      points (at someone else's parent row, say) is the data's rule: a constraint or trigger, which sees the
+ *      stamped owner. With `delete: true` they may delete a row they own.
  *   3. Anything else is refused through `applyMode`: refused under `DMS_AUTH_MODE=enforce`, allowed and
  *      logged under `log`.
  *
@@ -46,31 +50,55 @@ function changedColumns(stored, row, columns, pkCol) {
 function ownershipOf(metadata) {
   const o = metadata && metadata.rowOwnership;
   if (!o || typeof o !== 'object' || typeof o.column !== 'string') return null;
-  return { column: o.column, columns: Array.isArray(o.columns) ? o.columns : null };
+  return {
+    column: o.column,
+    columns: Array.isArray(o.columns) ? o.columns : null,
+    createColumns: Array.isArray(o.createColumns) ? o.createColumns : [],
+    create: o.create === true,
+    delete: o.delete === true,
+  };
 }
 
+const ownsRow = (own, user, stored) =>
+  user.id != null && stored && stored[own.column] != null && String(stored[own.column]) === String(user.id);
+
 /**
- * The owner path (2 above): null when it allows the edit with `{ only }`, else the reason it doesn't.
+ * The owner path (2 above): null when it allows the write with `{ only, stamp? }`, else the reason it doesn't.
+ * `only`: the columns the write may set; `stamp`: values the server sets itself (the owner column on a create).
  */
 function ownerEdit({ user, op, metadata, columns, pkCol, stored, row }) {
   const own = ownershipOf(metadata);
   if (!own) return { reason: 'needs edit-source-data' };
-  if (op !== 'edit') return { reason: `needs edit-source-data (row owners may only edit)` };
-  if (!stored) return { reason: 'row not found' };
-  if (user.id == null || stored[own.column] == null || String(stored[own.column]) !== String(user.id)) {
-    return { reason: `needs edit-source-data, or to own the row (${own.column})` };
+  const editable = own.columns || columns.map(c => c && c.name).filter(n => n && n !== own.column && n !== pkCol);
+  if (op === 'create') {
+    if (!own.create) return { reason: 'needs edit-source-data (row owners may not create rows here)' };
+    if (user.id == null) return { reason: 'needs edit-source-data, or a user id to own the row' };
+    const allowed = [...new Set([...editable, ...own.createColumns])].filter(n => n !== own.column);
+    const sent = Object.keys(buildRowPayload(row, columns));
+    const refused = sent.filter(k => k !== own.column && !allowed.includes(k));
+    if (refused.length) return { reason: `a row owner can't set ${refused.join(', ')}` };
+    return { only: sent.filter(k => allowed.includes(k)), stamp: { [own.column]: user.id } };
   }
-  const allowed = own.columns || columns.map(c => c && c.name).filter(n => n && n !== own.column && n !== pkCol);
+  if (op === 'delete') {
+    if (!own.delete) return { reason: 'needs edit-source-data (row owners may not delete rows here)' };
+    if (!stored) return { reason: 'row not found' };
+    if (!ownsRow(own, user, stored)) return { reason: `needs edit-source-data, or to own the row (${own.column})` };
+    return { only: [] };
+  }
+  if (op !== 'edit') return { reason: 'needs edit-source-data' };
+  if (!stored) return { reason: 'row not found' };
+  if (!ownsRow(own, user, stored)) return { reason: `needs edit-source-data, or to own the row (${own.column})` };
   const changed = changedColumns(stored, row, columns, pkCol);
-  const refused = changed.filter(k => k === own.column || !allowed.includes(k));
+  const refused = changed.filter(k => k === own.column || !editable.includes(k));
   if (refused.length) return { reason: `a row owner can't change ${refused.join(', ')}` };
   return { only: changed };
 }
 
 /**
  * Throws when `router.user` may not do `op` (`create` | `edit` | `delete`) to row `id` of `viewId`.
- * Returns `{ only, unchanged }`: the columns the write may set (null: no limit), and, for an owner's edit
- * that changes nothing, the stored row to answer with instead of writing.
+ * Returns `{ only, stamp, unchanged }`: the columns the write may set (null: no limit), the values the server
+ * sets itself (an owner's create: the owner column), and, for an owner's edit that changes nothing, the stored
+ * row to answer with instead of writing.
  */
 async function authorizeExternalRowWrite(router, { env, viewId, op, id, row }) {
   const user = router && router.user;
@@ -83,7 +111,10 @@ async function authorizeExternalRowWrite(router, { env, viewId, op, id, row }) {
   if (granted.allow) return { only: null };
 
   const owner = ownerEdit({ user, op, metadata, columns, pkCol, stored, row });
-  if (owner.only) return { only: owner.only, unchanged: owner.only.length ? null : { ...stored, id: stored[pkCol] } };
+  if (owner.only) {
+    if (op === 'edit') return { only: owner.only, unchanged: owner.only.length ? null : { ...stored, id: stored[pkCol] } };
+    return { only: owner.only, stamp: owner.stamp || null };
+  }
 
   const reason = `${owner.reason} on source ${sourceId}`;
   const ctx = {

@@ -36,6 +36,7 @@ import { FlowStepEdit, FlowStepView } from './flow_step'
 import { StackedBarEdit, StackedBarView } from './stacked_bar'
 import { KvChipsEdit, KvChipsView } from './kv_chips'
 import { CommentThreadEdit, CommentThreadView } from './comment_thread'
+import { LookupEdit, LookupView } from './lookup'
 import Switch from '../components/Switch'
 
 const text = { EditComp: TextEdit, ViewComp: TextView }
@@ -64,12 +65,19 @@ const flowStep = { EditComp: FlowStepEdit, ViewComp: FlowStepView }
 const stackedBar = { EditComp: StackedBarEdit, ViewComp: StackedBarView }
 const kvChips = { EditComp: KvChipsEdit, ViewComp: KvChipsView }
 const commentThread = { EditComp: CommentThreadEdit, ViewComp: CommentThreadView }
+// fillsRow: Card hands it onChangeRow(patch) (and addItem in an add form): a pick fills sibling columns
+const lookup = { EditComp: LookupEdit, ViewComp: LookupView, fillsRow: true }
 
 // console.log('in column types', Lexical)
 // columnTypes is a mutable registry: themes can extend it via theme.columnTypes
 // (auto-registered in patterns/page/siteConfig.jsx) using registerColumnType.
 // We mutate this object in place so existing consumers that hold a reference
 // (e.g. UI.ColumnTypes via ui/index.js) immediately see new entries.
+// A Card hands a cell its value as text, so a boolean column arrives as "true" / "false": a boolean `trueValue`
+// matches either form (a switch on a DAMA boolean column showed off while the row said true).
+const sameSwitchValue = (v, t) => v === t || (typeof t === 'boolean' && String(v) === String(t));
+const switchIsOn = (value, trueValue) => trueValue === false ? !sameSwitchValue(value, true) : sameSwitchValue(value, trueValue);
+
 const columnTypes = {
 	'text': text,
   // 'string' is a selectable type in MetadataComp/RenderField's fieldTypes dropdown
@@ -114,17 +122,19 @@ const columnTypes = {
   'stacked_bar': stackedBar,
   'kv_chips': kvChips,
   'comment_thread': commentThread,
+  // search as you type over an outside catalogue; the column's `lookup` setting describes it (lookup.utils.js)
+  'lookup': lookup,
   'switch': {
         EditComp: ({trueValue=true, value, onChange, ...props}) => {
             const offValue = typeof trueValue === 'boolean' ? !trueValue : null;
-            const isEnabled = trueValue === false ? value !== true : value === trueValue;
+            const isEnabled = switchIsOn(value, trueValue);
             return <Switch {...props} enabled={isEnabled}
                     setEnabled={e => onChange(e ? trueValue : offValue)}
                     size={'small'} />;
         },
         ViewComp: ({trueValue=true, onChange, value, allowEditInView, ...props}) => {
             const offValue = typeof trueValue === 'boolean' ? !trueValue : null;
-            const isEnabled = trueValue === false ? value !== true : value === trueValue;
+            const isEnabled = switchIsOn(value, trueValue);
             return <Switch {...props} enabled={isEnabled}
                     disabled={!allowEditInView}
                     setEnabled={allowEditInView ? (e => onChange(e ? trueValue : offValue)) : undefined}

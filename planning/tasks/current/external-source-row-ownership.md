@@ -1,6 +1,6 @@
 # External source rows: owners may edit their own rows
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** deploy — merged to dms `master` by the owner 2026-12-04 (`11061f73`, merge `157c10cf`); hub redeploy pending · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** review — live on hub.wcdb.fm since 2026-12-04 16:55 (image `t4bd47605-d6bef5f1e`); a DJ's own-row edit through the My profile page still to check · **Created by:** amuro@albany.edu · **Edited by:** —
 
 **Topic:** dms-server / auth · **Started:** 2026-12-04 · **Merged:** dms `master`, 2026-12-04 (by the owner)
 · **Client task:** [dj-self-service-profiles.md](../../../../../planning/wcdb/tasks/current/dj-self-service-profiles.md)

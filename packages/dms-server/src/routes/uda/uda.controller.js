@@ -373,9 +373,10 @@ async function mutateSourceMetadata(ess, sourceId, mutate) {
 }
 
 // ------------------------------------------------ row ownership ------------------------------------------------
-// `metadata.rowOwnership = { column, columns? }` (external-source-row-ownership.md): a signed-in user
-// without `edit-source-data` may edit a row whose `column` holds their auth user id, changing only
-// `columns`. Judged in routes/uda/rowWriteAuth.js. Written only here; the caller checks
+// `metadata.rowOwnership = { column, columns?, createColumns?, create?, delete? }`
+// (external-source-row-ownership.md, lookup-field-row-reorder-owner-rows.md): a signed-in user without
+// `edit-source-data` may edit a row whose `column` holds their auth user id, changing only `columns`; with
+// `create` also create rows (stamped as theirs), with `delete` delete their own. Judged in routes/uda/rowWriteAuth.js. Written only here; the caller checks
 // `edit-source-permissions`. `value` null removes it.
 
 const OWNERSHIP_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -384,7 +385,7 @@ function normalizeRowOwnership(value, declared) {
   const v = parseJsonish(value);
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('rowOwnership must be an object: { column, columns? }');
   const known = new Set(declared.map(c => c && c.name).filter(Boolean));
-  const { column, columns } = v;
+  const { column, columns, createColumns, create, delete: del } = v;
   if (typeof column !== 'string' || !OWNERSHIP_IDENTIFIER.test(column)) throw new Error('rowOwnership.column must name a column');
   if (!known.has(column)) throw new Error(`rowOwnership.column "${column}" is not one of the source's columns`);
   const out = { column };
@@ -394,6 +395,18 @@ function normalizeRowOwnership(value, declared) {
     if (unknown.length) throw new Error(`rowOwnership.columns names columns the source doesn't have: ${unknown.join(', ')}`);
     if (columns.includes(column)) throw new Error(`rowOwnership.columns can't include the owner column "${column}"`);
     out.columns = [...new Set(columns)];
+  }
+  if (createColumns !== undefined && createColumns !== null) {
+    if (!Array.isArray(createColumns) || createColumns.some(c => typeof c !== 'string')) throw new Error('rowOwnership.createColumns must be a list of column names');
+    const unknown = createColumns.filter(c => !known.has(c));
+    if (unknown.length) throw new Error(`rowOwnership.createColumns names columns the source doesn't have: ${unknown.join(', ')}`);
+    if (createColumns.includes(column)) throw new Error(`rowOwnership.createColumns can't include the owner column "${column}": the server sets it`);
+    out.createColumns = [...new Set(createColumns)];
+  }
+  for (const [key, val] of [['create', create], ['delete', del]]) {
+    if (val === undefined || val === null || val === false) continue;
+    if (val !== true) throw new Error(`rowOwnership.${key} must be true or false`);
+    out[key] = true;
   }
   return out;
 }
@@ -1273,9 +1286,13 @@ function buildRowPayload(row, columns) {
   return payload;
 }
 
-async function createExternalRow(env, view_id, row) {
+// `only`: the columns this create may set; `stamp`: values set by the server over whatever the row says (an
+// owner's create, routes/uda/rowWriteAuth.js: the owner column). Both null for an editor's create.
+async function createExternalRow(env, view_id, row, { only = null, stamp = null } = {}) {
   const { db, table_schema, table_name, columns, pkCol } = await resolveEditableTable(env, view_id);
   const payload = buildRowPayload(row, columns);
+  if (only) for (const key of Object.keys(payload)) if (!only.includes(key)) delete payload[key];
+  if (stamp) Object.assign(payload, buildRowPayload(stamp, columns));
 
   const cols = Object.keys(payload);
   if (!cols.length) throw new Error('No editable columns in the provided row');

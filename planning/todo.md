@@ -296,6 +296,7 @@
 
 ## ui
 
+- [ ] [Lookup field, Card row reordering, and rows an owner creates](./tasks/current/lookup-field-row-reorder-owner-rows.md) — planned 2026-12-05 for the WCDB year-end lists, `dms_author_primitives`. A: `rowOwnership.create`/`delete` (server stamps the owner on create). B: a `lookup` column type over an outside JSON API described in the column settings, through a `/lookup` server proxy (host allowlist `DMS_LOOKUP_HOSTS`, cache, per-user limit). C: Card `display.reorderBy` (drag with touch + up/down, writes 1..n).
 
 - [ ] [Library additions the map editor v6 build needs](./tasks/current/v6-glyphs-for-the-map-editor.md) — filed and built 2026-12-02 (map editor v6 build, `plat_mapeditor_v6`). Nine additive v6 glyphs (ChevronUp, EyeOff, Folder, GripVertical, Info, Maximize, Pencil, Star, Zap) so non-tessera sites stop drawing the fallback shield; `isUserAuthed` / `mergeAuthPermissions` on the public index for per-map access.
 - [ ] [LexicalEdit: a `plugins` slot for caller-supplied Lexical plugins](./tasks/current/lexical-edit-plugins-slot.md) — built 2026-11-17 for chat's @-mention typeahead
