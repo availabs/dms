@@ -71,6 +71,21 @@ Connects to `/sync/subscribe` (WS). Subscribes per-app and per-loaded-pattern. R
 
 ## Key Design Decisions
 
+### The stale-write guard (`sync-stale-write-guard.md`)
+
+The server serves every row with a `tag` (a hash of its data); the mirror keeps it on the record (bootstrap,
+delta, broadcast, push answers). An edit is queued and pushed as a **patch** (only the keys passed to
+`localUpdate`, never the merged row) with `base` = the record's tag and `user` = who is signed in. Pushes of one
+row run one at a time (`pushSerialized`); each is sent by its queue id (`pushMutation(action, item, mutationId)`:
+the base is read at send time, and a row already gone was pushed or dropped). A push that lands sets the record's
+tag and moves the row's other queued edits from the old base to the new (`rebasePendingMutations`). A **409/428
+with `current`** runs `healStale`: the server row into the mirror and the Yjs doc, every queued edit of the row
+dropped, invalidation, and a conflict reported (`getConflicts` / `onConflict` / `dismissConflicts`; the user
+menu shows them and turns the ring red). `flushPending` drops edits older than 24 h (reported as `expired`) and
+holds another user's edits. By-id lookups in `idb-store.js` try both spellings of an id (`altId`: Postgres
+serves `"1"`, SQLite `1`), so a landed push always finds its queue row. `ensureTaggedMirror()` (run by
+`initSync`) clears the revision watermarks once per profile, so a mirror made before tags is re-fetched in full.
+
 ### Echo Suppression (`myRevisions`)
 When a local write is pushed to the server, the server broadcasts it back via WebSocket (and it can also reappear in a later `/sync/delta` response). That echo must be skipped — applying it again is at best redundant. The suppression key is the **exact revision number** returned by this tab's own `/sync/push` response (`change_log.revision` is a per-app monotonic serial, so that number can only ever appear once, on this exact write). `markMyRevision(revision)` records it in the `myRevisions` Set; `ws.onmessage` and `applyChanges()` (the delta-application path) both check `myRevisions.has(revision)` before applying.
 

@@ -2,6 +2,19 @@
 
 The `@availabs/dms` library providing a pattern-based routing system for React applications.
 
+## Git: read-only for agents
+
+**Commits and branches belong to the user.** Edit library files on whatever branch is checked out (usually
+`master`), but use git **only for read-only commands**: `status`, `diff`, `log`, `show`, `blame`, `reflog`,
+`branch --show-current`. Never run `checkout`/`switch`, `branch` (create/delete), `commit`, `stash`, `reset`,
+`restore`, `merge`, `rebase`, `pull`, `push`, `fetch` or `tag`. That includes `git stash` to compare a test run
+"before and after": run the suite on the current tree and report it, or ask the user.
+- When the work is done, say which files changed and suggest a commit message; the user commits.
+- Suggestions about git are welcome. Actions aren't.
+- The consuming app's `CLAUDE.md` (dms-template) says the same.
+
+(Owner, 2026-12-04.)
+
 ## Packages
 
 - **`packages/dms-server`** - Express.js server providing Falcor JSON Graph API (see `packages/dms-server/CLAUDE.md`)

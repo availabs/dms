@@ -3,6 +3,7 @@ const falcorJsonGraph = require("falcor-json-graph"),
   $ref = falcorJsonGraph.ref,
   { createController, DATA_ATTRIBUTES } = require("./dms.controller.js"),
   FORMAT_ATTRIUBTES = ["app", "type", "attributes"];
+const { rowTag } = require('../sync/rowTag');
 const { getKind, getParent, isSplitType } = require('#db/type-utils.js');
 
 // Every decision on this route comes from `routes/auth`: `authorize` for reads, `assertDataWrite` for writes.
@@ -497,14 +498,19 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
       route: "dms.data.edit",
       call: async function(callPath, args) {
         if (args.length >= 3) {
-          // New format: [app, id, data] or [app, id, data, type]
+          // New format: [app, id, data] or [app, id, data, type] or [app, id, data, type, { base }]
           // When type is provided, the controller resolves the split table for dataset rows.
-          const [app, id, rawData, type] = args;
+          const [app, id, rawData, type, opts] = args;
           // `parent_id` is not a client's to edit (routes/dms/parentId.js): out before the guard judges the patch
           const data = controller.withoutParentId(rawData);
           const rows = await judgedWrite(app, id, type, async (stored, expect) => {
             // only what the guard judged is written (the selected implementation's planEdit); nothing changed → no write
             const judged = await assertDataWrite(this, 'edit', app, stored, data, { skipNoChange: true });
+            // the stale-write guard (routes/sync/rowTag.js): a caller that names the version it edited is refused
+            // when the row has changed since. Optional here; /sync/push is where queued, replayable edits arrive.
+            if (opts && opts.base != null && opts.base !== rowTag(stored.data)) {
+              throw Object.assign(new Error(`stale: row ${id} was changed since this edit was made; it was not saved`), { status: 409, code: 'DMS_STALE_BASE' });
+            }
             if (judged === NO_CHANGE) return controller.getDataById([id], DATA_ATTRIBUTES, app);
             // the row kind's own check of the data, if it registered one (write-checks.js)
             const toWrite = await checkWrite('edit', { app, type: stored.type, data: judged, stored: stored.data });

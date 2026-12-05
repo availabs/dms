@@ -20,6 +20,8 @@ import {
   addPendingMutation, deletePendingMutationById, findFirstPendingMutation,
   countAllPendingMutations, getAllPendingMutationsOrdered,
   removeState,
+  altId, getPendingMutation, deletePendingMutationsForItem, rebasePendingMutations,
+  setItemTag, clearRevisionWatermarks,
 } from './idb-store.js';
 import { applyLocal, applyRemote, initFromData, getData } from './yjs-store.js';
 import { addToScope, clearScope } from './sync-scope.js';
@@ -298,7 +300,7 @@ async function applyChanges(changes) {
 
     if (change.action === 'I' || change.action === 'U') {
       const dataStr = typeof change.data === 'string' ? change.data : JSON.stringify(change.data || {});
-      ops.push({ action: 'upsert', id: change.item_id, app: change.app, type: change.type, data: dataStr });
+      ops.push({ action: 'upsert', id: change.item_id, app: change.app, type: change.type, data: dataStr, tag: change.tag });
     } else if (change.action === 'D') {
       ops.push({ action: 'delete', id: change.item_id });
     }
@@ -314,6 +316,7 @@ async function applyItems(items) {
     data: typeof item.data === 'string' ? item.data : JSON.stringify(item.data || {}),
     created_at: item.created_at, created_by: item.created_by,
     updated_at: item.updated_at, updated_by: item.updated_by,
+    tag: item.tag,
   }));
   await upsertItemsFromServer(normalized);
 
@@ -722,7 +725,7 @@ export function connectWS() {
           const merged = applyRemote(msg.item.id, remoteData);
           const mergedStr = JSON.stringify(merged);
 
-          await upsertItemNow({ id: msg.item.id, app: msg.item.app, type: msg.item.type, data: mergedStr });
+          await upsertItemNow({ id: msg.item.id, app: msg.item.app, type: msg.item.type, data: mergedStr, tag: msg.item.tag });
 
           // Ensure type is in scope
           addToScope(msg.item.app, msg.item.type);
@@ -908,7 +911,7 @@ export async function localCreate(app, type, data) {
       // Store locally with the server-assigned ID
       const serverDataStr = typeof serverItem.data === 'string'
         ? serverItem.data : JSON.stringify(serverItem.data || {});
-      await upsertItemNow({ id: serverId, app, type, data: serverDataStr });
+      await upsertItemNow({ id: serverId, app, type, data: serverDataStr, tag: serverItem.tag });
 
       await setLastRevision(revision);
       markMyRevision(revision);
@@ -937,13 +940,13 @@ export async function localCreate(app, type, data) {
     app, type, data: dataStr, created_at: now, updated_at: now, created_by: null, updated_by: null,
   });
 
-  await addPendingMutation({ item_id: tempId, action: 'I', app, type, data: dataStr });
+  const mutationId = await addPendingMutation({ item_id: tempId, action: 'I', app, type, data: dataStr, user: currentUserKey() });
 
   invalidate('data_items');
   invalidate(`data_items:${app}+${type}`);
   updateStatus('syncing');
 
-  pushMutation('I', { id: tempId, app, type, data: dataStr });
+  pushSerialized(tempId, () => pushMutation('I', { id: tempId, app, type, data: dataStr }, mutationId));
   return String(tempId);
 }
 
@@ -963,20 +966,28 @@ export async function localUpdate(id, data) {
     } catch { /* ignore parse errors */ }
   }
 
-  // Merge via Yjs
+  // Merge via Yjs: the local mirror shows the whole merged row
   const merged = applyLocal(id, data);
   const dataStr = JSON.stringify(merged);
   if (_DEV) console.log(`[sync] localUpdate id=${id} app=${app} type=${type} keys=${Object.keys(data).join(',')}`);
 
   await updateItemData(id, dataStr, sqliteNow());
 
-  await addPendingMutation({ item_id: id, action: 'U', app, type, data: dataStr });
+  // What goes to the server is only the keys this edit changed (the server merges them in), never the merged
+  // copy: a queued copy of the whole row reverts every key someone else changed meanwhile (F2). `base` is the
+  // server's version of the row this edit was made on (its tag); the server refuses the edit if the row has
+  // changed since (sync-stale-write-guard.md).
+  const patchStr = JSON.stringify(data);
+  const mutationId = await addPendingMutation({
+    item_id: existing?.id ?? id, action: 'U', app, type, data: patchStr,
+    base: existing?.tag || null, user: currentUserKey(),
+  });
 
   invalidate('data_items');
   invalidate(`data_items:${app}+${type}`);
   updateStatus('syncing');
 
-  pushMutation('U', { id, app, type, data: dataStr });
+  pushSerialized(existing?.id ?? id, () => pushMutation('U', { id: existing?.id ?? id, app, type, data: patchStr }, mutationId));
 }
 
 export async function localDelete(id) {
@@ -984,15 +995,18 @@ export async function localDelete(id) {
   const app = existing?.app || _app;
   const type = existing?.type || '';
 
-  await deleteItem(id);
+  const key = existing?.id ?? id;
+  await deleteItem(key);
 
-  await addPendingMutation({ item_id: id, action: 'D', app, type, data: null });
+  const mutationId = await addPendingMutation({
+    item_id: key, action: 'D', app, type, data: null, base: existing?.tag || null, user: currentUserKey(),
+  });
 
   invalidate('data_items');
   invalidate(`data_items:${app}+${type}`);
   updateStatus('syncing');
 
-  pushMutation('D', { id, app, type });
+  pushSerialized(key, () => pushMutation('D', { id: key, app, type }, mutationId));
 }
 
 // --- Push to server via /sync/push ---
@@ -1004,21 +1018,43 @@ export async function localDelete(id) {
 // (measured live 2026-09-10). Everything else stays retryable — 401/403
 // because a login may follow, 408/429 because they are transient by
 // definition, and every 5xx because a server restart genuinely can fix it.
-const PERMANENT_PUSH_STATUSES = new Set([400, 404, 409, 410, 422]);
+const PERMANENT_PUSH_STATUSES = new Set([400, 404, 409, 410, 422, 428]);
 
-async function pushMutation(action, item) {
+// The server's refusals that mean "this edit was made on a version of the row that isn't the current one"
+// (409 DMS_STALE_BASE) or "names no version" (428 DMS_BASE_REQUIRED). Both carry the current row, and the client
+// corrects itself from it (healStale) instead of retrying or silently dropping the edit.
+const STALE_CODES = new Set(['DMS_STALE_BASE', 'DMS_BASE_REQUIRED']);
+
+/**
+ * Push one queued mutation. `mutationId` names its pending_mutations row: the base is read from it at send time
+ * (an earlier push of the same row may have moved it on, rebasePendingMutations), and a row that is gone was
+ * already pushed or dropped, so nothing is sent.
+ */
+async function pushMutation(action, item, mutationId = null) {
   const pushUrl = apiUrl('/sync/push');
-  if (_DEV) console.log(`[sync] pushMutation ${action} id=${item.id} → ${pushUrl}`);
+  let base = item.base ?? null;
+  if (mutationId != null) {
+    const queued = await getPendingMutation(mutationId);
+    if (!queued) return;
+    base = queued.base ?? null;
+  }
+  if (_DEV) console.log(`[sync] pushMutation ${action} id=${item.id} base=${base} → ${pushUrl}`);
   try {
     const res = await fetch(pushUrl, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ action, item }),
+      body: JSON.stringify({ action, item: base ? { ...item, base } : item }),
     });
 
     if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      const httpErr = new Error(`push failed: ${res.status} ${errBody}`);
+      const errText = await res.text().catch(() => '');
+      let errBody = null;
+      try { errBody = JSON.parse(errText); } catch { /* not JSON */ }
+      if ((res.status === 409 || res.status === 428) && errBody && STALE_CODES.has(errBody.code) && errBody.current) {
+        await healStale(action, item, errBody);
+        return;
+      }
+      const httpErr = new Error(`push failed: ${res.status} ${errText}`);
       httpErr.status = res.status;
       throw httpErr;
     }
@@ -1038,7 +1074,15 @@ async function pushMutation(action, item) {
     await setLastRevision(revision);
     markMyRevision(revision);
     _flushDelay = FLUSH_DELAY_MIN; // a push got through — reset the backoff
-    await removePending(serverItem.id || item.id, action);
+    if (mutationId != null) await deletePendingMutationById(mutationId);
+    else await removePending(serverItem.id || item.id, action);
+    if (action !== 'D' && serverItem?.tag) {
+      // the row's version is now the server's answer: the next edit builds on it, and so do this client's other
+      // queued edits of the row that were made on the version just replaced
+      await setItemTag(serverItem.id ?? item.id, serverItem.tag);
+      await rebasePendingMutations(serverItem.id ?? item.id, base, serverItem.tag);
+    }
+    if ((await countAllPendingMutations()) === 0) updateStatus('connected');
   } catch (err) {
     if (PERMANENT_PUSH_STATUSES.has(err.status)) {
       // Discard it instead of retrying. Same tradeoff clearPendingMutations
@@ -1048,12 +1092,118 @@ async function pushMutation(action, item) {
       // by hand, and without blocking every other queued mutation behind a
       // request that can only ever fail.
       console.error(`[sync] push ${action} PERMANENTLY REJECTED id=${item.id} (HTTP ${err.status}) — discarding queued mutation:`, err.message);
-      await removePending(item.id, action);
+      if (mutationId != null) await deletePendingMutationById(mutationId);
+      else await removePending(item.id, action);
       return;
     }
     console.error(`[sync] push ${action} FAILED id=${item.id}:`, err.message, err);
     retryFlush();
   }
+}
+
+/**
+ * The server refused an edit as made on an out-of-date copy of the row (or naming no version of it), and sent
+ * the row as it is now. Correct this client from it (owner, 2026-11-30: "if the client gets out of sync in this
+ * way and the server tells it, it corrects itself"): take the current row into the local mirror and the row's
+ * Yjs doc, drop every queued edit of the row (they were all made on the same old copy), refresh what shows it,
+ * and tell the user what wasn't saved. Never a retry.
+ */
+async function healStale(action, item, errBody) {
+  const current = errBody.current;
+  const keys = (() => {
+    try { return Object.keys(typeof item.data === 'string' ? JSON.parse(item.data) : (item.data || {})); } catch { return []; }
+  })();
+  let dropped = await deletePendingMutationsForItem(item.id);
+  if (String(current.id) !== String(item.id)) dropped += await deletePendingMutationsForItem(current.id);
+  const dataStr = typeof current.data === 'string' ? current.data : JSON.stringify(current.data || {});
+  // one copy of the row, under the server's spelling of its id
+  for (const k of [item.id, altId(item.id)]) {
+    if (k != null && String(k) === String(current.id) && k !== current.id) await deleteItem(k);
+  }
+  await upsertItemsFromServer([{
+    id: current.id, app: current.app, type: current.type, data: dataStr,
+    created_at: current.created_at, created_by: current.created_by,
+    updated_at: current.updated_at, updated_by: current.updated_by, tag: current.tag,
+  }]);
+  try {
+    const parsed = JSON.parse(dataStr);
+    applyRemote(current.id, parsed);
+    if (String(item.id) === String(current.id) && item.id !== current.id) applyRemote(item.id, parsed);
+  } catch { /* unparsable data: the mirror still has it */ }
+  addToScope(current.app, current.type);
+  invalidate('data_items');
+  invalidate(`data_items:${current.app}+${current.type}`);
+  reportConflict({
+    id: current.id, app: current.app, type: current.type, action, keys, dropped,
+    reason: errBody.code === 'DMS_BASE_REQUIRED' ? 'no-base' : 'stale',
+  });
+  if ((await countAllPendingMutations()) === 0) {
+    _flushDelay = FLUSH_DELAY_MIN;
+    updateStatus('connected');
+  }
+}
+
+// --- Conflicts: edits the server refused (or the queue dropped) and the client corrected itself after ---
+
+const conflictListeners = new Set();
+let _conflicts = [];
+
+/** Edits that weren't saved, newest last: { id, app, type, action, keys, reason, at }. */
+export function getConflicts() { return _conflicts; }
+export function onConflict(fn) { conflictListeners.add(fn); return () => conflictListeners.delete(fn); }
+export function dismissConflicts() {
+  _conflicts = [];
+  for (const fn of conflictListeners) { try { fn(_conflicts); } catch { /* listener error */ } }
+}
+function reportConflict(c) {
+  const entry = { ...c, at: new Date().toISOString() };
+  console.warn(`[sync] edit not saved (${entry.reason}): ${entry.action} ${entry.app}+${entry.type} id=${entry.id}`
+    + (entry.keys?.length ? ` keys=${entry.keys.join(',')}` : '') + ' — showing the current version');
+  _conflicts = [..._conflicts.slice(-9), entry];
+  for (const fn of conflictListeners) { try { fn(_conflicts); } catch { /* listener error */ } }
+}
+
+// Pushes of one row go one at a time, in order: each one's base is the version the previous one produced.
+const _pushChains = new Map();
+function pushSerialized(itemId, fn) {
+  const k = String(itemId);
+  const next = (_pushChains.get(k) || Promise.resolve()).then(fn, fn);
+  _pushChains.set(k, next);
+  next.finally(() => { if (_pushChains.get(k) === next) _pushChains.delete(k); });
+  return next;
+}
+
+/**
+ * Who this browser is signed in as, read from the stored token, so a queued edit is only ever pushed under the
+ * identity that made it (F4): an edit queued signed out was replayed under the next person to sign in. Kept in
+ * the local queue only.
+ */
+function currentUserKey() {
+  let token = '';
+  try { token = (typeof window !== 'undefined' && window.localStorage.getItem('userToken')) || ''; } catch { /* no storage */ }
+  if (!token) return 'anon';
+  try {
+    const payload = token.replace(/^Bearer\s+/i, '').split('.')[1];
+    const json = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    return String(json.email || json.id || json.sub || 'user').toLowerCase();
+  } catch {
+    return 'user';
+  }
+}
+
+// A queued edit older than this is dropped with a notice rather than pushed (F3): a day-old copy of a row is
+// more likely to undo someone's work than to save the user's.
+const MAX_PENDING_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Once per browser profile: a mirror made before rows carried tags is re-fetched in full, so every row gets
+ * one. Without it an untagged row's edit names no base, which an `enforce` server refuses.
+ */
+export async function ensureTaggedMirror() {
+  const KEY = 'mirror:tags';
+  if ((await getState(KEY)) === '1') return;
+  await clearRevisionWatermarks();
+  await setState(KEY, '1');
 }
 
 async function removePending(itemId, action) {
@@ -1093,14 +1243,29 @@ function retryFlush() {
 async function flushPending() {
   const rows = await getAllPendingMutationsOrdered();
   if (_DEV && rows.length > 0) console.log(`[sync] flushPending: ${rows.length} pending mutations`);
+  const me = currentUserKey();
   for (const row of rows) {
-    await pushMutation(row.action, {
+    // too old to trust (F3): dropped, the user told; the mirror heals on its next bootstrap / delta
+    const age = Date.now() - Date.parse(row.created_at || '');
+    if (Number.isFinite(age) && age > MAX_PENDING_AGE_MS) {
+      await deletePendingMutationById(row.id);
+      let keys = [];
+      try { keys = Object.keys(JSON.parse(row.data || '{}')); } catch { /* not JSON */ }
+      reportConflict({ id: row.item_id, app: row.app, type: row.type, action: row.action, keys, dropped: 1, reason: 'expired' });
+      continue;
+    }
+    // made by someone else in this browser (F4): kept for them, never pushed under this user's identity
+    if (row.user && row.user !== me) continue;
+    await pushSerialized(row.item_id, () => pushMutation(row.action, {
       id: row.item_id,
       app: row.app,
       type: row.type,
       data: row.data,
-    });
+    }, row.id));
   }
+  // another user's held edits don't keep this user's status at "syncing"
+  const mine = (await getAllPendingMutationsOrdered()).filter(r => !r.user || r.user === me);
+  if (mine.length === 0) updateStatus('connected');
 }
 
 // --- Status ---

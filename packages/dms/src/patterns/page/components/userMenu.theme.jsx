@@ -52,6 +52,10 @@ export const userMenuTheme = {
       syncDiscardWrapper: 'flex items-center gap-2 px-2.5 py-1.5 t-proseXS font-medium text-[var(--t-brick)] rounded cursor-pointer hover:bg-[var(--t-brick-soft)]',
       syncDiscardWrapperDisabled: 'opacity-40 cursor-not-allowed hover:bg-transparent',
       syncDiscardLabel: 'flex-1',
+      // edits the server refused as made on an out-of-date copy; the client took the current version (sync-manager.js healStale)
+      syncConflictWrapper: 'flex items-start gap-2 px-2.5 py-1.5 t-proseXS text-[var(--t-brick)] rounded cursor-pointer hover:bg-[var(--t-brick-soft)]',
+      syncConflictIcon: 'size-3.5 mt-0.5 shrink-0',
+      syncConflictLabel: 'flex-1',
 
       // Page room health rows (sync/room-health.js): status line + actions.
       syncRoomWrapper: 'flex items-center gap-2 px-2.5 py-1.5 t-proseXS text-[var(--t-graphite)]',
@@ -118,6 +122,9 @@ const themeClasses = {
     "syncDiscardWrapper",
     "syncDiscardWrapperDisabled",
     "syncDiscardLabel",
+    "syncConflictWrapper",
+    "syncConflictIcon",
+    "syncConflictLabel",
     "syncRoomWrapper",
     "syncRoomStaleWrapper",
     "syncRoomIcon",

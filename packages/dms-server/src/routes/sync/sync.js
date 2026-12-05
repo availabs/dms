@@ -144,6 +144,7 @@ const {
   typeCast,
 } = require('#db/query-utils.js');
 const { logEntry } = require('../../middleware/request-logger');
+const { withTag, staleWritesMode } = require('./rowTag');
 
 /**
  * Extract ref IDs from a data_items row's data.
@@ -384,7 +385,7 @@ function createSyncRoutes(dbName) {
       let byteLen = 0;
       for (let i = 0; i < items.length; i++) {
         if (i > 0) res.write(',');
-        const chunk = JSON.stringify(items[i]);
+        const chunk = JSON.stringify(withTag(items[i]));
         byteLen += chunk.length + (i > 0 ? 1 : 0);
         res.write(chunk);
       }
@@ -526,6 +527,8 @@ function createSyncRoutes(dbName) {
       }
 
       changes = await withoutUnreachable(app, req, changes, { changes: true });
+      // each change carries the tag of the row it left behind (the stale-write guard's version, rowTag.js)
+      changes = changes.map(withTag);
 
       const response = { changes, revision: Number(revision) };
       const payload = JSON.stringify(response);
@@ -592,7 +595,7 @@ function createSyncRoutes(dbName) {
         // are judged on the stored row; an I with an id that already exists updates it (ON CONFLICT
         // below), so it is judged as an edit of that row.
         const [stored] = item.id != null
-          ? await dms_db.promise(`SELECT id, app, type, data, CAST(data AS TEXT) AS data_text FROM ${pushTable} WHERE id = $1`, [item.id])
+          ? await dms_db.promise(`SELECT *, CAST(data AS TEXT) AS data_text FROM ${pushTable} WHERE id = $1`, [item.id])
           : [];
         const op = action === 'D' ? 'delete' : (action === 'U' || stored) ? 'edit' : 'create';
         // `parent_id` is a protected key of `data` (routes/dms/parentId.js), exactly as on the Falcor
@@ -624,6 +627,26 @@ function createSyncRoutes(dbName) {
         } catch (e) {
           if (!e.status) throw e;
           return res.status(e.status).json({ error: e.message });
+        }
+
+        // The stale-write guard (planning/tasks/current/sync-stale-write-guard.md): a write onto a stored row
+        // names the version of it the client last saw (`item.base`, the `tag` this server sent with the row).
+        // A different version means the row changed since, so the write would undo a change the client never
+        // saw: refused with 409. No base at all: allowed and logged, or refused with 428 under
+        // DMS_STALE_WRITES=enforce. Both answers carry the current row, so the client can correct itself.
+        // Checked after the permission guard: only someone who may edit the row is shown it.
+        if (stored) {
+          const { data_text: _text, ...row } = stored;
+          const current = withTag(row);
+          if (item.base == null) {
+            if (staleWritesMode() === 'enforce') {
+              return res.status(428).json({ error: 'This edit names no version of the row it was made against; it was not saved', code: 'DMS_BASE_REQUIRED', current });
+            }
+            console.warn(`[sync/push] ${action} app=${item.app} id=${item.id} names no base (DMS_STALE_WRITES=log: allowed)`);
+          } else if (item.base !== current.tag) {
+            console.warn(`[sync/push] ${action} app=${item.app} id=${item.id} refused: stale base ${item.base}, current ${current.tag}`);
+            return res.status(409).json({ error: 'This row was changed since this edit was made; it was not saved', code: 'DMS_STALE_BASE', current });
+          }
         }
 
         // The write checks, in its transaction, that the row is still what was judged (or still absent)
@@ -759,7 +782,8 @@ function createSyncRoutes(dbName) {
       const { resultItem, revision } = outcome;
 
       // Committed — broadcast via WebSocket (notify is set from ws.js)
-      const broadcastMsg = { type: 'change', revision, action, item: resultItem };
+      const tagged = withTag(resultItem);
+      const broadcastMsg = { type: 'change', revision, action, item: tagged };
       const dataKB = resultItem.data ? +(JSON.stringify(resultItem.data).length / 1024).toFixed(1) : 0;
       console.log(`[sync/push] ${action} app=${resultItem.app} type=${resultItem.type} id=${resultItem.id} ${dataKB}KB rev=${revision}`);
       logEntry({
@@ -775,7 +799,7 @@ function createSyncRoutes(dbName) {
         createSyncRoutes._notifyChange(resultItem.app, broadcastMsg);
       }
 
-      res.json({ item: resultItem, revision: Number(revision) });
+      res.json({ item: tagged, revision: Number(revision) });
     } catch (err) {
       console.error('[sync/push] error:', err.message);
       res.status(500).json({ error: 'Internal server error' });
