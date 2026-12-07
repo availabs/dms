@@ -20,7 +20,7 @@ registerPatternTypes({
     siteConfig: pageConfig,
     label: 'Page',
     // page patterns are created from the picker's page-template cards
-    admin: { addable: true, order: 10, usesDmsEnv: true },
+    admin: { addable: true, order: 10, usesDmsEnv: true, sideNavModes: ['main', 'secondary'] },
     defaultTheme: pagesTheme,
     formats: [cmsFormat],
     childRefs: pageChildRefs,
@@ -30,7 +30,8 @@ registerPatternTypes({
     siteConfig: datasetsConfig,
     label: 'Datasets',
     description: 'Connect and manage data sources',
-    admin: { addable: true, order: 20, defaultName: 'Data', usesDmsEnv: true },
+    // no page list of its own, so its side nav can only show the secondary list
+    admin: { addable: true, order: 20, defaultName: 'Data', usesDmsEnv: true, sideNavModes: ['secondary'] },
     providesDatasources: true,
     defaultTheme: datasetsTheme,
     // `form-manager` is the row kind that IS the datasets pattern: its domain is `self`.

@@ -64,7 +64,10 @@ export function getChildNav(item, dataItems, baseUrl = '', edit, getInPageMenuIt
         let item = {
             id: d.id,
             path: navPath(d, baseUrl, edit),
-            name: d.title,
+            // pages carry `title`; authored nav items (a theme's navOptions.*.navItems)
+            // carry `name`, like the top level reads. With `title` alone an authored
+            // sub-link had no name and the `.filter(d => d.name)` below dropped it.
+            name: d.title || d.name,
             description: d.description,
             hideInNav: d.hide_in_nav
         }
@@ -82,7 +85,9 @@ export function getChildNav(item, dataItems, baseUrl = '', edit, getInPageMenuIt
 
 export function dataItemsNav(dataItems, baseUrl = '', edit = false, getInPageMenuItems = () => []) {
     // console.log('dataItemsnav', dataItems)
-    return dataItems
+    // A copy: dataItems may be a theme's navOptions.secondaryNav.navItems, a shared
+    // theme object that sorting in place would reorder for every reader.
+    return [...dataItems]
         .sort((a, b) => a.index - b.index)
         .filter(d => !d.parent)
         .filter(d => (edit || d.published !== 'draft' ))

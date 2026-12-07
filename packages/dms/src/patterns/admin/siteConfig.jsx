@@ -532,7 +532,7 @@ const buildPatternMenuItems = (baseUrl, id, pattern, can, canEditUserMenu = fals
     // site-level manage-storage, not the pattern's (patternEditor/index.jsx gates it the same way)
     ['Storage', 'storage', 'HardDrive'],
     ['Theme', 'theme', 'AdjustmentsHorizontal'],
-    ['User Menu', 'user_menu', 'Menu'],
+    ['Menus', 'user_menu', 'Menu'],
     // Custom, site-specific extra tabs a pattern's own data can define
     // (patternEditor/index.jsx spreads `item.pages` the same way).
     ...(pattern.pages || []).map(p => [p.name, p.path, p.icon || 'Page']),

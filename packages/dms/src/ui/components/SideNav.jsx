@@ -246,9 +246,12 @@ export const SideNavItem = ({
 	// them (no theme in the codebase set sidenav.navLabel before this, so
 	// existing themes keep the className). Forced icons are for giving LINK
 	// rows a click glyph in icon-only rails — labels never take them.
+	// With neither, a label takes the style's `sectionHeading` (a heading authored in
+	// the Pattern Editor's Menus → side nav carries no className), before falling back
+	// to a link's text style.
 	if (!To[0] && !navItem?.onClick && !subMenus.length) {
 		return (
-			<div className={theme?.navLabel || className || theme?.navItemContent}>
+			<div className={theme?.navLabel || className || theme?.sectionHeading || theme?.navItemContent}>
 				{!navItem.icon ? null : <Icon icon={navItem.icon} className={theme?.menuIconSide} />}
 				{navItem?.name}
 			</div>

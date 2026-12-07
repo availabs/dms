@@ -15,7 +15,7 @@ import { StorageTab } from "./pages/storageTab";
 import { PerfTab } from "./pages/perfTab";
 import FormatManager from './formatManager';
 import PageTemplateManagerPane from './pageTemplateManagerPane';
-import UserMenuEditor from './userMenuEditor';
+import MenusTab from './menusTab';
 import { getPatternType } from '../../../registry';
 
 const Alert = () => <div>A</div>
@@ -53,14 +53,15 @@ const sourcesTab = {
   component: SourcesTab
 }
 
-// This pattern's user menu (the avatar menu's links): either the site's Default
+// Menus: this pattern's user menu (the avatar menu's links) and, for page and
+// datasets patterns, its side nav (menusTab.jsx). The user menu is either the site's Default
 // menu (on the admin row) or its own (in its theme). Open to anyone who can edit
 // either one; the tab gates each kind of save itself. siteConfig.jsx's sidenav
 // list gates it the same way.
 const userMenuTab = {
-  name: 'User Menu',
+  name: 'Menus',
   path: 'user_menu',
-  component: UserMenuEditor
+  component: MenusTab
 }
 
 const activityTab = {
