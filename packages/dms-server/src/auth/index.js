@@ -10,6 +10,7 @@ const groupRoutes = require('./routes/group.routes');
 const projectRoutes = require('./routes/project.routes');
 const messageRoutes = require('./routes/message.routes');
 const preferencesRoutes = require('./routes/preferences.routes');
+const pushRoutes = require('./routes/push.routes');
 const { tokenCache } = require('./jwt');
 const { createSiteAuth } = require('./utils/permissions');
 const { createSiteGrants } = require('./utils/siteGrants');
@@ -22,6 +23,7 @@ const allRoutes = [
   ...projectRoutes,
   ...messageRoutes,
   ...preferencesRoutes,
+  ...pushRoutes,
 ];
 
 // Routes that change what a token resolves to (its password, the user's groups, a group's projects or
@@ -29,6 +31,7 @@ const allRoutes = [
 // empties that cache: otherwise a revoked grant or password kept working for up to TOKEN_TTL.
 const IDENTITY_ROUTES = new Set([
   '/password/set', '/password/force', '/password/update', '/password/reset',
+  '/sessions/revoke', '/sessions/revoke/user',
   '/user/delete', '/user/project/remove', '/user/group/assign', '/user/group/remove',
   '/group/delete', '/group/project/assign', '/group/project/remove', '/group/project/adjust',
   '/group/create/project/assign', '/project/delete',
@@ -87,7 +90,7 @@ function registerAuthRoutes(app, db, basePath = '', options = {}) {
         afterAuthCall(route, result);
         res.json(typeof result === 'string' ? { message: result } : result);
       } catch (e) {
-        res.json({ error: e.message || String(e) });
+        res.json({ error: e.message || String(e), ...(e?.code ? { code: e.code } : {}) });
       }
     });
   }

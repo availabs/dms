@@ -14,3 +14,24 @@ CREATE TABLE IF NOT EXISTS failed_logins (
 );
 
 CREATE INDEX IF NOT EXISTS idx_failed_logins_ip ON failed_logins(ip);
+
+-- `users.session_version`: folded into the stamp every login token carries
+-- (auth/utils/crypto.js passwordStamp). Bumping it signs the user out of every
+-- device. 0 gives the same stamp as before the column existed.
+ALTER TABLE users ADD COLUMN session_version INTEGER DEFAULT 0 NOT NULL;
+
+-- `push_subscriptions`: one row per device per topic (src/push/index.js). A browser's Web Push
+-- subscription (endpoint + keys), stored under the user who made it.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    user_email TEXT NOT NULL,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    url TEXT,
+    label TEXT,
+    created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+    PRIMARY KEY (endpoint, topic)
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_email, topic);

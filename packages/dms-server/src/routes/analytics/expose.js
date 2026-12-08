@@ -23,7 +23,8 @@ const { getDb } = require('../../db');
 const pgIdent = (name) => (name.length <= 63 ? name : name.slice(0, 63));
 const store = require('./store');
 
-const COPY_BATCH = 5000;
+// rows per copy INSERT: Postgres takes at most 65,535 parameters a statement (set below, from the columns)
+let COPY_BATCH;
 const refuse = store.refuse;
 
 // The analytics table's columns for the DataManager (metadata.columns): desc AND description, as the
@@ -54,11 +55,14 @@ const COLUMNS = [
   ['utm_campaign', 'TEXT', 'utm_campaign'],
   ['utm_term', 'TEXT', 'utm_term'],
   ['utm_content', 'TEXT', 'utm_content'],
-  ['flags', 'TEXT', 'Empty for a clean row; otherwise why it is left out of counts (bot_ua, bot_viewport, bot_hint, unverified_host, import_runaway)'],
+  ['flags', 'TEXT', 'Empty for a clean row; otherwise why it is left out of counts (bot_ua, bot_viewport, bot_hint, bot_stale, unverified_host, dev_host, import_runaway)'],
   ['data', 'JSONB', 'Event properties'],
   ['import_key', 'TEXT', 'Set on rows imported from an older analytics table'],
+  // last: CREATE OR REPLACE VIEW can only add columns at the end
+  ['bot', 'BOOLEAN', 'Automated traffic: true when any flag is a bot_ reason. Filter bot = false for visitors'],
 ];
 const COLUMN_NAMES = COLUMNS.map(c => c[0]);
+COPY_BATCH = Math.floor(65535 / COLUMN_NAMES.length);
 const COLUMN_METADATA = COLUMNS.map(([name, type, desc]) => ({ name, display_name: name, type, desc, description: desc }));
 
 const quote = (name) => `"${String(name).replace(/"/g, '""')}"`;
@@ -93,8 +97,10 @@ function copyTableSQL(table) {
       screen text, language text, browser text, os text, device text,
       ip inet, user_agent text,
       utm_source text, utm_medium text, utm_campaign text, utm_term text, utm_content text,
-      flags text NOT NULL DEFAULT '', data jsonb, import_key text
+      flags text NOT NULL DEFAULT '', data jsonb, import_key text,
+      bot boolean NOT NULL DEFAULT false
     )`,
+    `ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS bot boolean NOT NULL DEFAULT false`,
     `CREATE INDEX IF NOT EXISTS ${quote(pgIdent(`ix_${table}_created_at`))} ON ${t} (created_at)`,
     `CREATE INDEX IF NOT EXISTS ${quote(pgIdent(`ix_${table}_type_created_at`))} ON ${t} (type, created_at)`,
   ];
@@ -188,6 +194,7 @@ async function syncCopy(app, exposure) {
     const target = `analytics.${quote(table)}`;
     const exists = (await pg.query(`SELECT to_regclass($1) AS t`, [target])).rows[0].t;
     if (!exists) throw new Error(`${exposure.table} is gone from ${exposure.pgEnv} (was the source deleted there?)`);
+    await pg.query(`ALTER TABLE ${target} ADD COLUMN IF NOT EXISTS bot boolean NOT NULL DEFAULT false`);   // copies made before 2026-12-08
     const { db: dms, table: dmsTable } = await store.tableFor(app);
     let after = Number((await pg.query(`SELECT coalesce(max(id), 0) AS id FROM ${target}`)).rows[0].id);
     for (;;) {
@@ -200,6 +207,7 @@ async function syncCopy(app, exposure) {
           let v = r[c];
           if (c === 'data' && v != null && typeof v !== 'string') v = JSON.stringify(v);
           if (c === 'created_at' && v instanceof Date) v = v.toISOString();
+          if (c === 'bot') v = Boolean(v);
           values.push(v ?? (c === 'flags' ? '' : null));
         }
         return `(${COLUMN_NAMES.map((_, i) => `$${start + i + 1}`).join(', ')})`;

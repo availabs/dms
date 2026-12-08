@@ -31,11 +31,12 @@ function readCookie(req, name) {
   return null;
 }
 
-// seconds until the token expires (its `exp` claim), at most a week; 0 if it has none or is past it
+// seconds until the token expires (its `exp` claim), at most 30 days (JWT_EXPIRY's default); 0 if it has none
+// or is past it. The client re-syncs the cookie each time it renews the token (patterns/auth/api.js).
 function secondsLeft(token) {
   try {
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
-    return payload.exp ? Math.max(0, Math.min(payload.exp - Math.floor(Date.now() / 1000), 7 * 24 * 3600)) : 0;
+    return payload.exp ? Math.max(0, Math.min(payload.exp - Math.floor(Date.now() / 1000), 30 * 24 * 3600)) : 0;
   } catch { return 0; }
 }
 

@@ -495,6 +495,7 @@ function buildAnalyticsTableSQL(schema, table, dbType) {
         utm_term text,
         utm_content text,
         flags text NOT NULL DEFAULT '',
+        bot boolean NOT NULL DEFAULT false,
         data jsonb,
         import_key text
       );
@@ -531,6 +532,7 @@ function buildAnalyticsTableSQL(schema, table, dbType) {
       utm_term TEXT,
       utm_content TEXT,
       flags TEXT NOT NULL DEFAULT '',
+      bot INTEGER NOT NULL DEFAULT 0,
       data TEXT,
       import_key TEXT
     );
@@ -560,8 +562,34 @@ async function ensureAnalyticsTable(db, app, dbType, splitMode = DEFAULT_SPLIT_M
   } else {
     await db.query(ddl);
   }
+  await addAnalyticsBotColumn(db, resolved, dbType);
   _tableCache.add(cacheKey);
   return resolved;
+}
+
+/**
+ * Tables made before 2026-12-08 have no `bot` column (platform-web-analytics.md, Phase 6). Adds it and
+ * sets it from the bot flags already stored (bot_ua, bot_viewport, bot_hint, …: any `bot_` reason), once:
+ * only when the column was missing. Rows the stale-browser rule would catch are marked by
+ * scripts/reclassify-analytics-bots.js.
+ */
+async function addAnalyticsBotColumn(db, resolved, dbType) {
+  const name = resolved.fullName;
+  let missing;
+  if (dbType === 'postgres') {
+    const { rows } = await db.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = $2 AND column_name = 'bot'`,
+      [resolved.schema, pgIdent(resolved.table)]);
+    missing = rows.length === 0;
+    if (missing) await db.query(`ALTER TABLE ${name} ADD COLUMN IF NOT EXISTS bot boolean NOT NULL DEFAULT false`);
+  } else {
+    const { rows } = await db.query(`SELECT name FROM pragma_table_info('${resolved.table}')`);
+    missing = !rows.some(r => r.name === 'bot');
+    if (missing) await db.query(`ALTER TABLE ${name} ADD COLUMN bot INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (missing) {
+    await db.query(`UPDATE ${name} SET bot = ${dbType === 'postgres' ? 'true' : '1'} WHERE (',' || flags) LIKE '%,bot\\_%' ESCAPE '\\'`);
+  }
 }
 
 /**

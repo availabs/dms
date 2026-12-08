@@ -386,6 +386,25 @@ async function setupAndListen() {
     }
   }
 
+  // Optional app-owned after-write side effect — load via DMS_WRITE_HOOK if set (writeHook.js). Same shape
+  // again: a CommonJS module resolved against cwd whose default export is one async function, called after
+  // every committed row write with ({ action, app, type, id, data, revision }, ctx). Never blocks a write.
+  const writeHookPath = process.env.DMS_WRITE_HOOK;
+
+  if (writeHookPath) {
+    try {
+      const onWrite = require(require('path').resolve(writeHookPath));
+      require('./writeHook').setWriteHook(onWrite, {
+        controller: require('./routes/dms/dms.route').controller,
+        authDb: require('./db').getDb(authDbEnv),   // (the getDb below is declared later in this function)
+        push: require('./push'),
+      });
+      console.log(`[write-hook] loaded ${writeHookPath}`);
+    } catch (e) {
+      console.error(`[write-hook] Failed to load DMS_WRITE_HOOK=${writeHookPath}:`, e.message);
+    }
+  }
+
   // Mount plugin routes with shared helpers
   const tasks = require('./dama/tasks');
   const metadata = require('./dama/upload/metadata');
@@ -574,6 +593,7 @@ async function setupAndListen() {
   // stale-cache.md, issue 3).
   const notifyAll = (app, msg) => {
     notifyChange(app, msg);
+    require('./writeHook').runWriteHook(app, msg);   // the app's DMS_WRITE_HOOK, after the same commit
     try { siteCss.noteChange(app, msg); } catch (e) { console.warn('[site-css] change not applied:', e.message); }
     try { ssrHandle?.noteChange?.(app, msg); } catch (e) { console.warn('[ssr] change not applied:', e.message); }
   };

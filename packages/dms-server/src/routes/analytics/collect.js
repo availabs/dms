@@ -5,7 +5,7 @@
  * directly. Moved from dms-template's data-types/analytics/collect.js
  * (src/dms/planning/tasks/current/platform-web-analytics.md).
  *
- * Payload (the tracker, dms-template public/analytics.js → POST /_dms/analytics/events), sent as a
+ * Payload (the tracker, dms-template public/analytics.js → POST /_dms/visits), sent as a
  * JSON string with Content-Type text/plain (navigator.sendBeacon's default, and a CORS "simple
  * request", so no preflight):
  *
@@ -31,7 +31,7 @@ const INSERT_COLUMNS = [
   'url_path', 'url_query', 'page_title', 'host',
   'referrer_domain', 'referrer_path', 'referrer_query',
   'screen', 'language', 'browser', 'os', 'device', 'ip', 'user_agent',
-  ...UTM, 'flags', 'data',
+  ...UTM, 'flags', 'bot', 'data',
 ];
 
 // Longest value kept per text column; longer ones are cut (the tables are text, so this is a guard
@@ -100,6 +100,51 @@ function isBotAgent(userAgent) {
   return !userAgent || BOT_RE.test(userAgent);
 }
 
+// ── stale browsers ──────────────────────────────────────────────────────────────────────────────
+// Chrome and Edge update themselves, so a real visitor's browser is within a release or two of the newest.
+// A crawler often pins one old build: the 2026-12 MitigateNY one sent Chrome 145 from Linux datacenter
+// ranges while visitors were on 158. "Newest" comes from the app's own traffic, never a hard-coded version.
+// Browsers built on Chromium that report an older Chrome number on purpose (Samsung Internet, in-app web
+// views, …) are left out of the rule.
+const STALE_LAG = 8;   // releases behind the newest in use: about 8 months
+const CHROMIUM_FORK_RE = /SamsungBrowser|UCBrowser|YaBrowser|QQBrowser|MiuiBrowser|HuaweiBrowser|Silk\/|OPR\/|Vivaldi|Electron\/|; wv\)/i;
+
+/** The Chrome major version of a plain Chrome or Edge user agent, else null. */
+function chromeMajor(userAgent) {
+  if (!userAgent || CHROMIUM_FORK_RE.test(userAgent)) return null;
+  const m = /\bChrome\/(\d+)\./.exec(userAgent);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+/**
+ * The newest Chrome major in real use, from [userAgent, rows] counts: the highest version with at least
+ * 20 rows and 1% of the Chrome rows (so one spoofed "Chrome/999" doesn't move it). null when too few.
+ */
+function newestChromeMajor(counts) {
+  const byMajor = new Map();
+  let total = 0;
+  for (const [ua, n] of counts) {
+    const major = chromeMajor(ua);
+    if (major == null) continue;
+    byMajor.set(major, (byMajor.get(major) || 0) + Number(n));
+    total += Number(n);
+  }
+  const min = Math.max(20, total * 0.01);
+  const used = [...byMajor].filter(([, n]) => n >= min).map(([major]) => major);
+  return used.length ? Math.max(...used) : null;
+}
+
+/** A plain Chrome / Edge more than STALE_LAG releases behind `newest`. */
+function isStaleBrowser(userAgent, newest) {
+  const major = chromeMajor(userAgent);
+  return Boolean(newest) && major != null && major < newest - STALE_LAG;
+}
+
+/** A row is a bot when any of its flags is a bot_ reason (the other flags are about where it came from). */
+function hasBotFlag(flags) {
+  return String(flags || '').split(',').some(f => f.startsWith('bot_'));
+}
+
 function parseUserAgent(ua) {
   if (!ua) return { browser: 'Unknown', os: 'Unknown' };
   // Order matters: iPhone/iPad UAs say "like Mac OS X", Android UAs say "Linux".
@@ -141,13 +186,17 @@ function getDevice(screen, os) {
  *   bot_viewport  a desktop OS with a screen under 479 px wide. The 2026-11 MitigateNY crawler (4 Chrome
  *                 UAs on Windows/Mac, a new /16 per visit) carried it on every row; real traffic didn't.
  *   bot_hint      the tracker said so (its own checks)
+ *   bot_stale     a plain Chrome / Edge more than STALE_LAG releases behind the newest in the app's traffic
+ *                 (`newestChrome`; the rule is off until the app has enough traffic to know it)
+ * Any of them sets the row's `bot` column.
  */
-function botFlags({ userAgent, os, screen, hint }) {
+function botFlags({ userAgent, os, screen, hint, newestChrome = null }) {
   const flags = [];
   if (isBotAgent(userAgent)) flags.push('bot_ua');
   const width = screenWidth(screen);
   if (DESKTOP_OS.includes(os) && Number.isFinite(width) && width < 479) flags.push('bot_viewport');
   if (hint) flags.push('bot_hint');
+  if (isStaleBrowser(userAgent, newestChrome)) flags.push('bot_stale');
   return flags;
 }
 
@@ -187,7 +236,8 @@ function clip(column, value) {
 
 /**
  * One tracker event → a row object keyed by INSERT_COLUMNS, or null when it can't be stored (no page
- * URL or no session). `client` = { app, type, ip, userAgent } from the request; `now` = Date.
+ * URL or no session). `client` = { app, type, ip, userAgent, newestChrome } from the request (newestChrome:
+ * store.newestChromeFor, for bot_stale); `now` = Date.
  * `created_at` is an ISO string (both databases take it; SQLite compares it as text).
  */
 function buildRow(event, client, now = new Date()) {
@@ -241,9 +291,10 @@ function buildRow(event, client, now = new Date()) {
     device: getDevice(screen, os),
     ip: client.ip || null,
     user_agent: client.userAgent || null,
-    flags: botFlags({ userAgent: client.userAgent, os, screen, hint: Boolean(event.bot_hint) }).join(','),
+    flags: botFlags({ userAgent: client.userAgent, os, screen, hint: Boolean(event.bot_hint), newestChrome: client.newestChrome }).join(','),
     data: props ? JSON.stringify(props).length <= 4000 ? props : null : null,
   };
+  row.bot = hasBotFlag(row.flags);
   for (const k of UTM) row[k] = q.get(k);
   for (const k of Object.keys(MAX_LENGTH)) row[k] = clip(k, row[k]);
   return row;
@@ -285,6 +336,11 @@ module.exports = {
   parseUserAgent,
   getDevice,
   botFlags,
+  chromeMajor,
+  newestChromeMajor,
+  isStaleBrowser,
+  hasBotFlag,
+  STALE_LAG,
   normalizeIp,
   ipIgnored,
   buildRow,

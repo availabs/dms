@@ -5,7 +5,8 @@
  *     insertRows(app, rows)          one multi-row INSERT into the app's table (created on first use)
  *     readSettings(app)              { siteId, settings } — the site row's `analytics_settings`, cached 60 s
  *     writeSettings(app, patch, user)   merge enabled / do_not_track / allowed_hosts / exposures
- *     summary(app, { days, type })   totals, by day, the excluded (flagged) count, the site types seen
+ *     summary(app, { days, type })   totals, by day, the excluded (flagged) count and the bots among them, the site types seen
+ *     newestChromeFor(app)           the newest Chrome in the app's last 30 days, cached an hour (bot_stale)
  *     top(app, { dim, days, type, limit })   top pages / referrers / hosts / devices / browsers / flags
  *     appsWithAnalytics()            the apps that have a table (the copy job walks them)
  *
@@ -13,7 +14,9 @@
  * switches the page head to the app's manifest): { enabled, do_not_track, allowed_hosts, exposures }.
  * The site row is public (every visitor's browser loads it, and DmsSite reads `enabled` from it), so
  * nothing private goes in here: no emails, no credentials.
- * Counts in reports leave out flagged rows (`flags <> ''`, decision D3) and say how many.
+ * Counts in reports leave out flagged rows (`flags <> ''`, decision D3) and say how many. `bot` (true when any
+ * flag is a bot_ reason) separates the automated traffic from the rest of what is left out (hosts not known,
+ * developer machines, runaway imports), for the Analytics page's bot card and for reports in a DataManager.
  */
 const { getDb, loadConfig } = require('../../db');
 const { ensureAnalyticsTable, resolveAnalyticsTable, resolveSplitMode } = require('../../db/table-resolver');
@@ -41,7 +44,10 @@ async function insertRows(app, rows) {
   const values = [];
   const tuples = rows.map((row) => {
     const start = values.length;
-    for (const c of INSERT_COLUMNS) values.push(c === 'data' && row.data ? JSON.stringify(row.data) : row[c] ?? (c === 'flags' ? '' : null));
+    for (const c of INSERT_COLUMNS) {
+      if (c === 'bot') values.push(db.type === 'postgres' ? Boolean(row.bot) : (row.bot ? 1 : 0));
+      else values.push(c === 'data' && row.data ? JSON.stringify(row.data) : row[c] ?? (c === 'flags' ? '' : null));
+    }
     return `(${INSERT_COLUMNS.map((_, i) => `$${start + i + 1}`).join(', ')})`;
   });
   await db.query(`INSERT INTO ${table} (${INSERT_COLUMNS.join(', ')}) VALUES ${tuples.join(', ')}`, values);
@@ -99,29 +105,110 @@ async function writeSettings(app, patch = {}, user) {
   const ctl = require('../dms/dms.controller').createController(dmsDbEnv());
   await ctl.setDataById(siteId, { analytics_settings: next }, user, app);
   cache.delete(app);
+  if ('allowed_hosts' in patch) await reverifyHosts(app, next.allowed_hosts);
   return next;
 }
 
-function forgetSettings(app) { if (app) cache.delete(app); else cache.clear(); }
+/**
+ * Rows already stored from a host the app now lists lose their `unverified_host` flag, so listing a
+ * site's hosts also counts the visits it had before (MitigateNY's first days on the new collector).
+ * Patterns as hostMatches: `*.example.gov` matches its subdomains, not the bare name. Returns the count.
+ */
+async function reverifyHosts(app, patterns = []) {
+  if (!patterns.length) return 0;
+  const { db, table } = await tableFor(app);
+  const values = [app];
+  const match = patterns.map((p) => {
+    const pat = String(p).trim().toLowerCase();
+    values.push(pat.startsWith('*.') ? `%${pat.slice(1)}` : pat);
+    return pat.startsWith('*.') ? `lower(host) LIKE $${values.length}` : `lower(host) = $${values.length}`;
+  });
+  const wrapped = `',' || flags || ','`;
+  const stripped = `replace(${wrapped}, ',unverified_host,', ',')`;
+  const trimmed = db.type === 'postgres' ? `btrim(${stripped}, ',')` : `trim(${stripped}, ',')`;
+  const res = await db.query(
+    `UPDATE ${table} SET flags = ${trimmed}
+      WHERE app = $1 AND ${wrapped} LIKE '%,unverified_host,%' AND (${match.join(' OR ')})`,
+    values,
+  );
+  const n = res.rowCount ?? res.changes ?? 0;
+  if (n) console.log(`[analytics] ${app}: ${n} rows from newly listed hosts are no longer flagged unverified_host`);
+  return n;
+}
+
+function forgetSettings(app) {
+  if (app) { cache.delete(app); chromeCache.delete(app); } else { cache.clear(); chromeCache.clear(); }
+}
+
+// ── the newest Chrome in an app's traffic (collect.js bot_stale) ────────────────────────────────
+const chromeCache = new Map();   // app -> { at, value }
+const CHROME_TTL_MS = 60 * 60 * 1000;
+
+/** The newest Chrome major in real use in the app's last 30 days (collect.newestChromeMajor), cached an hour. */
+async function newestChromeFor(app) {
+  const hit = chromeCache.get(app);
+  if (hit && Date.now() - hit.at < CHROME_TTL_MS) return hit.value;
+  let value = null;
+  try {
+    const { db, table } = await tableFor(app);
+    const { rows } = await db.query(
+      `SELECT user_agent, count(*) AS n FROM ${table} WHERE app = $1 AND created_at >= $2 AND user_agent LIKE '%Chrome/%' GROUP BY user_agent`,
+      [app, sinceIso(30)]);
+    value = require('./collect').newestChromeMajor(rows.map(r => [r.user_agent, r.n]));
+  } catch (e) {
+    console.warn(`[analytics] ${app}: newest Chrome unknown (${e.message})`);
+  }
+  chromeCache.set(app, { at: Date.now(), value });
+  return value;
+}
 
 // ── reports ─────────────────────────────────────────────────────────────────────────────────────
 
 const clampDays = (d) => Math.min(Math.max(parseInt(d, 10) || 30, 1), 3650);
+const clampOffset = (o) => Math.min(Math.max(parseInt(o, 10) || 0, 0), 1000);
 const sinceIso = (days) => new Date(Date.now() - days * 86400000).toISOString();
 
+/**
+ * The report window: `days` long, ending now (offset 0) or `offset` windows earlier, so the Analytics page's
+ * back / forward buttons step one window at a time. { from, to } as ISO strings; `to` is exclusive.
+ */
+function windowOf(days, offset = 0) {
+  const to = Date.now() - clampOffset(offset) * days * 86400000;
+  return { from: new Date(to - days * 86400000).toISOString(), to: new Date(to).toISOString() };
+}
+
 /** The WHERE clause every report shares: the app, the window, and optionally one site type. */
-function scope(app, { days, type }, values = []) {
-  values.push(app, sinceIso(days));
-  let where = `app = $${values.length - 1} AND created_at >= $${values.length}`;
+function scope(app, { days, type, offset = 0 }, values = []) {
+  const { from, to } = windowOf(days, offset);
+  values.push(app, from, to);
+  let where = `app = $${values.length - 2} AND created_at >= $${values.length - 1} AND created_at < $${values.length}`;
   if (type) { values.push(type); where += ` AND type = $${values.length}`; }
   return { where, values };
 }
 
-async function summary(app, { days = 30, type = '' } = {}) {
+const STACK_HOSTS = 6;   // hosts the daily chart stacks by; the rest are "other"
+
+/**
+ * The hosts the daily chart stacks by: the app's busiest over the last year (clean pageviews), not the
+ * window's, so a host keeps its place and colour as the window steps back and forward.
+ */
+async function stackHostsOf(db, table, app, type) {
+  const values = [app, sinceIso(365)];
+  let where = 'app = $1 AND created_at >= $2';
+  if (type) { values.push(type); where += ' AND type = $3'; }
+  const { rows } = await db.query(
+    `SELECT host, count(*) AS n FROM ${table}
+      WHERE ${where} AND flags = '' AND event_name = 'pageview' AND host IS NOT NULL AND host <> ''
+      GROUP BY host ORDER BY n DESC LIMIT ${STACK_HOSTS}`, values);
+  return rows.map(r => r.host);
+}
+
+async function summary(app, { days = 30, type = '', offset = 0 } = {}) {
   const d = clampDays(days);
+  const off = clampOffset(offset);
   const { db, table } = await tableFor(app);
   const isPg = db.type === 'postgres';
-  const { where, values } = scope(app, { days: d, type });
+  const { where, values } = scope(app, { days: d, type, offset: off });
   const day = isPg ? `to_char(created_at AT TIME ZONE '${reportZone().replace(/'/g, "''")}', 'YYYY-MM-DD')` : 'substr(created_at, 1, 10)';
 
   const [totals] = (await db.query(`
@@ -129,6 +216,8 @@ async function summary(app, { days = 30, type = '' } = {}) {
            count(*) FILTER (WHERE flags = '' AND event_name = 'pageview') AS pageviews,
            count(DISTINCT CASE WHEN flags = '' THEN session_id END) AS sessions,
            count(*) FILTER (WHERE flags <> '') AS flagged,
+           count(*) FILTER (WHERE bot) AS bots,
+           count(*) AS everything,
            max(created_at) AS last_event
       FROM ${table} WHERE ${where}`, values)).rows;
 
@@ -136,20 +225,43 @@ async function summary(app, { days = 30, type = '' } = {}) {
     SELECT ${day} AS day,
            count(*) FILTER (WHERE flags = '' AND event_name = 'pageview') AS pageviews,
            count(DISTINCT CASE WHEN flags = '' THEN session_id END) AS sessions,
-           count(*) FILTER (WHERE flags <> '') AS flagged
+           count(*) FILTER (WHERE flags <> '') AS flagged,
+           count(*) FILTER (WHERE bot) AS bots
       FROM ${table} WHERE ${where}
      GROUP BY 1 ORDER BY 1`, values)).rows;
 
   const types = (await db.query(`
-    SELECT type, count(*) FILTER (WHERE flags = '') AS events FROM ${table} WHERE ${scope(app, { days: d }).where}
-     GROUP BY 1 ORDER BY 2 DESC`, scope(app, { days: d }).values)).rows;
+    SELECT type, count(*) FILTER (WHERE flags = '') AS events FROM ${table} WHERE ${scope(app, { days: d, offset: off }).where}
+     GROUP BY 1 ORDER BY 2 DESC`, scope(app, { days: d, offset: off }).values)).rows;
+
+  // the daily pageviews again, split by host, for the stacked chart
+  const hosts = await stackHostsOf(db, table, app, type);
+  const hostValues = [...values];
+  const hostList = hosts.map((h) => { hostValues.push(h); return `$${hostValues.length}`; });
+  const byDayHost = (await db.query(`
+    SELECT ${day} AS day, ${hosts.length ? `CASE WHEN host IN (${hostList.join(', ')}) THEN host ELSE '' END` : `''`} AS host, count(*) AS n
+      FROM ${table} WHERE ${where} AND flags = '' AND event_name = 'pageview'
+     GROUP BY 1, 2`, hostValues)).rows;
+  const hostsByDay = new Map();
+  for (const r of byDayHost) {
+    if (!hostsByDay.has(r.day)) hostsByDay.set(r.day, {});
+    hostsByDay.get(r.day)[r.host || '(other)'] = Number(r.n) || 0;
+  }
 
   const num = (v) => Number(v) || 0;
+  const win = windowOf(d, off);
   return {
     days: d,
+    offset: off,
+    from: win.from,
+    to: win.to,
     type: type || null,
-    totals: { events: num(totals.events), pageviews: num(totals.pageviews), sessions: num(totals.sessions), flagged: num(totals.flagged), last_event: totals.last_event || null },
-    by_day: byDay.map(r => ({ day: r.day, pageviews: num(r.pageviews), sessions: num(r.sessions), flagged: num(r.flagged) })),
+    hosts,   // the stacked chart's hosts, in colour order; '(other)' is everything else
+    totals: {
+      events: num(totals.events), pageviews: num(totals.pageviews), sessions: num(totals.sessions),
+      flagged: num(totals.flagged), bots: num(totals.bots), all_events: num(totals.everything), last_event: totals.last_event || null,
+    },
+    by_day: byDay.map(r => ({ day: r.day, pageviews: num(r.pageviews), sessions: num(r.sessions), flagged: num(r.flagged), bots: num(r.bots), hosts: hostsByDay.get(r.day) || {} })),
     types: types.map(r => ({ type: r.type, events: num(r.events) })),
   };
 }
@@ -165,13 +277,13 @@ const DIMENSIONS = {
   events: 'event_name',
 };
 
-async function top(app, { dim = 'pages', days = 30, type = '', limit = 10 } = {}) {
+async function top(app, { dim = 'pages', days = 30, type = '', limit = 10, offset = 0 } = {}) {
   const d = clampDays(days);
   const lim = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
   const { db, table } = await tableFor(app);
   if (dim === 'flags') {
     // the excluded rows, by flag (a row can carry several)
-    const { where, values } = scope(app, { days: d, type });
+    const { where, values } = scope(app, { days: d, type, offset });
     const rows = (await db.query(`SELECT flags, count(*) AS n FROM ${table} WHERE ${where} AND flags <> '' GROUP BY 1`, values)).rows;
     const counts = {};
     for (const r of rows) for (const f of String(r.flags).split(',')) counts[f] = (counts[f] || 0) + Number(r.n);
@@ -179,7 +291,7 @@ async function top(app, { dim = 'pages', days = 30, type = '', limit = 10 } = {}
   }
   const col = DIMENSIONS[dim];
   if (!col) throw refuse(400, `dim must be one of: ${[...Object.keys(DIMENSIONS), 'flags'].join(', ')}`);
-  const { where, values } = scope(app, { days: d, type });
+  const { where, values } = scope(app, { days: d, type, offset });
   values.push(lim);
   const rows = (await db.query(`
     SELECT ${col} AS value, count(*) AS events, count(DISTINCT session_id) AS sessions
@@ -223,7 +335,9 @@ module.exports = {
   insertRows,
   readSettings,
   writeSettings,
+  reverifyHosts,
   forgetSettings,
+  newestChromeFor,
   siteRowOf,
   summary,
   top,

@@ -3,7 +3,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dms-dev-secret-change-in-production';
-const JWT_EXPIRY = process.env.JWT_EXPIRY || '6h';
+// 30 days: a session renews every time the client checks it (POST /auth signs a fresh token), so this is how long
+// a device stays signed in UNUSED. Sign-out-everywhere bumps users.session_version (auth-sessions-renew-on-use.md).
+const JWT_EXPIRY = process.env.JWT_EXPIRY || '30d';
 
 const hashPassword = (password) => bcrypt.hashSync(password, 10);
 
@@ -29,19 +31,27 @@ const verifyToken = (token) =>
 // hash it was issued against. It used to carry the hash itself, which anyone holding the token (it lives in
 // localStorage and the session cookie) could read and attack offline. The stamp is a keyed hash of it: it
 // changes with the password and reveals nothing without the server's secret.
-const passwordStamp = (passwordHash) =>
-  crypto.createHmac('sha256', JWT_SECRET).update(String(passwordHash)).digest('base64url').slice(0, 22);
+//
+// The stamp also folds in the user's `session_version` (users.session_version): bumping it ("sign out of all
+// devices") changes the stamp, so every token issued before stops verifying, with no password change. Version
+// 0 (every user until they first sign out everywhere) gives the same stamp as before the version existed, so
+// tokens issued before it shipped keep working.
+const passwordStamp = (passwordHash, sessionVersion = 0) => {
+  const v = Number(sessionVersion) || 0;
+  const input = v ? `${passwordHash}:${v}` : String(passwordHash);
+  return crypto.createHmac('sha256', JWT_SECRET).update(input).digest('base64url').slice(0, 22);
+};
 
-const createUserToken = (email, passwordHash, project = null) =>
-  signToken({ email: email.toLowerCase(), pw: passwordStamp(passwordHash), project });
+const createUserToken = (email, passwordHash, project = null, sessionVersion = 0) =>
+  signToken({ email: email.toLowerCase(), pw: passwordStamp(passwordHash, sessionVersion), project });
 
-/** Was this decoded login token issued against the user's current password? */
-const tokenMatchesPassword = (decoded, passwordHash) => {
+/** Was this decoded login token issued against the user's current password and session version? */
+const tokenMatchesPassword = (decoded, passwordHash, sessionVersion = 0) => {
   if (!decoded || !passwordHash) return false;
-  if (decoded.pw) return decoded.pw === passwordStamp(passwordHash);
+  if (decoded.pw) return decoded.pw === passwordStamp(passwordHash, sessionVersion);
   // tokens issued before the stamp carry the hash itself; accepted until they expire (JWT_EXPIRY).
-  // Remove this branch one release after the stamp ships.
-  return decoded.password === passwordHash;
+  // Remove this branch one release after the stamp ships. Signing out everywhere refuses them too.
+  return !(Number(sessionVersion) || 0) && decoded.password === passwordHash;
 };
 
 const passwordGen = () => {

@@ -20,6 +20,7 @@ const deleteUser = async (db, email) => {
   await db.query('DELETE FROM signup_requests WHERE user_email = $1', [email]);
   await db.query('DELETE FROM logins WHERE user_email = $1', [email]);
   await db.query('DELETE FROM user_preferences WHERE user_email = $1', [email]);
+  await db.query('DELETE FROM push_subscriptions WHERE user_email = $1', [email]);
   await db.query('DELETE FROM messages WHERE user_email = $1 OR created_by = $1', [email]);
   await db.query('DELETE FROM messages_new WHERE sent_by = $1 OR sent_to = $1', [email]);
   return db.query('DELETE FROM users WHERE email = $1', [email]);
@@ -27,6 +28,14 @@ const deleteUser = async (db, email) => {
 
 const updateUserPassword = (db, email, passwordHash) =>
   db.query('UPDATE users SET password = $1 WHERE email = $2', [passwordHash, email.toLowerCase()]);
+
+// "Sign out of all devices": a new session version changes the stamp every login token carries
+// (utils/crypto.js passwordStamp). Returns the new version.
+const bumpSessionVersion = async (db, email) => {
+  await db.query('UPDATE users SET session_version = COALESCE(session_version, 0) + 1 WHERE email = $1', [email.toLowerCase()]);
+  const { rows } = await db.query('SELECT session_version FROM users WHERE email = $1', [email.toLowerCase()]);
+  return Number(rows[0]?.session_version) || 0;
+};
 
 const getUsers = (db) =>
   db.query('SELECT email, id, created_at FROM users ORDER BY email');
@@ -356,6 +365,7 @@ module.exports = {
   createUser,
   deleteUser,
   updateUserPassword,
+  bumpSessionVersion,
   getUsers,
 
   // User Groups

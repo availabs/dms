@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
-    created_at TEXT DEFAULT (datetime('now')) NOT NULL
+    created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+    session_version INTEGER DEFAULT 0 NOT NULL
 );
 
 -- Groups table
@@ -87,6 +88,22 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     FOREIGN KEY (user_email) REFERENCES users(email) ON DELETE CASCADE,
     FOREIGN KEY (project_name) REFERENCES projects(name)
 );
+
+-- `push_subscriptions`: one row per device per topic (src/push/index.js). A browser's Web Push
+-- subscription (endpoint + keys), stored under the user who made it.
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    endpoint TEXT NOT NULL,
+    topic TEXT NOT NULL,
+    user_email TEXT NOT NULL,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    url TEXT,
+    label TEXT,
+    created_at TEXT DEFAULT (datetime('now')) NOT NULL,
+    PRIMARY KEY (endpoint, topic)
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_email, topic);
 
 -- Messages table
 CREATE TABLE IF NOT EXISTS messages (

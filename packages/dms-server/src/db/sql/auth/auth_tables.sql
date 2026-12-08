@@ -168,6 +168,22 @@ CREATE TABLE public.failed_logins (
 
 CREATE INDEX idx_failed_logins_ip ON public.failed_logins(ip);
 
+-- `push_subscriptions`: one row per device per topic (src/push/index.js). A browser's Web Push
+-- subscription (endpoint + keys), stored under the user who made it.
+CREATE TABLE public.push_subscriptions (
+    endpoint text NOT NULL,
+    topic text NOT NULL,
+    user_email text NOT NULL,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    url text,
+    label text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    PRIMARY KEY (endpoint, topic)
+);
+
+CREATE INDEX idx_push_subscriptions_user ON public.push_subscriptions(user_email, topic);
+
 
 
 --
@@ -357,7 +373,8 @@ CREATE TABLE public.users (
     email text NOT NULL,
     password text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    id integer DEFAULT nextval('public.users_id_seq'::regclass)
+    id integer DEFAULT nextval('public.users_id_seq'::regclass),
+    session_version integer DEFAULT 0 NOT NULL
 );
 
 

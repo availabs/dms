@@ -5,7 +5,11 @@
  * Public, the collector (registerAnalyticsCollector; index.js mounts it BEFORE the hosted sites, so it
  * answers on every site's own host as well as on the API host):
  *
- *     POST /_dms/analytics/events   { app, type, events: [...] } as text/plain → { ok, inserted, dropped }
+ *     POST /_dms/visits             { app, type, events: [...] } as text/plain → { ok, inserted, dropped }
+ *
+ *   The path names nothing a tracker blocklist matches: EasyPrivacy's generic `/analytics/event` rule
+ *   blocked the first path, /_dms/analytics/events, for about 22% of MitigateNY's visitors (owner chose a
+ *   neutral path, 2026-12-08). The old path still answers, for builds made before the rename.
  *
  *   Writes only the app's analytics table (db/table-resolver.js ensureAnalyticsTable). An event is
  *   dropped when the app has no site row, `type` isn't one of its sites, tracking is off for the app,
@@ -17,8 +21,9 @@
  * hub) or the app's own admins (`manage-themes` on its site row, as App settings; decision D5), under
  * `/_dms/apps/:app/analytics`, `/hub/analytics`, and on a multi-tenant server `/tenants/:tenant/analytics`:
  *
- *     GET  <base>                    settings, site types, summary (?days=&type=), hosts, data environments, exposures
- *     GET  <base>/top                ?dim=pages|referrers|hosts|devices|browsers|os|events|flags&days=&type=&limit=
+ *     GET  <base>                    settings, site types, summary (?days=&type=&offset=), hosts, data environments, exposures
+ *     GET  <base>/top                ?dim=pages|referrers|hosts|devices|browsers|os|events|flags&days=&type=&limit=&offset=
+ *                                    offset: how many windows of `days` back the window ends (0 = now)
  *     POST <base>/settings           { enabled, do_not_track, allowed_hosts }
  *     POST <base>/expose             { pgEnv }       show the analytics in a DataManager (./expose.js)
  *     POST <base>/unexpose           { source_id }   remove that DataManager source (the app's rows stay)
@@ -40,8 +45,9 @@ const TYPE_NAME = /^[\w.+-]{1,100}$/;
 const hubApp = () => process.env.DMS_APP || process.env.VITE_DMS_APP || '';
 const hubType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE || '';
 const multiTenant = () => (process.env.DMS_MULTI_TENANT || process.env.VITE_DMS_MULTI_TENANT) === '1';
-// a developer's localhost pageviews are kept only off production (DMS_ANALYTICS_ALLOW_DEV_HOSTS=1 overrides)
-const allowDevHosts = () => process.env.DMS_ANALYTICS_ALLOW_DEV_HOSTS === '1' || process.env.NODE_ENV !== 'production';
+// a developer's localhost pageviews are stored flagged dev_host, so they stay out of the counts on every
+// server (DMS_ANALYTICS_ALLOW_DEV_HOSTS=1 stores them unflagged, for trying the Analytics page locally)
+const allowDevHosts = () => process.env.DMS_ANALYTICS_ALLOW_DEV_HOSTS === '1';
 const fail = (res, e) => res.status(e.status || 500).json({ error: e.message });
 
 const limiter = collect.createRateLimiter({ max: parseInt(process.env.DMS_ANALYTICS_RATE_PER_MIN, 10) || 120 });
@@ -77,16 +83,17 @@ async function collectEvents(req) {
 
   const userAgent = req.get('user-agent') || '';
   const fromOrigin = originHost(req);
+  const newestChrome = await store.newestChromeFor(app);
   const now = new Date();
   const rows = [];
   const verdicts = new Map();   // host -> { belongs, known }
   for (const event of events.slice(0, allowed)) {
-    const row = collect.buildRow(event, { app, type, ip, userAgent }, now);
+    const row = collect.buildRow(event, { app, type, ip, userAgent, newestChrome }, now);
     if (!row) continue;
     // a browser can't forge Origin; the page's hostname is only the fallback (a beacon from the same origin has none)
     const host = fromOrigin || row.host;
     if (collect.isDevHost(host)) {
-      if (!allowDevHosts()) continue;
+      if (!allowDevHosts()) row.flags = row.flags ? `${row.flags},dev_host` : 'dev_host';
     } else {
       if (!verdicts.has(host)) verdicts.set(host, await hosts.hostBelongs(app, host, settings.allowed_hosts));
       const { belongs, known } = verdicts.get(host);
@@ -110,8 +117,9 @@ function registerAnalyticsCollector(app, { sitesDir } = {}) {
     res.set('Access-Control-Allow-Headers', 'Content-Type');
     res.set('Cache-Control', 'no-store');
   };
-  app.options('/_dms/analytics/events', (req, res) => { cors(req, res); res.status(204).end(); });
-  app.post('/_dms/analytics/events', parse, async (req, res) => {
+  const paths = ['/_dms/visits', '/_dms/analytics/events'];
+  app.options(paths, (req, res) => { cors(req, res); res.status(204).end(); });
+  app.post(paths, parse, async (req, res) => {
     cors(req, res);
     try {
       const { status, body } = await collectEvents(req);
@@ -146,11 +154,11 @@ async function editable(req, res) {
   return { app, user };
 }
 
-async function describe(app, { days, type }) {
+async function describe(app, { days, type, offset }) {
   const expose = require('./expose');
   const { settings, types } = await store.readSettings(app, { fresh: true });
   const [summary, pgEnvs, exposures] = await Promise.all([
-    store.summary(app, { days, type }),
+    store.summary(app, { days, type, offset }),
     expose.attachedPgEnvs(app).catch(() => []),
     expose.describeExposures(app, settings.exposures || []),
   ]);
@@ -175,8 +183,8 @@ function registerAnalyticsRoutes(app) {
     } catch (e) { fail(res, e); }
   };
   for (const base of bases) {
-    app.get(base, handle((who, req) => describe(who.app, { days: req.query.days, type: req.query.type })));
-    app.get(`${base}/top`, handle((who, req) => store.top(who.app, { dim: req.query.dim, days: req.query.days, type: req.query.type, limit: req.query.limit })));
+    app.get(base, handle((who, req) => describe(who.app, { days: req.query.days, type: req.query.type, offset: req.query.offset })));
+    app.get(`${base}/top`, handle((who, req) => store.top(who.app, { dim: req.query.dim, days: req.query.days, type: req.query.type, limit: req.query.limit, offset: req.query.offset })));
     app.post(`${base}/settings`, handle(async (who, req) => {
       const body = req.body || {};
       const patch = {};

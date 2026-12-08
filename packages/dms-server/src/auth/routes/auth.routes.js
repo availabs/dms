@@ -18,6 +18,8 @@ module.exports = [
   { route: '/password/force', method: 'post', handler: handlers.passwordForce },
   { route: '/password/update', method: 'post', handler: handlers.passwordUpdate },
   { route: '/password/reset', method: 'post', handler: handlers.passwordReset },
+  { route: '/sessions/revoke', method: 'post', handler: handlers.sessionsRevoke },
+  { route: '/sessions/revoke/user', method: 'post', handler: handlers.sessionsRevokeUser },
   { route: '/create/user', method: 'post', handler: handlers.createUser },
   { route: '/init/setup', method: 'post', handler: handlers.initSetup },
 ];

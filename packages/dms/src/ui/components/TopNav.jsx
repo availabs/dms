@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { get } from "lodash-es";
-import { useMatch, useNavigate, Link } from "react-router";
+import { useMatch, useNavigate, useLocation, Link } from "react-router";
 import { SideNavItem } from './SideNav'
 import Icon from './Icon'
 import Button from './Button'
@@ -12,6 +12,9 @@ const TopNav = ({ activeStyle, ...props }) => {
   const [open, setOpen] = useState(false);
   const { theme: fullTheme } = React.useContext(ThemeContext);
   const theme = getComponentTheme(fullTheme, 'topnav', activeStyle)
+  // a tap on a menu item navigates; the open mobile menu would otherwise stay over the page it went to
+  const { pathname } = useLocation();
+  React.useEffect(() => { setOpen(false) }, [pathname]);
   return (
   <div className={`${theme?.layoutContainer1}`}>
 		<div className={`${theme?.layoutContainer2}`}>
@@ -34,7 +37,7 @@ export const MobileMenu = ({ open, toggle, menuItems = [], rightMenu = null, act
   return (
     <div
       className={`
-        ${open ? "md:hidden" : "hidden"}
+        ${open ? (theme?.mobileNavOpen || "md:hidden") : "hidden"}
         ${theme?.mobileNavContainer}`
       }
       id="mobile-menu"

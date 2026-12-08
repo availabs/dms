@@ -35,6 +35,16 @@ if (IS_SQLITE) {
 
 console.log(`Auth DB: ${AUTH_DB}, DMS DB: ${DMS_DB}`);
 
+// Capture outgoing email instead of sending it. /password/reset no longer returns the new password (it let
+// anyone take over an account), so the tests read it from the reset email, as a user would. Patched before
+// the server loads: the handlers take `sendEmail` from this module when they are required.
+const sentMail = [];
+require('../src/auth/utils/email').sendEmail = async (to, subject, text) => { sentMail.push({ to, subject, text }); };
+const resetPasswordFor = (email) => {
+  const mail = [...sentMail].reverse().find(m => m.to === email && /reset/i.test(m.subject));
+  return mail?.text.match(/Temporary password: (\S+?)\. /)?.[1];
+};
+
 // ---------------------------------------------------------------------------
 // HTTP helpers
 // ---------------------------------------------------------------------------
@@ -141,7 +151,7 @@ async function run() {
   ok('valid login returns token', typeof loginOk.user?.token === 'string');
   ok('valid login returns authLevel 10', loginOk.user?.authLevel === 10);
   ok('valid login returns groups array', Array.isArray(loginOk.user?.groups));
-  const adminToken = loginOk.user.token;
+  let adminToken = loginOk.user.token;
 
   const loginBadPw = await post('/login', { email: 'admin@test.com', password: 'wrong', project: 'testproj' });
   ok('bad password returns error', loginBadPw.error?.includes('Incorrect'));
@@ -177,6 +187,56 @@ async function run() {
   ok('auth can switch project', authProj2.user?.project === 'proj2');
 
   // -------------------------------------------------------------------------
+  // Sessions: renewal and sign out everywhere (auth-sessions-renew-on-use.md).
+  // It signs the admin out everywhere, so it hands the fresh token to the sections after it
+  // -------------------------------------------------------------------------
+  section('Sessions');
+
+  const sessA = await post('/login', { email: 'admin@test.com', password: 'AdminPass1', project: 'testproj' });
+  const sessB = await post('/login', { email: 'admin@test.com', password: 'AdminPass1', project: 'testproj' });
+  const tokA = sessA.user?.token, tokB = sessB.user?.token;
+  ok('two devices signed in', !!tokA && !!tokB);
+
+  const renewed = await post('/auth', { token: tokA, project: 'testproj' });
+  ok('/auth returns a renewed token', typeof renewed.user?.token === 'string');
+
+  const garbage = await post('/auth', { token: 'not-a-token', project: 'testproj' });
+  ok('/auth refuses a bad token with code invalid_token', garbage.error && garbage.code === 'invalid_token', JSON.stringify(garbage));
+
+  const revoke = await post('/sessions/revoke', { token: tokA });
+  ok('sign out everywhere returns a fresh token', typeof revoke.token === 'string', JSON.stringify(revoke));
+  const afterA = await post('/auth', { token: tokA, project: 'testproj' });
+  ok('the old token on the same device is refused', afterA.code === 'invalid_token');
+  const afterB = await post('/auth', { token: tokB, project: 'testproj' });
+  ok('the other device is signed out', afterB.code === 'invalid_token');
+  const afterRenewed = await post('/auth', { token: renewed.user?.token, project: 'testproj' });
+  ok('a token renewed before the revoke is refused too', afterRenewed.code === 'invalid_token');
+  const afterFresh = await post('/auth', { token: revoke.token, project: 'testproj' });
+  ok('the fresh token keeps this device signed in', afterFresh.user?.email === 'admin@test.com', JSON.stringify(afterFresh));
+  const reLogin = await post('/login', { email: 'admin@test.com', password: 'AdminPass1', project: 'testproj' });
+  const reAuth = await post('/auth', { token: reLogin.user?.token, project: 'testproj' });
+  ok('signing in again after revoke works', reAuth.user?.email === 'admin@test.com');
+
+  const revokeOther = await post('/sessions/revoke/user', { token: reLogin.user?.token, userEmail: 'someone@test.com' });
+  ok('revoking another user needs platform authority', revokeOther.error?.includes('authority'));
+  adminToken = reLogin.user?.token;
+
+  // Forgot password, anonymously (no token): the response must carry no password and no login token. Before,
+  // it returned both, so anyone could take over any account by its email. On the admin account, then set back.
+  section('Password reset');
+  const anonReset = await post('/password/reset', { email: 'admin@test.com', project_name: 'testproj' });
+  ok('anonymous reset answers with only a message', Object.keys(anonReset).join() === 'message', JSON.stringify(anonReset));
+  const emailedPw = resetPasswordFor('admin@test.com');
+  ok('the new password goes to the inbox', typeof emailedPw === 'string' && emailedPw.length > 8);
+  const oldPwLogin = await post('/login', { email: 'admin@test.com', password: 'AdminPass1', project: 'testproj' });
+  ok('the old password no longer works', oldPwLogin.error != null);
+  const emailedLogin = await post('/login', { email: 'admin@test.com', password: emailedPw, project: 'testproj' });
+  ok('the emailed password signs in', emailedLogin.user?.email === 'admin@test.com');
+  const restore = await post('/password/update', { token: emailedLogin.user?.token, current: emailedPw, password: 'AdminPass1' });
+  ok('password set back', typeof restore.token === 'string', JSON.stringify(restore));
+  adminToken = restore.token;
+
+  // -------------------------------------------------------------------------
   // 4. Signup flow (request → verify → accept)
   // -------------------------------------------------------------------------
   section('4. Signup Flow');
@@ -209,8 +269,9 @@ async function run() {
   // New user can login (password was auto-generated by accept)
   // We need to reset their password since we don't know the generated one
   const pwReset = await post('/password/reset', { email: 'newuser@test.com', project_name: 'testproj' });
-  ok('password reset succeeds', pwReset.password != null);
-  const newUserPw = pwReset.password;
+  ok('password reset succeeds', pwReset.message != null && !pwReset.error);
+  const newUserPw = resetPasswordFor('newuser@test.com');
+  ok('the new password is emailed', typeof newUserPw === 'string');
 
   const newUserLogin = await post('/login', { email: 'newuser@test.com', password: newUserPw, project: 'testproj' });
   ok('new user can login after signup accept', newUserLogin.user?.email === 'newuser@test.com');
@@ -288,11 +349,13 @@ async function run() {
 
   // password/reset (admin/system)
   const pwReset2 = await post('/password/reset', { email: 'newuser@test.com', project_name: 'testproj' });
-  ok('password reset returns new password', typeof pwReset2.password === 'string');
-  ok('password reset returns new token', typeof pwReset2.token === 'string');
+  // it needs no sign-in, so it must not hand out the new password or a login token
+  ok('password reset does not return the new password', pwReset2.password === undefined);
+  ok('password reset does not return a token', pwReset2.token === undefined);
+  ok('password reset returns only a message', Object.keys(pwReset2).join() === 'message', JSON.stringify(Object.keys(pwReset2)));
 
-  // Login with reset password
-  const afterResetLogin = await post('/login', { email: 'newuser@test.com', password: pwReset2.password, project: 'testproj' });
+  // Login with reset password (from the email)
+  const afterResetLogin = await post('/login', { email: 'newuser@test.com', password: resetPasswordFor('newuser@test.com'), project: 'testproj' });
   ok('login after reset works', afterResetLogin.user?.email === 'newuser@test.com');
 
   // password/force (requires avail_auth auth 10 — admin doesn't have it)

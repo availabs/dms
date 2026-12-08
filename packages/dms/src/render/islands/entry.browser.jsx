@@ -16,7 +16,7 @@ import { configureIslandsClient } from './clientConfig.js'
 import { loadIslandPlugins } from './islandPlugins.js'
 import ClientChrome, { preloadChromeTheme } from './ClientChrome.jsx'
 import StaticSlot from './StaticSlot.jsx'
-import { readIslandData, isShownPage, NAV_HEADER } from './islandData.js'
+import { readIslandData, isShownPage, isLiveOnlyMove, NAV_HEADER } from './islandData.js'
 
 const ROUTE_ID = 'dms-islands'
 
@@ -37,18 +37,25 @@ function Page() {
 // its page variables written out (`?state=&year=2024`, patterns/page/pages/usePageViewState.js). The
 // server names that URL with the page (`island.variablesUrl`), and it is the render the browser already
 // has: fetching it ran every query of the page a second time and remounted every live section.
+//
+// A navigation that changes only the page's live-only search keys (a shareable map's `layers`) is answered
+// with the page already shown too: the server render doesn't read them, and a fetch would remount the live
+// sections (the map rebuilt on every layer toggle). The live sections follow the URL themselves.
 function makeLoader(first) {
-  let shown = { bare: !window.location.search, data: { island: first.island, slots: null, key: null } }
+  let shown = { bare: !window.location.search, url: new URL(window.location.href), data: { island: first.island, slots: null, key: null } }
   return async function loader({ request }) {
     const url = new URL(request.url)
-    if (isShownPage(shown.data.island, shown.bare, url)) return shown.data
+    if (isShownPage(shown.data.island, shown.bare, url) || isLiveOnlyMove(shown.data.island, shown.url, url)) {
+      shown = { ...shown, url }
+      return shown.data
+    }
     const response = await fetch(url.pathname + url.search, { headers: { [NAV_HEADER]: '1' }, signal: request.signal })
     const next = response.ok && (response.headers.get('content-type') || '').includes('json') ? await response.json() : null
     if (!next?.island || next.island.headKey !== first.island.headKey) throw redirectDocument(url.pathname + url.search + url.hash)
     if (next.island.themePlugin) await loadIslandPlugins([next.island.themePlugin])
     await preloadChromeTheme(next.island.selection)
     if (next.title) document.title = next.title
-    shown = { bare: !url.search, data: { island: next.island, slots: next.slots, key: url.pathname + url.search } }
+    shown = { bare: !url.search, url, data: { island: next.island, slots: next.slots, key: url.pathname + url.search } }
     return shown.data
   }
 }

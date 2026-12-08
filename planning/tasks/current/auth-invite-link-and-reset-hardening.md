@@ -129,7 +129,9 @@ hard-coded dev secret). `createUserToken` puts `{ email, password: <bcrypt hash>
 
 ### Phase 1 — Close the takeover holes (server only) — NOT STARTED
 
-- [ ] **`passwordReset`: stop returning `password` and `token`.** Return only `{ message }`. This one-line
+- [x] **`passwordReset`: stop returning `password` and `token`.** Done 2026-12-08 as part of
+  [auth-sessions-renew-on-use.md](auth-sessions-renew-on-use.md) (30-day tokens made it urgent); tested in
+  `test-auth.js` ("Password reset" section). Return only `{ message }`. This one-line
   change stops remote account takeover and can ship alone, before anything else here. (Phase 4 then replaces the
   handler's behaviour entirely.)
   - The admin Reset modal only shows `res.message`, and `authForgotPassword.jsx` doesn't read either field.
