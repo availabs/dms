@@ -20,6 +20,7 @@ const deleteUser = async (db, email) => {
   await db.query('DELETE FROM signup_requests WHERE user_email = $1', [email]);
   await db.query('DELETE FROM logins WHERE user_email = $1', [email]);
   await db.query('DELETE FROM user_preferences WHERE user_email = $1', [email]);
+  await db.query('DELETE FROM push_subscriptions WHERE user_email = $1', [email]);
   await db.query('DELETE FROM messages WHERE user_email = $1 OR created_by = $1', [email]);
   await db.query('DELETE FROM messages_new WHERE sent_by = $1 OR sent_to = $1', [email]);
   return db.query('DELETE FROM users WHERE email = $1', [email]);
