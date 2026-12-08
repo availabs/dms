@@ -365,6 +365,13 @@ const buildInHeader = (fontStyleOptions, imageSizeOptions) => [
     // richtext (lexical) controls — only visible when this column's type is lexical
     { type: 'toggle', label: 'Show Toolbar', key: 'showToolbar',
       displayCdn: ({ attribute, isEdit }) => isEdit && attribute.type === 'lexical' },
+    // add form: a column only in the add form (a lookup that adds the record) or left out of it
+    { type: 'select', label: 'Add form', key: 'addForm',
+      options: [{ label: 'show (default)', value: '' }, { label: 'only in the add form', value: 'only' }, { label: 'hide in the add form', value: 'hide' }],
+      displayCdn: ({ isEdit }) => isEdit },
+    // lookup controls: the search described as JSON (ui/columnTypes/lookup.utils.js), only for a lookup column
+    { type: 'textarea', label: 'Lookup (JSON)', key: 'lookup',
+      displayCdn: ({ attribute, isEdit }) => isEdit && attribute.type === 'lookup' },
 
     // link controls
     { type: 'toggle', label: 'Is Link', key: 'isLink', displayCdn: ({ isEdit }) => isEdit },
@@ -743,7 +750,15 @@ const buildControls = (theme) => ({
             // dialog) that removes the row through dataWrapper's removeItem. Pair with
             // `closeModalOnDelete` in an edit modal and a `delete_publish` provider so the
             // lists over the same source refetch.
+            // A lookup column with addOnPick adds the record itself; the add button is then noise.
+            { type: 'toggle', label: 'Hide add button', key: 'hideAddButton',
+                displayCdn: ({ display }) => display.allowAdddNew },
             { type: 'toggle', label: 'Allow Delete', key: 'allowDelete' },
+            // Reorder records by a numeric rank column: drag handle + up/down buttons, written 1..n
+            // (Card.jsx moveItem). Shown where the card is editable (edit mode, or a column editable in view).
+            { type: 'select', label: 'Reorder by', key: 'reorderBy',
+                options: ({ state } = {}) => [{ label: 'off', value: '' },
+                    ...(state?.columns || []).filter(c => c?.name).map(c => ({ label: c.customName || c.display_name || c.name, value: c.name }))] },
             { type: 'input', inputType: 'text', label: 'Delete label', key: 'deleteItemLabel',
                 displayCdn: ({ display }) => display.allowDelete },
             { type: 'input', inputType: 'text', label: 'Close modal on delete (param key)', key: 'closeModalOnDelete',

@@ -291,6 +291,7 @@ const CompWrapper = ({
                       editFieldStyle, // the dataCard style's `editFieldStyle`: a UI.Input named style for a text field
                       updateItem, liveEdit, tmpItem, setTmpItem, allowEdit, formatFunctions,
                       isNewItem, newItem, setNewItem, // when allowAddNewItem is on
+                      addItem, // the add form's add (a lookup with addOnPick adds on pick)
                   }) => {
     // `static` columns are chrome (a fixed staticValue, e.g. an eyebrow/label) with nothing to
     // edit — never put them in edit mode, so they don't render an EditComp or the edit-mode
@@ -361,6 +362,22 @@ const CompWrapper = ({
         }
     }, [editMode, liveEdit, isNewItem, id, attribute.name, setTmpItem, setNewItem, updateItem, tmpItem?.id]);
 
+    // Several columns of the row at once, for a column type that fills its siblings (lookup: a picked album sets
+    // album, artist, cover, genre…). Same three paths as onChange; a live edit saves them in one row update.
+    const onChangeRow = useCallback(patch => {
+        if(!editMode || !patch || typeof patch !== 'object') return;
+        const isFormLikeEdit = !liveEdit && tmpItem?.id && setTmpItem;
+        const isLiveEdit = liveEdit && tmpItem?.id && updateItem;
+        const isAddingNewItem = isNewItem && !tmpItem?.id && setNewItem;
+        if (isFormLikeEdit) { setTmpItem(prev => ({ ...prev, ...patch })); return; }
+        if (isLiveEdit) {
+            const own = attribute.name in patch ? patch[attribute.name] : tmpItem?.[attribute.name];
+            updateItem(own, attribute, { id, ...patch });
+            return;
+        }
+        if (isAddingNewItem) setNewItem(prev => ({ ...prev, ...patch }));
+    }, [editMode, liveEdit, isNewItem, id, attribute, setTmpItem, setNewItem, updateItem, tmpItem]);
+
     if(!editMode && (
         attribute.isImg ||
         attribute.isLink ||
@@ -381,6 +398,9 @@ const CompWrapper = ({
                   placeholder={'please enter value...'}
                   id={compIdEdit}
                   onChange={onChange}
+                  // only to a column type that declares it fills its row (`fillsRow`, e.g. lookup): any other
+                  // would pass the unknown props through to the DOM
+                  {...(ColumnTypes[attribute.type]?.fillsRow ? { onChangeRow, ...(isNewItem && addItem ? { addItem, isNewItem: true } : {}) } : {})}
                   className={`${editMode ? (editFieldClassName ?? 'border') : ''} ${className}`}
                   // a style's editFieldStyle picks the text field's own look (TextEdit / TextareaEdit pass it
                   // to UI.Input as activeStyle — Input takes no className); only passed when a style sets one
@@ -659,6 +679,7 @@ const CardColumnField = ({
                                                  isNewItem={isNewItem}
                                                  newItem={isNewItem ? newItem : undefined}
                                                  setNewItem={isNewItem ? setNewItem : undefined}
+                                                 addItem={isNewItem ? addItem : undefined}
                                                  id={id}
                                                  allowEdit={allowEdit || attr.allowEditInView}
                                                  formatFunctions={formatFunctions}
@@ -687,6 +708,7 @@ const CardColumnField = ({
                                                  isNewItem={isNewItem}
                                                  newItem={isNewItem ? newItem : undefined}
                                                  setNewItem={isNewItem ? setNewItem : undefined}
+                                                 addItem={isNewItem ? addItem : undefined}
                                                  id={id}
                                                  allowEdit={allowEdit || attr.allowEditInView}
                                                  formatFunctions={formatFunctions}
@@ -708,6 +730,7 @@ const CardColumnField = ({
                                                  isNewItem={isNewItem}
                                                  newItem={isNewItem ? newItem : undefined}
                                                  setNewItem={isNewItem ? setNewItem : undefined}
+                                                 addItem={isNewItem ? addItem : undefined}
                                                  id={id}
                                                  allowEdit={allowEdit || attr.allowEditInView}
                                                  formatFunctions={formatFunctions}
@@ -727,6 +750,7 @@ const CardColumnField = ({
                                              isNewItem={isNewItem}
                                              newItem={isNewItem ? newItem : undefined}
                                              setNewItem={isNewItem ? setNewItem : undefined}
+                                             addItem={isNewItem ? addItem : undefined}
                                              id={id}
                                              allowEdit={allowEdit || attr.allowEditInView}
                                              formatFunctions={formatFunctions}
@@ -767,6 +791,7 @@ const RenderItem = memo(function RenderItem ({
                                                  columns, visibleColumns,
                                                  formatFunctions= {},
                                                  controls, setState, isEdit, display,
+                                                 reorder, // display.reorderBy: { index, count, move(to), startDrag(e), dragging, over }
                                              }) {
     const { UI } = React.useContext(ThemeContext) || {};
     const { Button } = UI || {};
@@ -839,14 +864,14 @@ const RenderItem = memo(function RenderItem ({
         triggerClassName: 'w-fit',
     } : null;
 
-    return (
+    const record = (
         // Cells grid: every card always lays its cells out as a CSS grid.
         // The class string carries chrome (rounded corners, bg) from the
         // legacy `subWrapperCompactView` key; `display: grid` is forced via
         // `subWrapperStyle` so it overrides any `display: flex` that themes
         // still ship in that key.
         <div
-            className={`${theme.subWrapper} ${theme.subWrapperCompactView || ''} ${cardBorder ? (theme.cardBorder || 'border shadow') : ''} ${highlightClass} ${isSaving ? theme.formEditSavingAnimation : ''}${compactScope ? ` ${compactScope}` : ''}`}
+            className={`${theme.subWrapper} ${theme.subWrapperCompactView || ''} ${cardBorder ? (theme.cardBorder || 'border shadow') : ''} ${highlightClass} ${isSaving ? theme.formEditSavingAnimation : ''}${compactScope ? ` ${compactScope}` : ''}${reorder ? ` ${theme.reorderItem || ''}` : ''}`}
             style={subWrapperStyle}
             onMouseEnter={() => {
                 setCardHovered(true);
@@ -983,12 +1008,34 @@ const RenderItem = memo(function RenderItem ({
                 })()
             }
             {
-                isAddingNewItem ? (
+                isAddingNewItem && !display?.hideAddButton ? (
                     <div className={theme.formAddNewItemWrapper}>
                         <Button activeStyle='primary' onClick={() => addItem()}>{display?.addItemLabel || 'add'}</Button>
                     </div>
                 ) : null
             }
+        </div>
+    )
+
+    if (!reorder) return record;
+    return (
+        <div className={`${theme.reorderRow || ''} ${reorder.dragging ? (theme.reorderDragging || '') : ''} ${reorder.over ? (theme.reorderDropTarget || '') : ''}`}
+             data-reorder-index={reorder.index}>
+            <div className={theme.reorderControls}>
+                <Button activeStyle='iconTool' aria-label='Move up' disabled={reorder.index === 0}
+                        onClick={() => reorder.move(reorder.index - 1)}>
+                    <Icon icon='ChevronUp' className='size-4' />
+                </Button>
+                <span className={theme.reorderHandle} role='button' tabIndex={-1} aria-label='Drag to reorder'
+                      onPointerDown={reorder.startDrag}>
+                    <Icon icon='GripVertical' className='size-4' />
+                </span>
+                <Button activeStyle='iconTool' aria-label='Move down' disabled={reorder.index === reorder.count - 1}
+                        onClick={() => reorder.move(reorder.index + 1)}>
+                    <Icon icon='ChevronDown' className='size-4' />
+                </Button>
+            </div>
+            {record}
         </div>
     )
 })
@@ -1019,7 +1066,14 @@ export default function Card ({
     // keep show:true or the dataWrapper drops it from the grouping) but renders NO
     // cell. Without it, a hidden (hideHeader+hideValue) data column still occupies
     // a grid slot and shifts every later cell in multi-column cell grids.
-    const visibleColumns = useMemo(() => columns.filter(({show, selectOnly}) => show && !selectOnly), [columns]);
+    // addForm (per column): 'only' shows the column in the add form and not on saved records (a lookup that adds
+    // the record), 'hide' leaves it out of the add form. When any column sets it, the add form lays its fields out
+    // one per row instead of in the records' grid.
+    const visibleColumns = useMemo(() => columns.filter(({show, selectOnly, addForm}) => show && !selectOnly && addForm !== 'only'), [columns]);
+    const hasAddFormColumns = useMemo(() => columns.some(c => c.addForm === 'only' || c.addForm === 'hide'), [columns]);
+    const addFormColumns = useMemo(() => hasAddFormColumns
+        ? columns.filter(({show, selectOnly, addForm}) => show && !selectOnly && addForm !== 'hide')
+        : visibleColumns, [columns, hasAddFormColumns, visibleColumns]);
     // Compact layout: '' (and so no container, no <style>) unless display.compactBelow is set.
     const compactScope = compactScopeName(useId());
     const compactCss = useMemo(
@@ -1067,6 +1121,63 @@ export default function Card ({
             gridTemplateColumns, hasRowSpan,
         }),
         [gridTemplateColumns, cellsGridGap, cellsRowGap, cellsColumnGap, cardsBgColor, cardsPadding, cellsRowHeight, cellsVerticalAlign, cellsRowsTemplate, cardsRadius, cardsBorderColor, hasRowSpan]);
+
+    // Reordering records by a rank column (`display.reorderBy`; lookup-field-row-reorder-owner-rows.md, part C).
+    // Records show in rank order; a move renumbers the list 1..n and writes each record whose rank changed through
+    // updateItem, so the server's rules apply per row (a row owner reorders only their own rows). Offered where the
+    // record is editable: section edit mode, or a card with a column editable in view.
+    const reorderBy = display?.reorderBy;
+    const canReorder = !!(reorderBy && updateItem && (allowEdit || visibleColumns.some(c => c.allowEditInView)));
+    const rankOf = useCallback(item => {
+        const v = item?.[reorderBy];
+        const n = Number(v && typeof v === 'object' ? (v.originalValue ?? v.value) : v);
+        return Number.isFinite(n) ? n : Infinity;
+    }, [reorderBy]);
+    const orderedData = useMemo(() => reorderBy
+        ? data.map((item, i) => [item, i]).sort((a, b) => (rankOf(a[0]) - rankOf(b[0])) || (a[1] - b[1])).map(([item]) => item)
+        : data, [data, reorderBy, rankOf]);
+    const rankColumn = useMemo(() => columns.find(c => c.name === reorderBy) || { name: reorderBy }, [columns, reorderBy]);
+    const moveItem = useCallback((from, to) => {
+        if (from === to || from == null || to == null || to < 0 || to >= orderedData.length) return;
+        const next = [...orderedData];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        next.forEach((item, i) => {
+            if (item?.id != null && rankOf(item) !== i + 1) updateItem(i + 1, rankColumn, { ...item, [reorderBy]: i + 1 });
+        });
+    }, [orderedData, rankOf, updateItem, rankColumn, reorderBy]);
+    const listRef = useRef(null);
+    const [drag, setDrag] = useState(null); // { from, over }
+    const dragRef = useRef(null);
+    const startDrag = useCallback((from, e) => {
+        e.preventDefault();
+        dragRef.current = { from, over: from };
+        setDrag(dragRef.current);
+        const overAt = (y) => {
+            const rows = [...(listRef.current?.querySelectorAll('[data-reorder-index]') || [])];
+            for (const el of rows) {
+                const r = el.getBoundingClientRect();
+                if (y < r.top + r.height / 2) return +el.dataset.reorderIndex;
+            }
+            return rows.length ? +rows[rows.length - 1].dataset.reorderIndex : from;
+        };
+        const onMove = (ev) => {
+            const over = overAt(ev.clientY);
+            if (over !== dragRef.current?.over) { dragRef.current = { ...dragRef.current, over }; setDrag(dragRef.current); }
+        };
+        const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            const d = dragRef.current;
+            dragRef.current = null;
+            setDrag(null);
+            if (d) moveItem(d.from, d.over);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+    }, [moveItem]);
 
     // Reordering function
     function handleDrop(targetCol) {
@@ -1120,12 +1231,13 @@ export default function Card ({
                 follow THIS Card's width, not the viewport's. */}
             {compactCss ? <style>{compactCss}</style> : null}
             <div
+                ref={listRef}
                 className={theme.mainWrapperCompactView || ''}
                 style={compactCss ? { ...mainWrapperStyle, containerType: 'inline-size', containerName: compactScope } : mainWrapperStyle}
                 {...(isEdit ? { 'data-rhythm': `${cardsGridGap ?? 0}/${packMode}` } : {})}
             >
                 {
-                    (allowAdddNew ? [...data, newItem] : data).map((item, i) => (
+                    (allowAdddNew ? [...orderedData, newItem] : orderedData).map((item, i) => (
                         <RenderItem
                             key={item?.id ?? i}
                             theme={theme}
@@ -1134,14 +1246,21 @@ export default function Card ({
                             isDms={sourceInfo.isDms || sourceInfo.isEditable}
                             item={item} newItem={newItem} setNewItem={setNewItem}
                             addItem={addItem} updateItem={updateItem} removeItem={removeItem} allowEdit={allowEdit}
-                            subWrapperStyle={subWrapperStyle}
+                            subWrapperStyle={hasAddFormColumns && i >= orderedData.length ? { ...subWrapperStyle, gridTemplateColumns: '1fr' } : subWrapperStyle}
                             compactScope={compactCss ? compactScope : undefined}
                             columns={columns}
-                            visibleColumns={visibleColumns}
+                            visibleColumns={i >= orderedData.length ? addFormColumns : visibleColumns}
                             formatFunctions={formatFunctions}
                             controls={{...controls, sourceColumns: sourceInfo.columns}}
                             setState={setState}
                             isEdit={isEdit}
+                            reorder={canReorder && item?.id != null && i < orderedData.length ? {
+                                index: i, count: orderedData.length,
+                                move: (to) => moveItem(i, to),
+                                startDrag: (e) => startDrag(i, e),
+                                dragging: drag?.from === i,
+                                over: drag != null && drag.over === i && drag.from !== i,
+                            } : undefined}
                         />
                     ))
                 }

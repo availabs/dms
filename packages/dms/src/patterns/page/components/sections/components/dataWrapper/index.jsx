@@ -7,7 +7,7 @@ import { ThemeContext } from '../../../../../../ui/useTheme';
 import { migrateToV2 } from "./migrateToV2";
 import { nameToSlug } from "../../../../../../utils/type-utils";
 import {useHandleClickOutside, isCalculatedCol} from "./utils/utils";
-import { getData, applyCreateDefaults } from "./getData";
+import { getData, applyCreateDefaults, newItemSeed } from "./getData";
 import { createPendingSaves, dateStampsForRow, rawValue, setDateOnValueStamp } from "./utils/liveEditSaves";
 import { useDataLoader } from "./useDataLoader";
 import { usePageFilterSync } from "./usePageFilterSync";
@@ -393,12 +393,13 @@ const Edit = forwardRef((props, ref) => {
         }
     }
 
-    const addItem = async () => {
+    const addItem = async (patch) => {
         if(!sourceIsEditable(state?.externalSource) || !apiUpdate || groupByColumnsLength) return;
         const sourceType = state?.externalSource?.type || (state?.externalSource?.name ? nameToSlug(state.externalSource.name) : undefined);
         // create-time column defaults: `defaultValue` (static) + `defaultFn` (dynamic:
         // today/now/user) + `autoNumber` — see applyCreateDefaults in getData.js
-        const data = await applyCreateDefaults({ columns: state?.columns, newItem, apiLoad, externalSource: state?.externalSource, user: _cmsCtx.user });
+        const seed = newItemSeed({ newItem, patch, reorderBy: state?.display?.reorderBy, rows: state?.data });
+        const data = await applyCreateDefaults({ columns: state?.columns, newItem: seed, apiLoad, externalSource: state?.externalSource, user: _cmsCtx.user });
         const res = await apiUpdate({data, config: {format: {...state?.externalSource, type: `${sourceType}|${state?.externalSource.view_id}:data`}}});
 
         if(res?.id){
@@ -675,7 +676,7 @@ const View = forwardRef(({cms_context, value, onChange, component, editPageMode,
         }
     }, [state?.externalSource?.isDms, state?.externalSource?.isEditable, editableColumns, groupByColumnsLength, setState, apiUpdate])
 
-    const addItem = useCallback(async () => {
+    const addItem = useCallback(async (patch) => {
         if(!sourceIsEditable(state?.externalSource) || !apiUpdate || groupByColumnsLength) return;
         const {allowAdddNew, addNewBehaviour, navigateUrlOnAdd} = state?.display || {};
         const sourceType = state?.externalSource?.type || (state?.externalSource?.name ? nameToSlug(state.externalSource.name) : undefined);
@@ -685,7 +686,8 @@ const View = forwardRef(({cms_context, value, onChange, component, editPageMode,
         if(allowAdddNew || emptyRowMode === 'inline_add'){
             // create-time column defaults: `defaultValue` (static) + `defaultFn` (dynamic:
             // today/now/user) + `autoNumber` — see applyCreateDefaults in getData.js
-            const data = await applyCreateDefaults({ columns: state?.columns, newItem, apiLoad, externalSource: state?.externalSource, user: _cmsCtx.user });
+            const seed = newItemSeed({ newItem, patch, reorderBy: state?.display?.reorderBy, rows: state?.data });
+            const data = await applyCreateDefaults({ columns: state?.columns, newItem: seed, apiLoad, externalSource: state?.externalSource, user: _cmsCtx.user });
             const res = await apiUpdate({data, config});
             const effectiveBehaviour = addNewBehaviour || (emptyRowMode === 'inline_add' ? 'append' : '');
 
@@ -700,7 +702,7 @@ const View = forwardRef(({cms_context, value, onChange, component, editPageMode,
             setNewItem({})
             return res;
         }
-    }, [state?.externalSource, state?.columns, apiLoad, apiUpdate, setState, groupByColumnsLength, state?.display, newItem, baseUrl, _cmsCtx.user])
+    }, [state?.externalSource, state?.columns, state?.data, apiLoad, apiUpdate, setState, groupByColumnsLength, state?.display, newItem, baseUrl, _cmsCtx.user])
 
     const removeItem = useCallback(item => {
         if (!sourceIsEditable(state?.externalSource) || !apiUpdate || groupByColumnsLength) return;

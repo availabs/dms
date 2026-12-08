@@ -193,11 +193,51 @@ async function part2() {
     assert.strictEqual(after.bio, 'my new bio');
   });
 
-  await t("owner can't create or delete", async () => {
-    await refused(create(gOne, { dj_id: 11, bio: 'x', owner_user_id: 501 }), /only edit/);
-    await refused(del(gOne, 1), /only edit/);
+  await t("owner can't create or delete unless the source says so", async () => {
+    await refused(create(gOne, { dj_id: 11, bio: 'x', owner_user_id: 501 }), /may not create rows/);
+    await refused(del(gOne, 1), /may not delete rows/);
     assert(await row(1));
     assert.strictEqual(await row(11), null);
+  });
+
+  // lookup-field-row-reorder-owner-rows.md, part A
+  await t('rowOwnership.set: create/delete must be true or false; createColumns are columns, never the owner column', async () => {
+    await refused(setOwnership(gSteward, { column: 'owner_user_id', create: 'yes' }), /create must be true or false/);
+    await refused(setOwnership(gSteward, { column: 'owner_user_id', createColumns: ['nope'] }), /doesn't have: nope/);
+    await refused(setOwnership(gSteward, { column: 'owner_user_id', createColumns: ['owner_user_id'] }), /server sets it/);
+    await setOwnership(gSteward, { column: 'owner_user_id', columns: ['on_air_name', 'bio'], createColumns: ['dj_id'], create: true, delete: true });
+    assert.deepStrictEqual((await meta()).rowOwnership,
+      { column: 'owner_user_id', columns: ['on_air_name', 'bio'], createColumns: ['dj_id'], create: true, delete: true });
+  });
+
+  await t("owner's create is stamped with their id, whatever the row claims", async () => {
+    await create(gOne, { dj_id: 12, on_air_name: 'Mine', bio: 'b', owner_user_id: 502 });
+    const r = await row(12);
+    assert.strictEqual(r.owner_user_id, 501);
+    assert.strictEqual(r.on_air_name, 'Mine');
+    await create(gTwo, { dj_id: 13, bio: 'no owner sent' });
+    assert.strictEqual((await row(13)).owner_user_id, 502);
+  });
+
+  await t("owner's create can't set a column outside columns + createColumns", async () => {
+    await refused(create(gOne, { dj_id: 14, bio: 'b', status: 'current' }), /can't set status/);
+    assert.strictEqual(await row(14), null);
+  });
+
+  await t('owner deletes their own row, not another\'s or an unowned one', async () => {
+    await refused(del(gOne, 13), /own the row/);
+    await refused(del(gOne, 3), /own the row/);
+    await del(gOne, 12);
+    assert.strictEqual(await row(12), null);
+    assert(await row(13));
+    await del(gTwo, 13);
+    assert.strictEqual(await row(13), null);
+  });
+
+  await t('an editor\'s create is not stamped: the owner column is what they send', async () => {
+    await create(gEditor, { dj_id: 15, bio: 'by editor', owner_user_id: 502 });
+    assert.strictEqual((await row(15)).owner_user_id, 502);
+    await del(gEditor, 15);
   });
 
   await t('rowOwnership with no `columns`: every column but the PK and the owner column', async () => {

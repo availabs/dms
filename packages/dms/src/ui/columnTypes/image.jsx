@@ -67,22 +67,22 @@ export const ImageView = ({ value, defaultImage, imageSize }) => {
     return <RenderImg src={src} imgClass={getImgClass(dataCardTheme, imageSize)} />;
 };
 
+// Edit mode. With an image set: the image plus Replace / Remove, so a value can be changed in place (a DJ
+// editing their own photo has no column-header "Set Value"). Empty: the upload box, with the default image
+// above it when the column has one. Class names are dataCard theme keys (card.theme.jsx `imgEdit*`).
 export const ImageEdit = ({ value, onChange, defaultImage, imageSize }) => {
     const dataCardTheme = useDataCardTheme();
     const cmsCtx = useContext(CMSContext) || {};
     const { fileUploadInfo } = cmsCtx;
+    const { UI = {} } = useContext(ThemeContext) || {};
+    const Button = UI.Button;
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState(null);
 
-    const src = (typeof value === 'string' && value) || defaultImage;
+    const current = typeof value === 'string' && value ? value : '';
+    const src = current || defaultImage;
     const imgClass = getImgClass(dataCardTheme, imageSize);
-
-    // When a URL is already set, edit mode just shows the image — the user
-    // edits by clearing the value (column header → Set Value) or via row-
-    // level controls. The upload widget only appears for empty cells.
-    if (src) {
-        return <RenderImg src={src} imgClass={imgClass} />;
-    }
+    const t = (key) => dataCardTheme?.[key] || '';
 
     const onSelectFile = async (files) => {
         const file = files?.[0];
@@ -98,21 +98,28 @@ export const ImageEdit = ({ value, onChange, defaultImage, imageSize }) => {
         }
     };
 
+    const upload = (label) => (
+        <FileInput
+            accept="image/*"
+            label={label}
+            loading={uploading}
+            disabled={!fileUploadInfo}
+            showFileName={false}
+            onChange={onSelectFile}
+        />
+    );
+
     return (
-        <div className="w-full flex flex-col items-center justify-center gap-1 p-3 border border-dashed border-slate-300 rounded-md text-sm">
-            {/* UI.FileInput (2026-10-17, raw-HTML pass): was a hidden <input type=file> + a hardcoded white button */}
-            <FileInput
-                accept="image/*"
-                label="Upload Image"
-                loading={uploading}
-                disabled={!fileUploadInfo}
-                showFileName={false}
-                onChange={onSelectFile}
-            />
-            {!fileUploadInfo && (
-                <span className="text-xs text-slate-500">File upload not configured</span>
-            )}
-            {error && <span className="text-xs text-red-500">{error}</span>}
+        <div className={current ? t('imgEditFilled') : t('imgEditEmpty')}>
+            {src ? <RenderImg src={src} imgClass={imgClass} /> : null}
+            <div className={t('imgEditActions')}>
+                {upload(current ? 'Replace' : 'Upload image')}
+                {current && Button ? (
+                    <Button activeStyle="action" onClick={() => { setError(null); onChange(''); }} disabled={uploading}>Remove</Button>
+                ) : null}
+            </div>
+            {!fileUploadInfo && <span className={t('imgEditHint')}>File upload not configured</span>}
+            {error && <span className={t('imgEditError')}>{error}</span>}
         </div>
     );
 };

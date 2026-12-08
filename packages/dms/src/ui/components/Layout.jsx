@@ -18,7 +18,7 @@ import layoutTheme from './Layout.theme';
 
 //--- Components and Widgets ------
 import TopNav from './TopNav';
-import SideNav from './SideNav';
+import SideNav, { SideNavMobile } from './SideNav';
 
 //--------------
 // Widgets
@@ -80,6 +80,18 @@ const Layout = ({
                                 leftMenu={getMenu(topNav?.leftMenu, widgets)}
                                 menuItems={navs(topNav)?.[topNav?.nav] || []}
                                 rightMenu={getMenu(topNav?.rightMenu, widgets)}
+                            />
+                        </div>
+                    )}
+                    {/* No top nav, but a side nav: below the desktop breakpoint the rail is hidden, so its phone menu
+                        (a bar and a drawer) takes the top nav's place, above the rail/page row. */}
+                    {topNav.size === 'none' && sideNav.size !== 'none' && (
+                        <div data-dms-chrome="sidenav-mobile" style={{ display: 'contents' }}>
+                            <SideNavMobile
+                                activeStyle={sideNavActiveStyle || sideNav?.activeStyle}
+                                topMenu={getMenu(sideNav?.topMenu, widgets)}
+                                menuItems={navs(sideNav)?.[sideNav?.nav] || []}
+                                bottomMenu={getMenu(sideNav?.bottomMenu, widgets)}
                             />
                         </div>
                     )}

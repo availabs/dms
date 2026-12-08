@@ -1017,8 +1017,8 @@ module.exports = [
     call: async function(callPath, args) {
       try {
         const [env, view_id, row] = args;
-        await authorizeExternalRowWrite(this, { env, viewId: view_id, op: 'create', row });
-        const created = await createExternalRow(env, view_id, row);
+        const { only, stamp } = await authorizeExternalRowWrite(this, { env, viewId: view_id, op: 'create', row });
+        const created = await createExternalRow(env, view_id, row, { only, stamp });
         return Object.keys(created).map(attribute => ({
           path: ["uda", env, "viewsById", +view_id, "dataById", created.id, attribute],
           value: typeof created[attribute] === 'object' ? $atom(created[attribute]) : created[attribute],

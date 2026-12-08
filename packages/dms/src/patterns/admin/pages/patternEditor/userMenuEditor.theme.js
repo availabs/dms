@@ -16,6 +16,11 @@ export const userMenuEditorTheme = {
   dirtyNote: 'inline-flex items-center gap-1.5 t-metaXS text-[var(--t-amber)]',
   dirtyDot: 'size-1.5 rounded-full bg-[var(--t-amber)]',
   savedNote: 't-metaXS text-[var(--t-go)]',
+  // Menus sub-tabs (menusTab.jsx): a full-width row at the foot of the header, its
+  // underline sitting on the header's bottom rule
+  subTabs: 'basis-full flex items-center gap-1 -mb-[13px] pt-1',
+  subTab: 't-metaSM text-[var(--t-graphite)] hover:text-[var(--t-ink)] px-2.5 py-2 border-b-2 border-transparent',
+  subTabOn: 't-metaSM text-[var(--t-ink)] px-2.5 py-2 border-b-2 border-[var(--t-ink)]',
 
   modeRow: 'flex flex-wrap items-center gap-3',
   modeLabel: 't-metaXS text-[var(--t-pencil)]',
