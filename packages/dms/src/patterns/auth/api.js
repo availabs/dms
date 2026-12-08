@@ -1,24 +1,77 @@
 
 
-export const getUser = ({AUTH_HOST, PROJECT_NAME}) => {
-    const token = window.localStorage.getItem('userToken');
+// ---------------------------------------------------------------------------------------------------------
+// Session renewal (dms planning: auth-sessions-renew-on-use.md)
+//
+// POST /auth checks the stored token and answers with a freshly signed one (JWT_EXPIRY from now, 30 days by
+// default). Keeping it is what makes a session last while it is used, instead of ending JWT_EXPIRY after the
+// password was typed. It is kept only once the stored token is RENEW_AFTER_S old: every reader of the token
+// (falcor, sync, authedFetch, dmsPageFactory's sign-in retry) reads localStorage per request, and
+// dmsPageFactory treats a changed token as a sign-in, so renewing on every page load would cost a refetch each.
+// ---------------------------------------------------------------------------------------------------------
 
-    if(!token) return;
+const RENEW_AFTER_S = 60 * 60;
 
-    return callAuthServer(`${ AUTH_HOST }/auth`, {
-        token, project: PROJECT_NAME
-    })
+const storedToken = () => {
+    try { return window.localStorage.getItem('userToken'); } catch { return null; }
+};
+
+// seconds since the token was issued (its `iat`); Infinity if it can't be read
+const tokenAge = (token) => {
+    try {
+        const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const { iat } = JSON.parse(atob(b64));
+        return iat ? Date.now() / 1000 - iat : Infinity;
+    } catch { return Infinity; }
+};
+
+// Keep the renewed token, unless another tab already replaced the one we checked (a sign-in, or its own renewal).
+const keepRenewedToken = (checked, renewed) => {
+    if (!renewed || renewed === checked || storedToken() !== checked) return checked;
+    if (tokenAge(checked) < RENEW_AFTER_S) return checked;
+    try { window.localStorage.setItem('userToken', renewed); } catch { return checked; }
+    syncSessionCookie(renewed);
+    return renewed;
+};
+
+// The server refused the token itself (expired, signed out everywhere, password changed): forget it, so the
+// site stops presenting a dead session. Only on that answer: a network failure or a server error leaves the
+// token alone (an offline phone, a restarting server).
+const forgetRefusedToken = (checked) => {
+    if (storedToken() !== checked) return;
+    try { window.localStorage.removeItem('userToken'); } catch { /* private window */ }
+    syncSessionCookie(null);
+};
+
+/**
+ * Check the stored token with the auth server and keep its renewal.
+ * @returns {Promise<{ state: 'user', user } | { state: 'refused' } | { state: 'none' } | { state: 'error' }>}
+ *   'refused': the server refused the token (now forgotten); 'error': unreachable, or an error that is not
+ *   about the token (keep the session as it is).
+ */
+export const renewSession = ({ AUTH_HOST, PROJECT_NAME }) => {
+    const token = storedToken();
+    if (!token) return Promise.resolve({ state: 'none' });
+    return callAuthServer(`${AUTH_HOST}/auth`, { token, project: PROJECT_NAME })
         .then(res => {
             if (res.error) {
-                console.error('Error:', res.error);
+                console.log('Auth Error:', res.error);
+                if (res.code === 'invalid_token') { forgetRefusedToken(token); return { state: 'refused' }; }
+                return { state: 'error' };
             }
-            else {
-                return {...res.user, authed: true, isAuthenticating: false}
-            }
+            const kept = keepRenewedToken(token, res.user?.token);
+            return { state: 'user', user: { ...res.user, token: kept } };
         })
-        .catch(error => {
+        .catch(() => {
             console.error('Cannot contact authentication server.');
+            return { state: 'error' };
         });
+};
+
+export const getUser = ({AUTH_HOST, PROJECT_NAME}) => {
+    if (!storedToken()) return;
+    return renewSession({ AUTH_HOST, PROJECT_NAME })
+        .then(r => r.state === 'user' ? { ...r.user, authed: true, isAuthenticating: false } : undefined);
 }
 
 // The session cookie (rsc-view-pages.md phase 1): the page's own host keeps an HttpOnly copy of the token so
@@ -80,24 +133,27 @@ export const getUsers = async ({user, AUTH_HOST, PROJECT_NAME}) => {
 export const getAPI = ({AUTH_HOST, PROJECT_NAME}) => {
   return {
     getUser: () => {
-      const token = window.localStorage.getItem('userToken');
-
-      if (!token) return;
-
-      return callAuthServer(`${AUTH_HOST}/auth`, {
-        token, project: PROJECT_NAME
-      })
-        .then(res => {
-          if (res.error) {
-            console.log('Auth Error:', res.error);
-          }
-          else {
-            return { ...res.user, groups: [...(res.user.groups || []), 'public'], authed: true, isAuthenticating: false }
-          }
-        })
-        .catch(error => {
-          console.error('Cannot contact authentication server.');
-        });
+      if (!storedToken()) return;
+      return renewSession({ AUTH_HOST, PROJECT_NAME })
+        .then(r => r.state === 'user'
+          ? { ...r.user, groups: [...(r.user.groups || []), 'public'], authed: true, isAuthenticating: false }
+          : undefined);
+    },
+    renewSession: () => renewSession({ AUTH_HOST, PROJECT_NAME }),
+    // "Sign out of all devices": every token this user holds stops working; this device gets a fresh one
+    signOutEverywhere: async () => {
+      const token = storedToken();
+      const res = await callAuthServer(`${AUTH_HOST}/sessions/revoke`, { token });
+      if (res.error) throw new Error(res.error);
+      try { window.localStorage.setItem('userToken', res.token); } catch { /* private window */ }
+      syncSessionCookie(res.token);
+      return res;
+    },
+    // a platform admin signs another user out everywhere
+    signUserOutEverywhere: async ({ user = {}, userEmail }) => {
+      const res = await callAuthServer(`${AUTH_HOST}/sessions/revoke/user`, { token: user?.token || storedToken(), userEmail });
+      if (res.error) throw new Error(res.error);
+      return res;
     },
     callAuthServer: (path, body, options = {}) => {
       return fetch(`${AUTH_HOST}${path}`, {

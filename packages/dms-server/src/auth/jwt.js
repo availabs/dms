@@ -45,7 +45,7 @@ async function verifyAndGetUser(token, db) {
 
   const { rows: users } = await getUserByEmail(db, decoded.email);
   const userData = users[0];
-  if (!userData || !tokenMatchesPassword(decoded, userData.password)) {
+  if (!userData || !tokenMatchesPassword(decoded, userData.password, userData.session_version)) {
     throw new Error('Invalid user');
   }
 

@@ -23,25 +23,32 @@ const { AUTH_USERS, authority, canManageGroupIn, platformAuthority, groupProject
 // ---------------------------------------------------------------------------
 
 /** Verify JWT token and get raw user data from DB. Throws if invalid. */
+// A token the server refuses (bad signature, expired, password changed, signed out everywhere, user gone),
+// as opposed to a failure of the server itself. The route layer returns `code` with the error, so a client
+// can tell "this token is dead: sign out" from "try again later" (auth/index.js, patterns/auth/api.js).
+const invalidToken = () => Object.assign(new Error('Token could not be verified.'), { code: 'invalid_token' });
+
+/** Verify JWT token and get raw user data from DB. Throws if invalid. */
 async function verifyAndGetUserData(db, token) {
-  const decoded = await verifyToken(token);
+  let decoded;
+  try { decoded = await verifyToken(token); } catch { throw invalidToken(); }
   const { rows } = await q.getUserByEmail(db, decoded.email);
   const userData = rows[0];
-  if (!userData || !tokenMatchesPassword(decoded, userData.password)) {
-    throw new Error('Token could not be verified.');
+  if (!userData || !tokenMatchesPassword(decoded, userData.password, userData.session_version)) {
+    throw invalidToken();
   }
   return { ...decoded, ...userData };
 }
 
 /** Build the full user object returned to clients on login/auth. */
-async function buildUserObject(db, email, passwordHash, project, id) {
+async function buildUserObject(db, email, passwordHash, project, id, sessionVersion = 0) {
   const { rows: groups } = project
     ? await q.getUserGroups(db, email, project)
     : { rows: [] };
   const authLevel = project
     ? await q.getUserAuthLevel(db, email, project)
     : 0;
-  const token = await createUserToken(email, passwordHash, project);
+  const token = await createUserToken(email, passwordHash, project, sessionVersion);
   return {
     id,
     email,
@@ -106,7 +113,7 @@ async function login(db, { email, password, project, clientIp }) {
   if (!hasAccess) throw new Error(`You do not have access to project ${project}.`);
 
   await q.logLogin(db, email, project);
-  return { user: await buildUserObject(db, email, userData.password, project, userData.id) };
+  return { user: await buildUserObject(db, email, userData.password, project, userData.id, userData.session_version) };
 }
 
 /** POST /auth — verify existing token, optionally switch project */
@@ -117,7 +124,7 @@ async function auth(db, { token, project = null }) {
   const hasAccess = await q.hasProjectAccess(db, userData.email, targetProject);
   if (!hasAccess) throw new Error(`You do not have access to project ${targetProject}.`);
 
-  return { user: await buildUserObject(db, userData.email, userData.password, targetProject, userData.id) };
+  return { user: await buildUserObject(db, userData.email, userData.password, targetProject, userData.id, userData.session_version) };
 }
 
 /** POST /signup/request — create or process a signup request */
@@ -373,7 +380,7 @@ async function passwordSet(db, { token, password }) {
   const userData = await verifyAndGetUserData(db, token);
   const passwordHash = hashPassword(password);
   await q.updateUserPassword(db, userData.email, passwordHash);
-  const newToken = await createUserToken(userData.email, passwordHash, userData.project);
+  const newToken = await createUserToken(userData.email, passwordHash, userData.project, userData.session_version);
   return { token: newToken, message: 'Your password has been set.' };
 }
 
@@ -385,7 +392,7 @@ async function passwordForce(db, { token, userEmail, password }) {
 
   const passwordHash = hashPassword(password);
   await q.updateUserPassword(db, userEmail, passwordHash);
-  const newToken = await createUserToken(userData.email, userData.password, userData.project);
+  const newToken = await createUserToken(userData.email, userData.password, userData.project, userData.session_version);
   return { token: newToken, message: `You successfully set the password for user ${userEmail}.` };
 }
 
@@ -397,7 +404,7 @@ async function passwordUpdate(db, { token, current, password, emailTheme = {} })
 
   const passwordHash = hashPassword(password);
   await q.updateUserPassword(db, userData.email, passwordHash);
-  const newToken = await createUserToken(userData.email, passwordHash, userData.project);
+  const newToken = await createUserToken(userData.email, passwordHash, userData.project, userData.session_version);
 
   sendEmail(
     userData.email,
@@ -414,7 +421,40 @@ async function passwordUpdate(db, { token, current, password, emailTheme = {} })
   return { token: newToken, message: 'Your password has been updated.' };
 }
 
-/** POST /password/reset — generate random password, email it */
+/**
+ * POST /sessions/revoke — sign the caller out of every device: bumps their session_version, which every token
+ * they hold was stamped with, so all of them stop verifying. Returns a fresh token for the device asking, so
+ * it stays signed in.
+ */
+async function sessionsRevoke(db, { token }) {
+  const userData = await verifyAndGetUserData(db, token);
+  const sessionVersion = await q.bumpSessionVersion(db, userData.email);
+  const newToken = await createUserToken(userData.email, userData.password, userData.project, sessionVersion);
+  return { token: newToken, message: 'You are signed out on every other device.' };
+}
+
+/** POST /sessions/revoke/user — a platform admin (the same authority as /password/force) signs a user out everywhere. */
+async function sessionsRevokeUser(db, { token, userEmail }) {
+  const userData = await verifyAndGetUserData(db, token);
+  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to sign out other users.');
+  if (!userEmail) throw new Error('userEmail is required.');
+  const { rows } = await q.getUserByEmail(db, userEmail);
+  if (!rows[0]) throw new Error('Unknown email.');
+  const sessionVersion = await q.bumpSessionVersion(db, userEmail);
+  const self = userEmail.toLowerCase() === userData.email.toLowerCase();
+  return {
+    message: `${userEmail} is signed out on every device.`,
+    // signing yourself out this way keeps the device asking signed in, as /sessions/revoke does
+    ...(self ? { token: await createUserToken(userData.email, userData.password, userData.project, sessionVersion) } : {}),
+  };
+}
+
+/**
+ * POST /password/reset — generate a random password and email it. It needs no sign-in (forgot password), so the
+ * response says nothing but that it was done: it used to return the new password and a login token, which let
+ * anyone take over any account by its email (auth-sessions-renew-on-use.md; auth-invite-link-and-reset-hardening.md
+ * Phase 1). The only way to the new password is the user's own inbox.
+ */
 async function passwordReset(db, { email, project_name, url, emailTheme = {} }) {
   email = email.toLowerCase();
   const { rows } = await q.getUserByEmail(db, email);
@@ -424,7 +464,6 @@ async function passwordReset(db, { email, project_name, url, emailTheme = {} }) 
   const newPassword = passwordGen();
   const passwordHash = hashPassword(newPassword);
   await q.updateUserPassword(db, email, passwordHash);
-  const newToken = await createUserToken(email, passwordHash, project_name);
   const loginUrl = url
     ? (url.startsWith('http') ? url : `${emailTheme.siteOrigin || ''}${url}`)
     : null;
@@ -443,7 +482,7 @@ async function passwordReset(db, { email, project_name, url, emailTheme = {} }) 
     })
   );
 
-  return { message: 'Your password has been reset. You should receive an email shortly.', password: newPassword, token: newToken };
+  return { message: 'Your password has been reset. You should receive an email shortly.' };
 }
 
 /**
@@ -656,6 +695,8 @@ module.exports = {
   passwordForce,
   passwordUpdate,
   passwordReset,
+  sessionsRevoke,
+  sessionsRevokeUser,
   createUser,
   initSetup,
   verifyEmail,

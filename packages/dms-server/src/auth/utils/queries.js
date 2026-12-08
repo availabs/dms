@@ -28,6 +28,14 @@ const deleteUser = async (db, email) => {
 const updateUserPassword = (db, email, passwordHash) =>
   db.query('UPDATE users SET password = $1 WHERE email = $2', [passwordHash, email.toLowerCase()]);
 
+// "Sign out of all devices": a new session version changes the stamp every login token carries
+// (utils/crypto.js passwordStamp). Returns the new version.
+const bumpSessionVersion = async (db, email) => {
+  await db.query('UPDATE users SET session_version = COALESCE(session_version, 0) + 1 WHERE email = $1', [email.toLowerCase()]);
+  const { rows } = await db.query('SELECT session_version FROM users WHERE email = $1', [email.toLowerCase()]);
+  return Number(rows[0]?.session_version) || 0;
+};
+
 const getUsers = (db) =>
   db.query('SELECT email, id, created_at FROM users ORDER BY email');
 
@@ -356,6 +364,7 @@ module.exports = {
   createUser,
   deleteUser,
   updateUserPassword,
+  bumpSessionVersion,
   getUsers,
 
   // User Groups

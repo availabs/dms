@@ -31,7 +31,7 @@ point at before starting a server or a script with defaults; on some machines th
 | Variable | Default | What it does |
 |---|---|---|
 | `JWT_SECRET` | — | Signing secret. Required in production. |
-| `JWT_EXPIRY` | `6h` | Token lifetime (`jsonwebtoken` syntax). |
+| `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
 | SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | — | Outgoing mail (signup, invites, password reset). Without them email is a no-op. |
 
 ## Permissions rollout
