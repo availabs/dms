@@ -123,6 +123,24 @@ const CREATE_DEFAULT_FNS = {
     user: ({ user }) => user?.email || undefined,
 };
 
+// The values a new record starts from: the add form's (`newItem`), then a patch handed to addItem (a lookup's pick,
+// which adds before the form state could update), then, for a Card that reorders by a rank column
+// (`display.reorderBy`), the next rank after the records loaded (so it lands at the bottom of this list; the
+// rank is per list, which a source-wide autoNumber is not).
+export const newItemSeed = ({ newItem, patch, reorderBy, rows }) => {
+    const extra = patch && typeof patch === 'object' && !Array.isArray(patch) && !('nativeEvent' in patch) && !('target' in patch)
+        ? patch : null;
+    const seed = { ...(newItem || {}), ...(extra || {}) };
+    if (reorderBy && (seed[reorderBy] == null || seed[reorderBy] === '')) {
+        const ranks = (rows || []).map(r => {
+            const v = r?.[reorderBy];
+            return Number(v && typeof v === 'object' ? (v.originalValue ?? v.value) : v);
+        }).filter(Number.isFinite);
+        seed[reorderBy] = (ranks.length ? Math.max(...ranks) : 0) + 1;
+    }
+    return seed;
+};
+
 export const applyCreateDefaults = async ({ columns, newItem, apiLoad, externalSource, user }) => {
     const data = { ...newItem };
     // For DMS sources the uda env is `${app}+${instance}` and externalSource.type IS the

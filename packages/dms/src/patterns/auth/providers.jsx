@@ -67,6 +67,32 @@ export const authProvider = (Component, config) => {
       }
     }, []);
 
+    // Keep the session alive while the site is used (auth-sessions-renew-on-use.md): check it again when the
+    // tab comes back into view and hourly while it stays open, at most once an hour. A tab left open for days
+    // (chat) never expires. A refused token signs this tab out; an unreachable server changes nothing.
+    React.useEffect(() => {
+      const CHECK_EVERY_MS = 60 * 60 * 1000;
+      let lastCheck = Date.now(); // load() above just checked
+      let stopped = false;
+      const check = async () => {
+        if (Date.now() - lastCheck < CHECK_EVERY_MS) return;
+        lastCheck = Date.now();
+        const result = await AuthAPI.renewSession();
+        if (stopped) return;
+        if (result.state === 'user') {
+          setUser(prev => prev?.authed
+            ? { ...prev, ...result.user, groups: [...new Set([...(result.user.groups || []), 'public'])], authed: true, isAuthenticating: false }
+            : prev);
+        } else if (result.state === 'refused') {
+          setUser(defaultUserState());
+        }
+      };
+      const onVisible = () => { if (document.visibilityState === 'visible') check(); };
+      document.addEventListener('visibilitychange', onVisible);
+      const timer = setInterval(() => { if (document.visibilityState === 'visible') check(); }, CHECK_EVERY_MS);
+      return () => { stopped = true; document.removeEventListener('visibilitychange', onVisible); clearInterval(timer); };
+    }, []);
+
     return (
       <AuthContext.Provider value={{ user, setUser, viewAsUser, setViewAsUser, AUTH_HOST, PROJECT_NAME, AuthAPI, baseUrl, defaultRedirectUrl, isMultiTenant, siteType }}>
         <Component {...props} />

@@ -1049,6 +1049,100 @@ async function testCollabAwarenessRelay() {
 // RUNNER
 // ============================================================================
 
+// The stale-write guard (planning/tasks/current/sync-stale-write-guard.md): every served row carries a tag
+// (routes/sync/rowTag.js); a push names the tag it edited as `base`, and a stale one is refused with the
+// current row so the client can correct itself.
+async function testServedRowsCarryTags() {
+  console.log('--- Test: bootstrap, delta, push and broadcast rows carry a tag ---');
+  const { rowTag } = require('../src/routes/sync/rowTag');
+  const created = (await httpPost('/sync/push', { action: 'I', item: { app: TEST_APP, type: 'tagged|page', data: { b: 2, a: [1, { y: 1, x: 2 }] } } })).body;
+  createdIds.push(created.item.id);
+  assert(typeof created.item.tag === 'string' && created.item.tag.length > 10, `push response carries a tag (got ${created.item.tag})`);
+  assert(created.item.tag === rowTag({ a: [1, { x: 2, y: 1 }], b: 2 }), 'the tag ignores key order');
+  const boot = (await httpGet(`/sync/bootstrap?app=${TEST_APP}&type=tagged|page`)).body;
+  const row = boot.items.find(i => String(i.id) === String(created.item.id));
+  assert(row && row.tag === created.item.tag, 'bootstrap serves the same tag');
+  const delta = (await httpGet(`/sync/delta?app=${TEST_APP}&since=${created.revision - 1}`)).body;
+  const change = delta.changes.find(c => String(c.item_id) === String(created.item.id));
+  assert(change && change.tag === created.item.tag, 'delta serves the same tag');
+  console.log('  \u2713 served rows carry a tag\n');
+}
+
+async function testStaleBaseIsRefused() {
+  console.log('--- Test: a push based on an out-of-date row is refused (409) ---');
+  const push = (action, item) => httpPost('/sync/push', { action, item: { app: TEST_APP, type: 'stale|page', ...item } });
+  const made = (await push('I', { data: { title: 'v1', keep: 'k' } })).body.item;
+  createdIds.push(made.id);
+  const v1 = made.tag;
+  const ok = await push('U', { id: made.id, base: v1, data: { title: 'v2' } });
+  assert(ok.status === 200, `a fresh base is accepted (got ${ok.status})`);
+  const v2 = ok.body.item.tag;
+  assert(v2 && v2 !== v1, 'the update returns the new tag');
+  // the replay: a client still holding v1 sends its old copy
+  const stale = await push('U', { id: made.id, base: v1, data: { title: 'v1', keep: 'k' } });
+  assert(stale.status === 409, `a stale base is refused with 409 (got ${stale.status})`);
+  assert(stale.body.code === 'DMS_STALE_BASE', 'with the stale code');
+  const cur = stale.body.current;
+  const curData = typeof cur.data === 'string' ? JSON.parse(cur.data) : cur.data;
+  assert(cur && cur.tag === v2 && curData.title === 'v2', 'and the current row, to correct itself with');
+  const [rowNow] = await graph.controller.getDataById([made.id], ['data'], TEST_APP);
+  const dataNow = typeof rowNow.data === 'string' ? JSON.parse(rowNow.data) : rowNow.data;
+  assert(dataNow.title === 'v2', 'the row was not overwritten');
+  const staleDelete = await push('D', { id: made.id, base: v1 });
+  assert(staleDelete.status === 409, `a stale delete is refused (got ${staleDelete.status})`);
+  const staleReplace = await push('I', { id: made.id, base: v1, data: { title: 'replayed create' } });
+  assert(staleReplace.status === 409, `a replayed create onto the row is refused when stale (got ${staleReplace.status})`);
+  const del = await push('D', { id: made.id, base: v2 });
+  assert(del.status === 200, `a delete with the current base goes through (got ${del.status})`);
+  createdIds.splice(createdIds.indexOf(made.id), 1);
+  console.log('  \u2713 stale pushes are refused with the current row\n');
+}
+
+async function testNoBaseModes() {
+  console.log('--- Test: a push with no base: allowed under log, refused with 428 under enforce ---');
+  const push = (action, item) => httpPost('/sync/push', { action, item: { app: TEST_APP, type: 'nobase|page', ...item } });
+  const made = (await push('I', { data: { title: 'n1' } })).body.item;
+  createdIds.push(made.id);
+  const before = process.env.DMS_STALE_WRITES;
+  try {
+    delete process.env.DMS_STALE_WRITES;
+    const logged = await push('U', { id: made.id, data: { title: 'n2' } });
+    assert(logged.status === 200, `log (default): allowed (got ${logged.status})`);
+    process.env.DMS_STALE_WRITES = 'enforce';
+    const refused = await push('U', { id: made.id, data: { title: 'n3' } });
+    assert(refused.status === 428, `enforce: refused with 428 (got ${refused.status})`);
+    assert(refused.body.code === 'DMS_BASE_REQUIRED' && refused.body.current && refused.body.current.tag, 'with the current row');
+    const created = await push('I', { data: { title: 'a new row needs no base' } });
+    assert(created.status === 200, `enforce: a create needs no base (got ${created.status})`);
+    createdIds.push(created.body.item.id);
+    const based = await push('U', { id: made.id, base: refused.body.current.tag, data: { title: 'n4' } });
+    assert(based.status === 200, `enforce: a based update goes through (got ${based.status})`);
+  } finally {
+    if (before === undefined) delete process.env.DMS_STALE_WRITES; else process.env.DMS_STALE_WRITES = before;
+  }
+  console.log('  \u2713 no-base pushes follow DMS_STALE_WRITES\n');
+}
+
+async function testFalcorEditTakesABase() {
+  console.log('--- Test: dms.data.edit refuses a stale base, accepts a current one ---');
+  const { rowTag } = require('../src/routes/sync/rowTag');
+  const result = await graph.callAsync(['dms', 'data', 'create'], [TEST_APP, 'falcorbase|page', { title: 'f1' }]);
+  const id = Number(Object.keys(result.jsonGraph.dms.data.byId)[0]);
+  createdIds.push(id);
+  const base = rowTag({ title: 'f1' });
+  await graph.callAsync(['dms', 'data', 'edit'], [TEST_APP, id, { title: 'f2' }, null, { base }]);
+  let refused = null;
+  try {
+    const r = await graph.callAsync(['dms', 'data', 'edit'], [TEST_APP, id, { title: 'f-stale' }, null, { base }]);
+    refused = JSON.stringify(r).includes('stale') ? 'error in response' : null;
+  } catch (e) { refused = e.message; }
+  const [row] = await graph.controller.getDataById([id], ['data'], TEST_APP);
+  const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+  assert(data.title === 'f2', `the stale edit did not land (title ${data.title})`);
+  assert(refused, 'the stale edit was refused');
+  console.log('  \u2713 dms.data.edit honours a base\n');
+}
+
 const tests = [
   testChangeLogGrowsOnCreate,
   testChangeLogGrowsOnEdit,
@@ -1063,6 +1157,10 @@ const tests = [
   testPushUpdate,
   testPushDelete,
   testPushParentIdIsProtected,
+  testServedRowsCarryTags,
+  testStaleBaseIsRefused,
+  testNoBaseModes,
+  testFalcorEditTakesABase,
   testBootstrapRequiresApp,
   testDeltaRequiresApp,
   testWebSocketBroadcast,

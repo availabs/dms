@@ -14,3 +14,8 @@ CREATE TABLE IF NOT EXISTS failed_logins (
 );
 
 CREATE INDEX IF NOT EXISTS idx_failed_logins_ip ON failed_logins(ip);
+
+-- `users.session_version`: folded into the stamp every login token carries
+-- (auth/utils/crypto.js passwordStamp). Bumping it signs the user out of every
+-- device. 0 gives the same stamp as before the column existed.
+ALTER TABLE users ADD COLUMN session_version INTEGER DEFAULT 0 NOT NULL;

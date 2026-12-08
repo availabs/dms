@@ -122,6 +122,19 @@ const sideNavTheme = {
       sectionDivider: 'my-3 border-t border-[var(--t-rule)]',
       // Section heading
       sectionHeading: 'px-2 pb-2 pt-4 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--t-pencil)]',
+      // Phone menu (SideNavMobile, when the layout has no top nav): a bar with a menu button, opening the rail as a
+      // drawer. `mobileBar`'s breakpoint matches layoutContainer2's `max-lg:hidden`; a style that hides the rail at
+      // another width changes both. No background or colour of its own: SideNavMobile gives the bar the page's
+      // background, and the rule is the text colour faded, so it fits a theme that doesn't style the bar.
+      mobileBar: 'lg:hidden sticky top-0 z-30 flex items-center gap-2 h-14 px-3 border-b border-current/15',
+      mobileBarMenu: 'flex items-center min-w-0 overflow-hidden [&>*]:shrink-0',
+      mobileButtonStyle: 'navMobile',
+      menuOpenIcon: 'Menu',
+      menuCloseIcon: 'XMark',
+      mobileDrawer: 'lg:hidden fixed inset-0 z-50 flex',
+      mobileBackdrop: 'absolute inset-0 bg-black/50',
+      mobileDrawerPanel: 'relative max-w-[85vw] overflow-y-auto shadow-xl',
+      mobileCloseWrapper: 'absolute top-2 right-2 z-10',
       // Topnav styles (for mobile toggle)
       topnavWrapper: `w-full h-14 flex items-center px-4`,
       topnavContent: `flex items-center w-full h-full bg-[var(--t-paper)] justify-between`,

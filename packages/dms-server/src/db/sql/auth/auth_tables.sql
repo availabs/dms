@@ -357,7 +357,8 @@ CREATE TABLE public.users (
     email text NOT NULL,
     password text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    id integer DEFAULT nextval('public.users_id_seq'::regclass)
+    id integer DEFAULT nextval('public.users_id_seq'::regclass),
+    session_version integer DEFAULT 0 NOT NULL
 );
 
 

@@ -162,7 +162,7 @@ export default function Lexicals ({value, hideControls, hideFloatingToolbar = fa
       ? getHtmlSync(value, undefined, undefined, { nestedTheme: nestedLexicalTheme, dmsTheme: theme })
       : '';
     return (
-      <div className={`${nestedLexicalTheme.editorShell} ${showBorder ? 'border rounded-md' : ''}`}>
+      <div className={`${nestedLexicalTheme.editorShell} ${showBorder ? (nestedLexicalTheme.editorFrame || 'border rounded-md') : ''}`}>
         <div className={nestedLexicalTheme.editorViewContainer || 'view-container'} style={{backgroundColor: bgColor}}>
           <div className={nestedLexicalTheme.viewScroller || 'view-scroller'}>
             <div className={nestedLexicalTheme.editor?.base || 'editor'}>
@@ -189,7 +189,7 @@ export default function Lexicals ({value, hideControls, hideFloatingToolbar = fa
 
   const inner = (
     <LexicalComposer key={isCollab ? `collab-${collabId}` : id} initialConfig={initialConfig}>
-      <div className={`${nestedLexicalTheme.editorShell} ${showBorder ? 'border rounded-md' : ''}`}>
+      <div className={`${nestedLexicalTheme.editorShell} ${showBorder ? (nestedLexicalTheme.editorFrame || 'border rounded-md') : ''}`}>
         {isCollab ? (
           <>
             <Editor

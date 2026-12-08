@@ -15,8 +15,9 @@ import {
 import { patternCan, EDIT_PATTERN } from '../../../../utils/adminPermissions';
 import { SiteUserMenuContext } from '../../../../utils/userMenuContext';
 import { userMenuEditorTheme } from './userMenuEditor.theme';
+import MenusHeader from './menusHeader';
 
-// Pattern Editor → User Menu: THIS pattern's avatar-menu links. A pattern either
+// Pattern Editor → Menus → user menu (menusTab.jsx): THIS pattern's avatar-menu links. A pattern either
 // uses the site's Default menu (`user_menus` on the admin pattern row, shared by
 // every pattern without a menu of its own) or has its own (its theme's
 // navOptions.authMenu.navItems, which wins: owner, 2026-10-09). The tab edits
@@ -52,7 +53,7 @@ const themeWithOwnMenu = (rawTheme, items) => {
   return theme;
 };
 
-export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
+export default function UserMenuEditor({ value, apiLoad, apiUpdate, tabs = null }) {
   const { UI, theme } = React.useContext(ThemeContext) || {};
   const { Icon, MultiSelect, Button, Input, FieldLabel } = UI;
   const t = { ...userMenuEditorTheme, ...(theme?.admin?.userMenuEditor || {}) };
@@ -284,7 +285,7 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
   if (mode === 'default' && !adminRow && !loading && !error) {
     return (
       <div className={t.wrapper}>
-        <Header t={t} Icon={Icon} subtitle={subtitle} scopeLabel={scopeLabel} />
+        <MenusHeader t={t} Icon={Icon} subtitle={subtitle} scopeLabel={scopeLabel} tabs={tabs} />
         <div className={t.notice}>
           <Icon icon="InfoCircle" className={t.noticeIcon} />
           <span>This site has no admin pattern row yet, so the Default menu can't be saved. Open the admin site list once (it creates the row), then come back.</span>
@@ -295,11 +296,12 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
 
   return (
     <div className={t.wrapper}>
-      <Header
+      <MenusHeader
         t={t}
         Icon={Icon}
         subtitle={subtitle}
         scopeLabel={scopeLabel}
+        tabs={tabs}
         actions={
           <>
             {justSaved && !dirty && <span className={t.savedNote}>saved</span>}
@@ -599,23 +601,6 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate }) {
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-function Header({ t, Icon, subtitle, scopeLabel, actions = null }) {
-  return (
-    <div className={t.header}>
-      <div className={t.headerTitleWrap}>
-        <div className={t.headerTitleRow}>
-          <h1 className={t.headerTitle}>User Menu</h1>
-        </div>
-        <p className={t.headerSubtitle}>{subtitle}</p>
-      </div>
-      <div className={t.headerActions}>
-        <span className={t.scopePill}><Icon icon="Pages" className={t.scopePillIcon} />{scopeLabel}</span>
-        {actions}
-      </div>
     </div>
   );
 }

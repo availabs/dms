@@ -249,6 +249,10 @@ app.post('/admin/uda-cache/clear', (req, res) => {
   res.json({ ok: true });
 });
 
+// The `lookup` column type's search: a signed-in user's GET of an outside JSON API, to hosts in DMS_LOOKUP_HOSTS
+// only (routes/lookup; lookup-field-row-reorder-owner-rows.md)
+require('./routes/lookup').registerLookupRoutes(app);
+
 // Page visit tracking — fire-and-forget from the client on every page navigation.
 // No auth required; user_id extracted from JWT if present.
 app.post('/track/visit', async (req, res) => {

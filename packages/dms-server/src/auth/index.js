@@ -29,6 +29,7 @@ const allRoutes = [
 // empties that cache: otherwise a revoked grant or password kept working for up to TOKEN_TTL.
 const IDENTITY_ROUTES = new Set([
   '/password/set', '/password/force', '/password/update', '/password/reset',
+  '/sessions/revoke', '/sessions/revoke/user',
   '/user/delete', '/user/project/remove', '/user/group/assign', '/user/group/remove',
   '/group/delete', '/group/project/assign', '/group/project/remove', '/group/project/adjust',
   '/group/create/project/assign', '/project/delete',
@@ -87,7 +88,7 @@ function registerAuthRoutes(app, db, basePath = '', options = {}) {
         afterAuthCall(route, result);
         res.json(typeof result === 'string' ? { message: result } : result);
       } catch (e) {
-        res.json({ error: e.message || String(e) });
+        res.json({ error: e.message || String(e), ...(e?.code ? { code: e.code } : {}) });
       }
     });
   }

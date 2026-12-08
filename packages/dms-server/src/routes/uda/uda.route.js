@@ -27,8 +27,10 @@ const {
   clearViewData,
   createExternalRow,
   updateExternalRow,
-  deleteExternalRow
+  deleteExternalRow,
+  setRowOwnership
 } = require("./uda.controller");
+const { authorizeExternalRowWrite } = require('./rowWriteAuth');
 const { listSourceRules, setSourceRule, backfillSourceRule } = require("../../dama/rules");
 const { listSourceIndexes, createSourceIndex, dropSourceIndex } = require("./source_indexes");
 const { assertCan, canRead, readableSources, sourceOfView, authMode } = require('../auth');
@@ -979,6 +981,30 @@ module.exports = [
     },
   },
 
+  // --------------------------------- sources.rowOwnership.set (call) ---------------------------------
+  // Args: [env, sourceId, value | null]
+  // Declares (or, with null, removes) `metadata.rowOwnership = { column, columns? }`: a signed-in user
+  // without `edit-source-data` may edit the rows whose `column` holds their user id
+  // (rowWriteAuth.js, external-source-row-ownership.md). A permission setting, so it needs
+  // `edit-source-permissions`. Answers the stored value at sources.byId[id].rowOwnership.
+  {
+    route: 'uda.sources.rowOwnership.set',
+    call: async function(callPath, args) {
+      const [env, sourceId, value = null] = args;
+      try {
+        await assertCan(this, { env, source: sourceId, verb: 'edit-source-permissions' });
+        const stored = await setRowOwnership(env, +sourceId, value);
+        return [
+          { path: ['uda', env, 'sources', 'byId', +sourceId, 'rowOwnership'], value: $atom(stored) },
+          { path: ['uda', env, 'sources', 'byId', +sourceId, 'metadata'], invalidated: true },
+        ];
+      } catch (err) {
+        console.error('[uda] sources.rowOwnership.set error:', err.message);
+        throw err;
+      }
+    },
+  },
+
   // --------------------------------- data.create (call) ---------------------------------
   // Args: [env, view_id, row]
   // External (DAMA) sources only. Re-validates metadata.isEditable + a resolvable real PK
@@ -990,9 +1016,9 @@ module.exports = [
     route: `uda.data.create`,
     call: async function(callPath, args) {
       try {
-        if (!this.user) throw new Error('Authentication required to create rows');
         const [env, view_id, row] = args;
-        const created = await createExternalRow(env, view_id, row);
+        const { only, stamp } = await authorizeExternalRowWrite(this, { env, viewId: view_id, op: 'create', row });
+        const created = await createExternalRow(env, view_id, row, { only, stamp });
         return Object.keys(created).map(attribute => ({
           path: ["uda", env, "viewsById", +view_id, "dataById", created.id, attribute],
           value: typeof created[attribute] === 'object' ? $atom(created[attribute]) : created[attribute],
@@ -1010,9 +1036,9 @@ module.exports = [
     route: `uda.data.edit`,
     call: async function(callPath, args) {
       try {
-        if (!this.user) throw new Error('Authentication required to edit rows');
         const [env, view_id, id, row] = args;
-        const updated = await updateExternalRow(env, view_id, id, row);
+        const { only, unchanged } = await authorizeExternalRowWrite(this, { env, viewId: view_id, op: 'edit', id, row });
+        const updated = unchanged || await updateExternalRow(env, view_id, id, row, { only });
         return Object.keys(updated).map(attribute => ({
           path: ["uda", env, "viewsById", +view_id, "dataById", updated.id, attribute],
           value: typeof updated[attribute] === 'object' ? $atom(updated[attribute]) : updated[attribute],
@@ -1030,8 +1056,8 @@ module.exports = [
     route: `uda.data.delete`,
     call: async function(callPath, args) {
       try {
-        if (!this.user) throw new Error('Authentication required to delete rows');
         const [env, view_id, id] = args;
+        await authorizeExternalRowWrite(this, { env, viewId: view_id, op: 'delete', id });
         await deleteExternalRow(env, view_id, id);
         return [
           { path: ["uda", env, "viewsById", +view_id, "dataById", id], invalidated: true },

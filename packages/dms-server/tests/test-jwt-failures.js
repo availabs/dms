@@ -160,6 +160,46 @@ async function main() {
     assert.strictEqual((await runMiddleware(makeDb({ users: [{ id: 7, email: 'nopw@test.com', password: null }] }), token)).user, null);
   });
 
+  // sign out everywhere: the user's session_version is folded into the stamp (auth-sessions-renew-on-use.md)
+  await t('a token from before the session version existed (version 0) still verifies', async () => {
+    tokenCache.clear();
+    const token = await createUserToken('v0@test.com', 'HASH', 'proj');
+    const users = [{ id: 8, email: 'v0@test.com', password: 'HASH', session_version: 0 }];
+    assert.strictEqual((await runMiddleware(makeDb({ users }), token)).user?.email, 'v0@test.com');
+  });
+
+  await t('bumping session_version refuses every token issued before; one issued after works', async () => {
+    tokenCache.clear();
+    const before = await createUserToken('bump@test.com', 'HASH', 'proj', 0);
+    const users = [{ id: 9, email: 'bump@test.com', password: 'HASH', session_version: 1 }];
+    assert.strictEqual((await runMiddleware(makeDb({ users }), before)).user, null);
+    const after = await createUserToken('bump@test.com', 'HASH', 'proj', 1);
+    assert.strictEqual((await runMiddleware(makeDb({ users }), after)).user?.email, 'bump@test.com');
+  });
+
+  await t('signing out everywhere also refuses a pre-stamp token (carrying the hash)', async () => {
+    tokenCache.clear();
+    const token = await signToken({ email: 'legacy2@test.com', password: 'HASH', project: 'proj' });
+    const users = [{ id: 10, email: 'legacy2@test.com', password: 'HASH', session_version: 2 }];
+    assert.strictEqual((await runMiddleware(makeDb({ users }), token)).user, null);
+  });
+
+  await t('a sign-out-everywhere call empties the token cache', async () => {
+    tokenCache.clear();
+    const token = await createUserToken('cache@test.com', 'HASH', 'proj');
+    await runMiddleware(makeDb({ users: [{ id: 11, email: 'cache@test.com', password: 'HASH' }] }), token);
+    assert.strictEqual(tokenCache.size, 1);
+    afterAuthCall('/sessions/revoke', { token: 'new' });
+    assert.strictEqual(tokenCache.size, 0);
+  });
+
+  await t('JWT_EXPIRY defaults to 30 days', async () => {
+    if (process.env.JWT_EXPIRY) return; // an explicit setting wins; nothing to check
+    const token = await createUserToken('exp@test.com', 'HASH', 'proj');
+    const { exp, iat } = payloadOf(token);
+    assert.strictEqual(exp - iat, 30 * 24 * 3600);
+  });
+
   console.log(`\njwt-failure tests: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

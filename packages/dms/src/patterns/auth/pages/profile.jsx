@@ -94,6 +94,56 @@ function ChangePassword({ a }) {
     );
 }
 
+// Sign out of every other device: the auth server bumps the user's session version, so every token they hold
+// stops working, and returns a fresh one for this device (kept like a changed password's).
+// Task: src/dms/planning/tasks/current/auth-sessions-renew-on-use.md
+function SignOutOtherDevices({ a }) {
+    const { UI } = React.useContext(ThemeContext);
+    const { user, setUser, AuthAPI } = React.useContext(AuthContext);
+    const { Button, Icon } = UI;
+    const [confirming, setConfirming] = React.useState(false);
+    const [saving, setSaving] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const [done, setDone] = React.useState(false);
+
+    const signOut = async () => {
+        setSaving(true);
+        setError('');
+        try {
+            const res = await AuthAPI.signOutEverywhere();
+            setUser({ ...user, token: res.token });
+            setConfirming(false);
+            setDone(true);
+        } catch (e) {
+            setError(e?.message === 'There was a network problem.' ? 'Cannot contact the authentication server.' : (e?.message || 'Not signed out.'));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <div className={a.row}>
+            <div className={a.rowText}>
+                <p className={a.label}>Other devices</p>
+                {done ? <p className={a.success}>Signed out on every other device.</p>
+                      : <p className={a.hint}>Browsers and phones where you're signed in</p>}
+                {error ? <p className={a.error}>{error}</p> : null}
+            </div>
+            {confirming ? (
+                <>
+                    <Button activeStyle="action" onClick={() => setConfirming(false)}>Cancel</Button>
+                    <Button activeStyle="primary" disabled={saving} onClick={signOut}>{saving ? 'Signing out…' : 'Confirm sign out'}</Button>
+                </>
+            ) : (
+                <Button activeStyle="action" onClick={() => { setConfirming(true); setDone(false); }}>
+                    <Icon icon="Logout" className={a.actionIcon} />
+                    Sign out other devices
+                </Button>
+            )}
+        </div>
+    );
+}
+
 // The signed-in person's own page, in the Account shell (components/AccessLayout.jsx AccountLayout;
 // mockup design_system_v6/pages/account-profile.html): their groups on this site (from their
 // sign-in, ranked like the user menu), change password, sign out, and "Manage access" for those
@@ -121,6 +171,7 @@ export default function Profile ({ buildTabs }) {
 
             <section className={a.card}>
                 <ChangePassword a={a} />
+                {!user.fake ? <SignOutOtherDevices a={a} /> : null}
                 <div className={a.row}>
                     <div className={a.rowText}>
                         <p className={a.label}>Your groups on this site</p>

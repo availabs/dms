@@ -36,6 +36,7 @@ import {checkboxTheme} from "./columnTypes/checkbox.theme";
 import {stageProgressTheme} from "./columnTypes/stage_progress.theme";
 import {kvChipsTheme} from "./columnTypes/kv_chips.theme";
 import {commentThreadTheme} from "./columnTypes/comment_thread.theme";
+import {lookupTheme} from "./columnTypes/lookup.theme";
 import {logoTheme} from "./components/Logo.theme";
 import {themeToggleTheme} from "./components/ThemeToggle.theme";
 import navigableMenuTheme from "./components/navigableMenu/theme";
@@ -279,6 +280,7 @@ const components = {
     stageProgress: stageProgressTheme,
     kvChips: kvChipsTheme,
     commentThread: commentThreadTheme,
+    lookup: lookupTheme,
     attribution: attributionTheme,
     filters: filterTheme,
     avlGraph: avlGraphTheme,

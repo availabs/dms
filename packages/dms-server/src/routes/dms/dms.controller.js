@@ -17,6 +17,7 @@ const {
   QueryBuilder
 } = require('#db/query-utils.js');
 const { resolveAuthPermissions, normaliseGrants, GRANT_KEYS } = require('../auth/grants');
+const { withTag } = require('../sync/rowTag');
 const { withSourceEditableDefault, refusesRowWrites, notEditableError } = require('./sourceEditable');
 const {
   isSplitType,
@@ -514,7 +515,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
     const revision = rows[0]?.revision;
     if (_notifyChange) {
       tx.afterCommit(() => {
-        const msg = { type: 'change', revision, action, item: action === 'D' ? { id: itemId, app, type } : { id: itemId, app, type, data } };
+        // a written row carries its tag (the stale-write guard's version, routes/sync/rowTag.js), as /sync/push's broadcast does
+        const msg = { type: 'change', revision, action, item: action === 'D' ? { id: itemId, app, type } : withTag({ id: itemId, app, type, data }) };
         const dataSize = data ? (typeof data === 'string' ? data.length : JSON.stringify(data).length) : 0;
         logEntry({
           _type: 'sync-notify-falcor',

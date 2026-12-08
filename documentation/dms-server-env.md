@@ -31,7 +31,7 @@ point at before starting a server or a script with defaults; on some machines th
 | Variable | Default | What it does |
 |---|---|---|
 | `JWT_SECRET` | — | Signing secret. Required in production. |
-| `JWT_EXPIRY` | `6h` | Token lifetime (`jsonwebtoken` syntax). |
+| `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
 | SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | — | Outgoing mail (signup, invites, password reset). Without them email is a no-op. |
 
 ## Permissions rollout
@@ -49,6 +49,7 @@ they refuse everything but what the blank-row rule alone refuses. Background:
 |---|---|---|
 | `DMS_AUTH_MODE` | `log` | `log` allows, and records every would-deny in the console and the access log; `enforce` refuses. One mode for EVERY guard — `dms.data.*` writes, dataset source routes, dataset reads, the auth row, uploads and datatype routes. Move to `enforce` only once the access-log page is clean for the site. Exception: a data type registered with `registerDatatype(name, def, { authMode: 'enforce' })` (plugins installed at run time) has its routes judged under `enforce` whatever this says (`withEnforcedAuth`). |
 | `DMS_SYNC_AUTH` | unset | `1` requires a signed-in user on the sync endpoints (`/sync/*`). |
+| `DMS_STALE_WRITES` | `log` | The stale-write guard on `/sync/push` (`routes/sync/rowTag.js`, `planning/tasks/current/sync-stale-write-guard.md`). Every synced row is served with a `tag` (a hash of its data); a push onto a stored row names the tag it was made on as `base`. A base that isn't the row's current tag is always refused (409 `DMS_STALE_BASE`, with the current row). A push that names no base is allowed and logged under `log`, refused under `enforce` (428 `DMS_BASE_REQUIRED`, with the current row). Set `enforce` once every client in use sends a base (a build with the guard); old open tabs then can't save until they reload. `dms.data.edit` takes an optional base and refuses a stale one under both. |
 | `DMS_CHILD_SWEEP_MODE` | `delete` | Deleting child rows a page / pattern no longer lists, or whose owner is deleted: `delete` (default since 2026-11-16), `log` (report only), `off`. A row is deleted only when its `data.parent_id` names the page that dropped it (or was deleted) and no other row in the app still lists it in a declared list (`sections`, `draft_sections`, …), in any pattern. Orphans left before the switch are not cleaned up. |
 
 ### Auth levels
@@ -115,6 +116,7 @@ no flag: the rules interpreter (`judge.js`) is the only judge.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `DMS_LOOKUP_HOSTS` | — (lookups off) | Host names the `lookup` column type may search, comma-separated (e.g. `api.deezer.com`). `GET /_dms/lookup?url=` passes a signed-in user's https GET to one of them and answers its JSON (no redirects, 1 MB cap, cached 1 hour, 30 calls per user per 10 s). Empty: the route answers 503. `src/routes/lookup`. |
 | `DMS_STORAGE_TYPE` | `local` | File storage: `local` or `s3`. |
 | `DAMA_SERVER_FILESTORAGE_PATH` | `var/dama-files` | Root of local file storage. |
 | `AWS_ENDPOINT_URL`, `AWS_DEFAULT_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET`, `AWS_BUCKET_URL` | — | S3 storage (with `DMS_STORAGE_TYPE=s3`). |
