@@ -105,6 +105,9 @@ async function main() {
   };
   const tableOf = (app) => resolver.resolveAnalyticsTable(app, db.type, 'per-app').fullName;
   const rowsOf = async (app) => (await db.query(`SELECT * FROM ${tableOf(app)} ORDER BY id`)).rows;
+  const isBot = (v) => v === true || v === 1;   // Postgres boolean, SQLite 0/1
+  const collect = require('../src/routes/analytics/collect');
+  const chrome = (v) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${v}.0.0.0 Safari/537.36`;
 
   console.log('\nthe per-app table');
   await t('names: per-app and legacy, Postgres and SQLite', async () => {
@@ -159,6 +162,66 @@ async function main() {
     assert.strictEqual(bySession['s-hint'].flags, 'bot_hint');
     assert.strictEqual(bySession['s-phone'].flags, '', 'a real phone is not a bot');
     assert.strictEqual(bySession['s-phone'].device, 'mobile');
+    for (const s of ['s-crawler', 's-google', 's-hint']) assert.ok(isBot(bySession[s].bot), `${s} has bot set`);
+    assert.ok(!isBot(bySession['s-phone'].bot));
+  });
+  await t('bot_stale: a Chrome far behind the newest in the app\'s own traffic', async () => {
+    const store = require('../src/routes/analytics/store');
+    const S_APP = `analyticsstale${STAMP}`;
+    await ctl.createData([S_APP, 'prod:site', { site_name: 'Stale' }], USERS[1], null);
+    await store.writeSettings(S_APP, { allowed_hosts: ['stale.example.org'] }, USERS[1]);
+    // the app's recent traffic: 25 rows on Chrome 158 (written directly: the collector's limit is 40 a minute here)
+    await store.insertRows(S_APP, Array.from({ length: 25 }, (_, i) => collect.buildRow(
+      ev({ session: `cur${i}`, hostname: 'stale.example.org', url: `https://stale.example.org/p${i}` }),
+      { app: S_APP, type: 'prod', ip: '10.1.1.1', userAgent: chrome(158) })));
+    store.forgetSettings(S_APP);
+    assert.strictEqual(await store.newestChromeFor(S_APP), 158);
+    const send = (v, p) => post({ app: S_APP, type: 'prod', events: [ev({ session: `v${v}`, hostname: 'stale.example.org', url: `https://stale.example.org${p}` })] },
+      { origin: 'https://stale.example.org', 'user-agent': chrome(v) });
+    await send(145, '/old');
+    await send(152, '/a_little_behind');
+    const by = Object.fromEntries((await rowsOf(S_APP)).map(r => [r.url_path, r]));
+    assert.strictEqual(by['/old'].flags, 'bot_stale');
+    assert.ok(isBot(by['/old'].bot));
+    assert.strictEqual(by['/a_little_behind'].flags, '');
+    assert.ok(!isBot(by['/a_little_behind'].bot));
+  });
+  await t('a table made before the bot column gets it on first use, set from the stored flags', async () => {
+    const store = require('../src/routes/analytics/store');
+    const O_APP = `analyticsold${STAMP}`;
+    const row = (p, ua) => collect.buildRow(ev({ url: `https://o.example.org${p}`, hostname: 'o.example.org' }), { app: O_APP, type: 'prod', ip: '10.3.3.3', userAgent: ua });
+    await store.insertRows(O_APP, [row('/crawler', UA.bot), row('/person', UA.chromeWin), { ...row('/elsewhere', UA.chromeWin), flags: 'unverified_host' }]);
+    await db.query(`ALTER TABLE ${tableOf(O_APP)} DROP COLUMN bot`);
+    resolver.clearCaches();
+    await store.tableFor(O_APP);
+    const by = Object.fromEntries((await rowsOf(O_APP)).map(r => [r.url_path, r]));
+    assert.ok(isBot(by['/crawler'].bot));
+    assert.ok(!isBot(by['/person'].bot));
+    assert.ok(!isBot(by['/elsewhere'].bot), 'an unknown host is left out, but it is not a bot');
+  });
+  await t('reclassify-analytics-bots: newest Chrome judged month by month; dry run, --apply, a repeat changes nothing', async () => {
+    const store = require('../src/routes/analytics/store');
+    const H_APP = `analyticshist${STAMP}`;
+    const rowsFor = (month, v, n) => Array.from({ length: n }, (_, i) => collect.buildRow(
+      ev({ session: `${month}-${v}-${i}`, ts: 0, url: `https://h.example.org/${v}/${i}`, hostname: 'h.example.org' }),
+      { app: H_APP, type: 'prod', ip: '10.2.2.2', userAgent: chrome(v) }, new Date(`${month}-15T12:00:00Z`)));
+    // January: Chrome 150 in use, 140 is stale. February: 158 in use, 147 is stale, 150 is exactly 8 behind (kept)
+    await store.insertRows(H_APP, [...rowsFor('2026-01', 150, 30), ...rowsFor('2026-01', 140, 5),
+      ...rowsFor('2026-02', 158, 30), ...rowsFor('2026-02', 147, 5), ...rowsFor('2026-02', 150, 5)]);
+    const { execFileSync } = require('child_process');
+    const run = (...extra) => execFileSync(process.execPath, [path.join(__dirname, '../src/scripts/reclassify-analytics-bots.js'),
+      '--app', H_APP, '--db', DB_NAME, ...extra], { encoding: 'utf8', env: { ...process.env } });
+    const staleCount = async () => (await rowsOf(H_APP)).filter(r => r.flags === 'bot_stale' && isBot(r.bot)).length;
+    const dry = run();
+    assert.match(dry, /Would flag up to 10 rows/, dry);
+    assert.strictEqual(await staleCount(), 0, 'the dry run wrote nothing');
+    const applied = run('--apply');
+    assert.match(applied, /Done: 10 rows flagged bot_stale/, applied);
+    const rows = await rowsOf(H_APP);
+    const flaggedPaths = rows.filter(r => r.flags === 'bot_stale').map(r => r.url_path.split('/')[1]);
+    assert.deepStrictEqual([...new Set(flaggedPaths)].sort(), ['140', '147']);
+    assert.strictEqual(await staleCount(), 10);
+    assert.match(run('--apply'), /Done: 0 rows flagged bot_stale/);
   });
   await t('a host of another app is dropped; the app\'s allowed list lets a Netlify host in', async () => {
     const foreign = await post({ app: APP, type: 'prod', events: [ev({ hostname: 'evil.example.com', url: 'https://evil.example.com/' })] }, { origin: 'https://evil.example.com' });
@@ -235,6 +298,19 @@ async function main() {
     assert.strictEqual(r.json.summary.totals.pageviews, clean.length);
     assert.strictEqual(r.json.summary.totals.flagged, rows.length - clean.length);
     assert.strictEqual(r.json.summary.totals.sessions, new Set(clean.map(x => x.session_id)).size);
+    assert.strictEqual(r.json.summary.totals.bots, rows.filter(x => isBot(x.bot)).length);
+    assert.strictEqual(r.json.summary.totals.all_events, rows.length);
+    assert.strictEqual(r.json.summary.by_day.reduce((n, d) => n + d.bots, 0), r.json.summary.totals.bots);
+    // the stacked chart: per-host counts add up to each day's pageviews; the busiest host comes first
+    assert.strictEqual(r.json.summary.hosts[0], 'www.example-site.org');
+    for (const d of r.json.summary.by_day) assert.strictEqual(Object.values(d.hosts).reduce((n, v) => n + v, 0), d.pageviews, d.day);
+    // back one window: the 7 days before these, where nothing happened
+    const back = await call('GET', `${A}?days=7&offset=1`, { user: 1 });
+    assert.strictEqual(back.json.summary.offset, 1);
+    assert.strictEqual(back.json.summary.totals.pageviews, 0);
+    assert.ok(Math.abs(new Date(r.json.summary.from) - new Date(back.json.summary.to)) < 60000, 'the earlier window ends where this one starts');
+    const backTop = await call('GET', `${A}/top?dim=pages&days=7&offset=1`, { user: 1 });
+    assert.deepStrictEqual(backTop.json.rows, []);
     assert.ok(r.json.summary.by_day.length >= 1);
     assert.deepStrictEqual(r.json.types.sort(), ['prod', 'staging']);
     assert.deepStrictEqual(r.json.hosted_hosts, ['www.example-site.org', '*.example-site.org']);

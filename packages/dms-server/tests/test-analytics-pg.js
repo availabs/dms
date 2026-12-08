@@ -155,6 +155,7 @@ async function main() {
       for (let i = 0; i < 50 && (await count(other, copyExposure.table)) < 5; i++) await new Promise(r => setTimeout(r, 100));
       assert.strictEqual(await count(other, copyExposure.table), 5);
       assert.strictEqual(await count(other, copyExposure.table, `WHERE flags LIKE '%bot_viewport%'`), 1);
+      assert.strictEqual(await count(other, copyExposure.table, `WHERE bot`), 1, 'the bot column is copied');
     });
     await t('the next run copies only the new rows; a repeat copies nothing', async () => {
       await post([ev({ session: 'four' }), ev({ session: 'four' })]);
@@ -209,22 +210,22 @@ async function main() {
         ('10.0.0.3', now() - interval '398 days', '/c', 'pageview', 'g3', 'localhost', '${UA}', 'desktop', 'Chrome', 'Linux'),
         ('10.0.0.4', now() - interval '397 days', '/d', 'pageview', 'g4', 'www.old.org', 'Googlebot/2.1', 'desktop', 'Unknown', 'Unknown')`);
       await same.query(`INSERT INTO analytics.legacy_${STAMP} (created_at, url_path, event_name, gclid, host, useragent, device, browser, os)
-        SELECT now() - interval '300 days' + (g || ' seconds')::interval, '/loop', 'pageview', 'runaway', 'www.old.org', '${UA}', 'desktop', 'Chrome', 'Windows' FROM generate_series(1, 1001) g`);
+        SELECT now() - interval '300 days' + (g || ' seconds')::interval, '/loop', 'pageview', 'runaway', 'www.old.org', '${UA}', 'desktop', 'Chrome', 'Windows' FROM generate_series(1, 3001) g`);
       const { rows: [src] } = await same.query(`INSERT INTO data_manager.sources (name, type) VALUES ($1, 'analytics') RETURNING source_id`, [`legacy_${STAMP}`]);
       const { rows: [v] } = await same.query(`INSERT INTO data_manager.views (source_id, table_schema, table_name, data_table) VALUES ($1, 'analytics', $2, $3) RETURNING view_id`,
         [src.source_id, `legacy_${STAMP}`, `analytics.legacy_${STAMP}`]);
 
       const { execFileSync } = require('child_process');
       const run = (...extra) => execFileSync(process.execPath, [path.join(__dirname, '../src/scripts/import-analytics-history.js'),
-        '--pg-env', SAME_PGENV, '--view', String(v.view_id), '--app', APP, '--db', DMS_DB, '--batch', '300', ...extra], { encoding: 'utf8', env: { ...process.env } });
+        '--pg-env', SAME_PGENV, '--view', String(v.view_id), '--app', APP, '--db', DMS_DB, ...extra], { encoding: 'utf8', env: { ...process.env } });
       const table = (await store.tableFor(APP)).table;
       const before = await count(dms, table);
-      const dry = run();
+      const dry = run('--batch', '300');   // paging: a dry run reads every batch
       assert.match(dry, /DRY RUN/);
       assert.strictEqual(await count(dms, table), before, 'the dry run wrote nothing');
-      const applied = run('--apply');
-      assert.match(applied, /1005 rows written/, applied);
-      assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL`), 1005);
+      const applied = run('--apply');   // the default batch: 3,005 rows × 24 columns is over Postgres's 65,535 parameters in one INSERT
+      assert.match(applied, /3005 rows written/, applied);
+      assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL`), 3005);
       const flagOf = async (p) => (await dms.query(`SELECT flags FROM ${table} WHERE import_key IS NOT NULL AND url_path = $1 LIMIT 1`, [p])).rows[0].flags;
       assert.strictEqual(await flagOf('/a'), '');
       assert.strictEqual(await flagOf('/b'), 'bot_viewport');
@@ -234,8 +235,8 @@ async function main() {
       const { rows: [a] } = await dms.query(`SELECT session_id, host(ip) AS ip, type FROM ${table} WHERE import_key IS NOT NULL AND url_path = '/a'`);
       assert.deepStrictEqual([a.session_id, a.ip, a.type], ['g1', '10.0.0.1', 'prod']);
       const again = run('--apply');
-      assert.match(again, /0 rows written \(1005 imported before, 0 live twins\)/, again);
-      assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL`), 1005);
+      assert.match(again, /0 rows written \(3005 imported before, 0 live twins\)/, again);
+      assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL`), 3005);
 
       // the side-by-side days: an old row whose live twin is in the table is skipped; one the new
       // collector never saw (a blocklist stopped that post) is imported
@@ -246,9 +247,24 @@ async function main() {
         [live.created_at, live.url_path, live.event_name, live.session_id]);
       const overlap = run('--apply');
       assert.match(overlap, /skipped, a live twin already in .*: 1/, overlap);
-      assert.match(overlap, /1 rows written \(1005 imported before, 1 live twins\)/, overlap);
+      assert.match(overlap, /1 rows written \(3005 imported before, 1 live twins\)/, overlap);
       assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL AND url_path = '/blocked'`), 1);
       assert.strictEqual(await count(dms, table, `WHERE session_id = '${live.session_id}' AND url_path = '${live.url_path}' AND import_key IS NOT NULL`), 0);
+      assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL AND bot`), await count(dms, table, `WHERE import_key IS NOT NULL AND flags LIKE '%bot\\_%'`),
+        'imported rows carry bot from their flags');
+    });
+
+    await t('a copy of 3,000+ rows: the first run goes in several INSERTs (Postgres\'s 65,535-parameter limit)', async () => {
+      const total = await count(dms, (await store.tableFor(APP)).table);
+      assert.ok(total > 3000, `${total} rows`);
+      const r = await call('POST', `${A}/expose`, { pgEnv: COPY_PGENV });
+      assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+      const big = r.json.exposures.find(e => e.pgEnv === COPY_PGENV);
+      await expose.syncCopy(APP, big);
+      for (let i = 0; i < 100 && (await count(other, big.table)) < total; i++) await new Promise(r => setTimeout(r, 100));
+      assert.strictEqual(await count(other, big.table), total);
+      assert.strictEqual(await count(other, big.table, 'WHERE bot'), await count(dms, (await store.tableFor(APP)).table, 'WHERE bot'));
+      await call('POST', `${A}/unexpose`, { source_id: big.source_id });
     });
 
     http.close();

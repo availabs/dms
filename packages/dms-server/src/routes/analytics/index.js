@@ -21,8 +21,9 @@
  * hub) or the app's own admins (`manage-themes` on its site row, as App settings; decision D5), under
  * `/_dms/apps/:app/analytics`, `/hub/analytics`, and on a multi-tenant server `/tenants/:tenant/analytics`:
  *
- *     GET  <base>                    settings, site types, summary (?days=&type=), hosts, data environments, exposures
- *     GET  <base>/top                ?dim=pages|referrers|hosts|devices|browsers|os|events|flags&days=&type=&limit=
+ *     GET  <base>                    settings, site types, summary (?days=&type=&offset=), hosts, data environments, exposures
+ *     GET  <base>/top                ?dim=pages|referrers|hosts|devices|browsers|os|events|flags&days=&type=&limit=&offset=
+ *                                    offset: how many windows of `days` back the window ends (0 = now)
  *     POST <base>/settings           { enabled, do_not_track, allowed_hosts }
  *     POST <base>/expose             { pgEnv }       show the analytics in a DataManager (./expose.js)
  *     POST <base>/unexpose           { source_id }   remove that DataManager source (the app's rows stay)
@@ -82,11 +83,12 @@ async function collectEvents(req) {
 
   const userAgent = req.get('user-agent') || '';
   const fromOrigin = originHost(req);
+  const newestChrome = await store.newestChromeFor(app);
   const now = new Date();
   const rows = [];
   const verdicts = new Map();   // host -> { belongs, known }
   for (const event of events.slice(0, allowed)) {
-    const row = collect.buildRow(event, { app, type, ip, userAgent }, now);
+    const row = collect.buildRow(event, { app, type, ip, userAgent, newestChrome }, now);
     if (!row) continue;
     // a browser can't forge Origin; the page's hostname is only the fallback (a beacon from the same origin has none)
     const host = fromOrigin || row.host;
@@ -152,11 +154,11 @@ async function editable(req, res) {
   return { app, user };
 }
 
-async function describe(app, { days, type }) {
+async function describe(app, { days, type, offset }) {
   const expose = require('./expose');
   const { settings, types } = await store.readSettings(app, { fresh: true });
   const [summary, pgEnvs, exposures] = await Promise.all([
-    store.summary(app, { days, type }),
+    store.summary(app, { days, type, offset }),
     expose.attachedPgEnvs(app).catch(() => []),
     expose.describeExposures(app, settings.exposures || []),
   ]);
@@ -181,8 +183,8 @@ function registerAnalyticsRoutes(app) {
     } catch (e) { fail(res, e); }
   };
   for (const base of bases) {
-    app.get(base, handle((who, req) => describe(who.app, { days: req.query.days, type: req.query.type })));
-    app.get(`${base}/top`, handle((who, req) => store.top(who.app, { dim: req.query.dim, days: req.query.days, type: req.query.type, limit: req.query.limit })));
+    app.get(base, handle((who, req) => describe(who.app, { days: req.query.days, type: req.query.type, offset: req.query.offset })));
+    app.get(`${base}/top`, handle((who, req) => store.top(who.app, { dim: req.query.dim, days: req.query.days, type: req.query.type, limit: req.query.limit, offset: req.query.offset })));
     app.post(`${base}/settings`, handle(async (who, req) => {
       const body = req.body || {};
       const patch = {};

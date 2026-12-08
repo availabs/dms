@@ -27,6 +27,29 @@ export const analyticsSettingsTheme = {
     chart: 'flex items-end gap-px h-32 rounded-md border border-[var(--t-rule)] bg-[var(--t-well)] px-2 pt-2',
     bar: 'flex-1 min-w-0 rounded-t-sm bg-[var(--t-ink)] opacity-70 hover:opacity-100',
     barEmpty: 'flex-1 min-w-0',
+    // one day's pageviews stacked by host (bottom = busiest host); 2px gaps between segments
+    barStack: 'flex-1 min-w-0 flex flex-col-reverse gap-[2px] rounded-t-sm overflow-hidden opacity-90 hover:opacity-100',
+    segment: 'min-h-[2px] basis-0',
+    // host colours, in order (tokens --t-series-N: ui/defaultTheme.js, light and dark); "other" is grey
+    series1: 'bg-[var(--t-series-1)]',
+    series2: 'bg-[var(--t-series-2)]',
+    series3: 'bg-[var(--t-series-3)]',
+    series4: 'bg-[var(--t-series-4)]',
+    series5: 'bg-[var(--t-series-5)]',
+    series6: 'bg-[var(--t-series-6)]',
+    seriesOther: 'bg-[var(--t-pencil)]',
+    legend: 'flex flex-wrap gap-x-4 gap-y-1',
+    legendItem: 'flex items-center gap-1.5 min-w-0 t-metaXS',
+    legendSwatch: 'inline-block w-2.5 h-2.5 rounded-sm shrink-0',
+    legendName: 'text-[var(--t-ink)] truncate',
+    legendCount: 'tabular-nums text-[var(--t-pencil)]',
+
+    // the window's back / forward buttons and its dates
+    rangeNav: 'flex items-center gap-1',
+    rangeLabel: 't-metaXS text-[var(--t-graphite)] tabular-nums px-1',
+
+    // the automated-traffic card's chart: the same bars in the warning colour
+    botBar: 'flex-1 min-w-0 rounded-t-sm bg-[var(--t-brick)] opacity-60 hover:opacity-100',
     chartAxis: 'flex justify-between t-metaXS text-[var(--t-pencil)]',
 
     // the top lists

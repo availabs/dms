@@ -21,6 +21,8 @@
  *   dev_host        localhost / *.localhost / an IP address
  *   import_runaway  a session with more than 1,000 events (the old tracker's replaceState loop: the July
  *                   2026 TransportNY flood)
+ * `bot` is set when any flag is a bot_ reason. The stale-browser rule (bot_stale) needs the traffic around
+ * each row: run scripts/reclassify-analytics-bots.js after an import.
  *
  * The side-by-side days: while the tracker posted to both collectors, each event reached the app's table
  * live AND the old view. An old row is skipped when its live twin is already there: a row the collector
@@ -34,7 +36,7 @@
  */
 const { getDb, awaitReady, loadConfig } = require('../db');
 const { ensureAnalyticsTable, resolveSplitMode } = require('../db/table-resolver');
-const { isBotAgent, isDevHost } = require('../routes/analytics/collect');
+const { isBotAgent, isDevHost, hasBotFlag } = require('../routes/analytics/collect');
 
 const RUNAWAY_SESSION = 1000;
 const TWIN_SECONDS = 10;
@@ -42,8 +44,9 @@ const DESKTOP_OS = ['Windows', 'Mac OS', 'Linux', 'Chrome OS'];
 const TARGET_COLUMNS = [
   'app', 'type', 'created_at', 'session_id', 'event_name', 'url_path', 'url_query', 'page_title', 'host',
   'referrer_domain', 'referrer_path', 'referrer_query', 'browser', 'os', 'device', 'ip', 'user_agent',
-  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'flags', 'import_key',
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'flags', 'bot', 'import_key',
 ];
+const ROWS_PER_INSERT = Math.floor(65535 / TARGET_COLUMNS.length);
 
 function parseArgs() {
   const a = process.argv.slice(2);
@@ -66,7 +69,7 @@ function parseArgs() {
 }
 
 /** One old row → a row for the app's table (TARGET_COLUMNS order). */
-function mapRow(r, { app, type, pgEnv, view, runaway }) {
+function mapRow(r, { app, type, pgEnv, view, runaway, isPg = true }) {
   const flags = [];
   if (isBotAgent(r.useragent)) flags.push('bot_ua');
   if (r.device === 'mobile' && DESKTOP_OS.includes(r.os)) flags.push('bot_viewport');
@@ -82,6 +85,7 @@ function mapRow(r, { app, type, pgEnv, view, runaway }) {
     browser: r.browser, os: r.os, device: r.device, ip: r.ip || null, user_agent: r.useragent,
     utm_source: r.utm_source, utm_medium: r.utm_medium, utm_campaign: r.utm_campaign, utm_term: r.utm_term, utm_content: r.utm_content,
     flags: flags.join(','),
+    bot: isPg ? hasBotFlag(flags.join(',')) : (hasBotFlag(flags.join(',')) ? 1 : 0),
     import_key: `${pgEnv}:${view}:${r.event_id}`,
   };
   return TARGET_COLUMNS.map(c => row[c] ?? (c === 'flags' ? '' : null));
@@ -146,7 +150,7 @@ async function main() {
     return true;
   }
 
-  const ctx = { app: o.app, type: o.type, pgEnv: o.pgEnv, view: o.view, runaway };
+  const ctx = { app: o.app, type: o.type, pgEnv: o.pgEnv, view: o.view, runaway, isPg: dms.type === 'postgres' };
   const flagCounts = {};
   let read = 0, written = 0, twinned = 0, sample = null;
   let after = null;   // keyset: (created_at, event_id)
@@ -173,14 +177,18 @@ async function main() {
     }
     if (!sample) sample = Object.fromEntries(TARGET_COLUMNS.map((c, i) => [c, mapped[0][i]]));
     if (o.apply) {
-      const values = [];
-      const tuples = mapped.map((m) => {
-        const start = values.length;
-        values.push(...m);
-        return `(${m.map((_, i) => `$${start + i + 1}`).join(', ')})`;
-      });
-      const res = await dms.query(`INSERT INTO ${target} (${TARGET_COLUMNS.join(', ')}) VALUES ${tuples.join(', ')} ON CONFLICT (import_key) WHERE import_key IS NOT NULL DO NOTHING`, values);
-      written += res.rowCount ?? res.changes ?? 0;
+      // one INSERT per chunk: Postgres takes at most 65,535 parameters a statement (5,000 rows × 24 columns
+      // overflowed it on the first production run, 2026-12-08)
+      for (let c = 0; c < mapped.length; c += ROWS_PER_INSERT) {
+        const values = [];
+        const tuples = mapped.slice(c, c + ROWS_PER_INSERT).map((m) => {
+          const start = values.length;
+          values.push(...m);
+          return `(${m.map((_, i) => `$${start + i + 1}`).join(', ')})`;
+        });
+        const res = await dms.query(`INSERT INTO ${target} (${TARGET_COLUMNS.join(', ')}) VALUES ${tuples.join(', ')} ON CONFLICT (import_key) WHERE import_key IS NOT NULL DO NOTHING`, values);
+        written += res.rowCount ?? res.changes ?? 0;
+      }
     }
     if (rows.length < o.batch) break;
   }

@@ -81,6 +81,13 @@ const fonts = [
         --t-panel:    #FFFFFF;
         --t-well:     #EFEEE6;
         --t-ink:      #181A1F;
+        /* categorical chart series, fixed order (validated: dataviz validate_palette.js, light surface) */
+        --t-series-1: #2a78d6;
+        --t-series-2: #eb6834;
+        --t-series-3: #1baf7a;
+        --t-series-4: #eda100;
+        --t-series-5: #e87ba4;
+        --t-series-6: #008300;
         --t-graphite: #50545C;
         --t-pencil:   #8F929A;
         --t-quiet:    #676B73;
@@ -119,6 +126,13 @@ const fonts = [
         --t-panel:    #1B1D23;
         --t-well:     #17181D;
         --t-ink:      #EDEDE7;
+        /* the same six hues, stepped for the dark surface */
+        --t-series-1: #3987e5;
+        --t-series-2: #d95926;
+        --t-series-3: #199e70;
+        --t-series-4: #c98500;
+        --t-series-5: #d55181;
+        --t-series-6: #008300;
         --t-graphite: #A8ABB4;
         --t-pencil:   #6B6F78;
         --t-quiet:    #8A8E97;
