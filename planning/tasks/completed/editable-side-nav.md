@@ -1,8 +1,8 @@
-# Editable side nav: primary (pages) or secondary (custom links), set in the Pattern Editor
+# Editable side + top nav: pages or custom links, per-link groups, set in the Pattern Editor
 
-**Initiatives:** [dms_page_editor_admin](../../../../../planning/initiatives/dms_page_editor_admin.md) · **Status:** built · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_page_editor_admin](../../../../../planning/initiatives/dms_page_editor_admin.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
-**Topic:** patterns/admin · **Started:** 2026-12-07 · **Built:** 2026-12-07 (uncommitted)
+**Topic:** patterns/admin · **Started:** 2026-12-07 · **Built:** 2026-12-07 (round 1 pushed b36a67c1) · **Completed:** 2026-12-08 (rounds 2 + 3 pushed)
 
 ## Objective
 
@@ -144,7 +144,63 @@ Switching back to primary keeps the saved list (only `sideNav.nav` changes), so 
 ## Not done / follow-ups
 
 - Switching sub-tabs with unsaved changes drops them without asking (same as switching Pattern Editor tabs).
-- Secondary items have no per-group visibility (user-menu links do). Out of scope.
+- ~~Secondary items have no per-group visibility~~ done in round 2.
+- Direction (owner 2026-12-08): move what the Theme tab does for a pattern into other tabs, then retire it. Left in
+  the Theme tab: base theme (`selectedTheme`), layout styles + active style, each nav's active style, side nav
+  `navDepth`, per-component settings, reset. Not removed yet.
+
+## Round 2 (2026-12-07): top nav + per-link groups
+
+Owner asks: "individual items should be authable, just like user menu"; "do the same for top nav"; top nav follows
+today's setup (one shared custom list); top nav choices are none / pages / custom ("none" in the choice, not a
+separate toggle). Mock synced (state D = top nav none).
+
+- `menusTab.jsx`: sub-tabs user menu · side nav · **top nav** (`?menu=top_nav`), both nav tabs `sideNavEditor.jsx`
+  with `target` = `sideNav` | `topNav`.
+- `sideNavEditor.jsx`: per-target mode (`layout.options.<target>.nav`); top nav adds **none** = `topNav.size: 'none'`
+  (the key Layout hides it by); pages/custom set the size back to the theme's own, else `'compact'`. Starts as the
+  theme has it. Shared-list warning names the other nav (counted only while that nav shows). **Who sees it** per
+  link / sub-link (everyone / only some groups, MultiSelect of `AuthAPI.getGroups`, `_restricted` draft-only),
+  lock chip on rows, **preview as** (anyone / a group) with a hidden-links count, top-bar preview for the top nav.
+  "sits under" now shows "top level" (named value; '' showed "Select…").
+- Registry `admin.sideNavModes` → **`admin.navModes`** (registry.js, patterns/index.js, extension-points.md).
+- `utils/nav.js`: `dataItemsNav` / `getChildNav` carry `groups`; new `filterNavByGroups(items, groups)`.
+- `ui/components/Layout.jsx`: filters BOTH lists (main + secondary) by the viewer's groups, `viewAsUser ?? user`
+  from `patterns/auth/context` (a React-only module), so every page type, the phone menus and the islands chrome
+  get it. Signed-out = `['public']`, so only "everyone" links. Hides links only; the theme JSON still lists them.
+- `ui/components/TopNav.jsx` + theme: a heading (no path / onClick / sub-items) renders as quiet text with the new
+  `navLabel` key, not a dead link.
+
+Verified on the rig (2026-12-07, DB restored after): side nav custom + heading + "Staff notes" gated to `Viewers`;
+top nav: "none" preselected (theme off) → custom, share warning shown → row `topNav: secondary/compact`,
+`groups: ["Viewers"]` on the item. `/plan/hazards`: admin and signed-out see no "Staff notes" in either nav, a
+Viewers member sees it in both; top nav heading in the label style. Top nav back to none → no top nav on the page,
+list card hidden in the editor. Datasets: top nav none/custom, side nav list only; auth: no nav sub-tabs.
+
+## Round 3 (2026-12-08): side nav none, "widgets only", widget slots
+
+Owner: mock 1 (side nav none) + 2 (widgets in this tab), then "build it. add widgets only for side nav and top nav";
+the call-to-action needs its text and link settable. Mock synced.
+
+- `sideNavEditor.jsx`: choices on BOTH navs are **none · pages · custom · widgets only** (datasets: none · custom ·
+  widgets only). none = `<target>.size: 'none'`; widgets only = `<target>.nav: 'none'` (Layout's lookup gives no
+  links). Any shown choice puts a `'none'` size back to the theme's own, else `'compact'`. Amber lines: both navs
+  none ("Neither nav shows…", against the other nav's saved size); widgets only with no widgets ("…an empty bar").
+- **Widgets card** under the links / pages (alone for widgets only): the two slots Layout renders, side
+  `topMenu`/`bottomMenu`, top `leftMenu`/`rightMenu`. Add (registered, non-internal widgets not already in this nav),
+  remove, up/down, **who sees it** (shared `whoSeesIt` with links), and the widget's **settings** as text fields.
+  Saved as `{ type, options?, groups? }` (empty options/groups and `_` keys dropped), only when changed. Preview draws
+  the slots (rail head/foot, bar ends) and counts hidden widgets with hidden links.
+- `ui/widgets/index.jsx`: `registerWidget(name, { …, settings })`, settings `[{ key, label, placeholder?, help? }]`;
+  plugin host comment + `documentation/extension-points.md` row updated.
+- `ui/components/Layout.jsx`: `getMenu` filters slot entries by the viewer's groups (`filterNavByGroups`).
+- App `src/widgets.js`: `NavCta` declares `label` (text) + `href` (link); empty = the theme's `navCta` key.
+
+Verified on the rig (2026-12-08, DB restored after): side nav (pattern 15) shows the 4 choices and the theme's slots
+(Logo · Theme Toggle, User Menu); added Nav call-to-action "Talk to us" → `/contact` for `Viewers`, saved; top nav
+widgets only saved. `/plan/hazards`: a Viewers member gets the "Talk to us" link (href `/contact`) in the side nav;
+admin and signed-out don't; the top nav shows no links. Both-none warning and empty-widgets warning shown.
+Not checked: the widget slots in SideNavMobile (same `getMenu`), the islands chrome.
 
 ## Testing checklist
 

@@ -15,7 +15,7 @@
 //   description     one line for the Add Pattern picker card
 //   admin           { addable, order, defaultName, usesDmsEnv, duplicable,
 //                     beforeCreate, afterCreate, editorTabs, settingsPages,
-//                     sideNavModes }
+//                     navModes }
 //                     addable      offered as a card in the Add Pattern picker
 //                     order        position in the type select / filter chips
 //                     defaultName  the picker's suggested pattern name
@@ -33,16 +33,17 @@
 //                     editorTabs   optional [{ name, path, icon, component }]:
 //                                  Pattern Editor tabs (and admin menu entries)
 //                                  this type adds after Overview
-//                     sideNavModes optional ['main', 'secondary'] or
+//                     navModes     optional ['main', 'secondary'] or
 //                                  ['secondary']: this type's pages render
-//                                  Layout's side nav and pass it the theme's
-//                                  secondary list (navOptions.secondaryNav),
-//                                  so the Pattern Editor's Menus tab offers
-//                                  its "side nav" editor with these choices.
+//                                  Layout's side and top nav and pass them the
+//                                  theme's secondary list (navOptions.secondaryNav),
+//                                  so the Pattern Editor's Menus tab offers its
+//                                  "side nav" and "top nav" editors with these
+//                                  choices (the top nav adds "none").
 //                                  'main' = the list generated from the
 //                                  pattern's pages; leave it out for a type
-//                                  that has none (datasets). Unset: no side
-//                                  nav editor (patternEditor/menusTab.jsx)
+//                                  that has none (datasets). Unset: no nav
+//                                  editors (patternEditor/menusTab.jsx)
 //                     settingsPages optional [{ name, path, icon, order,
 //                                  component, can, forTenant }]: sub pages of
 //                                  the app's Settings, for settings that

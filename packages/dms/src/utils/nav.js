@@ -74,6 +74,8 @@ export function getChildNav(item, dataItems, baseUrl = '', edit, getInPageMenuIt
         if(d?.icon && d?.icon !== 'none') {
                 item.icon = d.icon
         }
+        // authored nav items may be gated to groups (Layout's filterNavByGroups)
+        if (Array.isArray(d.groups) && d.groups.length) item.groups = d.groups
         const childrenForD = getChildNav(d, dataItems, baseUrl, edit, getInPageMenuItems) || [];
         item.subMenus = childrenForD.filter(d => d.name)
 
@@ -116,6 +118,7 @@ export function dataItemsNav(dataItems, baseUrl = '', edit = false, getInPageMen
             if(d?.icon && d?.icon !== 'none') {
                 item.icon = d.icon
             }
+            if (Array.isArray(d.groups) && d.groups.length) item.groups = d.groups
             // BC passthrough: author-supplied styling for a link row (the design's
             // icon+label rows). Standard page dataItems set neither, so unaffected.
             if (d.className) item.className = d.className
@@ -132,6 +135,19 @@ export function dataItemsNav(dataItems, baseUrl = '', edit = false, getInPageMen
 
 // The nav items for a depth of the menu: level 1 is the whole tree; deeper levels are the sub-menu of the
 // item the current path is under (Layout's resolveNav).
+// Per-item group gating (Pattern Editor → Menus): an item with `groups` shows only to
+// a user in at least one of them; items without show to everyone, signed in or not.
+// The same rule as the user menu's links (patterns/page/components/userMenu.jsx). It
+// hides the link only: the page behind it is still judged by its own permissions.
+// A gated parent takes its sub-items with it.
+export function filterNavByGroups(items, userGroups = []) {
+  if (!Array.isArray(items)) return items;
+  const allowed = (it) => !it?.groups?.length || it.groups.some(g => userGroups.includes(g));
+  return items.filter(allowed).map(it => (Array.isArray(it.subMenus) && it.subMenus.length
+    ? { ...it, subMenus: filterNavByGroups(it.subMenus, userGroups) }
+    : it));
+}
+
 export function nav2Level(items, level = 1, path, baseUrl = '', navTitle = '') {
   let output = null
   if (level > 1) {

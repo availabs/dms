@@ -142,7 +142,7 @@ function createHost(plugin, activation, contributes) {
         ? registerFormatFunction(name, def)
         : registerFormatFunction(name, def.fn, { label: def.label, preserveSpaces: def.preserveSpaces })))
     },
-    /** Nav widgets: { name: { label, component, internal } }. Register them identically on server and client. */
+    /** Nav widgets: { name: { label, component, internal, settings } }. Register them identically on server and client. */
     registerWidgets(map) { take('widgets', map, (name, def) => registerWidget(name, def)) },
     /** Themes: { name: () => Promise<theme> }, loaded only when a pattern selects the name. */
     registerThemes(map) { take('themes', map, (name, loader) => { if (typeof loader !== 'function') throw new Error(`theme "${name}" of plugin "${plugin}": a loader function is expected`); themeLoaders.set(name, loader) }) },

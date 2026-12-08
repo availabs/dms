@@ -32,6 +32,8 @@ const topNavTheme = {
     "navIcon": "w-4 h-4 text-[var(--t-graphite)]",
     "navIconActive": "w-4 h-4 text-[var(--t-cobalt)]",
     "navitemContent": "flex items-center gap-1.5",
+    // a heading among the links (TopNavItem's label row): quiet text, no link look
+    "navLabel": "font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--t-pencil)] px-3 py-1.5",
     "navitemName": "",
     "navitemName_level_2": "w-full font-sans text-sm font-medium text-[var(--t-ink)] hover:bg-[var(--t-well)] py-2 px-3 cursor-pointer flex items-center justify-between gap-2 rounded-md transition-colors duration-150",
     "navitemName_level_3": "w-full font-sans text-sm font-normal text-[var(--t-graphite)] hover:text-[var(--t-ink)] hover:bg-[var(--t-well)] py-1.5 px-3 cursor-pointer rounded-md transition-colors duration-150",

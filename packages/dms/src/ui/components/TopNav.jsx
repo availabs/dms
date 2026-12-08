@@ -180,6 +180,12 @@ const TopNavItem = ({
   }, [routeMatch]);
 
 
+  // Label / heading row (an authored nav item with no path, no onClick and no sub-items):
+  // plain text, not a dead link. An author's className wins; else the style's navLabel.
+  if (!To[0] && !navItem?.onClick && !subMenus.length) {
+    return <div className={className || theme?.navLabel || theme?.navitem}>{navItem?.name}</div>;
+  }
+
   return (
       <div className={ theme?.[`navitemWrapper_level_${depth+1}`] || theme?.navitemWrapper }
         onMouseOutCapture={() => {
