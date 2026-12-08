@@ -64,3 +64,23 @@ export function isShownPage(island, shownBare, url) {
   const written = new URL(island.variablesUrl, url.origin)
   return written.pathname === url.pathname && written.search === url.search
 }
+
+/**
+ * Browser: is a navigation from `fromUrl` to `toUrl` one only the live sections care about? True when the path is
+ * the same and the search strings differ only in the page's live-only keys (`island.liveOnlyKeys`: page variables
+ * marked `liveOnly`, patterns/page/pages/view.jsx). The server render doesn't read those keys, so the entry keeps
+ * the page it shows and the live sections follow the URL themselves (usePageViewState). A shareable map's `layers`
+ * is one: toggling a layer re-rendered the whole page and rebuilt the map (islands-live-only-page-variables.md).
+ */
+export function isLiveOnlyMove(island, fromUrl, toUrl) {
+  const keys = island?.liveOnlyKeys
+  if (!Array.isArray(keys) || !keys.length || !fromUrl || !toUrl) return false
+  if (fromUrl.pathname !== toUrl.pathname || fromUrl.search === toUrl.search) return false
+  const rest = (url) => {
+    const params = new URLSearchParams(url.search)
+    keys.forEach((key) => params.delete(key))
+    params.sort()
+    return params.toString()
+  }
+  return rest(fromUrl) === rest(toUrl)
+}

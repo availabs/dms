@@ -1,6 +1,6 @@
 # Platform web analytics: one analytics table per app, routed by app and type, with an Analytics settings page
 
-**Initiatives:** [plat_web_analytics](../../../../../planning/initiatives/plat_web_analytics.md) · **Status:** built · **Release:** commit, then deploy dms-server before the sites; then the cutover week (Phase 5) · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [plat_web_analytics](../../../../../planning/initiatives/plat_web_analytics.md) · **Status:** cutover in progress (Phase 5) · **Release:** commit, deploy dms-server, then tnyprod and mnyprod; then the hosts and the imports (Phase 5, steps 6–8) · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 **Project:** DMS library (dms-server + admin pattern) · **Topic:** dms-server · **Started:** 2026-12-01
 
@@ -302,21 +302,50 @@ still opt-in: nothing is added to a pgEnv until an admin does it.
   hourly (`DMS_ANALYTICS_COPY_INTERVAL_MIN`). Only pgEnvs the app is attached to.
 - [x] History import: `src/scripts/import-analytics-history.js` (D7), dry run by default, re-runnable.
 
-### Phase 5 (cutover for MitigateNY and TransportNY) — NOT STARTED (needs deploys)
-1. Deploy dms-server (the new collector, routes, copy job), then the sites. `deploy/targets.json` (tnyprod)
-   and `deploy-mnyprod` keep their `VITE_ANALYTICS_PG_ENV` / `VIEW_ID`, so for this week the tracker posts
-   to both collectors.
-2. Hosts: MitigateNY is served from Netlify, so dms-server doesn't know its hosts. Add
-   `hazardmitigation.ny.gov`, `mitigateny.org`, `*.mitigateny.org` (the county sites) under Settings → Analytics → other
-   hosts, or its rows are stored flagged `unverified_host` (kept, left out of counts). TransportNY is
-   hosted on mercury, so its hosts are known from `site.json`.
-3. After a week: compare daily counts (new table, unflagged, vs the DAMA views).
-4. Import history (dry run first, then `--apply`; run on the server, where the configs are):
+### Phase 5 (cutover for MitigateNY and TransportNY) — IN PROGRESS
+Done:
+1. [x] dms-server deployed with the collector (live by 12-02); MitigateNY rebuilt with the new tracker on 12-03
+   (both posts: the new table and view 1985). TransportNY was not rebuilt (its live build is from 11-30, old tag).
+2. [x] Side-by-side, MitigateNY 12-04..12-07 (checked 12-08): the old view got 2,890 pageviews, the new table
+   2,264 rows, ~22% fewer. Cause: EasyPrivacy's generic rule `/analytics/event$domain=~app.diagrams.net`
+   (uBlock Origin, Brave, AdGuard) matches `/_dms/analytics/events` but not the old
+   `/dama-admin/…/analytics/views/1985/events`. No collector drop path explains it.
+   - Nearly every new row was flagged `unverified_host` (3,007 of 3,013): the hosts were never listed. The
+     county sites are `<county>.hazardmitigation.ny.gov` since the ny.gov cutover, not `*.mitigateny.org`.
+   - Two unflagged `localhost` rows reached the prod table on 12-07 (the dev-host drop depended on `NODE_ENV`).
+3. [x] Owner's decisions (2026-12-08):
+   - **Neutral collector path:** `/_dms/visits`, tested clear on EasyPrivacy, EasyList, uBlock Privacy and
+     AdGuard Tracking. The tracker sends the last events before a page closes with `fetch` keepalive, not
+     `sendBeacon` (`*$ping,third-party` blocks cross-site beacons). The old path still answers, for builds
+     made before the rename.
+   - **No TransportNY week:** MitigateNY's days showed the collector works; both sites cut over at once.
+4. [x] Fixes (2026-12-08, built, tested, not committed):
+   - Dev hosts are stored flagged `dev_host` on every server (`DMS_ANALYTICS_ALLOW_DEV_HOSTS=1` stores them
+     unflagged); `NODE_ENV` plays no part.
+   - Saving allowed hosts clears `unverified_host` on the rows those hosts already sent (`store.reverifyHosts`),
+     so MitigateNY's days since 12-03 count once its hosts are listed.
+   - The import skips an old row whose live twin is already in the table (same session, path and event within
+     10 s, each live row used once). Without this, the side-by-side days would have been counted twice; with it,
+     overlap visits that only the old collector saw (blocked from the new one) are still imported.
+5. [x] Cutover code: the tracker's second post, the build's `data-legacy-host` / `data-pg-env` / `data-view-id`,
+   the `VITE_ANALYTICS_PG_ENV` / `VIEW_ID` / `DOMAINS` values (targets.json tnyprod + mnyprod, `deploy-mnyprod`,
+   `.env.example`), and the `data-types/analytics` collector (folder, `register-datatypes.js` line,
+   `src/data-types.js` pages) are removed.
+
+To do:
+6. [ ] Owner: commit (dms submodule, then dms-template), `npm run deploy -- server`, then
+   `npm run deploy -- tnyprod --live` and `npm run deploy-mnyprod`. After this the old views get no new rows.
+7. [ ] MitigateNY hosts in Settings → Analytics: `hazardmitigation.ny.gov`, `*.hazardmitigation.ny.gov`,
+   `mitigateny.org`, `*.mitigateny.org` (needs the server deploy, for the re-verify). TransportNY's hosts come
+   from mercury's `site.json`.
+8. [ ] Import history on mercury, dry run first, then `--apply` (after step 6, so the old views are final):
    `node src/scripts/import-analytics-history.js --pg-env hazmit_dama --view 1985 --app mitigat-ny-prod --db <dms config>`
-   and the same for `npmrds2` view 2539 with TransportNY's app.
-5. Remove the `VITE_ANALYTICS_PG_ENV` / `VIEW_ID` / `DOMAINS` values (targets.json, `deploy-mnyprod`), the
-   `data-types/analytics` collector (its `register-datatypes.js` line, the `src/data-types.js` imports), and
-   the avail-falcor route. Mark the two old DAMA sources archived.
+   `node src/scripts/import-analytics-history.js --pg-env npmrds2 --view 2539 --app npmrdsv5 --type dev2 --db <dms config>`
+   Local dry runs (12-08, read-only configs): view 1985 248,990 rows (156,644 clean; dev_host 49,728, bot_ua
+   38,774, import_runaway 8,505, bot_viewport 6,664); view 2539 509,823 rows (65,048 clean; import_runaway
+   322,713, bot_ua 84,476, dev_host 79,369).
+9. [ ] Owner: retire the avail-falcor route (`avail-falcor/dama/routes/data_types/analytics/`, found by its
+   folder walk) and mark the two old DAMA sources archived (they stay readable).
 
 ## Deviations from the plan (2026-12-01)
 
@@ -341,6 +370,9 @@ still opt-in: nothing is added to a pgEnv until an admin does it.
 - **No email in the exposure record:** the site row is public (every visitor's browser loads it), so
   `analytics_settings` holds nothing private. The DataManager source keeps the creator as `user_id`.
 - **Day boundaries:** America/New_York on Postgres (`DMS_ANALYTICS_TZ`), UTC on SQLite.
+- **(2026-12-08) The collector path is `/_dms/visits`,** not `/_dms/analytics/events`: a tracker blocklist rule
+  matched the first path (Phase 5, step 3). The old path still answers.
+- **(2026-12-08) Dev hosts are stored flagged `dev_host`** (decision D3, store bots flagged), not dropped on production.
 
 ## Files changed
 
@@ -364,7 +396,8 @@ still opt-in: nothing is added to a pgEnv until an admin does it.
 **dms-template:**
 - `public/analytics.js` (rewritten), `vite.config.js` (`analyticsTag`).
 - New `tests/analytics-tracker.browser.mjs` (end to end, Playwright).
-- `data-types/analytics/index.js`: marked as being retired.
+- `data-types/analytics/` removed at the cutover (2026-12-08), with its `register-datatypes.js` line and
+  `src/data-types.js` pages; `deploy/targets.json`, `package.json` (`deploy-mnyprod`) lose the `VITE_ANALYTICS_*` values.
 
 ## Testing checklist
 
@@ -394,4 +427,11 @@ still opt-in: nothing is added to a pgEnv until an admin does it.
 - [ ] Settings page in a running admin, signed in (not clicked through yet; it needs a local server with a login).
 - [ ] Two tenants on a multi-tenant server, each into its own table (covered by the app+type routing tests,
   not on a real hub).
-- [ ] Cutover: a week of side-by-side counts agree within a few percent, flagged rows excluded.
+- [x] Cutover comparison (MitigateNY, 12-04..12-07): the new table had ~22% fewer events than view 1985; the
+  cause is a blocklist rule on the first path (Phase 5, step 2), fixed by the rename.
+- [x] 2026-12-08 fixes: `npm run test:analytics` 17/17 and the same file on Docker Postgres 17/17
+  — dev hosts flagged, listing hosts clears `unverified_host`, the old path still
+  answers; `test:pg:analytics` 12/12 — the import skips live twins and imports the blocked visit; the tracker
+  end to end 18/18 — every post to `/_dms/visits`, pagehide by fetch keepalive, a page with the old attributes
+  posts once; production build exit 0, the tag carries only `data-app`, `data-type`, `data-api-host`.
+- [ ] After the deploy: MitigateNY's daily counts on the new table, unflagged, close to view 1985's old numbers.

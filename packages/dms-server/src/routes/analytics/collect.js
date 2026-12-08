@@ -5,7 +5,7 @@
  * directly. Moved from dms-template's data-types/analytics/collect.js
  * (src/dms/planning/tasks/current/platform-web-analytics.md).
  *
- * Payload (the tracker, dms-template public/analytics.js → POST /_dms/analytics/events), sent as a
+ * Payload (the tracker, dms-template public/analytics.js → POST /_dms/visits), sent as a
  * JSON string with Content-Type text/plain (navigator.sendBeacon's default, and a CORS "simple
  * request", so no preflight):
  *

@@ -5,6 +5,7 @@ import {
     dataItemsNav,
     nav2Level,
     pageVariablesUrl,
+    getPageVariableRegistry,
 } from './_utils'
 import { usePageViewState } from './usePageViewState'
 import SectionGroup from '../components/sections/sectionGroup'
@@ -169,6 +170,12 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
         // where the browser moves a page opened with no search string (usePageViewState): this same render,
         // so the islands entry answers that navigation with the page it already has
         variablesUrl: search || navLink ? null : pageVariablesUrl({ pageState, baseUrl, item, isView: true }),
+        // URL keys only live sections read (a page variable's `liveOnly`, e.g. a shareable map's `layers`): a
+        // navigation that changes only these is answered in the browser, so the live sections keep their state
+        // (render/islands/islandData.js isLiveOnlyMove). An authored variable with the same key wins in the
+        // registry and carries no flag, so a key an author also binds never counts.
+        liveOnlyKeys: getPageVariableRegistry(item, patternFilters)
+          .filter(v => v?.liveOnly && v?.useSearchParams && v?.searchKey).map(v => v.searchKey),
       };
       // Section islands (sections that stay live in the browser) push themselves here while the slots
       // render (CapturedSection.jsx); what the browser needs to rebuild PageContext around them goes with them.

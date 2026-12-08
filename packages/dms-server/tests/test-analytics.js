@@ -1,9 +1,9 @@
 /**
  * Web analytics, part of every app (src/dms/planning/tasks/current/platform-web-analytics.md):
  *   - the per-app table (db/table-resolver.js ensureAnalyticsTable), both split modes' names;
- *   - the public collector POST /_dms/analytics/events: app + type routing, the drops (unknown app, a type
- *     the app doesn't have, tracking off, another app's host, a dev host on production, the rate limit),
- *     the stored flags (bot_ua, bot_viewport, bot_hint, unverified_host);
+ *   - the public collector POST /_dms/visits (and the first path, /_dms/analytics/events): app + type routing, the drops (unknown app, a type
+ *     the app doesn't have, tracking off, another app's host, the rate limit),
+ *     the stored flags (bot_ua, bot_viewport, bot_hint, unverified_host, dev_host), listing a host clearing unverified_host;
  *   - the Settings routes /_dms/apps/:app/analytics(/top|/settings): 401 / 403 / manage-themes, counts
  *     that leave flagged rows out;
  *   - headTag(req) for the SSR page head.
@@ -90,8 +90,8 @@ async function main() {
   const http = server.listen(0);
   const base = `http://127.0.0.1:${http.address().port}`;
 
-  const post = async (body, headers = {}) => {
-    const res = await fetch(`${base}/_dms/analytics/events`, {
+  const post = async (body, headers = {}, route = '/_dms/visits') => {
+    const res = await fetch(`${base}${route}`, {
       method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body),
       headers: { 'content-type': 'text/plain;charset=UTF-8', 'user-agent': UA.chromeWin, ...headers },
     });
@@ -137,6 +137,11 @@ async function main() {
     assert.strictEqual(row.referrer_domain, 'google.com');
     assert.match(row.url_path, /^\/page\/\d+$/);
   });
+  await t('the first path, /_dms/analytics/events, still answers (builds made before the rename)', async () => {
+    const r = await post({ app: APP, type: 'prod', events: [ev({ url: 'https://www.example-site.org/oldpath' })] }, { origin: 'https://www.example-site.org' }, '/_dms/analytics/events');
+    assert.strictEqual(r.json.inserted, 1);
+    assert.ok((await rowsOf(APP)).some(x => x.url_path === '/oldpath'));
+  });
   await t('the other site type of the same app goes to the same table under its own type', async () => {
     await post({ app: APP, type: 'staging', events: [ev({ session: 'stg', hostname: 'staging.example-site.org', url: 'https://staging.example-site.org/x' })] }, { origin: 'https://staging.example-site.org' });
     const rows = await rowsOf(APP);
@@ -169,14 +174,36 @@ async function main() {
     const [row] = await rowsOf(OPEN_APP);
     assert.strictEqual(row.flags, 'unverified_host');
   });
-  await t('a developer\'s localhost: kept off production, dropped on production', async () => {
-    const dev = await post({ app: APP, type: 'prod', events: [ev({ hostname: 'localhost', url: 'http://localhost:5173/' })] }, { origin: 'http://localhost:5173' });
-    assert.strictEqual(dev.json.inserted, 1);
-    process.env.NODE_ENV = 'production';
+  await t('a developer\'s localhost: stored flagged dev_host on any server; unflagged with ALLOW_DEV_HOSTS', async () => {
+    process.env.NODE_ENV = 'development';
     try {
-      const prod = await post({ app: APP, type: 'prod', events: [ev({ hostname: 'localhost', url: 'http://localhost:5173/' })] }, { origin: 'http://localhost:5173' });
-      assert.strictEqual(prod.json.inserted, 0);
+      const dev = await post({ app: APP, type: 'prod', events: [ev({ hostname: 'localhost', url: 'http://localhost:5173/devpage' })] }, { origin: 'http://localhost:5173' });
+      assert.strictEqual(dev.json.inserted, 1);
     } finally { delete process.env.NODE_ENV; }
+    process.env.DMS_ANALYTICS_ALLOW_DEV_HOSTS = '1';
+    try {
+      await post({ app: APP, type: 'prod', events: [ev({ hostname: 'localhost', url: 'http://localhost:5173/devallowed' })] }, { origin: 'http://localhost:5173' });
+    } finally { delete process.env.DMS_ANALYTICS_ALLOW_DEV_HOSTS; }
+    const rows = await rowsOf(APP);
+    assert.strictEqual(rows.find(r => r.url_path === '/devpage').flags, 'dev_host');
+    assert.strictEqual(rows.find(r => r.url_path === '/devallowed').flags, '');
+  });
+  await t('listing a host clears unverified_host on the rows it already sent (other flags stay)', async () => {
+    const store = require('../src/routes/analytics/store');
+    const R_APP = `analyticsreverify${STAMP}`;
+    await ctl.createData([R_APP, 'prod:site', { site_name: 'Reverify' }], USERS[1], null);
+    const send = (host, path, ua) => post({ app: R_APP, type: 'prod', events: [ev({ hostname: host, url: `https://${host}${path}` })] }, { origin: `https://${host}`, ...(ua ? { 'user-agent': ua } : {}) });
+    await send('hazard.example.gov', '/a');
+    await send('albany.hazard.example.gov', '/b');
+    await send('albany.hazard.example.gov', '/c', UA.bot);
+    await send('elsewhere.org', '/d');
+    assert.ok((await rowsOf(R_APP)).every(r => r.flags.split(',').includes('unverified_host')));
+    await store.writeSettings(R_APP, { allowed_hosts: 'hazard.example.gov\n*.hazard.example.gov' }, USERS[1]);
+    const by = Object.fromEntries((await rowsOf(R_APP)).map(r => [r.url_path, r.flags]));
+    assert.strictEqual(by['/a'], '');
+    assert.strictEqual(by['/b'], '');
+    assert.strictEqual(by['/c'], 'bot_ua');
+    assert.strictEqual(by['/d'], 'unverified_host');
   });
   await t('tracking turned off for the app: everything dropped', async () => {
     const store = require('../src/routes/analytics/store');
@@ -219,7 +246,7 @@ async function main() {
     assert.strictEqual(referrers.json.rows[0].value, 'google.com');
     const flags = await call('GET', `${A}/top?dim=flags&days=7`, { user: 1 });
     const names = flags.json.rows.map(r => r.value).sort();
-    assert.deepStrictEqual(names, ['bot_hint', 'bot_ua', 'bot_viewport']);
+    assert.deepStrictEqual(names, ['bot_hint', 'bot_ua', 'bot_viewport', 'dev_host']);
     assert.strictEqual((await call('GET', `${A}/top?dim=password`, { user: 1 })).status, 400);
   });
   await t('settings: allowed hosts are checked; the switch saves', async () => {

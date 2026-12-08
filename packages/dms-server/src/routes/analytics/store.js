@@ -99,7 +99,35 @@ async function writeSettings(app, patch = {}, user) {
   const ctl = require('../dms/dms.controller').createController(dmsDbEnv());
   await ctl.setDataById(siteId, { analytics_settings: next }, user, app);
   cache.delete(app);
+  if ('allowed_hosts' in patch) await reverifyHosts(app, next.allowed_hosts);
   return next;
+}
+
+/**
+ * Rows already stored from a host the app now lists lose their `unverified_host` flag, so listing a
+ * site's hosts also counts the visits it had before (MitigateNY's first days on the new collector).
+ * Patterns as hostMatches: `*.example.gov` matches its subdomains, not the bare name. Returns the count.
+ */
+async function reverifyHosts(app, patterns = []) {
+  if (!patterns.length) return 0;
+  const { db, table } = await tableFor(app);
+  const values = [app];
+  const match = patterns.map((p) => {
+    const pat = String(p).trim().toLowerCase();
+    values.push(pat.startsWith('*.') ? `%${pat.slice(1)}` : pat);
+    return pat.startsWith('*.') ? `lower(host) LIKE $${values.length}` : `lower(host) = $${values.length}`;
+  });
+  const wrapped = `',' || flags || ','`;
+  const stripped = `replace(${wrapped}, ',unverified_host,', ',')`;
+  const trimmed = db.type === 'postgres' ? `btrim(${stripped}, ',')` : `trim(${stripped}, ',')`;
+  const res = await db.query(
+    `UPDATE ${table} SET flags = ${trimmed}
+      WHERE app = $1 AND ${wrapped} LIKE '%,unverified_host,%' AND (${match.join(' OR ')})`,
+    values,
+  );
+  const n = res.rowCount ?? res.changes ?? 0;
+  if (n) console.log(`[analytics] ${app}: ${n} rows from newly listed hosts are no longer flagged unverified_host`);
+  return n;
 }
 
 function forgetSettings(app) { if (app) cache.delete(app); else cache.clear(); }
@@ -223,6 +251,7 @@ module.exports = {
   insertRows,
   readSettings,
   writeSettings,
+  reverifyHosts,
   forgetSettings,
   siteRowOf,
   summary,

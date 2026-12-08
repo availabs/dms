@@ -131,7 +131,7 @@ no flag: the rules interpreter (`judge.js`) is the only judge.
 | `DAMA_SCHEDULE_SWEEP_INTERVAL` | `30000` | Schedule sweep, ms. |
 | `DMS_ANALYTICS_IGNORE_IP` | — | Web analytics (`routes/analytics`, and dms-template's older `data-types/analytics`): IPs or IPv4 CIDRs whose events are dropped, comma-separated, e.g. the lab's own network. The data type also reads `IGNORE_IP` (avail-falcor's name) when this is unset. |
 | `DMS_ANALYTICS_RATE_PER_MIN` | `120` | Web analytics: events accepted per IP per minute; the rest are dropped. Read once, when the collector loads. |
-| `DMS_ANALYTICS_ALLOW_DEV_HOSTS` | — | `1` keeps pageviews from `localhost`, `*.localhost` and IP hosts on a production server (`NODE_ENV=production`), which otherwise drops them. Off production they are always kept. |
+| `DMS_ANALYTICS_ALLOW_DEV_HOSTS` | — | `1` stores pageviews from `localhost`, `*.localhost` and IP hosts unflagged, for trying Settings → Analytics on a laptop. Otherwise they are stored flagged `dev_host` and left out of the counts, on any server (`NODE_ENV` plays no part since 2026-12-08). |
 | `DMS_ANALYTICS_TZ` | `America/New_York` | Web analytics: the time zone the Settings → Analytics page counts days in (Postgres; SQLite counts in UTC). |
 | `DMS_ANALYTICS_COPY_INTERVAL_MIN` | `60` | Web analytics: minutes between runs of the job that appends new rows to the DataManager copies apps asked for (Settings → Analytics → DataManager, on a pgEnv in another database). |
 

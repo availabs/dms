@@ -88,7 +88,7 @@ async function main() {
     analytics.registerAnalyticsRoutes(server);
     const http = server.listen(0);
     const base = `http://127.0.0.1:${http.address().port}`;
-    const post = async (events) => (await fetch(`${base}/_dms/analytics/events`, {
+    const post = async (events) => (await fetch(`${base}/_dms/visits`, {
       method: 'POST', body: JSON.stringify({ app: APP, type: 'prod', events }),
       headers: { 'content-type': 'text/plain', 'user-agent': UA, origin: 'https://www.pg-site.org' },
     })).json();
@@ -109,10 +109,10 @@ async function main() {
       const r2 = await post([ev({ session: 'two' })]);
       assert.strictEqual(r2.inserted, 1);
     });
-    await t('the summary on Postgres: one clean pageview, three flagged', async () => {
+    await t('the summary on Postgres: listing the host counted the earlier rows (three clean pageviews), the crawler stays flagged', async () => {
       const r = await call('GET', `${A}?days=7`);
       assert.strictEqual(r.status, 200, JSON.stringify(r.json));
-      assert.deepStrictEqual([r.json.summary.totals.pageviews, r.json.summary.totals.flagged], [1, 3]);
+      assert.deepStrictEqual([r.json.summary.totals.pageviews, r.json.summary.totals.flagged], [3, 1]);
       assert.deepStrictEqual(r.json.pgEnvs.sort(), [COPY_PGENV, SAME_PGENV].sort());
     });
 
@@ -194,7 +194,7 @@ async function main() {
     });
 
     console.log('\nimporting an older DAMA analytics view (scripts/import-analytics-history.js)');
-    await t('dry run writes nothing; --apply imports with flags; a repeat imports nothing', async () => {
+    await t('dry run writes nothing; --apply imports with flags; a repeat imports nothing; live twins are skipped', async () => {
       // a legacy-shaped table (the avail-falcor collector's columns that the import reads) + its view row
       await same.query('CREATE SCHEMA IF NOT EXISTS analytics');
       await same.query(`CREATE TABLE analytics.legacy_${STAMP} (
@@ -234,8 +234,21 @@ async function main() {
       const { rows: [a] } = await dms.query(`SELECT session_id, host(ip) AS ip, type FROM ${table} WHERE import_key IS NOT NULL AND url_path = '/a'`);
       assert.deepStrictEqual([a.session_id, a.ip, a.type], ['g1', '10.0.0.1', 'prod']);
       const again = run('--apply');
-      assert.match(again, /0 rows written \(1005 already there\)/, again);
+      assert.match(again, /0 rows written \(1005 imported before, 0 live twins\)/, again);
       assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL`), 1005);
+
+      // the side-by-side days: an old row whose live twin is in the table is skipped; one the new
+      // collector never saw (a blocklist stopped that post) is imported
+      const { rows: [live] } = await dms.query(`SELECT session_id, url_path, event_name, created_at FROM ${table} WHERE import_key IS NULL ORDER BY id DESC LIMIT 1`);
+      await same.query(`INSERT INTO analytics.legacy_${STAMP} (created_at, url_path, event_name, gclid, host, useragent, device, browser, os) VALUES
+        ($1::timestamptz + interval '2 seconds', $2, $3, $4, 'www.old.org', '${UA}', 'desktop', 'Chrome', 'Windows'),
+        ($1::timestamptz + interval '3 seconds', '/blocked', 'pageview', 'blocked-visitor', 'www.old.org', '${UA}', 'desktop', 'Chrome', 'Windows')`,
+        [live.created_at, live.url_path, live.event_name, live.session_id]);
+      const overlap = run('--apply');
+      assert.match(overlap, /skipped, a live twin already in .*: 1/, overlap);
+      assert.match(overlap, /1 rows written \(1005 imported before, 1 live twins\)/, overlap);
+      assert.strictEqual(await count(dms, table, `WHERE import_key IS NOT NULL AND url_path = '/blocked'`), 1);
+      assert.strictEqual(await count(dms, table, `WHERE session_id = '${live.session_id}' AND url_path = '${live.url_path}' AND import_key IS NOT NULL`), 0);
     });
 
     http.close();
