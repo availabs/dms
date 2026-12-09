@@ -66,6 +66,10 @@ server.listen(0, '127.0.0.1', async () => {
       const index = store.releaseIndex(r.name, r.version, dir);
       console.log(`${r.already ? 'already installed' : 'installed'}: ${r.name} ${r.version} in ${r.dir}${makeCurrent ? ' (current)' : ''}`);
       if (index?.entries?.server) console.log('its server code runs after the server restarts.');
+      // "current" is only the default for an activation with no version: a site whose activation names a
+      // version keeps loading that one (platform-patches-wcdb-deploy.md, item 2)
+      console.log(`a site whose ${r.name} activation names a version keeps serving that version: switch it in the site's`
+        + ` admin (Settings → Plugins) or with plugins/activations.js setActivation({ app, plugin: '${r.name}', version: '${r.version}' }).`);
     }
   } catch (e) {
     console.error(`not installed: ${e.message}`);

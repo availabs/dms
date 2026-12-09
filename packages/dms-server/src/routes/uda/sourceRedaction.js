@@ -27,7 +27,7 @@ function trimGrants(raw, user) {
     const ap = parseJson(raw);
     if (!ap || typeof ap !== 'object') return raw;
     const mine = (map, keys) => Object.fromEntries(Object.entries(map || {}).filter(([k]) => keys.includes(String(k))));
-    const groups = mine(ap.groups, [...((user && user.groups) || []), 'public']);
+    const groups = mine(ap.groups, [...((user && user.groups) || []), 'public', ...(user && user.authed ? ['authenticated'] : [])]);
     const users = mine(ap.users, user && user.id != null ? [String(user.id)] : []);
     const hidden = Object.keys(ap.groups || {}).length + Object.keys(ap.users || {}).length
         > Object.keys(groups).length + Object.keys(users).length;

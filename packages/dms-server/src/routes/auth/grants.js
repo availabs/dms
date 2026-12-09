@@ -45,8 +45,9 @@ const hasGrants = (ap) =>
   Object.keys((ap && ap.groups) || {}).some(g => g !== 'public') || Object.keys((ap && ap.users) || {}).length > 0;
 
 /**
- * Whether `user` holds one of `perms` on `ap`: their own entry, one of their groups, or `public`,
- * holding the verb or `*`. No "nothing set ⇒ open" — that rule belongs to the judge, where it is
+ * Whether `user` holds one of `perms` on `ap`: their own entry, one of their groups, `public`, or
+ * (signed in) `authenticated`, holding the verb or `*`. `authenticated` is a built-in grantee like
+ * `public`: every signed-in user carries it, nobody signed out does, and no one is a member of it. No "nothing set ⇒ open" — that rule belongs to the judge, where it is
  * written per op (reads on a blank owner pass; edits need a grant).
  */
 function holds(user, ap, perms) {
@@ -54,7 +55,7 @@ function holds(user, ap, perms) {
   if (!want.length) return true;
   const groups = (ap && ap.groups) || {};
   const users = (ap && ap.users) || {};
-  const mine = [...new Set([...((user && user.groups) || []), 'public'])];
+  const mine = [...new Set([...((user && user.groups) || []), 'public', ...(user && user.authed ? ['authenticated'] : [])])];
   const held = [
     ...asList(user && user.id != null ? users[user.id] : null),
     ...mine.flatMap(g => asList(groups[g])),

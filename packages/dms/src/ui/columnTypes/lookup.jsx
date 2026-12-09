@@ -1,4 +1,5 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ThemeContext, getComponentTheme } from "../useTheme";
 import { CMSContext } from "../../patterns/page/context";
 import { authedFetch } from "../../utils/authedFetch";
@@ -29,6 +30,9 @@ export const LookupEdit = ({
     const [status, setStatus] = useState(null); // 'searching' | 'none' | { error }
     const [picking, setPicking] = useState(false);
     const seq = useRef(0);
+    const inputRef = useRef(null);
+    const menuRef = useRef(null);
+    const [menuStyle, setMenuStyle] = useState(null);
 
     useEffect(() => { if (!typed) setText(String(current)); }, [current, typed]);
 
@@ -90,6 +94,46 @@ export const LookupEdit = ({
         else if (e.key === "Escape") { setOpen(false); }
     };
 
+    // The results are a popover: portalled to <body> and placed `fixed` from the input's box, so a Card or
+    // section with `overflow-hidden` (or a transformed drawer) can't clip them. Opens below the input, or
+    // above it when there's more room there; follows the input on scroll (any scroller) and resize.
+    const menuShown = open && results.length > 0;
+    const placeMenu = useCallback(() => {
+        const box = inputRef.current?.getBoundingClientRect();
+        if (!box) return;
+        const gap = 4, edge = 8;
+        const wanted = menuRef.current?.scrollHeight || 320;
+        const below = window.innerHeight - box.bottom - gap - edge;
+        const above = box.top - gap - edge;
+        const up = below < wanted && above > below;
+        setMenuStyle({
+            position: "fixed",
+            left: box.left,
+            width: box.width,
+            zIndex: 10000,
+            // the room on the chosen side, for the theme's max-height to use (`max-h-[min(20rem,var(--lookup-room))]`)
+            "--lookup-room": `${Math.max(120, up ? above : below)}px`,
+            ...(up ? { bottom: window.innerHeight - box.top + gap } : { top: box.bottom + gap }),
+        });
+    }, []);
+    useLayoutEffect(() => { if (menuShown) placeMenu(); }, [menuShown, results, placeMenu]);
+    useEffect(() => {
+        if (!menuShown) return;
+        window.addEventListener("scroll", placeMenu, true);
+        window.addEventListener("resize", placeMenu);
+        return () => {
+            window.removeEventListener("scroll", placeMenu, true);
+            window.removeEventListener("resize", placeMenu);
+        };
+    }, [menuShown, placeMenu]);
+    // keep the active option in view when the keyboard moves past the list's edge
+    useEffect(() => {
+        const menu = menuRef.current, row = menu?.children?.[active];
+        if (!menuShown || !row) return;
+        if (row.offsetTop < menu.scrollTop) menu.scrollTop = row.offsetTop;
+        else if (row.offsetTop + row.offsetHeight > menu.scrollTop + menu.clientHeight) menu.scrollTop = row.offsetTop + row.offsetHeight - menu.clientHeight;
+    }, [active, menuShown]);
+
     const listId = `${id || name}-lookup-results`;
     const statusText = picking ? "Adding…"
         : status === "searching" ? "Searching…"
@@ -100,11 +144,12 @@ export const LookupEdit = ({
         <div className={t.wrapper}>
             <input
                 id={id}
+                ref={inputRef}
                 className={t.input}
                 value={text}
                 placeholder={cfg.placeholder || placeholder}
                 role="combobox"
-                aria-expanded={open && results.length > 0}
+                aria-expanded={menuShown}
                 aria-controls={listId}
                 aria-autocomplete="list"
                 autoComplete="off"
@@ -113,8 +158,8 @@ export const LookupEdit = ({
                 onBlur={() => setTimeout(() => setOpen(false), 150)}
                 onKeyDown={onKeyDown}
             />
-            {open && results.length > 0 ? (
-                <ul id={listId} role="listbox" className={t.menu}>
+            {menuShown && typeof document !== "undefined" ? createPortal(
+                <ul id={listId} role="listbox" ref={menuRef} className={t.menu} style={menuStyle || { position: "fixed", visibility: "hidden" }}>
                     {results.map((item, i) => {
                         const title = getPath(item, cfg.show?.title);
                         const subtitle = getPath(item, cfg.show?.subtitle);
@@ -132,7 +177,8 @@ export const LookupEdit = ({
                             </li>
                         );
                     })}
-                </ul>
+                </ul>,
+                document.body,
             ) : null}
             {statusText ? <div className={t.status} aria-live="polite">{statusText}</div> : null}
         </div>

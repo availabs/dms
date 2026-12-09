@@ -45,7 +45,7 @@ function holds(user, ap, perms) {
   if (!want.length) return true;
   const groups = (ap && ap.groups) || {};
   const users = (ap && ap.users) || {};
-  const mine = [...new Set([...((user && user.groups) || []), 'public'])];
+  const mine = [...new Set([...((user && user.groups) || []), 'public', ...(user && user.authed ? ['authenticated'] : [])])];
   const held = [
     ...asList(user && user.id != null ? users[user.id] : null),
     ...mine.flatMap(g => asList(groups[g])),

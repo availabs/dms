@@ -66,6 +66,10 @@ async function activePlugins(app, { dir = store.pluginsDir() } = {}) {
 async function setActivation({ app, plugin, enabled, version, acceptPermissions = false, user = null, dir = store.pluginsDir() }) {
   const name = `${plugin || ''}`.trim();
   if (!/^[a-z][a-z0-9_]*$/.test(name)) throw refuse(400, 'Name the plugin (lowercase letters, digits, underscores)');
+  // a fresh process (a `docker exec node -e` script) starts its database init on first use: let it finish
+  // before writing, so this write never runs beside the init's DDL (db/sql/dms/migrate_dms_core.sql, LOCK ORDER)
+  dmsDb();
+  await require('../db').awaitReady();
   const ctl = require('../routes/dms/dms.controller').createController(dmsDbEnv());
   const patch = {};
   if (enabled !== undefined) patch.enabled = isOn(enabled);

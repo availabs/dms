@@ -119,7 +119,7 @@ export default function AuthGroups ({ authPermissions = {} }) {
             name: '', display_name: '', show: true, type: 'ui',
             // The server marks groups this caller may manage (/groups/byproject `manageable`): protected
             // ones (the site's Admin, holders of *) have no action.
-            Comp: d => <div className={d.className}>{d.row.name !== 'public' && d.row.manageable !== false &&
+            Comp: d => <div className={d.className}>{!['public', 'authenticated'].includes(d.row.name) && d.row.manageable !== false &&
                 <Button activeStyle='small' onClick={() => openRemove(d.row)}>remove from site</Button>}</div>
         },
     ]

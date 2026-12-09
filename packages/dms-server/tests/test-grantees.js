@@ -38,6 +38,15 @@ const runSql = async (db, file) => {
     assert.deepStrictEqual(namedIn({ self: { users: { 1: ['x'] } }, descendants: { groups: { G: ['x'] } } }), { groups: ['G'], users: ['1'] });
     assert.deepStrictEqual(namedIn(null), { groups: [], users: [] });
   });
+  await t('`authenticated` is a built-in grantee: not listed (no members), held by any signed-in user only', async () => {
+    const { holds } = require('../src/routes/auth/grants');
+    const g = { groups: { authenticated: ['view-page'], Staff: ['edit-page'] } };
+    assert.deepStrictEqual(namedIn(g), { groups: ['Staff'], users: [] });
+    assert.strictEqual(holds({ id: 3, groups: [], authed: true }, g, ['view-page']), true);
+    assert.strictEqual(holds({ id: 3, groups: [], authed: true }, g, ['edit-page']), false);
+    assert.strictEqual(holds(null, g, ['view-page']), false);
+    assert.strictEqual(holds({ groups: ['public'] }, g, ['view-page']), false);
+  });
 
   const { getDb, awaitReady } = require('../src/db');
   getDb(DMS_DB);

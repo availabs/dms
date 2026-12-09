@@ -193,6 +193,7 @@ const renderControl = (control, columnData, onUpdate, { Switch, dwAPI, t, UI }) 
                 <Input
                     id={`cm-${control.key}`}
                     value={columnData[control.key] || ''}
+                    placeholder={control.placeHolder}
                     onChange={e => onUpdate(control.key, e.target.value, control.onChange)}
                 />
             </div>
