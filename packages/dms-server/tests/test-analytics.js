@@ -145,6 +145,11 @@ async function main() {
     assert.strictEqual(r.json.inserted, 1);
     assert.ok((await rowsOf(APP)).some(x => x.url_path === '/oldpath'));
   });
+  await t('a site row\'s whole type (prod:site) is read as the instance (prod)', async () => {
+    const r = await post({ app: APP, type: 'prod:site', events: [ev({ url: 'https://www.example-site.org/whole-type' })] }, { origin: 'https://www.example-site.org' });
+    assert.strictEqual(r.json.inserted, 1, JSON.stringify(r.json));
+    assert.strictEqual((await rowsOf(APP)).find(x => x.url_path === '/whole-type').type, 'prod');
+  });
   await t('the other site type of the same app goes to the same table under its own type', async () => {
     await post({ app: APP, type: 'staging', events: [ev({ session: 'stg', hostname: 'staging.example-site.org', url: 'https://staging.example-site.org/x' })] }, { origin: 'https://staging.example-site.org' });
     const rows = await rowsOf(APP);
@@ -199,29 +204,35 @@ async function main() {
     assert.ok(!isBot(by['/person'].bot));
     assert.ok(!isBot(by['/elsewhere'].bot), 'an unknown host is left out, but it is not a bot');
   });
-  await t('reclassify-analytics-bots: newest Chrome judged month by month; dry run, --apply, a repeat changes nothing', async () => {
+  await t('reclassify-analytics: bot_stale month by month, imported rows from unlisted hosts; dry run, --apply, a repeat changes nothing', async () => {
     const store = require('../src/routes/analytics/store');
     const H_APP = `analyticshist${STAMP}`;
-    const rowsFor = (month, v, n) => Array.from({ length: n }, (_, i) => collect.buildRow(
-      ev({ session: `${month}-${v}-${i}`, ts: 0, url: `https://h.example.org/${v}/${i}`, hostname: 'h.example.org' }),
+    await ctl.createData([H_APP, 'prod:site', { site_name: 'History' }], USERS[1], null);
+    await store.writeSettings(H_APP, { allowed_hosts: ['h.example.org'] }, USERS[1]);
+    const rowsFor = (month, v, n, host = 'h.example.org') => Array.from({ length: n }, (_, i) => collect.buildRow(
+      ev({ session: `${month}-${v}-${i}-${host}`, ts: 0, url: `https://${host}/${v}/${i}`, hostname: host }),
       { app: H_APP, type: 'prod', ip: '10.2.2.2', userAgent: chrome(v) }, new Date(`${month}-15T12:00:00Z`)));
-    // January: Chrome 150 in use, 140 is stale. February: 158 in use, 147 is stale, 150 is exactly 8 behind (kept)
+    // January: Chrome 150 in use, 140 is stale. February: 158 in use, 147 is stale, 150 is exactly 8 behind (kept);
+    // three visits from a design site the app doesn't list
     await store.insertRows(H_APP, [...rowsFor('2026-01', 150, 30), ...rowsFor('2026-01', 140, 5),
-      ...rowsFor('2026-02', 158, 30), ...rowsFor('2026-02', 147, 5), ...rowsFor('2026-02', 150, 5)]);
+      ...rowsFor('2026-02', 158, 30), ...rowsFor('2026-02', 147, 5), ...rowsFor('2026-02', 150, 5), ...rowsFor('2026-02', 158, 3, 'design.other.org')]);
+    await db.query(`UPDATE ${tableOf(H_APP)} SET import_key = 'test:' || id WHERE app = $1`, [H_APP]);   // all of it came in with an import
     const { execFileSync } = require('child_process');
-    const run = (...extra) => execFileSync(process.execPath, [path.join(__dirname, '../src/scripts/reclassify-analytics-bots.js'),
-      '--app', H_APP, '--db', DB_NAME, ...extra], { encoding: 'utf8', env: { ...process.env } });
+    const run = (...extra) => execFileSync(process.execPath, [path.join(__dirname, '../src/scripts/reclassify-analytics.js'),
+      '--app', H_APP, '--db', DB_NAME, '--sites-dir', path.join(os.tmpdir(), 'no-such-sites-dir'), ...extra], { encoding: 'utf8', env: { ...process.env } });
     const staleCount = async () => (await rowsOf(H_APP)).filter(r => r.flags === 'bot_stale' && isBot(r.bot)).length;
     const dry = run();
-    assert.match(dry, /Would flag up to 10 rows/, dry);
+    assert.match(dry, /Would flag up to 10 rows bot_stale and 3 imported rows unverified_host/, dry);
     assert.strictEqual(await staleCount(), 0, 'the dry run wrote nothing');
     const applied = run('--apply');
-    assert.match(applied, /Done: 10 rows flagged bot_stale/, applied);
+    assert.match(applied, /Done: 10 rows flagged bot_stale .*; 3 imported rows flagged unverified_host/, applied);
     const rows = await rowsOf(H_APP);
     const flaggedPaths = rows.filter(r => r.flags === 'bot_stale').map(r => r.url_path.split('/')[1]);
     assert.deepStrictEqual([...new Set(flaggedPaths)].sort(), ['140', '147']);
     assert.strictEqual(await staleCount(), 10);
-    assert.match(run('--apply'), /Done: 0 rows flagged bot_stale/);
+    const design = rows.filter(r => r.host === 'design.other.org');
+    assert.ok(design.length === 3 && design.every(r => r.flags === 'unverified_host' && !isBot(r.bot)), 'an unlisted host is left out, not a bot');
+    assert.match(run('--apply'), /Done: 0 rows flagged bot_stale .*; 0 imported rows flagged unverified_host/);
   });
   await t('a host of another app is dropped; the app\'s allowed list lets a Netlify host in', async () => {
     const foreign = await post({ app: APP, type: 'prod', events: [ev({ hostname: 'evil.example.com', url: 'https://evil.example.com/' })] }, { origin: 'https://evil.example.com' });
@@ -316,6 +327,55 @@ async function main() {
     assert.deepStrictEqual(r.json.hosted_hosts, ['www.example-site.org', '*.example-site.org']);
     const prodOnly = await call('GET', `${A}?days=7&type=staging`, { user: 1 });
     assert.strictEqual(prodOnly.json.summary.totals.pageviews, 1);
+  });
+  await t('dashboard: visits, visitors, bounce, duration, channels, per-host stacks, filters, the previous window', async () => {
+    // over the route: the app's clean visits; an unknown filter dimension is a 400
+    const r = await call('GET', `${A}/dashboard?days=7`, { user: 1 });
+    assert.strictEqual(r.status, 200, r.text);
+    const clean = (await rowsOf(APP)).filter(x => x.flags === '');
+    assert.strictEqual(r.json.totals.visits, new Set(clean.map(x => x.session_id)).size);
+    assert.strictEqual(r.json.totals.pageviews, clean.filter(x => x.event_name === 'pageview').length);
+    assert.strictEqual((await call('GET', `${A}/dashboard?days=7&f=password:x`, { user: 1 })).status, 400);
+
+    // a scratch app with visits made to measure
+    const store = require('../src/routes/analytics/store');
+    const D_APP = `analyticsdash${STAMP}`;
+    const at = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString();
+    const row = (session, minAgo, url_path, over = {}) => ({
+      app: D_APP, type: 'prod', created_at: at(minAgo), session_id: session, event_name: 'pageview', url_path,
+      host: 'a.example.org', referrer_domain: null, device: 'desktop', browser: 'Chrome', os: 'Windows', language: 'en-US',
+      ip: '10.0.0.1', user_agent: 'UA-1', flags: '', bot: false, ...over,
+    });
+    await store.insertRows(D_APP, [
+      row('A', 10, '/', { referrer_domain: 'google.com' }), row('A', 9, '/x', { referrer_domain: 'google.com' }),   // 60 s, Search
+      row('B', 8, '/x', { device: 'mobile' }),                                                                       // Direct, one page
+      row('C', 2, '/y', { host: 'b.example.org', referrer_domain: 'a.example.org', ip: '10.0.0.2' }),                // another host of the app
+      row('D', 6, '/', { flags: 'bot_ua', bot: true }),                                                              // left out
+      row('E', 8 * 24 * 60, '/'),                                                                                    // the window before
+    ]);
+    const dash = await store.dashboard(D_APP, { days: 7 });
+    assert.deepStrictEqual(dash.totals, { visits: 3, visitors: 2, pageviews: 4, views_per_visit: 1.3, bounce_rate: 67, duration_s: 60 });
+    assert.strictEqual(dash.prev_totals.visits, 1);
+    assert.strictEqual(dash.live, 1);
+    assert.deepStrictEqual(Object.fromEntries(dash.channels.map(c => [c.value, c.visits])), { Search: 1, Direct: 1, 'Your other sites': 1 });
+    assert.deepStrictEqual(dash.pages.map(p => [p.value, p.visits, p.pageviews]), [['/x', 2, 2], ['/', 1, 1], ['/y', 1, 1]]);
+    assert.deepStrictEqual(dash.entry.map(p => p.value).sort(), ['/', '/x', '/y']);
+    assert.strictEqual(dash.hosts[0], 'a.example.org');
+    assert.strictEqual(dash.by_day.reduce((n, x) => n + x.visits, 0), 3);
+    assert.strictEqual(dash.by_day.reduce((n, x) => n + x.pageviews, 0), 4);
+    for (const x of dash.by_day) assert.strictEqual(Object.values(x.hosts).reduce((n, h) => n + h.visits, 0), x.visits, x.day);
+    assert.strictEqual(dash.by_day.length, dash.prev_by_day.length);
+    assert.deepStrictEqual(dash.host_list.map(h => [h.value, h.visits]), [['a.example.org', 2], ['b.example.org', 1]]);
+    // filters select visits; every number follows
+    const visitsWith = async (...f) => (await store.dashboard(D_APP, { days: 7, filters: f })).totals.visits;
+    assert.strictEqual(await visitsWith('page:/x'), 2);
+    assert.strictEqual(await visitsWith('page:!/x'), 1);
+    assert.strictEqual(await visitsWith('device:mobile'), 1);
+    assert.strictEqual(await visitsWith('channel:Search'), 1);
+    assert.strictEqual(await visitsWith('page:/x', 'device:desktop'), 1);
+    assert.strictEqual(await visitsWith('language:(none)'), 0);
+    const filtered = await store.dashboard(D_APP, { days: 7, filters: ['page:/x'] });
+    assert.strictEqual(filtered.totals.pageviews, 3);   // every page those two visits viewed
   });
   await t('top lists: pages and referrers leave flagged rows out; flags lists them', async () => {
     const referrers = await call('GET', `${A}/top?dim=referrers&days=7`, { user: 1 });

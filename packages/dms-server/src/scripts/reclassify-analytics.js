@@ -1,14 +1,19 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * RECLASSIFY ANALYTICS BOTS — mark the rows already in an app's analytics table that the stale-browser rule
- * would catch today (`bot_stale`, routes/analytics/collect.js), and keep the `bot` column in step with the
- * flags (src/dms/planning/tasks/current/platform-web-analytics.md, Phase 6).
+ * RECLASSIFY ANALYTICS — apply today's collector rules to the rows already in an app's analytics table
+ * (src/dms/planning/tasks/current/platform-web-analytics.md, Phase 6):
+ *   1. bot_stale: rows the stale-browser rule would catch (routes/analytics/collect.js);
+ *   2. unverified_host: IMPORTED rows from a host that doesn't belong to the app (routes/analytics/hosts.js:
+ *      hosted here, or in its Settings hosts list), as the collector flags a live row. The old collectors
+ *      stored any host, so dev and design sites' visits came in with the history;
+ *   3. the `bot` column in step with the flags.
  *
- *     node reclassify-analytics-bots.js --app <app> [--db <dms config, default DMS_DB_ENV>] [--apply]
+ *     node reclassify-analytics.js --app <app> [--db <dms config, default DMS_DB_ENV>] [--sites-dir <dir>] [--apply]
  *
- * Dry run by default: prints, month by month, the newest Chrome in use and how many rows a stale browser
- * sent, and writes nothing. `--apply` writes. Re-runnable: a row already flagged bot_stale is left alone.
+ * Dry run by default: prints what each step would change and writes nothing. `--apply` writes. Re-runnable:
+ * a row already carrying the flag is left alone. Listing a host in Settings later clears unverified_host on
+ * its rows again (store.reverifyHosts), imported ones included.
  *
  * "Newest" is judged per calendar month (UTC) from that month's own traffic, as the collector judges the
  * last 30 days: the highest Chrome major with real use (collect.newestChromeMajor), carried forward to later
@@ -20,21 +25,25 @@
  */
 const { getDb, awaitReady, loadConfig } = require('../db');
 const { ensureAnalyticsTable, resolveAnalyticsTable, resolveSplitMode } = require('../db/table-resolver');
-const { newestChromeMajor, isStaleBrowser, STALE_LAG } = require('../routes/analytics/collect');
+const path = require('path');
+const fs = require('fs');
+const { newestChromeMajor, isStaleBrowser, isDevHost, STALE_LAG } = require('../routes/analytics/collect');
 
 const UA_CHUNK = 500;
 
 function parseArgs() {
   const a = process.argv.slice(2);
-  const o = { apply: false, db: process.env.DMS_DB_ENV || null };
+  // the hosted sites, where the server finds them (index.js: `${appRoot}-sites`)
+  const o = { apply: false, db: process.env.DMS_DB_ENV || null, sitesDir: `${path.resolve(__dirname, '../../../../..')}-sites` };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--app') o.app = a[++i];
     else if (a[i] === '--db') o.db = a[++i];
+    else if (a[i] === '--sites-dir') o.sitesDir = a[++i];
     else if (a[i] === '--apply') o.apply = true;
     else { console.error(`Unknown argument: ${a[i]}`); process.exit(1); }
   }
   if (!o.app || !o.db) {
-    console.error('Usage: --app <app> [--db <dms config>] [--apply]');
+    console.error('Usage: --app <app> [--db <dms config>] [--sites-dir <dir>] [--apply]');
     process.exit(1);
   }
   return o;
@@ -95,6 +104,39 @@ async function main() {
     }
   }
 
+  // 2. imported rows from hosts that don't belong to the app
+  const hosts = require('../routes/analytics/hosts');
+  hosts.setSitesDir(o.sitesDir && fs.existsSync(o.sitesDir) ? o.sitesDir : null);
+  const { settings } = await require('../routes/analytics/store').readSettings(o.app, { fresh: true });
+  const imported = (await db.query(
+    `SELECT host, count(*) AS n FROM ${table}
+      WHERE app = $1 AND import_key IS NOT NULL AND host IS NOT NULL AND host <> ''
+        AND (',' || flags || ',') NOT LIKE '%,unverified_host,%'
+      GROUP BY host ORDER BY n DESC`, [o.app])).rows;
+  const foreign = [];
+  for (const r of imported) {
+    if (isDevHost(r.host)) continue;   // flagged dev_host already
+    if (!(await hosts.hostBelongs(o.app, r.host, settings.allowed_hosts || [])).belongs) foreign.push(r);
+  }
+  const foreignRows = foreign.reduce((sum, r) => sum + Number(r.n), 0);
+  const hostedHere = (hosts.hostedHostsByApp().get(o.app) || []).join(', ') || 'none';
+  const listed = (settings.allowed_hosts || []).join(', ') || 'none';
+  console.log(`  imported rows from hosts that don't belong to the app (hosted here: ${hostedHere}; listed: ${listed}): ${foreignRows} rows from ${foreign.length} hosts`);
+  for (const r of foreign.slice(0, 15)) console.log(`    ${r.host}: ${r.n}`);
+  if (foreign.length > 15) console.log(`    … ${foreign.length - 15} more`);
+  let hostFlagged = 0;
+  if (o.apply) {
+    for (let i = 0; i < foreign.length; i += UA_CHUNK) {
+      const chunk = foreign.slice(i, i + UA_CHUNK).map(r => r.host);
+      const res = await db.query(
+        `UPDATE ${table} SET flags = CASE WHEN flags = '' THEN 'unverified_host' ELSE flags || ',unverified_host' END
+          WHERE app = $1 AND import_key IS NOT NULL AND (',' || flags || ',') NOT LIKE '%,unverified_host,%'
+            AND host IN (${chunk.map((_, j) => `$${j + 2}`).join(', ')})`, [o.app, ...chunk]);
+      hostFlagged += res.rowCount ?? res.changes ?? 0;
+    }
+  }
+
+  // 3. bot in step with the flags
   let synced = 0;
   if (o.apply) {
     const res = await db.query(
@@ -103,8 +145,8 @@ async function main() {
     synced = res.rowCount ?? res.changes ?? 0;
   }
   console.log(o.apply
-    ? `Done: ${written} rows flagged bot_stale (of ${staleRows} from stale browsers; the rest were flagged before); ${synced} more rows marked bot from their flags.`
-    : `Would flag up to ${staleRows} rows bot_stale. Nothing written. Add --apply.`);
+    ? `Done: ${written} rows flagged bot_stale (of ${staleRows} from stale browsers; the rest were flagged before); ${hostFlagged} imported rows flagged unverified_host; ${synced} more rows marked bot from their flags.`
+    : `Would flag up to ${staleRows} rows bot_stale and ${foreignRows} imported rows unverified_host. Nothing written. Add --apply.`);
   process.exit(0);
 }
 

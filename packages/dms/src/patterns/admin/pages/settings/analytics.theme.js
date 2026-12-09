@@ -1,5 +1,6 @@
-// Settings → Analytics (pages/settings/analytics.jsx; platform-web-analytics.md §5). Same card frame and Tessera
-// tokens as components/appSettingsCard.theme.js. Site themes override it under `admin.analyticsSettings`.
+// Settings → Analytics (pages/settings/analytics.jsx; platform-web-analytics.md §5, analytics-page-design-a.md). Same
+// card frame and Tessera tokens as components/appSettingsCard.theme.js. Site themes override it under
+// `admin.analyticsSettings`. The dashboard is design A of the Tessera v6 analytics designs ("the one page").
 export const analyticsSettingsTheme = {
     stack: 'flex flex-col gap-4',
     card: 'bg-[var(--t-panel)] border border-[var(--t-rule)] rounded-lg overflow-hidden',
@@ -13,23 +14,55 @@ export const analyticsSettingsTheme = {
     help: 't-metaXS text-[var(--t-pencil)]',
     saved: 't-metaXS text-[var(--t-pencil)]',
 
-    // the window and site-type pickers in the traffic card's header
+    // ── the dashboard's filter row: period (‹ days ›), site type, active filters
+    controls: 'flex flex-wrap items-center gap-2',
     choices: 'flex flex-wrap items-center gap-1',
+    rangeNav: 'flex items-center gap-1',
+    rangeLabel: 't-metaXS text-[var(--t-graphite)] tabular-nums px-1',
+    compareNote: 't-metaXS text-[var(--t-pencil)]',
+    filterChips: 'flex flex-wrap items-center gap-1.5',
+    filterChipX: 'ml-1 text-[var(--t-pencil)]',
 
-    // totals
-    stats: 'grid grid-cols-2 sm:grid-cols-4 gap-3',
-    stat: 'rounded-md border border-[var(--t-rule)] px-3 py-2',
-    statValue: 'text-xl leading-7 tabular-nums text-[var(--t-ink)]',
-    statValueWarn: 'text-xl leading-7 tabular-nums text-[var(--t-brick)]',
-    statLabel: 't-metaXS text-[var(--t-pencil)]',
+    // ── the KPI strip: Now + six measures, each with its change against the previous window
+    kpis: 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 border border-[var(--t-rule)] rounded-lg overflow-hidden bg-[var(--t-well)]',
+    kpi: 'px-4 py-3 border-r border-b lg:border-b-0 border-[var(--t-rule)] min-w-0',
+    kpiLabel: 'flex items-center gap-1 t-metaXS text-[var(--t-pencil)] cursor-help',
+    kpiLive: 'inline-block w-2 h-2 rounded-full bg-[var(--t-go)]',
+    kpiValueRow: 'flex items-baseline gap-2 mt-1',
+    kpiValue: 'text-2xl leading-8 tabular-nums text-[var(--t-ink)]',
+    kpiWas: 't-metaXS text-[var(--t-pencil)] normal-case',
+    deltaUp: 't-metaXS tabular-nums text-[var(--t-go)]',
+    deltaDown: 't-metaXS tabular-nums text-[var(--t-brick)]',
+    deltaFlat: 't-metaXS tabular-nums text-[var(--t-pencil)]',
 
-    // pageviews by day: one bar per day, height relative to the busiest day
-    chart: 'flex items-end gap-px h-32 rounded-md border border-[var(--t-rule)] bg-[var(--t-well)] px-2 pt-2',
-    bar: 'flex-1 min-w-0 rounded-t-sm bg-[var(--t-ink)] opacity-70 hover:opacity-100',
-    barEmpty: 'flex-1 min-w-0',
-    // one day's pageviews stacked by host (bottom = busiest host); 2px gaps between segments
-    barStack: 'flex-1 min-w-0 flex flex-col-reverse gap-[2px] rounded-t-sm overflow-hidden opacity-90 hover:opacity-100',
-    segment: 'min-h-[2px] basis-0',
+    // ── the main chart: columns stacked by host, the previous window as a thin grey line over them
+    chartTop: 'flex flex-wrap items-center justify-between gap-2',
+    chartFrame: 'flex',
+    yAxis: 'relative w-10 flex-none h-56 mr-2',
+    yTick: 'absolute right-0 -translate-y-1/2 t-metaXS text-[var(--t-pencil)] tabular-nums',
+    plot: 'relative flex-1 h-56',
+    gridLine: 'absolute inset-x-0 border-t border-[var(--t-rule)]',
+    columns: 'absolute inset-0 flex items-end',
+    column: 'flex-1 h-full flex flex-col justify-end items-center px-[2px] cursor-default',
+    columnStack: 'w-full max-w-[22px] flex flex-col-reverse gap-[2px] hover:opacity-80',
+    segment: 'w-full min-h-[2px] basis-0',
+    segmentTop: 'w-full min-h-[2px] basis-0 rounded-t-[4px]',
+    compareSvg: 'absolute inset-0 w-full h-full pointer-events-none overflow-visible',
+    compareHalo: 'stroke-[var(--t-panel)]',
+    compareLine: 'stroke-[var(--t-pencil)]',
+    xAxis: 'flex ml-12 mt-1.5',
+    xTick: 'flex-1 text-center t-metaXS text-[var(--t-pencil)] whitespace-nowrap',
+    tooltip: 'absolute z-10 top-0 px-2.5 py-2 rounded-md bg-[var(--t-ink)] text-[var(--t-paper)] t-metaXS normal-case whitespace-nowrap pointer-events-none shadow flex flex-col gap-0.5',
+    tooltipRight: 'ml-3',
+    tooltipLeft: '-translate-x-full -ml-3',
+    tooltipRow: 'flex items-center gap-1.5',
+    tooltipMuted: 'opacity-70',
+    legend: 'flex flex-wrap gap-x-4 gap-y-1',
+    legendItem: 'flex items-center gap-1.5 min-w-0 t-metaXS',
+    legendSwatch: 'inline-block w-2.5 h-2.5 rounded-sm shrink-0',
+    legendLine: 'inline-block w-4 h-[1.5px] rounded bg-[var(--t-pencil)] shrink-0',
+    legendName: 'text-[var(--t-ink)] truncate',
+    legendCount: 'tabular-nums text-[var(--t-pencil)]',
     // host colours, in order (tokens --t-series-N: ui/defaultTheme.js, light and dark); "other" is grey
     series1: 'bg-[var(--t-series-1)]',
     series2: 'bg-[var(--t-series-2)]',
@@ -38,22 +71,48 @@ export const analyticsSettingsTheme = {
     series5: 'bg-[var(--t-series-5)]',
     series6: 'bg-[var(--t-series-6)]',
     seriesOther: 'bg-[var(--t-pencil)]',
-    legend: 'flex flex-wrap gap-x-4 gap-y-1',
-    legendItem: 'flex items-center gap-1.5 min-w-0 t-metaXS',
-    legendSwatch: 'inline-block w-2.5 h-2.5 rounded-sm shrink-0',
-    legendName: 'text-[var(--t-ink)] truncate',
-    legendCount: 'tabular-nums text-[var(--t-pencil)]',
+    // the same colours for SVG strokes (the Hosts card's sparklines)
+    stroke1: 'stroke-[var(--t-series-1)]',
+    stroke2: 'stroke-[var(--t-series-2)]',
+    stroke3: 'stroke-[var(--t-series-3)]',
+    stroke4: 'stroke-[var(--t-series-4)]',
+    stroke5: 'stroke-[var(--t-series-5)]',
+    stroke6: 'stroke-[var(--t-series-6)]',
+    strokeOther: 'stroke-[var(--t-pencil)]',
 
-    // the window's back / forward buttons and its dates
-    rangeNav: 'flex items-center gap-1',
-    rangeLabel: 't-metaXS text-[var(--t-graphite)] tabular-nums px-1',
+    // ── the four list cards (Pages, Sources, Devices, Hosts): every row is a filter
+    cards: 'grid grid-cols-1 lg:grid-cols-2 gap-4',
+    listCard: 'bg-[var(--t-panel)] border border-[var(--t-rule)] rounded-lg px-4 py-3 flex flex-col gap-2 min-w-0',
+    listHead: 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1',
+    listTitle: 'text-base font-medium text-[var(--t-ink)]',
+    tabs: 'flex gap-3 border-b border-[var(--t-rule)] overflow-x-auto max-w-full whitespace-nowrap',
+    tab: 't-metaSM normal-case px-1 pb-1.5 -mb-px border-b-2 border-transparent text-[var(--t-pencil)] hover:text-[var(--t-graphite)] cursor-pointer',
+    tabOn: 't-metaSM normal-case px-1 pb-1.5 -mb-px border-b-2 border-[var(--t-cobalt)] text-[var(--t-ink)] cursor-pointer',
+    listHeader: 'flex items-center gap-2 px-2 pb-1 border-b border-[var(--t-rule)]',
+    listHeaderDim: 'flex-1 t-metaXS text-[var(--t-pencil)]',
+    listHeaderCol: 'w-14 sm:w-16 text-right t-metaXS text-[var(--t-pencil)] flex-none',
+    row: 'relative flex items-center gap-2 px-2 py-1.5 rounded text-left w-full hover:bg-[var(--t-well)] cursor-pointer',
+    rowStatic: 'relative flex items-center gap-2 px-2 py-1.5 rounded text-left w-full',
+    rowBar: 'absolute inset-y-0.5 left-0 rounded bg-[var(--t-cobalt-soft)] pointer-events-none',
+    rowLabel: 'relative flex-1 min-w-0 t-proseSM text-[var(--t-ink)] truncate',
+    rowSub: 'relative ml-2 t-metaXS text-[var(--t-pencil)] normal-case hidden sm:inline',
+    rowValue: 'relative w-14 sm:w-16 text-right t-metaMD tabular-nums text-[var(--t-ink)] flex-none',
+    rowSwatch: 'relative w-2.5 h-2.5 rounded-sm flex-none',
+    spark: 'relative w-24 h-8 flex-none',
+    sparkLine: 'fill-none',
+    listEmpty: 'py-6 text-center t-metaXS text-[var(--t-pencil)]',
+    note: 'flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 rounded-lg border border-dashed border-[var(--t-rule-strong)] t-proseSM text-[var(--t-graphite)]',
 
-    // the automated-traffic card's chart: the same bars in the warning colour
-    botBar: 'flex-1 min-w-0 rounded-t-sm bg-[var(--t-brick)] opacity-60 hover:opacity-100',
+    // ── automated traffic (unchanged): three stats, bot rows by day, left out by reason
+    stats: 'grid grid-cols-2 sm:grid-cols-3 gap-3',
+    stat: 'rounded-md border border-[var(--t-rule)] px-3 py-2',
+    statValue: 'text-xl leading-7 tabular-nums text-[var(--t-ink)]',
+    statValueWarn: 'text-xl leading-7 tabular-nums text-[var(--t-brick)]',
+    statLabel: 't-metaXS text-[var(--t-pencil)]',
+    chart: 'flex items-end gap-px h-24 rounded-md border border-[var(--t-rule)] bg-[var(--t-well)] px-2 pt-2',
+    barEmpty: 'flex-1 min-w-0',
+    botBar: 'flex-1 min-w-0 rounded-t-sm bg-[var(--t-pencil)] opacity-70 hover:opacity-100',
     chartAxis: 'flex justify-between t-metaXS text-[var(--t-pencil)]',
-
-    // the top lists
-    tops: 'grid grid-cols-1 md:grid-cols-2 gap-4',
     top: 'flex flex-col gap-1 min-w-0',
     topTitle: 't-metaXS text-[var(--t-graphite)]',
     topRow: 'flex items-center gap-2 min-w-0 t-metaSM',
@@ -61,7 +120,7 @@ export const analyticsSettingsTheme = {
     topCount: 'tabular-nums text-[var(--t-pencil)]',
     topEmpty: 't-metaXS text-[var(--t-pencil)]',
 
-    // tracking settings
+    // ── tracking settings
     field: 'flex flex-col gap-1.5',
     label: 't-metaXS text-[var(--t-graphite)]',
     switchRow: 'flex items-center gap-3',
@@ -70,7 +129,7 @@ export const analyticsSettingsTheme = {
     host: 'rounded border border-[var(--t-rule)] px-1.5 py-0.5 t-metaXS text-[var(--t-graphite)]',
     footer: 'flex flex-wrap items-center gap-3',
 
-    // DataManager copies
+    // ── DataManager copies
     exposures: 'flex flex-col divide-y divide-[var(--t-rule)] rounded-md border border-[var(--t-rule)]',
     exposure: 'flex flex-wrap items-center gap-3 px-3 py-2',
     exposureName: 't-metaSM text-[var(--t-ink)]',

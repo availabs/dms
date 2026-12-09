@@ -208,7 +208,8 @@ export function DmsSite (config) {
                     // platform-web-analytics.md §3.
                     if (resolvedApp && resolvedType) {
                         const settings = parseIfJSON(resolvedData?.[0]?.analytics_settings, {}) || {};
-                        const analytics = { app: resolvedApp, type: resolvedType, apiHost: API_HOST, disabled: settings.enabled === false, doNotTrack: Boolean(settings.do_not_track) };
+                        // the site's instance ('prod'), not its row type ('prod:site'): the collector keys rows by it
+                        const analytics = { app: resolvedApp, type: getInstance(resolvedType) || resolvedType, apiHost: API_HOST, disabled: settings.enabled === false, doNotTrack: Boolean(settings.do_not_track) };
                         window.__DMS_ANALYTICS__ = { ...(window.__DMS_ANALYTICS__ || {}), ...analytics };
                         window.dmsAnalytics?.configure(analytics);
                     }

@@ -55,7 +55,9 @@ function parseBody(body) {
   if (parsed.events.length > MAX_BATCH) throw new Error(`at most ${MAX_BATCH} events per request`);
   return {
     app: typeof parsed.app === 'string' ? parsed.app.trim() : '',
-    type: typeof parsed.type === 'string' ? parsed.type.trim() : '',
+    // the site's instance name ('prod'). A site row's whole type ('prod:site') is accepted too: DmsSite's
+    // configure() sent that from 2026-12-08's builds, and every pageview was dropped until this read it
+    type: typeof parsed.type === 'string' ? parsed.type.trim().replace(/:site$/, '') : '',
     events: parsed.events.filter(e => e && typeof e === 'object' && !Array.isArray(e)),
   };
 }
