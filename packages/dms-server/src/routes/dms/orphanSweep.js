@@ -844,4 +844,4 @@ function publicPlan(plan) {
   return { ...plan, apps: plan.apps.map(a => Object.fromEntries(Object.entries(a).filter(([k]) => !k.startsWith('_')))) };
 }
 
-module.exports = { planSweep, applySweep, listJunkSchemas, publicPlan, computeCandidates, CATEGORIES, DEFAULT_CATEGORIES };
+module.exports = { planSweep, applySweep, listJunkSchemas, publicPlan, computeCandidates, listApps, CATEGORIES, DEFAULT_CATEGORIES };

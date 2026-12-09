@@ -26,11 +26,17 @@ install had to `docker cp` it in. It is tracked now.
   Installing a new version (installer or Plugins page) "makes it current" in the plugins folder, but the site
   keeps loading the pinned version. On the hub, 1.1.1 and 1.1.2 were installed and never served: the row stayed
   at 1.1.0 until `setActivation` moved it. Nothing says so.
-  - [ ] Decide the rule (owner): installing for a site moves its activation, or the Plugins page / installer
-        output says "installed, site still on X" with a one-click switch.
-  - [x] Meanwhile the installer script says so (`scripts/install-plugin-folder.js`, after `installed:`): a site
-        whose activation names a version keeps it; switch in Settings → Plugins (the card's version picker) or
-        `setActivation`.
+  - [x] Decide the rule (owner, 2026-12-09): **installing a plugin version switches to it.**
+        `plugins/activations.js followCurrent({ plugin, version })`: every app's activation of the plugin that
+        names another version is moved to it through `setActivation` (so the write check still applies). Two
+        cases stay and are reported: `held`, the version asks for permissions the site hasn't accepted (its
+        admin accepts them in Settings → Plugins); `failed`, any other refusal (e.g. the stored config doesn't
+        fit the version's settings). Called wherever a version becomes current: `POST /_dms/plugins/install`,
+        `POST /_dms/plugins/:name/current` (both answer `sites: { switched, held, failed }`, shown on the hub's
+        Plugins page) and `scripts/install-plugin-folder.js --apply` (prints one line per site; registers the
+        activation write check itself, since only the server's start does; `--no-current` switches nothing).
+        Apps are listed with `orphanSweep.js listApps` (now exported). Tests: `test-plugin-rows.js` (switch,
+        refused config, held), `test-plugin-routes.js` (the `sites` answer).
 - **Deadlock.** `setActivation` → `ctl.setDataById` (transaction: `data_items` update + `dms.change_log` insert),
   run from `docker exec node -e` while the server was up, failed with `40P01 deadlock detected` (2026-12-06). One
   waiter wanted RowExclusiveLock on `change_log`, the other a ShareLock on another relation. A retry succeeded.
@@ -153,6 +159,8 @@ signed-in users without the group home. The WCDB plugin does it in code (`checkA
 - 2026-12-06 · next · created from the WCDB music / year-end deploy · amuro@albany.edu
 - 2026-12-09 · in progress · items 2 (deadlock, installer note, activation copy), 3, 4, 5, 6, 7 coded; unit tests
   pass (client `utils/`, server grantees / plugin-rows / schema-drift / auth-vocabulary). Not checked live.
+- 2026-12-09 · in progress · item 2's rule decided (owner: installing switches); `followCurrent` built into the
+  install / make-current routes, the installer script and the Plugins page · amuro@albany.edu
   Open: item 1 (needs the next hub image), item 2's rule (owner), the WCDB follow-ups. `npm run test:auth` fails
   from its first login step with a scratch `auth-sqlite` config: not looked into. 20 other client tests
   (`tests/`) fail in files this didn't touch · amuro@albany.edu

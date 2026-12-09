@@ -11,6 +11,11 @@
  *                                             plugin, with these values, listed on its site row. A version asking
  *                                             for permissions the row hasn't accepted is refused (409,
  *                                             `newPermissions`) unless `acceptPermissions` is true
+ *     followCurrent({ plugin, version, user })
+ *                                             a version made current (installed, or picked on the Plugins page):
+ *                                             every site's activation of the plugin switches to it. A site the
+ *                                             version asks new permissions of is held, not switched: its admin
+ *                                             accepts them in Settings → Plugins. → { switched, held, failed }
  *
  * An activation is `{site}|{plugin}:plugin_activation` under the app's site row (`parent_id`), listed in the site
  * row's `plugin_activations` (what the site load reads, dmsSiteFactory). The values go through the same write
@@ -104,4 +109,37 @@ async function setActivation({ app, plugin, enabled, version, acceptPermissions 
   return { id };
 }
 
-module.exports = { describe, activePlugins, setActivation };
+// Every app in the DMS database whose activation of `plugin` names another version. Owner, 2026-12-09:
+// "installing a plugin version should switch to it" (platform-patches-wcdb-deploy.md, item 2); before, a
+// site stayed on the version it was turned on with and nothing said so.
+async function followCurrent({ plugin, version, user = null, dir = store.pluginsDir() }) {
+  const out = { switched: [], held: [], failed: [] };
+  if (!plugin || !version) return out;
+  dmsDb();
+  await require('../db').awaitReady();
+  const { listApps } = require('../routes/dms/orphanSweep');
+  for (const app of await listApps(dmsDb(), splitModeOf())) {
+    const row = (await activationRows(app)).find(r => r.data.plugin === plugin);
+    if (!row || (row.data.version || '') === version) continue;
+    const from = row.data.version || '';
+    try {
+      await setActivation({ app, plugin, version, user, dir });
+      out.switched.push({ app, from });
+    } catch (e) {
+      if (e.status === 409 && e.newPermissions) out.held.push({ app, from, newPermissions: e.newPermissions });
+      else out.failed.push({ app, from, error: e.message });
+    }
+  }
+  return out;
+}
+
+/** One line per outcome of followCurrent, for a log or the installer's output. */
+function describeFollow(plugin, version, { switched, held, failed }) {
+  return [
+    ...switched.map(s => `${s.app}: ${plugin} ${s.from || '(no version)'} → ${version}`),
+    ...held.map(h => `${h.app}: stays on ${plugin} ${h.from || '(no version)'}: ${version} asks for permissions it hasn't accepted (${h.newPermissions.join(', ')}); accept them in its Settings → Plugins`),
+    ...failed.map(f => `${f.app}: not switched to ${plugin} ${version}: ${f.error}`),
+  ];
+}
+
+module.exports = { describe, activePlugins, setActivation, followCurrent, describeFollow };

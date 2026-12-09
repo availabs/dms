@@ -76,7 +76,13 @@ export default function PluginsPage() {
 	const makeCurrent = async (name, version) => {
 		setBusy(name)
 		setError('')
-		try { setInfo(await call(`/${encodeURIComponent(name)}/current`, { version })) }
+		setInstalled(null)
+		try {
+			const res = await call(`/${encodeURIComponent(name)}/current`, { version })
+			setInfo(res)
+			// the sites' switch (dms-server plugins/activations.js followCurrent), shown like an install's
+			setInstalled({ name, version, current: true, sites: res?.sites })
+		}
 		catch (e) { setError(e.message) }
 		finally { setBusy('') }
 	}
@@ -133,10 +139,27 @@ export default function PluginsPage() {
 						)}
 						{installed && (
 							<p className={t.okText}>
-								{installed.already ? `${installed.name} ${installed.version} was already installed` : `Installed ${installed.name} ${installed.version}`}
+								{installed.current ? `${installed.name} ${installed.version} is now current`
+									: installed.already ? `${installed.name} ${installed.version} was already installed` : `Installed ${installed.name} ${installed.version}`}
 								{installed.restartNeeded ? ' · its server code runs after a restart' : ''}
 							</p>
 						)}
+						{/* Every site's activation follows the current version; a site the version asks new permissions of stays */}
+						{installed?.sites?.switched?.length > 0 && (
+							<p className={t.okText}>
+								Switched to {installed.version}: {installed.sites.switched.map(x => `${x.app} (was ${x.from || 'no version'})`).join(', ')}
+							</p>
+						)}
+						{(installed?.sites?.held || []).map(x => (
+							<p key={`held-${x.app}`} className={t.warnText}>
+								{x.app} stays on {x.from || 'no version'}: {installed.version} asks for permissions it hasn't accepted ({x.newPermissions.join(', ')}). Accept them in that site's Settings → Plugins.
+							</p>
+						))}
+						{(installed?.sites?.failed || []).map(x => (
+							<p key={`failed-${x.app}`} className={t.errorText}>
+								{x.app === '*' ? 'Sites not switched' : `${x.app} not switched`}: {x.error}
+							</p>
+						))}
 						{error && <p className={t.errorText}>{error}</p>}
 					</div>
 				</div>

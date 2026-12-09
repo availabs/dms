@@ -206,6 +206,30 @@ async function run() {
     const a = (await activations.describe(APP)).activations.find(x => x.plugin === 'hello');
     assert.deepStrictEqual([a.version, a.permissions], ['2.0.0', ['egress:api.example.com', 'schemas:hello']]);
   });
+  // a version made current switches every site's activation (owner 2026-12-09; platform-patches-wcdb-deploy.md
+  // item 2). The scan covers the whole test database: only this run's app is asserted on.
+  const mine = (r) => ({ switched: r.switched.filter(x => x.app === APP), held: r.held.filter(x => x.app === APP),
+    failed: r.failed.filter(x => x.app === APP).map(x => ({ app: x.app, from: x.from })) });
+  const versionNow = async () => (await activations.describe(APP)).activations.find(x => x.plugin === 'hello').version;
+  await t('followCurrent: a site whose config the new version refuses stays, reported as failed', async () => {
+    const r = mine(await activations.followCurrent({ plugin: 'hello', version: '1.0.0', user: admin, dir: pdir }));
+    assert.deepStrictEqual(r, { switched: [], held: [], failed: [{ app: APP, from: '2.0.0' }] });
+    assert.strictEqual(await versionNow(), '2.0.0');
+  });
+  await t('followCurrent: the site switches to the new current version', async () => {
+    await allowed(edit(admin, hello, { config: null })); // an edit merges into data: `{}` would keep `station`
+    const r = mine(await activations.followCurrent({ plugin: 'hello', version: '1.0.0', user: admin, dir: pdir }));
+    assert.deepStrictEqual(r, { switched: [{ app: APP, from: '2.0.0' }], held: [], failed: [] });
+    assert.strictEqual(await versionNow(), '1.0.0');
+    const again = mine(await activations.followCurrent({ plugin: 'hello', version: '1.0.0', user: admin, dir: pdir }));
+    assert.deepStrictEqual(again, { switched: [], held: [], failed: [] }, 'already on it: nothing to do');
+  });
+  await t('followCurrent: a site the version asks new permissions of is held, not switched', async () => {
+    await activations.setActivation({ app: APP, plugin: 'hello', version: '1.0.0', acceptPermissions: true, user: admin, dir: pdir });
+    const r = mine(await activations.followCurrent({ plugin: 'hello', version: '2.0.0', user: admin, dir: pdir }));
+    assert.deepStrictEqual(r, { switched: [], held: [{ app: APP, from: '1.0.0', newPermissions: ['egress:api.example.com'] }], failed: [] });
+    assert.strictEqual(await versionNow(), '1.0.0');
+  });
   fs.rmSync(pdir, { recursive: true, force: true });
 
   console.log(`\n${pass} passed, ${fail} failed`);
