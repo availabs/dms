@@ -77,6 +77,28 @@ self.addEventListener('fetch', (e) => {
   if (e.request.mode !== 'navigate') return;
   e.respondWith(fetch(e.request).catch(() => new Response(OFFLINE, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
 });
+// Web Push (src/push, web-push-and-write-hook.md): the server sends { title, body, tag, url, icon }.
+// A link is only ever to this site; anything else opens the home page.
+const here = (u) => { try { const x = new URL(u || '/', self.location.origin); return x.origin === self.location.origin ? x.href : self.location.origin + '/'; } catch (_) { return self.location.origin + '/'; } };
+self.addEventListener('push', (e) => {
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (_) { p = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(p.title || 'New notification', {
+    body: p.body || '', tag: p.tag || undefined, renotify: !!p.tag, icon: p.icon || undefined,
+    data: { url: here(p.url) },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = here(e.notification.data && e.notification.data.url);
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (wins) => {
+    const same = wins.find(w => w.url === url);
+    if (same) return same.focus();
+    const any = wins.find(w => w.url.startsWith(self.location.origin));
+    if (any && any.navigate) { try { const w = await any.navigate(url); if (w) return w.focus(); } catch (_) {} }
+    return self.clients.openWindow(url);
+  }));
+});
 `;
 
 /** The head tags for the site a request shows; '' when it has no app settings. */

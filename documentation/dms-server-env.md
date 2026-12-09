@@ -25,6 +25,7 @@ point at before starting a server or a script with defaults; on some machines th
 | `DMS_HEAP_SNAPSHOT_MB` | `0` (off) | Write one `.heapsnapshot` when the heap passes this many MB (OOM diagnosis). |
 | `DMS_EXTRA_DATATYPES` | — | Path to an app's datatype registration module, `require()`d at boot. |
 | `DMS_PAGE_DELETE_HOOK` | — | Path to an app's page-delete hook module. |
+| `DMS_WRITE_HOOK` | — | Path to an app's write-hook module (`src/writeHook.js`): called after every committed row write with `({ action, app, type, id, data, revision }, { controller, authDb, push })`. Never blocks a write. dms-template's images set it to `hooks/register_write_hooks.js` (chat Web Push). |
 
 ## Auth (JWT)
 
@@ -33,6 +34,14 @@ point at before starting a server or a script with defaults; on some machines th
 | `JWT_SECRET` | — | Signing secret. Required in production. |
 | `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
 | SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | — | Outgoing mail (signup, invites, password reset). Without them email is a no-op. |
+
+## Web Push
+
+| Variable | Default | What it does |
+|---|---|---|
+| `VAPID_PUBLIC_KEY` | — | Web Push key pair (`src/push`). Make one with `npx web-push generate-vapid-keys`. Without all three variables push is off: `POST /push/key` answers `publicKey: null` and nothing is sent. Replacing the keys stops every existing device's pushes; each re-subscribes the next time its reader turns push on. |
+| `VAPID_PRIVATE_KEY` | — | The private half. A secret. |
+| `VAPID_SUBJECT` | — | Who runs the server, for the push services: `mailto:<address>` or an `https://` URL. Apple's refuses a placeholder. |
 
 ## Permissions rollout
 

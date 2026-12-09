@@ -3,6 +3,8 @@ import {merge, cloneDeep} from "lodash-es"
 
 import {getComponentTheme, ThemeContext} from '../useTheme.js';
 import layoutTheme from './Layout.theme';
+import { AuthContext } from '../../patterns/auth/context';
+import { filterNavByGroups } from '../../utils/nav';
 /*
   // Example
   <Layout
@@ -24,8 +26,9 @@ import SideNav, { SideNavMobile } from './SideNav';
 // Widgets
 // -------------
 const NoComp = () => <div className='h-12'/>
-const getMenu = (menu = [], widgets = {}) => {
-    return <>{(menu).map((widget, i) => getWidget(widget, i, widgets))}</>
+// A slot entry may be limited to groups ({ type, options, groups }), as a nav link can.
+const getMenu = (menu = [], widgets = {}, userGroups = []) => {
+    return <>{(filterNavByGroups(menu, userGroups) || []).map((widget, i) => getWidget(widget, i, widgets))}</>
 }
 const getWidget = ({type, options = {}}, index, widgets = {}) => {
     let Comp = widgets?.[type]?.component || NoComp
@@ -54,14 +57,18 @@ const Layout = ({
     const outerWrapper = defaultTheme?.page?.container || theme?.outerWrapper;
     //merge(cloneDeep(defaultTheme?.layout?.styles?.[activeStyle || 0] || defaultTheme))
     const widgets = defaultTheme?.widgets || {}
+    // Nav items gated to groups (utils/nav.js filterNavByGroups) follow the viewer, or
+    // the user an admin is viewing as (patterns/auth/providers.jsx).
+    const { user, viewAsUser } = React.useContext(AuthContext) || {}
+    const viewerGroups = (viewAsUser ?? user)?.groups || []
     // console.log('Theme', theme, sideNav, activeStyle)
     const navs = (nav) => {
         return {
-            "main": (resolveNav
+            "main": filterNavByGroups((resolveNav
                     ? resolveNav(+nav.navDepth, nav?.navTitle)
                     : navItems
-            ).filter(page => !page.hideInNav),
-            "secondary": secondNav
+            ).filter(page => !page.hideInNav), viewerGroups),
+            "secondary": filterNavByGroups(secondNav, viewerGroups)
         }
     }
 
@@ -77,9 +84,9 @@ const Layout = ({
                         <div data-dms-chrome="topnav" style={{ display: 'contents' }}>
                             <TopNav
                                 activeStyle={topNavActiveStyle || topNav?.activeStyle}
-                                leftMenu={getMenu(topNav?.leftMenu, widgets)}
+                                leftMenu={getMenu(topNav?.leftMenu, widgets, viewerGroups)}
                                 menuItems={navs(topNav)?.[topNav?.nav] || []}
-                                rightMenu={getMenu(topNav?.rightMenu, widgets)}
+                                rightMenu={getMenu(topNav?.rightMenu, widgets, viewerGroups)}
                             />
                         </div>
                     )}
@@ -89,9 +96,9 @@ const Layout = ({
                         <div data-dms-chrome="sidenav-mobile" style={{ display: 'contents' }}>
                             <SideNavMobile
                                 activeStyle={sideNavActiveStyle || sideNav?.activeStyle}
-                                topMenu={getMenu(sideNav?.topMenu, widgets)}
+                                topMenu={getMenu(sideNav?.topMenu, widgets, viewerGroups)}
                                 menuItems={navs(sideNav)?.[sideNav?.nav] || []}
-                                bottomMenu={getMenu(sideNav?.bottomMenu, widgets)}
+                                bottomMenu={getMenu(sideNav?.bottomMenu, widgets, viewerGroups)}
                             />
                         </div>
                     )}
@@ -100,9 +107,9 @@ const Layout = ({
                             <div data-dms-chrome="sidenav" style={{ display: 'contents' }}>
                                 <SideNav
                                     activeStyle={sideNavActiveStyle || sideNav?.activeStyle}
-                                    topMenu={getMenu(sideNav?.topMenu, widgets)}
+                                    topMenu={getMenu(sideNav?.topMenu, widgets, viewerGroups)}
                                     menuItems={navs(sideNav)?.[sideNav?.nav] || []}
-                                    bottomMenu={getMenu(sideNav?.bottomMenu, widgets)}
+                                    bottomMenu={getMenu(sideNav?.bottomMenu, widgets, viewerGroups)}
                                 />
                             </div>
                         )}

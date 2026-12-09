@@ -30,6 +30,20 @@ export const sideNavEditorTheme = {
   notInNav: 'border-t border-[var(--t-rule)] bg-[var(--t-well)] rounded-b-lg px-4 py-3 flex items-start gap-2 t-proseXS text-[var(--t-pencil)]',
   notInNavIcon: 'size-3.5 text-[var(--t-pencil)] flex-none mt-0.5',
 
+  // widgets: the nav's two slots, under the links (or on their own, "widgets only")
+  widgetsCard: 'mt-4 bg-[var(--t-panel)] border border-[var(--t-rule)] rounded-lg',
+  widgetsCardSolo: 'bg-[var(--t-panel)] border border-[var(--t-rule)] rounded-lg',
+  slotBlock: 'px-4 py-3 border-b border-[var(--t-rule)] last:border-b-0',
+  slotHead: 'flex items-center gap-2 pb-2',
+  slotLabel: 't-metaXS text-[var(--t-pencil)]',
+  slotAdd: 'w-48',
+  slotEmpty: 't-proseXS text-[var(--t-pencil)]',
+  slotList: 'flex flex-col gap-1.5',
+  widgetRow: 'border border-[var(--t-rule)] rounded-md hover:bg-[var(--t-well)]',
+  widgetRowOpen: 'border border-[var(--t-rule)] rounded-md bg-[var(--t-well)]',
+  widgetRowHead: 'flex items-center gap-3 px-3 py-2 cursor-pointer',
+  widgetEditor: 'px-3 pb-3 pt-1 flex flex-col gap-4',
+
   // preview: a side nav rail, with the v6 sidenav look (page-view.html)
   previewRail: 'w-60 max-w-full bg-[var(--t-paper)] border border-[var(--t-rule)] rounded-lg flex flex-col overflow-hidden',
   previewRailHead: 'h-12 flex items-center gap-2 px-4 border-b border-[var(--t-rule)] t-proseSM font-medium text-[var(--t-ink)]',
@@ -43,4 +57,20 @@ export const sideNavEditorTheme = {
   previewRailName: 'flex-1 truncate',
   previewRailSub: 'ml-4 border-l border-[var(--t-rule)] my-1',
   previewRailSubLink: 'block pl-4 py-1 t-proseSM text-[var(--t-graphite)] truncate',
+  previewNote: 't-proseXS text-[var(--t-pencil)]',
+  previewRailFoot: 'min-h-10 flex items-center px-4 py-2 border-t border-[var(--t-rule)]',
+  // preview: a widget in a slot (the logo draws as the brand mark + the pattern's name)
+  previewLogo: 'inline-flex items-center gap-2 t-proseSM font-medium text-[var(--t-ink)]',
+  previewWidget: 'inline-flex items-center gap-1.5 t-metaXS text-[var(--t-graphite)] border border-[var(--t-rule)] rounded-full px-2 py-0.5',
+  previewBarEnd: 'flex items-center gap-2 flex-none mr-2',
+  previewBarEndRight: 'flex items-center gap-2 flex-none ml-auto',
+  // preview: the top nav's bar, with the first link that has sub-links shown open
+  previewBar: 'w-full max-w-xl bg-[var(--t-paper)] border border-[var(--t-rule)] rounded-lg',
+  previewBarRow: 'min-h-12 flex flex-wrap items-center gap-1 px-3 py-2 border-b border-[var(--t-rule)]',
+  previewBarHeading: 'font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--t-pencil)] px-2',
+  previewBarLink: 'inline-flex items-center gap-1.5 px-2 py-1 rounded-md t-proseSM text-[var(--t-graphite)]',
+  previewBarLinkOpen: 'inline-flex items-center gap-1.5 px-2 py-1 rounded-md t-proseSM bg-[var(--t-well)] text-[var(--t-ink)]',
+  previewBarDropWrap: 'p-3',
+  previewBarDrop: 'w-48 bg-[var(--t-panel)] border border-[var(--t-rule)] rounded-md shadow-[var(--t-shadow-lift)] p-1',
+  previewBarDropLink: 'px-2 py-1.5 rounded t-proseSM text-[var(--t-graphite)]',
 };
