@@ -1197,6 +1197,15 @@ nothing for null), hold the row with a `cellsRowsTemplate` minimum.
 
 - `cellsGridSize` is `undefined` → fallback `visibleColumnsWithoutSpan || 1`. Don't mix spans and unset `cellsGridSize`; the divisor lies.
 - `cardsGridSize` is `undefined` → 1 (records stacked vertically).
+- **Every cell value is read as JSON when it parses** (`dataWrapper/getData.js` `cleanValue` → `parseIfJson`), so
+  text in number notation renders as a number: a short commit `62886e5` shows `6288600000`, `0e13355` shows `0`.
+  Short ids, codes and zip-like text are at risk. Make such a value fail to parse in the column's SQL (the Deploys
+  pages, `src/plugins/deploys/pages/helpers.js` `short`, extend a number-like hash to its next letter).
+- **A value's `valueFontStyle` mixes with `theme.value`** (both class strings sit on the value div): a smaller token
+  won its font size but kept `theme.value`'s colour on the default theme (measured 2026-12-10). A cell's
+  `subValueCol` subline takes its token whole, and it renders even with `hideValue`, so a cell that names itself
+  as its own `subValueCol` and hides its value shows that value exactly in the subline's style (small grey
+  labels above a value in the next grid row: the Deploys pages' repo names over commits).
 - `cellsPadding` defaults to undefined → v1: cells fall through to the theme's class gutter (`headerValueWrapper` `p-2`); v2: the theme's `cellGutter` is applied inline.
 - **(v1 only)** Every cell renders `border border-transparent` when not hovered and not in `cellBorder` mode — **+2px on every cell's bounding box**, so `cellsPadding: 0` never yields a fully flush layout. v2 drops this (edit hover is an outline).
 - **(v1 only) The cards grid fills its box by default** (`gridAutoRows: minmax(max-content, 1fr)`): any card that's shorter than its section box — `height:'fill'`, or a section stretched by a taller `rowspan` sibling — gets the slack distributed *between its rows*. Lists want `cardsVerticalAlign: 'top'`. v2 packs by default (`'stretch'` opts back in).
