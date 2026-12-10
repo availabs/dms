@@ -222,7 +222,7 @@ means no `.dms/`); `varDir` unset returns each of today's eleven paths exactly.
 - [x] READMEs for `@availabs/dms` and `@availabs/dms-server` (finding 16). The dead Babel `build` and
       `publish-it` scripts are removed.
 - [x] **`@availabs/dms-cli` runs from npm (finding 27), built 2026-12-10, not yet published.** It stays its
-      own package (owner, 2026-12-10), at `packages/dms-cli`. Its six imports of the library's source now go
+      own package (owner, 2026-12-10), at `packages/dms-cli` (moved out of `packages/dms/cli` the same day; every file naming the old path was updated). Its six imports of the library's source now go
       through the package name (`@availabs/dms/src/utils/type-utils.js`, `utils/descendants.js`,
       `api/datasetRows.js`), with `@availabs/dms` as a peer dependency. `dms plugin` loaded the server's
       manifest rules by a repo-relative path; it now loads `@availabs/dms-server` on first use (optional
