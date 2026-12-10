@@ -1,7 +1,7 @@
 {
   "name": "@availabs/dms-server",
-  "version": "0.1.0",
-  "description": "AVAIL Data Management System - Server API",
+  "version": "0.1.0-next.0",
+  "description": "DMS server: the API, auth and database (SQLite or Postgres) for @availabs/dms apps",
   "main": "src/index.js",
   "files": [
     "bin",
@@ -181,5 +181,9 @@
   },
   "bin": {
     "dms-server": "bin/dms-server.js"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
   }
 }

@@ -209,6 +209,25 @@ Not in this phase: the install weight (finding 13), Postgres setup help.
 Tests: the launcher in an empty temp folder (creates the files, second run reuses them, a set `DMS_DB_ENV`
 means no `.dms/`); `varDir` unset returns each of today's eleven paths exactly.
 
+### Phase 4 (brought forward): Publishing — READY, waiting on the owner's `npm login` (2026-12-10)
+
+- [x] Versions: `@availabs/dms` 0.2.0-next.0, `@availabs/dms-server` 0.1.0-next.0, `create-dms-app`
+      0.1.0-next.0. Each has `publishConfig` (`tag: next`; the scoped two also `access: public`), so `latest`
+      on `@availabs/dms` stays 0.1.12.
+- [x] `scripts/npm-release.mjs` (`npm run smoke:npm`, `npm run publish:npm`): packs the three, refuses a
+      tarball with settings, databases or runtime files, makes an app from the packed starter in a temp
+      folder, builds it, starts it in development and production and checks `/list` is server-rendered and
+      that nothing was written inside `node_modules`. With `--publish` it requires `npm whoami` and a clean
+      tree, then publishes those same tarballs. Smoke run passed 2026-12-10 (84 s).
+- [x] READMEs for `@availabs/dms` and `@availabs/dms-server` (finding 16). The dead Babel `build` and
+      `publish-it` scripts are removed.
+- [ ] **`@availabs/dms-cli` is not published: it does not run from npm (finding 27).** Six of its files
+      import the library's source by relative path (`../../../src/utils/type-utils.js`,
+      `api/datasetRows.js`, `utils/descendants.js`), which only exists in the repo. Proposed fix: ship the
+      CLI inside `@availabs/dms` (add `cli` to its `files` and a `dms` bin), so every app has `npx dms` with
+      no third package. Needs the owner's yes, since the agreed name was `@availabs/dms-cli`.
+- [ ] Publish (owner), then repeat the starter run from the registry: `npm create dms-app@next`.
+
 ### Phase 3: What the app needs from the package — PARTLY DONE (the preset is built in Phase 2; the editor's icons, finding 15, and bundle chunking, finding 18, are open)
 A Vite preset (`@availabs/dms/vite`: Tailwind source, chunking, the SSR aliases), the editor's icons. Findings
 15, 17, 18, 19.

@@ -4,11 +4,11 @@ Start a new app on [DMS](https://github.com/availabs/dms): a site with pages, si
 database, running locally on SQLite.
 
 ```bash
-npm create dms-app my-app
+npm create dms-app@next my-app
 cd my-app
 npm run dev
 ```
 
 Open the address it prints and create your site.
 
-Needs Node 20.17 or newer. `--no-install` skips `npm install`.
+Needs Node 22.12 or newer. `--no-install` skips `npm install`.

@@ -1,7 +1,7 @@
 {
   "name": "@availabs/dms",
-  "version": "0.1.12",
-  "description": "AVAIL Data Management System - Client",
+  "version": "0.2.0-next.0",
+  "description": "DMS: a React library for content and data sites, with pages, datasets, auth and themes",
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",
@@ -19,10 +19,7 @@
     "!src/**/*.test.jsx"
   ],
   "scripts": {
-    "test": "node test.js",
-    "build": "npx eslint src && babel src -d dist --extensions '.ts,.tsx,.js,.jsx'",
-    "publish-it": "npm run build && npm publish --access public",
-    "watch": "nodemon --exec npm run build"
+    "test": "node test.js"
   },
   "nodemonConfig": {
     "ignore": [
@@ -123,5 +120,9 @@
     "vite": {
       "optional": true
     }
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
   }
 }
