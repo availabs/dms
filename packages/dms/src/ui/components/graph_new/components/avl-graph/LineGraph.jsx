@@ -28,7 +28,7 @@ const CURVES = {
 const getCurve = interpolation => CURVES[interpolation] || curveCatmullRom;
 
 
-import get from "lodash/get"
+import get from "lodash-es/get"
 
 import { useSetSize, strictNaN } from "./utils"
 

@@ -50,7 +50,7 @@ const { dmsMainTable } = require('../uda/utils');
 const SLUG = /^[a-z0-9_]+$/;
 
 function backupRoot() {
-  return process.env.DMS_TENANT_BACKUP_DIR || path.resolve(__dirname, '../../../var/tenant-backups');
+  return process.env.DMS_TENANT_BACKUP_DIR || require('../../utils/var-dir').varDir('tenant-backups');
 }
 
 function dmsDb() {

@@ -647,6 +647,10 @@
 
 ## patterns
 
+### patterns/static_app
+
+- [ ] [`static_app` pattern: publish plain HTML/JS that uses DMS rows and auth from a sandbox](./tasks/current/static-app-pattern.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **next**. A built-in pattern that serves an app's files from a separate origin in a sandboxed iframe; a `postMessage` bridge makes row requests as the signed-in user without the app holding the token; a manifest declares the app's row kinds and rules. Two owner decisions first: the content origin, and registering formats from a manifest. First app: sf2e-aerth.
+
 ### patterns/registry
 
 - [ ] [Platform patches from the WCDB music / year-end deploy](./tasks/current/platform-patches-wcdb-deploy.md) — filed 2026-12-06 (initiative `dms_author_primitives`), **next**. Seven fixes that WCDB worked around: confirm the plugin installer is in the image; installing a plugin version doesn't move the site's pinned activation (and `setActivation` deadlocked once against the running server); Add pattern leaves `subdomain` empty; the `lookup` results menu is clipped by `overflow-hidden` (needs a popover); Card links from `/admin` to the root page pattern get `/admin` prefixed; `/admin/edit/<slug>` bounces to `/` on a fresh load; no "any signed-in user" grantee.
@@ -977,6 +981,7 @@
 
 ### patterns/auth
 
+- [ ] [Access redesign: overview, people and group pages, access summaries, and a directory across all sites](./tasks/current/access-redesign-directory-and-access-summaries.md) — 2026-12-09, `dms_tessera_default_theme`. Design phase: platform research, levels (verbs bucketed per area), default-plus-exceptions summaries, hygiene chips (no groups, never signed in, …), an all-sites directory for the platform group. v6 mockups `access-*-v2.html`.
 
 
 - [x] [Section data queries run several times per page load](./tasks/completed/section-data-query-repeats.md) — 2026-11-24, `dms_page_load_performance`. From the fusion perf analysis: every dataset query ran 2 to 11 times per load. Step 2 (stop the repeats at the source) built; steps 3–5 (indexes, slim table, database memory) are on the production database and wait for the owner; step 1 (server result cache) deferred.
@@ -1018,6 +1023,10 @@
 - [x] Unified project configuration — consolidate hardcoded `App.jsx` arrays, dms-server `.env`, and SSR CLI env vars into a single root `.env` file read by both Vite (`VITE_*`) and dms-server (`--env-file-if-exists`)
 
 ## project maintenance
+
+- [ ] [`create-dms-app`: the starter template](./tasks/current/create-dms-app-starter.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **doing**. `packages/create-dms-app/`: the create script and a 17-file template (one command, server render, SQLite). A clean-room run from its packed tarball passed: create, dev, site creation, hot reload, production build, sign-in. Open: an example plugin, the editor's icons, a run by a fresh agent.
+
+- [ ] [The three packages install and run from npm](./tasks/current/npm-packages-install-and-run.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **doing**. First clean-room run passed with tarballs: install, build, New site form, site and admin created, pages render on SQLite. Phase 1 (publish allowlists, source entry points, missing dependencies, MIT) is in the working tree, not committed. A `npm publish` of dms-server before this would have uploaded `var/`, `logs/` and `.env.bak`. Next: zero-config server start, a Vite preset, the smoke test.
 
 - [x] Upgrade to Vite 8 — Rolldown replaces esbuild+Rollup, rename rollupOptions→rolldownOptions, update React Compiler to use @rolldown/plugin-babel + reactCompilerPreset, verify CJS interop and WASM plugins
 - [x] Vite HMR / Fast Refresh fixes — fix ~127 files with patterns that break hot module reload (mixed exports, anonymous components, object-wrapped exports, wrong file extensions)

@@ -35,7 +35,7 @@ const { checkHost } = require('../pdf');
 // the app checkout this server runs from (<root>/src/dms/packages/dms-server/src/perf, here and in the image): the
 // report names its commit and the dms submodule's (none where there is no .git)
 const APP_ROOT = path.resolve(__dirname, '../../../../../..');
-const PERF_DIR = () => path.resolve(process.env.DMS_PERF_DIR || path.resolve(__dirname, '../../var/perf'));
+const PERF_DIR = () => path.resolve(process.env.DMS_PERF_DIR || require('../utils/var-dir').varDir('perf'));
 const KEEP = () => Math.max(1, +process.env.DMS_PERF_KEEP || 30);
 const KEEP_JOB_MS = 60 * 60 * 1000;      // a finished job's progress record; the run itself stays on disk
 const VISITS = ['cold', 'warm', 'click', 'journey'];

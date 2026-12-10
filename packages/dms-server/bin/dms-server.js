@@ -1,0 +1,191 @@
+#!/usr/bin/env node
+/**
+ * dms-server: start the server in the current folder with nothing configured.
+ *
+ * It fills in what the environment doesn't say, then starts src/index.js, which is unchanged: a deployment that
+ * runs `node src/index.js` (the Docker image, `npm start`) never passes through here.
+ *
+ *   .env                     loaded if present; a variable already set in the shell wins
+ *   database                 neither DMS_DB_ENV nor DMS_AUTH_DB_ENV set → SQLite at .dms/data/dms.sqlite
+ *   JWT_SECRET               not set → generated once into .dms/secret
+ *   DMS_VAR_DIR              not set → .dms/var (uploads, plugins, compiled CSS, backups)
+ *   HOST                     not set → 127.0.0.1
+ *   DMS_AUTH_MODE            not set → enforce
+ *   server render            the folder is an app (index.html + src/entry-ssr.jsx) → DMS_SSR=1, DMS_APP_ROOT
+ *   DMS_APP / DMS_TYPE       not set → the package.json name (underscores) / "site"
+ *
+ * Design: planning/tasks/current/npm-packages-install-and-run.md, Phase 2.
+ */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn } = require('child_process');
+
+const HELP = `Usage: dms-server [options]
+
+Starts the DMS server in the current folder. With no configuration it uses a SQLite database in .dms/,
+listens on localhost only, and enforces permissions. In an app folder it also renders the app's pages.
+
+Options:
+  --port <n>     port to listen on (default: PORT, else 3001)
+  --host <addr>  address to listen on (default: HOST, else 127.0.0.1; 0.0.0.0 opens it to the network)
+  --dir <path>   the app folder (default: the current folder)
+  --no-ssr       serve the API only, even in an app folder
+  --help         show this help
+`;
+
+/** Reads the launcher's flags. @param {string[]} argv @returns {{port?:string, host?:string, dir?:string, ssr:boolean, help:boolean}} */
+function parseArgs(argv) {
+  const out = { ssr: true, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const value = () => {
+      const v = argv[++i];
+      if (v === undefined) throw new Error(`${a} needs a value`);
+      return v;
+    };
+    if (a === '--help' || a === '-h') out.help = true;
+    else if (a === '--no-ssr') out.ssr = false;
+    else if (a === '--port') out.port = value();
+    else if (a === '--host') out.host = value();
+    else if (a === '--dir') out.dir = value();
+    else throw new Error(`Unknown option ${a}`);
+  }
+  return out;
+}
+
+/** A name DMS accepts as an app: lowercase, underscores. @param {string} name @returns {string} */
+function appName(name) {
+  return String(name || '').toLowerCase().replace(/^@[^/]+\//, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'app';
+}
+
+/**
+ * Fills `env` in for the folder `dir`, creating .dms/ files as needed. Never changes a variable that is set.
+ * @param {string} dir - the app folder (absolute)
+ * @param {Record<string, string|undefined>} env - changed in place
+ * @param {{port?:string, host?:string, ssr?:boolean}} [opts]
+ * @returns {{dir:string, database:string|null, ssr:boolean, created:string[]}} what was decided, for the banner
+ */
+function prepare(dir, env, opts = {}) {
+  const created = [];
+  const dmsDir = path.join(dir, '.dms');
+  const ensureDmsDir = () => {
+    if (fs.existsSync(dmsDir)) return;
+    fs.mkdirSync(dmsDir, { recursive: true });
+    // everything in here is local state: keep it out of git whatever the app's own .gitignore says
+    fs.writeFileSync(path.join(dmsDir, '.gitignore'), '*\n');
+    created.push('.dms/');
+  };
+
+  if (opts.port) env.PORT = String(opts.port);
+  if (opts.host) env.HOST = String(opts.host);
+
+  // Database: only when the environment names none.
+  let database = null;
+  if (!env.DMS_DB_ENV && !env.DMS_AUTH_DB_ENV) {
+    ensureDmsDir();
+    const configs = path.join(dmsDir, 'db-configs');
+    const configFile = path.join(configs, 'local.config.json');
+    if (!fs.existsSync(configFile)) {
+      fs.mkdirSync(configs, { recursive: true });
+      fs.mkdirSync(path.join(dmsDir, 'data'), { recursive: true });
+      fs.writeFileSync(configFile, JSON.stringify({
+        type: 'sqlite', role: ['dms', 'auth'], filename: '../data/dms.sqlite', splitMode: 'per-app',
+      }, null, 2) + '\n');
+      created.push('.dms/db-configs/local.config.json');
+    }
+    env.DMS_DB_CONFIG_DIRS = [configs, env.DMS_DB_CONFIG_DIRS].filter(Boolean).join(':');
+    env.DMS_DB_ENV = 'local';
+    env.DMS_AUTH_DB_ENV = 'local';
+    database = path.join(dmsDir, 'data', 'dms.sqlite');
+  }
+
+  if (!env.JWT_SECRET) {
+    ensureDmsDir();
+    const secretFile = path.join(dmsDir, 'secret');
+    if (!fs.existsSync(secretFile)) {
+      fs.writeFileSync(secretFile, crypto.randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
+      created.push('.dms/secret');
+    }
+    env.JWT_SECRET = fs.readFileSync(secretFile, 'utf8').trim();
+  }
+
+  if (!env.DMS_VAR_DIR) {
+    ensureDmsDir();
+    env.DMS_VAR_DIR = path.join(dmsDir, 'var');
+    fs.mkdirSync(env.DMS_VAR_DIR, { recursive: true });
+  }
+
+  if (!env.HOST) env.HOST = '127.0.0.1';
+  if (!env.DMS_AUTH_MODE) env.DMS_AUTH_MODE = 'enforce';
+
+  // An app folder: render its pages too.
+  const isApp = fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'src', 'entry-ssr.jsx'));
+  let ssr = !!env.DMS_SSR;
+  if (opts.ssr === false) {
+    delete env.DMS_SSR;
+    ssr = false;
+  } else if (isApp && env.DMS_SSR === undefined) {
+    env.DMS_SSR = '1';
+    ssr = true;
+  }
+  if (isApp) {
+    if (!env.DMS_APP_ROOT) env.DMS_APP_ROOT = dir;
+    let pkgName = '';
+    try { pkgName = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name; } catch (e) { /* no package.json */ }
+    const app = env.DMS_APP || env.VITE_DMS_APP || appName(pkgName);
+    const type = env.DMS_TYPE || env.VITE_DMS_TYPE || 'site';
+    // the server render reads DMS_*, the page's own build reads VITE_DMS_*: one answer for both
+    for (const k of ['DMS_APP', 'VITE_DMS_APP']) if (!env[k]) env[k] = app;
+    for (const k of ['DMS_TYPE', 'VITE_DMS_TYPE']) if (!env[k]) env[k] = type;
+  }
+
+  return { dir, database, ssr, created };
+}
+
+function main() {
+  let args;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (e) {
+    console.error(`dms-server: ${e.message}\n\n${HELP}`);
+    process.exit(2);
+  }
+  if (args.help) {
+    console.log(HELP);
+    return;
+  }
+
+  const dir = path.resolve(args.dir || '.');
+  if (!fs.existsSync(dir)) {
+    console.error(`dms-server: ${dir} doesn't exist`);
+    process.exit(2);
+  }
+  process.chdir(dir);
+
+  // .env first, so its values count as "set". loadEnvFile never replaces a variable the shell already has.
+  const envFile = path.join(dir, '.env');
+  if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
+
+  const info = prepare(dir, process.env, args);
+  const port = process.env.PORT || '3001';
+
+  console.log('dms-server');
+  console.log(`  folder     ${info.dir}`);
+  console.log(`  database   ${info.database || `${process.env.DMS_DB_ENV} (from your configuration)`}`);
+  console.log(`  pages      ${info.ssr ? 'rendered by this server' : 'not served (API only)'}`);
+  console.log(`  address    http://${process.env.HOST === '0.0.0.0' ? 'localhost' : process.env.HOST}:${port}`);
+  if (info.created.length) console.log(`  created    ${info.created.join(', ')}`);
+  console.log('');
+
+  // A child process, so Node gets the header-size flag the server's own start script uses.
+  const child = spawn(process.execPath, ['--max-http-header-size=1048576', path.join(__dirname, '../src/index.js')], {
+    cwd: dir, env: process.env, stdio: 'inherit',
+  });
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
+  child.on('exit', (code, signal) => process.exit(signal ? 1 : code ?? 0));
+}
+
+if (require.main === module) main();
+
+module.exports = { parseArgs, prepare, appName };

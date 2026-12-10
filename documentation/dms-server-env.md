@@ -11,9 +11,17 @@ point at before starting a server or a script with defaults; on some machines th
 
 ## Server and databases
 
+`npx dms-server` (`bin/dms-server.js`) starts the server with nothing configured: it fills in the variables
+below that are unset (a SQLite database, a generated `JWT_SECRET`, `DMS_VAR_DIR`, `HOST=127.0.0.1`,
+`DMS_AUTH_MODE=enforce`, and server render in an app folder), keeping its files in `.dms/` of the working folder.
+`node src/index.js` and `npm start` do none of that and behave as described here.
+
 | Variable | Default | What it does |
 |---|---|---|
 | `PORT` | `3001` | HTTP port. |
+| `HOST` | — (every interface) | Address to listen on. The `dms-server` launcher sets `127.0.0.1` when it is unset. |
+| `DMS_VAR_DIR` | — (`<package>/var`, logs in `<package>/logs`) | One folder for every file the server writes while running: uploads, plugins, compiled CSS, PDF exports, backups, the task host id, perf reports, request logs (`<DMS_VAR_DIR>/logs`). Relative to the working folder. A folder's own variable (`DMS_PLUGINS_DIR`, `DMS_CSS_DIR`, `DMS_PERF_DIR`, `DAMA_ETL_DIR`, `DMS_DELETE_BACKUP_DIR`, `DMS_TENANT_BACKUP_DIR`) still wins. The launcher sets `.dms/var` (`src/utils/var-dir.js`). |
+| `DMS_APP_ROOT` | — (five folders above `src/index.js`) | The app's folder for server render: where `index.html`, `src/entry-ssr.jsx` and `DMS_DIST_DIR` are found, and whose installed `@availabs/dms` supplies the render setup. The launcher sets it to the working folder. |
 | `DMS_DB_CONFIG_DIRS` | — | Extra folders of database configs (`<name>.config.json`), colon-separated, searched in order before the built-in `src/db/configs/`, which is always searched last. Relative entries resolve against the working directory. A folder that doesn't exist, or a name found in two folders, throws. dms-template sets it to its root `db-configs/` (`src/db/config.js configDirs`). |
 | `DMS_DB_ENV` | `dms-sqlite` | DMS database config: a config name, without `.config.json`, found in `DMS_DB_CONFIG_DIRS` or `src/db/configs/`. |
 | `DMS_AUTH_DB_ENV` | `auth-sqlite` | Auth database config. |

@@ -19,7 +19,16 @@ const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const JSZip = require('jszip');
-const { launchBrowser, renderPage, openStyleTab, renderContents, appendPdf, newDocument } = require('./render');
+// The renderer needs puppeteer-core and pdf-lib, which an app installs when it wants PDF export (optional peer
+// dependencies of this package). Loaded on the first export, so a server without them still starts.
+function loadRender() {
+  try {
+    return require('./render');
+  } catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND' || !/puppeteer-core|pdf-lib/.test(e.message)) throw e;
+    throw new Error('PDF export requires puppeteer-core and pdf-lib. Install them with: npm install puppeteer-core pdf-lib');
+  }
+}
 
 const CONCURRENCY = Math.max(1, +process.env.DMS_PDF_CONCURRENCY || 1);
 // Pages one job prints at once, each in its own tab of the job's browser. Most of a page's time is
@@ -28,7 +37,7 @@ const TABS = Math.max(1, +process.env.DMS_PDF_TABS || 3);
 const MAX_PAGES = 1000;
 const KEEP_MS = 60 * 60 * 1000;          // finished jobs (and their files) are dropped after an hour
 // Finished zips wait on disk (the server's persistent var/ volume), not in memory: they can be large.
-const FILE_DIR = path.resolve(__dirname, '../../var/pdf-exports');
+const FILE_DIR = require('../utils/var-dir').varDir('pdf-exports');
 
 const jobs = new Map();
 const queue = [];
@@ -53,6 +62,7 @@ function finish(job, state, error) {
 }
 
 async function run(job) {
+  const { launchBrowser, renderPage, openStyleTab, renderContents, appendPdf, newDocument } = loadRender();
   const browser = await launchBrowser();
   try {
     const context = await browser.createBrowserContext();

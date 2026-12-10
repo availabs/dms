@@ -1,0 +1,241 @@
+# The three packages install and run from npm (`@availabs/dms`, `dms-server`, `dms-cli`)
+
+**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
+
+**Topic:** project maintenance / packaging · **Started:** 2026-12-09
+
+## Objective
+
+Stage 1 of `dms-template/planning/shared/agent-built-apps-master-plan.md`: someone with an empty folder and Node
+installs the client, the server and the CLI from npm, starts the server on SQLite, opens the admin, signs in and
+creates a page, reading no file outside that folder. Nothing is published by this task until the owner says so;
+the work is checked with `npm pack` tarballs.
+
+## Scope
+
+**In:** what each package ships (`files`), how it is entered (`main`, `exports`, `bin`), its declared
+dependencies, a zero-config server start, the licence (MIT), READMEs, a repeatable pack-and-install smoke test,
+the publish command.
+
+**Out:** docs for agents inside the packages (Stage 2), the starter template (Stage 3, source to live in this
+repo as `packages/create-dms-app/`, owner 2026-12-09), `dms login` (in `dms-plugin-cli-install-activate.md`).
+
+## Findings from the first clean-room run (2026-12-09)
+
+Run in an empty scratch folder with tarballs from `npm pack`, Node 24.18, npm 11.16.
+
+**It works.** With the fixes below, a three-line Vite config and a twenty-line `main.jsx`, the app built, the
+library's own "New site" form came up at `/list`, creating a site and first admin through it worked, and the
+home page and admin rendered signed in. Server on a new SQLite file.
+
+**`npm publish` on dms-server was unsafe.** The package had no `files` list and its folder has no ignore file
+of its own (the repo's `.gitignore` is one level up, where npm doesn't look). A pack swept in `var/` (14 GB),
+`logs/` (2.5 GB), `.env.bak`, the SQLite files in `src/db/data/`, and would have included `tests/` and
+`scratchpad/`. Stopped by hand at 287 MB. Fixed with an allowlist (below).
+
+| # | Finding | State |
+|---|---|---|
+| 1 | dms-server: no `files` allowlist; a publish would have uploaded runtime data and `.env.bak` | **fixed**: `files`; now 415 files, 0.9 MB packed |
+| 2 | dms: `main` was `dist/index.js`, a Babel build nobody runs (Babel isn't installed in the package; the source uses `import.meta.env`, CSS and `.tsx` imports, which that build can't handle) | **fixed**: ships source; `main` and `exports` → `src/index.js`, `./map`, `./src/*` |
+| 3 | dms: no `files`; the tarball carried `cli/`, `tests/`, `CLAUDE.md` (1,661 files) | **fixed**: 743 files, 1.6 MB packed |
+| 4 | dms: imports with no declared dependency: `d3-scale`, `d3-format`, `d3-shape`, `d3-interpolate`, `falcor`, `@lexical/html`, `@lexical/markdown`, `jszip` | **fixed**: declared, at dms-template's versions |
+| 5 | dms: 13 `lodash/<fn>` imports in `ui/components/graph_new/` that only resolved through dms-template's `lodash` → `lodash-es` alias | **fixed**: `lodash-es/<fn>` |
+| 6 | dms: `vite` and `express` are imported by the SSR setup only | **fixed**: optional peer dependencies |
+| 7 | cli: no licence, no `files` | **fixed** |
+| 8 | Licence fields said GPL-3.0-only (since 2026-09-25) | **fixed**: MIT (owner); `LICENSE.md` in each package |
+| 9 | dms-server: no `bin`; started as `node node_modules/@availabs/dms-server/src/index.js` | open |
+| 10 | dms-server: no zero-config start. Needed a config file plus `DMS_DB_CONFIG_DIRS`, `DMS_DB_ENV`, `DMS_AUTH_DB_ENV`; the fallback names `dms-sqlite` / `auth-sqlite` have no shipped config | open |
+| 11 | dms-server: the shipped test configs are auto-loaded: it initialised `dama-sqlite-test` and wrote a SQLite file inside `node_modules/@availabs/dms-server/src/db/data/` | open: don't ship test configs, or don't scan the built-in folder for dama envs |
+| 12 | dms-server: `JWT_SECRET` falls back to a fixed development string | open: generate one on first run |
+| 13 | dms-server install: 491 MB, 80 s. `gdal-async` (optional) is 274 MB; `playwright-core` and `puppeteer-core` are regular dependencies | open: decide what a default install needs |
+| 14 | npm 11 does not run install scripts by default (`allow-scripts` warning for `better-sqlite3`, `sharp`, `gdal-async`). `better-sqlite3` still had its binary here; check on a machine with no prebuilt | open |
+| 15 | dms: the Lexical editor references icons at `/images/icons/*.svg`, and two theme files reference `/themes/…svg`; the host app is expected to serve them (dms-template's `public/`) | open: ship them in the package or the template |
+| 16 | No README in any of the three packages | open |
+| 17 | The app needs `@source "../node_modules/@availabs/dms/src";` in its CSS for Tailwind to see the library's classes; one 404 on first load (not yet identified, probably the favicon) | open: a Vite preset from the package (`@availabs/dms/vite`), or the template's files |
+| 18 | Client bundle: a 2.27 MB main chunk without dms-template's `manualChunks` | open: move the chunking into the preset |
+| 19 | Not tried: SSR, the islands entry (`@dms-host/*` aliases), `falcor` / `avl-falcor` / `yjs` aliases dms-template sets for SSR, the CLI against the scratch server, Postgres | open |
+
+**Design note: ship source, not a build.** The library is written for Vite (`import.meta.env`, CSS imports,
+TSX, code splitting by `import()`), and every site already consumes its source. Shipping the source keeps one
+tested path; a separate compiled artifact is what had gone stale since March. `"type": "module"` was not added:
+`src/patterns/declarations.test.js` uses `require`, and Vite doesn't need it. Revisit before `latest`.
+
+## Phases
+
+### Phase 1: Safe, installable tarballs — DONE (2026-12-09, not committed)
+- [x] `files` allowlists on all three; verified with `npm pack --dry-run --json` (no config with credentials,
+      no `.env`, no data files)
+- [x] dms entry points at source; undeclared dependencies declared; `lodash/` imports fixed
+- [x] MIT in every manifest, licence text in each package
+- [x] Clean room: install → build → New site form → site + admin created → home and admin render
+
+### Phase 2: Zero-config server — BUILT 2026-12-09 (not committed); open items below
+
+Owner's answers, 2026-12-09: `.dms/` and `.env`; `enforce` by default; localhost by default; the `DMS_VAR_DIR`
+helper; `gdal-async`, PDF export and the perf runner opt-in; server render by default.
+
+**Design note: where `.dms/var` is the default.** The owner asked for `.dms/var` as `DMS_VAR_DIR`'s default.
+It is the launcher's default. A server started directly (`node src/index.js`) with the variable unset still
+uses `<package>/var`: the production containers mount their volume there (`deploy.sh` `CONTAINER_VAR_PATH`,
+the Dockerfile's `VOLUME /app/var`), so changing that default would make them write outside the volume. To be
+confirmed with the owner.
+
+Built:
+- [x] `bin/dms-server.js` (the `dms-server` command): `.env`, SQLite in `.dms/`, generated secret, `DMS_VAR_DIR`,
+      `HOST`, `DMS_AUTH_MODE`, server render in an app folder, `DMS_APP_ROOT`, site name; flags `--port --host
+      --dir --no-ssr --help`. Starts `src/index.js` as a child with the header-size flag.
+- [x] `src/utils/var-dir.js` and the eleven folder defaults through it; unset paths identical (tested).
+- [x] `HOST` passed to `listen` when set; `DMS_APP_ROOT` for the SSR root; with it, the render setup loads from
+      the app's installed `@availabs/dms`. Without it both behave as before.
+- [x] PDF renderer loaded on the first export (`src/pdf/index.js`), so the server starts without it.
+- [x] `gdal-async`, `puppeteer-core`, `pdf-lib`, `playwright-core` are optional peer dependencies. The three
+      image builds name them explicitly (dms-template `Dockerfile`, `Dockerfile.ssr`, `dms-server/Dockerfile`).
+      **Not built or run: verify on the next image build that GIS upload and PDF export still work.**
+- [x] Test configs out of the tarball (`src/db/configs/.npmignore`; a `files` negation did not do it).
+- [x] `@availabs/dms/vite`: the preset (aliases for `avl-falcor`, `falcor`, `yjs`, `lodash`; SSR `noExternal`).
+- [x] `tests/test-launcher.js` (7 cases, in `npm test`); `documentation/dms-server-env.md` rows for `HOST`,
+      `DMS_VAR_DIR`, `DMS_APP_ROOT`.
+
+Clean room, second run (tarballs, empty folder, one `package.json` with both packages; 346 MB, 85 s):
+- [x] `npx dms-server`: created `.dms/`, rendered the New site form on an empty database, site and admin
+      created through it, home and admin render signed in. One process, one port.
+- [x] `npm run build` (client, then server bundle) and `NODE_ENV=production npx dms-server`: pages and hashed
+      assets served.
+- [x] Hot reload. Finding 22 fixed: Vite's reload socket wanted port 24678, which another dev server on the
+      machine held; `mountSSR` now takes a free port when it is taken (`freePort` in `setup.mjs`). Checked in
+      the app made from the starter: a CSS edit reached the open page with no reload.
+- [x] Finding 24 (a 404 at `/auth/login` in production) was the test's own mistake: that build ran without
+      `VITE_DMS_APP`. The starter writes it to `.env`; sign-in after a production build works.
+- [ ] **Finding 23:** a hydration mismatch is logged on the signed-in admin page in dev mode (not on the
+      sign-in page or the production build). Not yet traced.
+- [ ] **Finding 25:** the new site's first page is not readable signed out (the server sends `no-access`
+      fields). Not yet traced: an unpublished first page, or no public grant under `enforce`. Either way a new
+      "Simple Site" shows visitors nothing; the New site form or the starter should say so.
+- [ ] **Finding 26:** `npm install` of a new app reports 16 audit warnings (6 moderate, 10 high). Not yet
+      looked at.
+- [ ] Not run: the full `npm test`; a dms-template build; SSR in dms-template after the `index.js` edits (the
+      unset paths are by construction the old ones).
+
+The design as proposed:
+
+Findings 9–14, plus two found while designing:
+
+- **20.** Eleven runtime folders default to `<package>/var` or `<package>/logs` (uploads, plugins, CSS, PDF
+  exports, delete and tenant backups, the host id, perf, request logs). Installed from npm that is inside
+  `node_modules`, so a reinstall deletes them. Six have their own variable (`DMS_PLUGINS_DIR`, `DMS_CSS_DIR`,
+  `DMS_PERF_DIR`, `DAMA_ETL_DIR`, `DMS_DELETE_BACKUP_DIR`, `DMS_TENANT_BACKUP_DIR`); five don't.
+- **21.** `src/index.js:497` mounts SSR by importing `../../dms/src/render/ssr2/express/setup.mjs`, a path into
+  the sibling package that only exists in the repo.
+
+**The rule: zero-config lives in one new file, and `src/index.js` does not change what it does.** A launcher,
+`bin/dms-server.js`, fills in what is missing and then loads `src/index.js`. Every existing deployment starts
+`node src/index.js` (the Dockerfile's `CMD`, `npm start`, `deploy.sh`), never the launcher, so nothing changes
+for them. The 35 `process.env.DMS_DB_ENV || 'dms-sqlite'` fallbacks stay as they are.
+
+What `npx dms-server` does, in the folder it is run from:
+
+1. Loads `./.env` if there is one. A variable already set in the shell wins.
+2. **Database.** Only if neither `DMS_DB_ENV` nor `DMS_AUTH_DB_ENV` is set: creates, if missing,
+   `.dms/db-configs/local.config.json` (`sqlite`, roles `dms` + `auth`, `../data/dms.sqlite`, per-app) and sets
+   `DMS_DB_CONFIG_DIRS`, `DMS_DB_ENV=local`, `DMS_AUTH_DB_ENV=local`. If either is set it touches none of this.
+3. **Secret.** If `JWT_SECRET` is not set: reads `.dms/secret`, or generates 32 random bytes into it (mode
+   0600). Never printed.
+4. **Runtime files.** Sets `DMS_VAR_DIR=.dms/var` if not set. This needs the one change inside `src/`: a helper
+   `varDir(name)` that the eleven places call, returning `DMS_VAR_DIR/<name>` when set and today's path when
+   not. The six existing variables still win.
+5. **Listening.** Sets `HOST=127.0.0.1` if not set, and `src/index.js` passes `HOST` to `listen` when it is
+   set (unset: all interfaces, as today). A new server with no site lets the first visitor create the site and
+   become its admin, so it should not be reachable from the network by default.
+6. **Auth mode.** Sets `DMS_AUTH_MODE=enforce` if not set. The server's own default is `log`, where a refused
+   write is logged and allowed; a new app should have its rules enforced from the first day.
+7. Prints the folder, the database file, the URL, and "open the app and create your site" when the database
+   has no site. Flags: `--port`, `--dir`, `--host`, `--help`.
+
+```
+my-app/
+  .env                    optional; the app's own settings
+  .dms/                   created on first run; the template's .gitignore lists it
+    db-configs/local.config.json
+    data/dms.sqlite
+    var/                  uploads, plugins, css, backups, host id
+    secret
+```
+
+**Server render is the default (owner, 2026-12-09: "ideally the default start runs in server render mode").**
+With `DMS_SSR` set the server is already the whole app in one process: in development it embeds Vite (hot
+reload) and renders each page; in production it serves the built bundles (`render/ssr2/express/setup.mjs`). So
+`npx dms-server` is the app's one command and one port, with no separate `vite` process, no API host setting
+and no cross-origin requests. Added to the launcher:
+
+8. **Server render.** If the folder is an app (it has `index.html` and `src/entry-ssr.jsx`), sets `DMS_SSR=1`
+   unless `DMS_SSR` is set (`--no-ssr` for the API alone). A folder that isn't an app gets the API only.
+9. **The app's folder.** Sets `DMS_APP_ROOT` to the working folder. `src/index.js` computes the root as five
+   folders above itself (dms-template's root); it reads `DMS_APP_ROOT` first when set. `DMS_DIST_DIR` resolves
+   against it as it does now.
+10. **The site's name.** `DMS_APP` / `DMS_TYPE` from the environment or `.env` (the template writes them);
+    if unset, the `package.json` name with underscores, and `site`.
+11. **Production.** `NODE_ENV=production` serves `dist/client` and `dist/server/entry-ssr.js`; the template's
+    `npm run build` makes both (dms-template's `build:ssr`).
+
+What this needs beyond the launcher:
+
+- Finding 21: load the SSR setup, and Vite, from the app's own `node_modules` (resolved from `DMS_APP_ROOT`), so
+  the server and the page use one copy of the library; fall back to the repo path when it is not installed.
+- The Vite preset (`@availabs/dms/vite`) moves into this phase: SSR needs the aliases dms-template sets by hand
+  (`avl-falcor` to its source, the `falcor` shim, one `yjs`) and its `ssr.noExternal` list.
+- The template needs `src/entry-ssr.jsx` (21 lines in dms-template).
+
+**Not yet known, so tried before building:** SSR has not run from the tarballs. A clean-room run first:
+the scratch app plus `entry-ssr.jsx` and the aliases, started with `DMS_SSR=1`: does an empty database reach
+the New site form, does creating the site work, does hot reload work, does a production build serve.
+
+Also in this phase, outside the launcher:
+
+- The tarball stops shipping `*-test*.config.json` (finding 11): a `files` exclusion, no code change. Tests in
+  the repo are unaffected.
+- Finding 21: import the SSR setup as `@availabs/dms/src/render/ssr2/express/setup.mjs`, falling back to the
+  relative path in the repo. Only if SSR is in scope for the first release; otherwise filed.
+
+Not in this phase: the install weight (finding 13), Postgres setup help.
+
+**For the owner to decide:**
+
+1. The folder name: `.dms/` (hidden, like `.git`) or a visible `dms-data/`.
+2. `enforce` as the launcher's default auth mode (proposed: yes).
+3. Localhost-only as the launcher's default (proposed: yes; `--host 0.0.0.0` to open it).
+4. `DMS_VAR_DIR` with one helper touching eleven files in `src/` (proposed), or the launcher sets the six
+   existing variables and the other five keep writing inside `node_modules`.
+
+Tests: the launcher in an empty temp folder (creates the files, second run reuses them, a set `DMS_DB_ENV`
+means no `.dms/`); `varDir` unset returns each of today's eleven paths exactly.
+
+### Phase 3: What the app needs from the package — PARTLY DONE (the preset is built in Phase 2; the editor's icons, finding 15, and bundle chunking, finding 18, are open)
+A Vite preset (`@availabs/dms/vite`: Tailwind source, chunking, the SSR aliases), the editor's icons. Findings
+15, 17, 18, 19.
+
+### Phase 4: Smoke test and release — NOT STARTED
+`scripts/smoke-npm.mjs`: pack the three, install in a temp folder, start, create a site through the API,
+build the client; run before every publish. READMEs. One publish command, `next` tag. Then the owner publishes.
+
+## Files changed so far
+
+| File | Change |
+|---|---|
+| `package.json`, `packages/dms/package.json`, `packages/dms-server/package.json`, `packages/dms/cli/package.json` | licence MIT; `files`; dms `main` / `exports`, dependencies, optional peers |
+| `packages/dms/LICENSE.md`, `packages/dms-server/LICENSE.md`, `packages/dms/cli/LICENSE.md` | new, copies of the repo's |
+| `packages/dms/src/ui/components/graph_new/**` (10 files) | `lodash/<fn>` → `lodash-es/<fn>` |
+
+## Testing checklist
+
+- [x] `npm pack --dry-run` on each package lists no secrets, data or logs
+- [x] Clean-room install, build, site creation and sign-in (headless Chrome, scratch folder)
+- [ ] dms-template still builds and its graph sections render after the `lodash-es/<fn>` change (same modules
+      its alias resolved to; not run)
+- [ ] The library's test suite
+- [ ] SSR and the CLI from the tarballs
+- [ ] A machine with no prebuilt `better-sqlite3`
+
+## Progress log
+
+- 2026-12-09 — created with the first clean-room run; Phase 1 done in the working tree, nothing committed or published.
+- 2026-12-09 — Phase 2 built after the owner's design review; second clean-room run passed with server render. The starter (`create-dms-app-starter.md`) then passed a third run from its packed tarball.

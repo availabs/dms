@@ -31,6 +31,24 @@ import { createSSRMiddleware } from './middleware.mjs'
  * @returns {Promise<{ invalidateRoutes: Function, noteChange: Function }>} drops the handler's per-host route cache;
  *   tells it an app's row was written (both no-ops in dev)
  */
+/**
+ * `preferred` if nothing is listening on it, else a port the system picks.
+ * @param {number} preferred
+ * @returns {Promise<number>}
+ */
+async function freePort(preferred) {
+  const net = await import('node:net')
+  const tryPort = (port) => new Promise((resolve) => {
+    const probe = net.createServer()
+    probe.once('error', () => resolve(null))
+    probe.listen(port, () => {
+      const { port: got } = probe.address()
+      probe.close(() => resolve(got))
+    })
+  })
+  return (await tryPort(preferred)) ?? (await tryPort(0))
+}
+
 export async function mountSSR(app, config) {
   const {
     root,
@@ -55,7 +73,9 @@ export async function mountSSR(app, config) {
     const { createServer } = await import('vite')
     vite = await createServer({
       root,
-      server: { middlewareMode: true },
+      // Vite's reload socket listens on its own port, 24678 by default. A second app on the machine finds it
+      // taken and loses hot reload, so take a free one then.
+      server: { middlewareMode: true, hmr: { port: await freePort(24678) } },
       appType: 'custom',
     })
 

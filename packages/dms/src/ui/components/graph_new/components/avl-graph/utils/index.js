@@ -1,7 +1,7 @@
 import React from "react"
 import colorbrewer from "colorbrewer"
-import isEqual from "lodash/isEqual"
-import get from "lodash/get"
+import isEqual from "lodash-es/isEqual"
+import get from "lodash-es/get"
 
 import {
   scaleBand,

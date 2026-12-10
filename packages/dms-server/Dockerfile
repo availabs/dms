@@ -42,6 +42,9 @@ RUN apt-get update && apt-get install -y \
 # Copy package files first for layer caching
 COPY package*.json ./
 RUN PUPPETEER_SKIP_DOWNLOAD=true npm install --omit=dev
+# The opt-in features (GIS uploads, PDF export, the perf runner) are optional peer dependencies: npm installs
+# them only when named. --no-save keeps package.json as committed.
+RUN PUPPETEER_SKIP_DOWNLOAD=true npm install --omit=dev --no-save gdal-async@^3.9.0 puppeteer-core@^24.43.1 pdf-lib@^1.17.1 playwright-core@^1.62.1
 
 # Copy server source (includes db configs)
 COPY src/ ./src/

@@ -15,7 +15,7 @@ const dmsTasks = require('../../dms/tasks');
 const { requestUserId, requestUserIdWarnBody } = require('../../routes/auth/requestUser');
 const { checkUploadOwner, authorizeRowWrite } = require('./auth');
 
-const UPLOAD_DIR = process.env.DAMA_ETL_DIR || path.join(__dirname, '../../../var/tmp-etl');
+const UPLOAD_DIR = process.env.DAMA_ETL_DIR || require('../../utils/var-dir').varDir('tmp-etl');
 
 // Ensure upload directory exists
 if (!fs.existsSync(UPLOAD_DIR)) {

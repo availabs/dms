@@ -2,6 +2,14 @@
   "name": "@availabs/dms-cli",
   "version": "0.1.0",
   "description": "Command-line interface for DMS data management",
+  "files": [
+    "bin",
+    "src",
+    "docs",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "license": "MIT",
   "type": "module",
   "bin": {
     "dms": "./bin/dms.js"

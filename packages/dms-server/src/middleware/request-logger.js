@@ -71,7 +71,7 @@ const requestStore = new AsyncLocalStorage();
 function initLogFile() {
   if (logFile) return;
 
-  const logsDir = join(__dirname, '../../logs');
+  const logsDir = require('../utils/var-dir').logsDir();
   if (!existsSync(logsDir)) {
     mkdirSync(logsDir, { recursive: true });
   }

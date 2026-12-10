@@ -18,7 +18,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { validateManifest } = require('./index');
 
-const DEFAULT_DIR = process.env.DMS_PLUGINS_DIR || path.resolve(__dirname, '../../var/plugins');
+const DEFAULT_DIR = process.env.DMS_PLUGINS_DIR || require('../utils/var-dir').varDir('plugins');
 const INDEX_MAX = 1024 * 1024;
 
 async function fetchBytes(fetchImpl, url, max) {

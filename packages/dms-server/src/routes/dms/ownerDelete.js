@@ -38,7 +38,7 @@ const parse = (v) => { if (typeof v !== 'string') return v || null; try { return
 const refIds = (list) => (Array.isArray(list) ? list : []).map(r => String(r && typeof r === 'object' ? r.id : r));
 
 function backupRoot() {
-  return process.env.DMS_DELETE_BACKUP_DIR || path.resolve(__dirname, '../../../var/delete-backups');
+  return process.env.DMS_DELETE_BACKUP_DIR || require('../../utils/var-dir').varDir('delete-backups');
 }
 
 /** gzipped JSON of everything a delete removes. Throws when it can't: nothing is deleted without it. */

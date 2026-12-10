@@ -1,0 +1,3 @@
+# npm reads this in place of .gitignore: ship only the example configs
+*.config.json
+!*.example.config.json

@@ -1,7 +1,7 @@
 import React from "react"
 
 import { group as d3group, rollups as d3rollups } from "d3-array"
-import get from "lodash/get"
+import get from "lodash-es/get"
 
 import { TreemapGraph, Legend } from "./avl-graph"
 
