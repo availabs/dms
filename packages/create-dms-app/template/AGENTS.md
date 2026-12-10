@@ -35,9 +35,10 @@ database and page rendering). Both are in `node_modules`, with their source.
 
 - Every row kind a pattern stores needs a format with `rules`. Without rules a signed-in user can write
   anything of that kind.
-- A pattern's rules are copied onto its row when the pattern is added in the admin. Changing `rules` in code
-  does not change a pattern that already exists, so settle the rules before adding the pattern to a site
-  whose data matters.
+- The server checks the rules it has stored, not the file. After changing a `*.format.js` file (rules,
+  permissions or fields), run `npm run formats` to see what would change in the database and
+  `npm run formats -- --apply` to write it. A running server uses the new rules within 30 seconds. Until the
+  first `--apply`, a pattern keeps the rules it had when it was added in the admin.
 - Get UI components from `ThemeContext` (`const { UI } = useContext(ThemeContext)`), not by importing files
   from the library. Read and write rows through the `dataItems`, `apiLoad` and `apiUpdate` props.
 - Rows of a pattern named `notes` have the type `notes|note`.
@@ -49,6 +50,20 @@ database and page rendering). Both are in `node_modules`, with their source.
   `/list`, not in code. Code is for what the admin can't express: a new pattern type, section or theme.
 - Permissions are enforced by the server. A signed-out visitor sees only what has been made public.
 - Names you choose for apps, patterns and types use underscores, not hyphens.
+
+## Reading and changing the site's data
+
+`npx dms` is the command-line tool for the site's content (it comes with `@availabs/dms`). Start the app
+first, then point the tool at it:
+
+```bash
+export DMS_HOST=http://127.0.0.1:<port> DMS_APP=<VITE_DMS_APP from .env> DMS_TYPE=site
+npx dms site tree               # the site and its patterns
+npx dms raw list "notes|note"   # rows of one type
+npx dms --help
+```
+
+Without a sign-in it sees what a signed-out visitor sees.
 
 ## Reference
 

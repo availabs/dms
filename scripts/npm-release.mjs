@@ -109,6 +109,20 @@ async function main() {
       await new Promise(r => setTimeout(r, 800));
     }
   }
+  step('Register the formats (npx dms-server formats)');
+  {
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) if (/^(DMS_|VITE_|JWT_SECRET$|HOST$|PORT$)/.test(key)) delete env[key];
+    const formats = (...flags) => run('npx', ['dms-server', 'formats', ...flags], { cwd: app, env });
+    const dry = formats();
+    if (!/^\s+\+ notes\+pattern$/m.test(dry)) throw new Error(`The dry run does not list the example plugin's pattern type (notes+pattern):\n${dry}`);
+    if (!/dry run/.test(dry)) throw new Error(`A plain run should be a dry run:\n${dry}`);
+    formats('--apply');
+    const again = formats();
+    if (!/to write\s+0\b/.test(again) || !/to remove\s+0\b/.test(again)) throw new Error(`After --apply a second run should have nothing to do:\n${again}`);
+    console.log(again.split('\n').filter(l => /already current|to write|to remove/.test(l)).join('\n'));
+  }
+
   if (!fs.existsSync(path.join(app, '.dms/data/dms.sqlite'))) throw new Error('The server did not create .dms/data/dms.sqlite in the app folder');
   const strays = run('find', [path.join(app, 'node_modules/@availabs'), '-name', '*.sqlite', '-o', '-type', 'd', '-name', 'var', '-maxdepth', '3']).trim();
   if (strays) throw new Error(`The server wrote inside node_modules:\n${strays}`);

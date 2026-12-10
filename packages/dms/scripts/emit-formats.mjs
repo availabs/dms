@@ -12,7 +12,8 @@
  *
  * `register-formats.js` runs this itself when given no `--file`. A host app's own types come in with
  * `--extra <file>`: a format module registers under its basename before the first dot
- * (`qa.format.js` → `qa`), a `*.childRefs.js` module adds that type's childRefs.
+ * (`qa.format.js` → `qa`), a `*.childRefs.js` module adds that type's childRefs. `--extra <type>=<file>`
+ * names the pattern type outright, for a file whose name isn't its type (`sf2e=character.format.js`).
  *
  * HOW IT LOADS THEM. Formats are not pure data: admin.format.js imports display components, the
  * registry and lazyComponent. So each one is bundled with esbuild under a resolver that keeps only
@@ -140,11 +141,13 @@ for (const [name, def] of Object.entries(BUILT_INS)) {
     entries.push(await entryFor(name, { ...def, childRefs }))
 }
 
-// A host app's own types: `--extra <file>`, named by the file's basename before the first dot.
+// A host app's own types: `--extra <file>` or `--extra <type>=<file>`.
 const extraByType = new Map()
 for (const rel of extras) {
-    const file = resolve(process.cwd(), rel)
-    const type = file.split('/').pop().split('.')[0]
+    // `<type>=<file>` names the pattern type; a bare file is named by its basename before the first dot
+    const named = /^([A-Za-z0-9_-]+)=(.+)$/.exec(rel)
+    const file = resolve(process.cwd(), named ? named[2] : rel)
+    const type = named ? named[1] : file.split('/').pop().split('.')[0]
     const e = extraByType.get(type) || { formats: [], childRefs: undefined }
     if (/\.childRefs\.js$/.test(file)) e.childRefs = pick(await loadModule(file))
     else e.formats.push(pick(await loadModule(file)))

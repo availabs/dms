@@ -11,6 +11,7 @@ command runs the whole app.
 ```bash
 npx dms-server            # in an app made by `npm create dms-app@next`
 npx dms-server --help     # --port, --host, --dir, --no-ssr
+npx dms-server formats    # what the app's *.format.js files would change in the database; --apply writes it
 ```
 
 With nothing configured it:

@@ -6,7 +6,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { prepare, parseArgs, appName } = require('../bin/dms-server.js');
+const { prepare, parseArgs, appName, pluginFormats } = require('../bin/dms-server.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -109,6 +109,33 @@ test('DMS_VAR_DIR unset: the package folders, exactly as before', () => {
   assert.strictEqual(varDir('plugins'), '/srv/dms-var/plugins');
   assert.strictEqual(logsDir(), '/srv/dms-var/logs');
   if (saved === undefined) delete process.env.DMS_VAR_DIR; else process.env.DMS_VAR_DIR = saved;
+});
+
+test('formats: the subcommand and its flags', () => {
+  assert.deepStrictEqual(parseArgs(['formats', '--apply', '--app', 'my_app']), { ssr: true, help: false, command: 'formats', apply: true, app: 'my_app' });
+  assert.throws(() => parseArgs(['--port', '1', 'formats']), /Unknown option formats/);
+});
+
+test('formats: plugin format files are named by their pattern type', (dir) => {
+  const plugin = (name, patterns, files) => {
+    const folder = path.join(dir, 'src/plugins', name);
+    fs.mkdirSync(path.join(folder, 'deep'), { recursive: true });
+    fs.writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ name, dms: { contributes: { patterns } } }));
+    for (const f of files) fs.writeFileSync(path.join(folder, f), '');
+  };
+  assert.deepStrictEqual(pluginFormats(dir), { extras: [], skipped: [] });
+  plugin('notes', ['notes'], ['notes.format.js', 'deep/tag.format.js', 'notes.childRefs.js', 'index.js']);
+  plugin('games', ['sheet', 'party'], ['sheet.format.js', 'party.member.format.js', 'dice.format.js']);
+  fs.mkdirSync(path.join(dir, 'src/plugins/no_manifest'));
+  fs.writeFileSync(path.join(dir, 'src/plugins/no_manifest/x.format.js'), '');
+  const at = (f) => path.join(dir, 'src/plugins', f);
+  assert.deepStrictEqual(pluginFormats(dir), {
+    extras: [
+      `party=${at('games/party.member.format.js')}`, `sheet=${at('games/sheet.format.js')}`,
+      `notes=${at('notes/deep/tag.format.js')}`, `notes=${at('notes/notes.childRefs.js')}`, `notes=${at('notes/notes.format.js')}`,
+    ],
+    skipped: [at('games/dice.format.js')],
+  });
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', with failures' : ''}`);

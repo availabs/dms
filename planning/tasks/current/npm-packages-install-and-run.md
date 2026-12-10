@@ -229,9 +229,13 @@ means no `.dms/`); `varDir` unset returns each of today's eleven paths exactly.
       peer). Checked: CLI tests 42/42 in the repo; from a packed tarball beside `@availabs/dms@next`,
       `dms --help` runs and `dms plugin validate` asks for the server package when it is missing. Not
       checked: a data command against a server from the packed copy.
-- [ ] After the CLI is on npm: add it to `@availabs/dms`'s dependencies (owner's preference) or to the
-      starter's, so every app has `npx dms`. Not before: dms-template installs `@availabs/dms` from the
-      folder, so a dependency that isn't on the registry would break its `npm install` and Docker builds.
+- [x] Published 2026-12-10: `@availabs/dms-cli` 0.1.0-next.0 and `create-dms-app` 0.1.0-next.1 (with the
+      Notes example). From the registry: a new app has the example and builds; the published CLI, installed
+      in it, ran `dms site tree` and `dms raw list "notes|note"` against a running app and returned the site's
+      four patterns and the note.
+- [x] `@availabs/dms` 0.2.0-next.1 depends on `@availabs/dms-cli`, so every app has `npx dms`
+      (`create-dms-app` 0.1.0-next.2 tells agents so in `AGENTS.md`). Release test passed with it and
+      `npx dms` runs in the app it made. Not yet published.
 - [x] `npm run publish:npm` now includes the CLI and skips any version already on the registry.
 - [x] Published by the owner 2026-12-10. The registry takes about 3 to 5 minutes to make a new version
       available (it answers the upload with 202 and shows a `0.0.0-stage` placeholder meanwhile); an
@@ -274,3 +278,4 @@ build the client; run before every publish. READMEs. One publish command, `next`
 
 - 2026-12-09 — created with the first clean-room run; Phase 1 done in the working tree, nothing committed or published.
 - 2026-12-09 — Phase 2 built after the owner's design review; second clean-room run passed with server render. The starter (`create-dms-app-starter.md`) then passed a third run from its packed tarball.
+- 2026-12-10 — `dms-server formats` added (0.1.0-next.1; details in `create-dms-app-starter.md`). `@availabs/dms` 0.2.0-next.1 now also ships `scripts/emit-formats.mjs` and declares `esbuild`. Release test passed with the new step. Not yet published: registry still shows `@availabs/dms` next = 0.2.0-next.0 and `create-dms-app` next = 0.1.0-next.1.

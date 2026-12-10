@@ -33,6 +33,7 @@ Open the address it prints. The first time, you'll be asked to name the site and
 | `npm run dev` | the server, your pages and the API on one port, with hot reload |
 | `npm run build` | a production build into `dist/` |
 | `npm start` | serve the production build |
+| `npm run formats` | show what your `*.format.js` files would change in the database; add `-- --apply` to write it |
 
 `npm run dev` listens on this computer only. `npx dms-server --help` lists the options (`--port`, `--host`).
 

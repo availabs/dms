@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "dms-server",
     "build": "vite build --outDir dist/client && vite build --ssr src/entry-ssr.jsx --outDir dist/server",
-    "start": "NODE_ENV=production dms-server"
+    "start": "NODE_ENV=production dms-server",
+    "formats": "dms-server formats"
   },
   "dependencies": {
     "@availabs/dms": "next",

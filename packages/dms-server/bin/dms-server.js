@@ -22,6 +22,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const HELP = `Usage: dms-server [options]
+       dms-server formats [--apply] [--app <name>] [--dir <path>]
 
 Starts the DMS server in the current folder. With no configuration it uses a SQLite database in .dms/,
 listens on localhost only, and enforces permissions. In an app folder it also renders the app's pages.
@@ -32,6 +33,12 @@ Options:
   --dir <path>   the app folder (default: the current folder)
   --no-ssr       serve the API only, even in an app folder
   --help         show this help
+
+dms-server formats
+  Registers what the app's patterns declare about their rows (permission rules, the permissions a site can
+  grant, fields) in this folder's database: the built-in patterns plus every plugin in src/plugins. Run it
+  after changing a *.format.js file; a pattern added in the admin otherwise keeps the rules it was created
+  with. Prints what would change; --apply writes it. A running server picks the change up within 30 seconds.
 `;
 
 /** Reads the launcher's flags. @param {string[]} argv @returns {{port?:string, host?:string, dir?:string, ssr:boolean, help:boolean}} */
@@ -45,6 +52,9 @@ function parseArgs(argv) {
       return v;
     };
     if (a === '--help' || a === '-h') out.help = true;
+    else if (a === 'formats' && i === 0) out.command = 'formats';
+    else if (a === '--apply') out.apply = true;
+    else if (a === '--app') out.app = value();
     else if (a === '--no-ssr') out.ssr = false;
     else if (a === '--port') out.port = value();
     else if (a === '--host') out.host = value();
@@ -143,6 +153,63 @@ function prepare(dir, env, opts = {}) {
   return { dir, database, ssr, created };
 }
 
+/**
+ * The format files of the app's own plugins, as `--extra` values for the registration script.
+ * A plugin is a folder under src/plugins whose package.json has a `dms` manifest. With one contributed pattern
+ * type, every *.format.js / *.childRefs.js in the folder belongs to it; with several, a file belongs to the type
+ * its name starts with (`<type>.format.js`, `<type>.<anything>.format.js`) and any other file is skipped.
+ * @param {string} dir - the app folder (absolute)
+ * @returns {{extras:string[], skipped:string[]}} `<type>=<absolute file>` values, and files no type claimed
+ */
+function pluginFormats(dir) {
+  const extras = [];
+  const skipped = [];
+  const root = path.join(dir, 'src', 'plugins');
+  if (!fs.existsSync(root)) return { extras, skipped };
+  const filesIn = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((e) => {
+    if (e.name === 'node_modules' || e.name.startsWith('.')) return [];
+    const full = path.join(folder, e.name);
+    if (e.isDirectory()) return filesIn(full);
+    return /\.(format|childRefs)\.js$/.test(e.name) ? [full] : [];
+  });
+  for (const e of fs.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!e.isDirectory()) continue;
+    const folder = path.join(root, e.name);
+    let manifest;
+    try { manifest = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).dms; } catch (err) { continue; }
+    const types = (manifest && manifest.contributes && manifest.contributes.patterns) || [];
+    if (!types.length) continue;
+    for (const file of filesIn(folder).sort()) {
+      const type = types.length === 1 ? types[0] : types.find((t) => path.basename(file).split('.')[0] === t);
+      if (type) extras.push(`${type}=${file}`);
+      else skipped.push(file);
+    }
+  }
+  return { extras, skipped };
+}
+
+/** `dms-server formats`: registers the app's format declarations in its database. Dry run unless --apply. */
+function formats(dir, args) {
+  const info = prepare(dir, process.env, { ssr: false });
+  const app = args.app || process.env.DMS_APP || process.env.VITE_DMS_APP || appName(readPackageName(dir));
+  const { extras, skipped } = pluginFormats(dir);
+  for (const file of skipped) {
+    console.error(`dms-server: skipped ${path.relative(dir, file)}: its plugin has several pattern types, so name the file <type>.format.js`);
+  }
+  console.log(`dms-server formats\n  folder     ${info.dir}\n  database   ${info.database || `${process.env.DMS_DB_ENV} (from your configuration)`}`);
+  const script = path.join(__dirname, '../src/scripts/register-formats.js');
+  const child = spawn(process.execPath, [
+    script, '--db', process.env.DMS_DB_ENV, '--app', app,
+    ...extras.flatMap((x) => ['--extra', x]), ...(args.apply ? ['--apply'] : []),
+  ], { cwd: dir, env: process.env, stdio: 'inherit' });
+  child.on('exit', (code, signal) => process.exit(signal ? 1 : code ?? 0));
+}
+
+/** The folder's package.json name, or ''. @param {string} dir @returns {string} */
+function readPackageName(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name || ''; } catch (e) { return ''; }
+}
+
 function main() {
   let args;
   try {
@@ -167,6 +234,8 @@ function main() {
   const envFile = path.join(dir, '.env');
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
+  if (args.command === 'formats') return formats(dir, args);
+
   const info = prepare(dir, process.env, args);
   const port = process.env.PORT || '3001';
 
@@ -188,4 +257,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, prepare, appName };
+module.exports = { parseArgs, prepare, appName, pluginFormats };

@@ -1,6 +1,6 @@
 # Access redesign: overview, people and group pages, access summaries, and a directory across all sites
 
-**Initiatives:** [dms_tessera_default_theme](../../../../../planning/initiatives/dms_tessera_default_theme.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_tessera_default_theme](../../../../../planning/initiatives/dms_tessera_default_theme.md) · **Status:** done · **Created by:** amuro@albany.edu · **Edited by:** —
 
 **Project:** DMS library (`src/dms` submodule) · **Topic:** patterns/auth
 
@@ -16,7 +16,7 @@ every Access tab on the site:
 This task is the **design phase**: research, the design decisions below and a set of tessera v6 mockups.
 The build is a later phase of this task (or split out once the designs are agreed).
 
-Follows [auth-admin-ui-separation.md](../completed/auth-admin-ui-separation.md), which gave Access its own
+Follows [auth-admin-ui-separation.md](./auth-admin-ui-separation.md), which gave Access its own
 shell. The owner's review of that result (2026-12-09): the shell is separate, but the pages still explain
 nothing and show no access.
 
@@ -304,9 +304,11 @@ A Fable reviewer rendered the set and ranked ten problems; the third pass answer
 **Still true after the pass:** the lists are a `role="table"` div grid, not a `<table>`; hover, focus and
 keyboard order are not drawn; "no group on this site" and coverage counts are assumed computable.
 
-### Phase 3: owner review — NOT STARTED
+### Phase 3: owner review — DONE (2026-12-10)
 
-### Phase 4: build — NOT STARTED
+The owner accepted the designs as complete for the moment and split the build into its own task.
+
+### Phase 4: build — MOVED to [access-pages-build-from-v6-designs.md](../current/access-pages-build-from-v6-designs.md)
 
 Likely order: (a) the "no groups" query fix and hygiene chips; (b) the `level` key on `permissionDomain` and
 the summary endpoint; (c) group and person pages; (d) Access map and Overview; (e) all-sites directory.

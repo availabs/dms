@@ -981,7 +981,8 @@
 
 ### patterns/auth
 
-- [ ] [Access redesign: overview, people and group pages, access summaries, and a directory across all sites](./tasks/current/access-redesign-directory-and-access-summaries.md) — 2026-12-09, `dms_tessera_default_theme`. Design phase: platform research, levels (verbs bucketed per area), default-plus-exceptions summaries, hygiene chips (no groups, never signed in, …), an all-sites directory for the platform group. v6 mockups `access-*-v2.html`.
+- [ ] [Access pages: build the v6 designs in the auth pattern](./tasks/current/access-pages-build-from-v6-designs.md) — 2026-12-10, `dms_tessera_default_theme`. Build the accepted mockups: Access in Layout `app` with a SideNav, people including those in no group, a bucket on every verb, the access summary read, group and person pages, Overview and Access map, sign-ins, the all-sites directory, and the account page in the site's theme. Five open questions in the task; three answered 2026-12-10.
+- [x] [Access redesign: overview, people and group pages, access summaries, and a directory across all sites](./tasks/completed/access-redesign-directory-and-access-summaries.md) — 2026-12-09, `dms_tessera_default_theme`. Design phase: platform research, levels (verbs bucketed per area), default-plus-exceptions summaries, hygiene chips (no groups, never signed in, …), an all-sites directory for the platform group. v6 mockups `access-*-v2.html`.
 
 
 - [x] [Section data queries run several times per page load](./tasks/completed/section-data-query-repeats.md) — 2026-11-24, `dms_page_load_performance`. From the fusion perf analysis: every dataset query ran 2 to 11 times per load. Step 2 (stop the repeats at the source) built; steps 3–5 (indexes, slim table, database memory) are on the production database and wait for the owner; step 1 (server result cache) deferred.

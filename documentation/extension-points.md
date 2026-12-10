@@ -136,7 +136,7 @@ theme. **The registries are global for the app**, so one pattern's theme affects
 
 | Name | Registered by | Read by | App users | For |
 |---|---|---|---|---|
-| Host format modules | `--extra <file>` on `packages/dms/scripts/emit-formats.mjs` or S `scripts/register-formats.js` (the type is the file name before its first dot; `*.childRefs.js` adds childRefs) | the server's `formats` table | the qa, chat and mapeditor format files (qa's is the documented example; no script runs it automatically) | the server learns a host type's auth vocabulary, rules and childRefs |
+| Host format modules | `--extra <file>` on `packages/dms/scripts/emit-formats.mjs` or S `scripts/register-formats.js` (the type is the file name before its first dot, or `--extra <type>=<file>`; `*.childRefs.js` adds childRefs). In an npm app, `npx dms-server formats` passes the format files of every plugin in `src/plugins` | the server's `formats` table | the qa, chat and mapeditor format files (qa's is the documented example; no script runs it automatically) | the server learns a host type's auth vocabulary, rules and childRefs |
 
 ## Owned by a host pattern (not the core, same kind)
 

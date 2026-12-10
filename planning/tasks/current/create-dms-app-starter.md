@@ -57,12 +57,22 @@ packages/create-dms-app/
       - `npm run smoke:npm` passes with the plugin in the template (24 files)
       Not checked: the rule's "your own notes" half (`creator: true`) with a second, non-admin user, and the
       permission list in the pattern's Access editor.
-- [ ] **A pattern's rules can't be updated from an npm app.** They reach the server as a stamp on the
-      pattern row at creation. The proper path (`emit-formats.mjs` then `register-formats.js`) is not usable
-      from an installed app: `packages/dms/scripts/` is not in the published files, and nothing in the
-      starter runs it. The sf2e port will hit this as soon as its rules change after the first install.
-- [ ] Seen once: right after the pattern was added and `/notes` opened in the same session, the page's form
-      was in the document twice for at least 4 seconds. A fresh load showed one. Not reproduced or traced.
+- [x] **A pattern's rules can be updated from an npm app** (2026-12-10): `npx dms-server formats [--apply]`
+      (`npm run formats` in the template). The launcher sets up the same database as a start, finds the
+      format files of the plugins in `src/plugins` (by each plugin's `dms.contributes.patterns`), and runs
+      `register-formats.js`, which now finds the emitter in the app's installed `@availabs/dms`
+      (`scripts/emit-formats.mjs` is published; `esbuild` is a declared dependency; `--extra <type>=<file>`
+      names a type outright). Still server-side only: no client writes the table.
+      Checked in an app made from the packed tarballs, server running: with `create` opened to
+      `{ blank: true }` and registered, a signed-out create of a note was stored; with the original rule
+      restored and registered, the same request got "Sign in to do this" (each within 33 s, no restart).
+      The release test now runs the dry run, `--apply`, and a second run that must have nothing to write.
+      Limits: a plugin with several pattern types must name files `<type>.format.js`
+      (others are reported and skipped); the run writes the whole set, so a format file that is deleted
+      has its row removed.
+- [ ] Seen twice (2026-12-09, 2026-12-10): right after the pattern is added and `/notes` opened in the same
+      browser session, the page's form is in the document twice (two "Post note" buttons, the first
+      disabled). A fresh load showed one the first time. Not traced.
 - [ ] The editor's icons (`/images/icons/*.svg`, finding 15 of `npm-packages-install-and-run.md`): the template
       has no `public/` folder, so those requests 404.
 - [ ] Windows: `npm start` sets `NODE_ENV` in POSIX syntax.

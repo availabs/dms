@@ -11,7 +11,8 @@
  * The rows come from the client package's emitter, `packages/dms/scripts/emit-formats.mjs`, which
  * derives them from the format modules exactly as the browser's registry does. Without `--file` this
  * script runs the emitter itself from the sibling checkout (`--extra` is passed through, for a host
- * app's own types: `--extra ../../src/plugins/qa/qa.format.js`). With `--file`, the emitter's saved
+ * app's own types: `--extra ../../src/plugins/qa/qa.format.js`, or `--extra <type>=<file>`). Installed from npm,
+ * the emitter is the app's own `@availabs/dms`, and `npx dms-server formats` runs this for the app's plugins. With `--file`, the emitter's saved
  * output is used instead.
  *
  * Dry run by default: prints each key that would be written or removed and which of its columns
@@ -21,8 +22,8 @@
  * within 30 seconds (routes/auth/formats.js TTL_MS). Verify from anywhere with `dms formats diff`.
  */
 const { execFileSync } = require('child_process');
-const { readFileSync } = require('fs');
-const { resolve } = require('path');
+const { readFileSync, existsSync } = require('fs');
+const { resolve, dirname } = require('path');
 
 function parseArgs() {
   const a = process.argv.slice(2); const o = { apply: false, extra: [] };
@@ -39,6 +40,27 @@ function parseArgs() {
   return o;
 }
 
+/**
+ * The client package's emitter: the sibling checkout in the repo, else the app's installed `@availabs/dms`.
+ * @returns {string} absolute path of emit-formats.mjs
+ */
+function findEmitter() {
+  const sibling = resolve(__dirname, '../../../dms/scripts/emit-formats.mjs');
+  if (existsSync(sibling)) return sibling;
+  const from = [process.env.DMS_APP_ROOT, process.cwd()].filter(Boolean);
+  try {
+    return resolve(dirname(require.resolve('@availabs/dms/package.json', { paths: from })), 'scripts/emit-formats.mjs');
+  } catch (e) {
+    throw new Error('register-formats needs @availabs/dms for its format emitter. Install it in this folder: npm install @availabs/dms');
+  }
+}
+
+/** An `--extra` value with its file made absolute; a leading `<type>=` is kept. @param {string} f @returns {string} */
+function absoluteExtra(f) {
+  const named = /^([A-Za-z0-9_-]+)=(.+)$/.exec(f);
+  return named ? `${named[1]}=${resolve(process.cwd(), named[2])}` : resolve(process.cwd(), f);
+}
+
 /** The rows: a saved emitter file, or the emitter run now from the sibling client package. */
 function loadRows(o) {
   if (o.file) {
@@ -47,8 +69,7 @@ function loadRows(o) {
     if (!Array.isArray(rows)) throw new Error(`${o.file}: expected the emitter's output (an array of { type, … })`);
     return rows;
   }
-  const emitter = resolve(__dirname, '../../../dms/scripts/emit-formats.mjs');
-  const args = [emitter, ...o.extra.flatMap(f => ['--extra', resolve(process.cwd(), f)])];
+  const args = [findEmitter(), ...o.extra.flatMap(f => ['--extra', absoluteExtra(f)])];
   return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'inherit'] }));
 }
 
