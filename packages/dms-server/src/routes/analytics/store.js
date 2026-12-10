@@ -8,6 +8,8 @@
  *     summary(app, { days, type })   totals, by day, the excluded (flagged) count and the bots among them, the site types seen
  *     newestChromeFor(app)           the newest Chrome in the app's last 30 days, cached an hour (bot_stale)
  *     top(app, { dim, days, type, limit })   top pages / referrers / hosts / devices / browsers / flags
+ *     dashboard(app, { days, offset, type, filters })   the Analytics page's report: visits, visitors, pageviews,
+ *                                    bounce, duration vs the previous window; per-host stacks; top lists; filters
  *     appsWithAnalytics()            the apps that have a table (the copy job walks them)
  *
  * Settings live on the app's site row as `analytics_settings`, NOT in `app_settings` (whose presence
@@ -300,6 +302,223 @@ async function top(app, { dim = 'pages', days = 30, type = '', limit = 10, offse
   return { dim, days: d, rows: rows.map(r => ({ value: r.value, events: Number(r.events), sessions: Number(r.sessions) })) };
 }
 
+// ── the dashboard (src/dms/planning/tasks/current/analytics-page-design-a.md) ───────────────────
+
+/**
+ * A visit's channel, from its first row's referrer. Generic rules (no app's names): the first match wins;
+ * a referrer that is the visit's own host is Direct, another host of the same app is "Your other sites".
+ * The patterns are SQL LIKE patterns over the lower-cased referrer domain.
+ */
+const CHANNEL_RULES = [
+  ['Search', ['google.%', '%.google.%', 'bing.com', '%.bing.com', 'duckduckgo.com', 'search.yahoo.com', '%.search.yahoo.com', 'yahoo.com', 'ecosia.org', 'search.brave.com', 'baidu.com', 'yandex.%', 'startpage.com', 'kagi.com']],
+  ['AI assistants', ['chatgpt.com', '%.chatgpt.com', 'chat.openai.com', 'perplexity.ai', '%.perplexity.ai', 'copilot.microsoft.com', 'copilot.com', 'gemini.google.com', 'claude.ai']],
+  ['Social', ['facebook.com', '%.facebook.com', 'l.facebook.com', 't.co', 'x.com', 'twitter.com', 'linkedin.com', '%.linkedin.com', 'lnkd.in', 'reddit.com', '%.reddit.com', 'instagram.com', 'youtube.com', '%.youtube.com', 'bsky.app', 'threads.net', 'nextdoor.com']],
+  ['Email and work apps', ['mail.%', '%.mail.%', 'outlook.%', '%.outlook.%', '%.office.net', '%.office.com', '%officeapps.live.com', 'teams.%', '%.teams.%', 'com.google.android.gm', 'app.slack.com', 'zoom.us', '%.zoom.us', 'app.goto.com']],
+  ['Government', ['%.gov', '%.mil', '%.us', '%.gov.%']],
+  ['Education', ['%.edu', '%.edu.%', 'canvas.%', '%.instructure.com', '%brightspace%']],
+];
+const CHANNELS = ['Direct', 'Your other sites', ...CHANNEL_RULES.map(r => r[0]), 'Other sites'];
+const sqlText = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const channelCase = (ref, host, hostsSql) => `CASE
+      WHEN coalesce(${ref}, '') = '' OR lower(${ref}) = lower(${host}) THEN 'Direct'
+      WHEN lower(${ref}) IN (${hostsSql}) THEN 'Your other sites'
+${CHANNEL_RULES.map(([name, pats]) => `      WHEN ${pats.map(p => `lower(${ref}) LIKE ${sqlText(p)}`).join(' OR ')} THEN ${sqlText(name)}`).join('\n')}
+      ELSE 'Other sites' END`;
+
+/**
+ * What a filter can select visits by. `page` = the visit viewed it; every other dimension is the visit's first
+ * row (`entry` its first page, `exit` its last). The value '(none)' matches an empty one.
+ */
+const FILTER_COLUMNS = {
+  page: null, entry: 'entry', exit: 'exit_path', host: 'host', referrer: 'referrer', channel: 'channel',
+  device: 'device', browser: 'browser', os: 'os', language: 'language', campaign: 'utm_campaign',
+};
+
+/** `f=dim:value` / `f=dim:!value` strings → [{ dim, value, not }]; an unknown dimension is a 400. */
+function parseFilters(f) {
+  const list = (Array.isArray(f) ? f : f ? [f] : []).slice(0, 10);
+  return list.map((s) => {
+    const i = String(s).indexOf(':');
+    const dim = i > 0 ? String(s).slice(0, i) : '';
+    if (!(dim in FILTER_COLUMNS)) throw refuse(400, `filter dimension must be one of: ${Object.keys(FILTER_COLUMNS).join(', ')}`);
+    let value = String(s).slice(i + 1);
+    const not = value.startsWith('!');
+    if (not) value = value.slice(1);
+    return { dim, value: value.slice(0, 2000), not };
+  });
+}
+
+/**
+ * The visits of one window as SQL: `ev` = its clean rows, numbered within each visit; `vs` = one row per visit
+ * (first row's host, referrer, device, …; entry and exit page; events, pageviews, start and end); `m` = the
+ * visits the filters select. Returns { sql (the WITH clause), values }.
+ */
+function visitsSql(app, isPg, table, { days, offset, type, filters }) {
+  const { where, values } = scope(app, { days, type, offset });
+  const day = isPg ? `to_char(created_at AT TIME ZONE '${reportZone().replace(/'/g, "''")}', 'YYYY-MM-DD')` : 'substr(created_at, 1, 10)';
+  const first = (col, as) => `max(CASE WHEN rn = 1 THEN ${col} END) AS ${as || col}`;
+  const conds = filters.map(({ dim, value, not }) => {
+    if (dim === 'page') {
+      values.push(value);
+      return `session_id ${not ? 'NOT IN' : 'IN'} (SELECT session_id FROM ev WHERE event_name = 'pageview' AND url_path = $${values.length})`;
+    }
+    const col = FILTER_COLUMNS[dim];
+    if (value === '(none)') return not ? `coalesce(${col}, '') <> ''` : `coalesce(${col}, '') = ''`;
+    values.push(value);
+    return not ? `coalesce(${col}, '') <> $${values.length}` : `${col} = $${values.length}`;
+  });
+  const sql = `WITH ev AS (
+    SELECT session_id, created_at, event_name, url_path, host, referrer_domain, device, browser, os, language,
+           utm_source, utm_medium, utm_campaign, ${isPg ? 'host(ip)' : 'ip'} AS ip, user_agent, ${day} AS day,
+           row_number() OVER (PARTITION BY session_id ORDER BY created_at, id) AS rn,
+           row_number() OVER (PARTITION BY session_id ORDER BY created_at DESC, id DESC) AS rn_last
+      FROM ${table}
+     WHERE ${where} AND flags = '' AND session_id IS NOT NULL AND session_id <> ''
+  ), vs AS (
+    SELECT session_id, count(*) AS events, count(*) FILTER (WHERE event_name = 'pageview') AS pageviews,
+           min(created_at) AS started, max(created_at) AS ended,
+           ${first('day')}, ${first('host')}, ${first('referrer_domain', 'referrer')}, ${first('device')}, ${first('browser')},
+           ${first('os')}, ${first('language')}, ${first('utm_source')}, ${first('utm_medium')}, ${first('utm_campaign')},
+           ${first('url_path', 'entry')}, max(CASE WHEN rn_last = 1 THEN url_path END) AS exit_path
+      FROM ev GROUP BY session_id
+  ), vc AS (
+    SELECT vs.*, ${channelCase('referrer', 'host', 'SELECT DISTINCT lower(host) FROM ev WHERE host IS NOT NULL')} AS channel FROM vs
+  ), m AS (
+    SELECT * FROM vc${conds.length ? ` WHERE ${conds.join(' AND ')}` : ''}
+  )`;
+  return { sql, values };
+}
+
+/** The calendar days a window touches, as the report's day strings (Postgres: the report zone; SQLite: UTC). */
+function daysOf(win, isPg) {
+  const fmt = isPg
+    ? new Intl.DateTimeFormat('en-CA', { timeZone: reportZone(), year: 'numeric', month: '2-digit', day: '2-digit' })
+    : null;
+  const key = (t) => (fmt ? fmt.format(new Date(t)) : new Date(t).toISOString().slice(0, 10));
+  const out = [];
+  const end = new Date(win.to).getTime() - 1;
+  for (let t = new Date(win.from).getTime(); ; t += 86400000) {
+    const k = key(Math.min(t, end));
+    if (out[out.length - 1] !== k) out.push(k);
+    if (t >= end) break;
+  }
+  if (out[out.length - 1] !== key(end)) out.push(key(end));
+  return out;
+}
+
+/**
+ * Everything the Analytics page's dashboard shows, for one window and its filters (decision record:
+ * analytics-page-design-a.md). Visits are the tracker's session ids; visitors are distinct (day, IP, user agent).
+ * `filters`: the `f` query values. Automated traffic is not here: the page reads it from summary().
+ */
+async function dashboard(app, { days = 30, type = '', offset = 0, filters: f } = {}) {
+  const d = clampDays(days);
+  const off = clampOffset(offset);
+  const filters = parseFilters(f);
+  const { db, table } = await tableFor(app);
+  const isPg = db.type === 'postgres';
+  const num = (v) => Number(v) || 0;
+  const LIMIT = 10;
+  const durOf = isPg ? 'extract(epoch FROM (ended - started))' : '(julianday(ended) - julianday(started)) * 86400';
+
+  async function measure(o) {
+    const { sql, values } = visitsSql(app, isPg, table, { days: d, offset: o, type, filters });
+    const q = async (body, extra = []) => (await db.query(`${sql}\n${body}`, [...values, ...extra])).rows;
+    const [t] = await q(`SELECT count(*) AS visits, coalesce(sum(pageviews), 0) AS pageviews,
+             count(*) FILTER (WHERE events = 1) AS bounces, count(*) FILTER (WHERE events > 1) AS multi FROM m`);
+    const [v] = await q(`SELECT count(DISTINCT day || '|' || coalesce(ip, '') || '|' || coalesce(user_agent, '')) AS visitors
+        FROM ev WHERE session_id IN (SELECT session_id FROM m)`);
+    const multi = num(t.multi);
+    const [mid] = multi ? await q(`SELECT ${durOf} AS dur FROM m WHERE events > 1 ORDER BY 1 LIMIT 1 OFFSET ${Math.floor(multi / 2)}`) : [];
+    const visits = num(t.visits);
+    const totals = {
+      visits, visitors: num(v.visitors), pageviews: num(t.pageviews),
+      views_per_visit: visits ? Math.round((num(t.pageviews) / visits) * 10) / 10 : 0,
+      bounce_rate: visits ? Math.round((100 * num(t.bounces)) / visits) : 0,
+      duration_s: mid ? Math.round(num(mid.dur)) : 0,
+    };
+    const visitsByDayHost = await q(`SELECT day, host, count(*) AS n FROM m GROUP BY day, host`);
+    const viewsByDayHost = await q(`SELECT day, host, count(*) AS n FROM ev
+        WHERE event_name = 'pageview' AND session_id IN (SELECT session_id FROM m) GROUP BY day, host`);
+    return { q, totals, visitsByDayHost, viewsByDayHost };
+  }
+
+  const cur = await measure(off);
+  const prev = await measure(off + 1);
+  const win = windowOf(d, off);
+  const pwin = windowOf(d, off + 1);
+  const hosts = await stackHostsOf(db, table, app, type);
+  const bucket = (h) => (hosts.includes(h) ? h : '(other)');
+
+  const dayList = daysOf(win, isPg);
+  const byDay = new Map(dayList.map(k => [k, { day: k, visits: 0, pageviews: 0, hosts: {} }]));
+  const hostDays = new Map();   // every host (not bucketed): its visits per day, for the Hosts card
+  for (const r of cur.visitsByDayHost) {
+    const row = byDay.get(r.day); if (!row) continue;
+    const h = r.host || '';
+    row.visits += num(r.n);
+    const b = bucket(h); (row.hosts[b] ||= { visits: 0, pageviews: 0 }).visits += num(r.n);
+    if (!hostDays.has(h)) hostDays.set(h, new Map());
+    hostDays.get(h).set(r.day, num(r.n));
+  }
+  for (const r of cur.viewsByDayHost) {
+    const row = byDay.get(r.day); if (!row) continue;
+    row.pageviews += num(r.n);
+    const b = bucket(r.host || ''); (row.hosts[b] ||= { visits: 0, pageviews: 0 }).pageviews += num(r.n);
+  }
+  const prevDays = daysOf(pwin, isPg);
+  const prevBy = new Map(prevDays.map(k => [k, { day: k, visits: 0, pageviews: 0 }]));
+  for (const r of prev.visitsByDayHost) { const row = prevBy.get(r.day); if (row) row.visits += num(r.n); }
+  for (const r of prev.viewsByDayHost) { const row = prevBy.get(r.day); if (row) row.pageviews += num(r.n); }
+
+  const q = cur.q;
+  const list = (rows, extra = () => ({})) => rows.map(r => ({ value: r.value ?? '', visits: num(r.visits), ...extra(r) }));
+  const [pages, entry, exit, channels, referrers, campaigns, devices, browsers, oses, languages, live] = await Promise.all([
+    q(`SELECT url_path AS value, count(DISTINCT session_id) AS visits, count(*) AS pageviews FROM ev
+        WHERE event_name = 'pageview' AND session_id IN (SELECT session_id FROM m) AND url_path IS NOT NULL
+        GROUP BY url_path ORDER BY 2 DESC, 3 DESC LIMIT ${LIMIT}`),
+    q(`SELECT entry AS value, count(*) AS visits FROM m WHERE entry IS NOT NULL GROUP BY entry ORDER BY 2 DESC LIMIT ${LIMIT}`),
+    q(`SELECT exit_path AS value, count(*) AS visits FROM m WHERE exit_path IS NOT NULL GROUP BY exit_path ORDER BY 2 DESC LIMIT ${LIMIT}`),
+    q(`SELECT channel AS value, count(*) AS visits FROM m GROUP BY channel ORDER BY 2 DESC`),
+    q(`SELECT referrer AS value, max(channel) AS channel, count(*) AS visits FROM m
+        WHERE channel NOT IN ('Direct') GROUP BY referrer ORDER BY 3 DESC LIMIT ${LIMIT}`),
+    q(`SELECT utm_campaign AS value, max(utm_source) AS source, max(utm_medium) AS medium, count(*) AS visits FROM m
+        WHERE coalesce(utm_campaign, '') <> '' OR coalesce(utm_source, '') <> '' GROUP BY utm_campaign ORDER BY 4 DESC LIMIT ${LIMIT}`),
+    q(`SELECT device AS value, count(*) AS visits FROM m GROUP BY device ORDER BY 2 DESC LIMIT ${LIMIT}`),
+    q(`SELECT browser AS value, count(*) AS visits FROM m GROUP BY browser ORDER BY 2 DESC LIMIT ${LIMIT}`),
+    q(`SELECT os AS value, count(*) AS visits FROM m GROUP BY os ORDER BY 2 DESC LIMIT ${LIMIT}`),
+    q(`SELECT language AS value, count(*) AS visits FROM m GROUP BY language ORDER BY 2 DESC LIMIT ${LIMIT}`),
+    off === 0
+      ? db.query(`SELECT count(DISTINCT session_id) AS n FROM ${table}
+          WHERE app = $1 AND created_at >= $2 AND flags = ''${type ? ' AND type = $3' : ''}`,
+          [app, new Date(Date.now() - 5 * 60000).toISOString(), ...(type ? [type] : [])]).then(r => num(r.rows[0]?.n))
+      : Promise.resolve(null),
+  ]);
+
+  const hostList = [...hostDays.entries()]
+    .map(([h, m]) => ({ value: h, visits: [...m.values()].reduce((a, b) => a + b, 0), by_day: dayList.map(k => m.get(k) || 0) }))
+    .sort((a, b) => b.visits - a.visits).slice(0, LIMIT);
+
+  return {
+    days: d, offset: off, type: type || null, filters,
+    from: win.from, to: win.to, prev_from: pwin.from, prev_to: pwin.to,
+    hosts,   // the chart's stacked hosts, in colour order; '(other)' is everything else
+    channels_known: CHANNELS,
+    totals: cur.totals,
+    prev_totals: prev.totals,
+    by_day: [...byDay.values()],
+    prev_by_day: [...prevBy.values()],
+    pages: list(pages, r => ({ pageviews: num(r.pageviews) })),
+    entry: list(entry), exit: list(exit),
+    channels: list(channels),
+    referrers: list(referrers, r => ({ channel: r.channel })),
+    campaigns: list(campaigns, r => ({ source: r.source || null, medium: r.medium || null })),
+    devices: list(devices), browsers: list(browsers), os: list(oses), languages: list(languages),
+    host_list: hostList,
+    live,
+  };
+}
+
 /** Every app with an analytics table in the DMS database, by the `app` value its rows carry. */
 async function appsWithAnalytics() {
   const db = dmsDb();
@@ -341,6 +560,9 @@ module.exports = {
   siteRowOf,
   summary,
   top,
+  dashboard,
+  parseFilters,
+  CHANNELS,
   DIMENSIONS,
   appsWithAnalytics,
   refuse,

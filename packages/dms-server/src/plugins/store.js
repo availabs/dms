@@ -20,7 +20,7 @@ const NAME = /^[a-z][a-z0-9_]*$/;
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
 
 function pluginsDir() {
-  return process.env.DMS_PLUGINS_DIR || path.resolve(__dirname, '../../var/plugins');
+  return process.env.DMS_PLUGINS_DIR || require('../utils/var-dir').varDir('plugins');
 }
 
 const releases = new Map();   // `${dir}|${name}@${version}` -> index (null: not installed)

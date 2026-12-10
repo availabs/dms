@@ -177,6 +177,10 @@ export const getAPI = ({AUTH_HOST, PROJECT_NAME}) => {
         token: user?.token,
         project: PROJECT_NAME
       })
+        // the built-in grantees (an older server lists neither or only `public`): everyone, every signed-in user
+        if(!groups.groups.some(g => g.name === 'authenticated')){
+            groups.groups = [{name: 'authenticated'}, ...groups.groups];
+        }
         if(!groups.groups.some(g => g.name === 'public')){
             groups.groups = [{name: 'public'}, ...groups.groups];
         }

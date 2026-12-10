@@ -18,7 +18,8 @@
  *                                                 for, whether it has server code), the current one, the one whose
  *                                                 server code is running, whether a restart is needed, where it came
  *                                                 from; and whether this server accepts unsigned installs
- *   POST /_dms/plugins/:name/current { version }  make an installed version the current one (`install-plugins`):
+ *   POST /_dms/plugins/:name/current { version }  make an installed version the current one, and switch every site's
+ *                                                 activation to it (activations.js followCurrent; `install-plugins`):
  *                                                 what new activations get, and the server code after a restart
  *   POST /_dms/plugins/install { url }            hub staff holding `install-plugins` on the hub's site row,
  *                                                 judged here whatever DMS_AUTH_MODE says: fetch and verify the
@@ -176,11 +177,27 @@ function registerAdminRoutes(app, { dir, controller, siteCan, requireUser, verif
       store.setCurrentVersion(name, version, d);
       if (controller) await recordCurrent(controller, { name, version, user });
       console.log(`[plugins] ${name}: current version ${version}, by ${user.email}`);
-      res.json(await manageView({ dir, controller }));
+      const sites = await switchSites(name, version, user, d);
+      res.json({ ...(await manageView({ dir, controller })), sites });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
   });
+
+  // The current version is what every site runs (owner, 2026-12-09): each site's activation switches to it,
+  // except a site the version asks new permissions of (held until its admin accepts them). A failure here is
+  // reported, never undoes the install. → { switched, held, failed }
+  const switchSites = async (name, version, user, d) => {
+    try {
+      const { followCurrent, describeFollow } = require('./activations');
+      const sites = await followCurrent({ plugin: name, version, user, dir: d });
+      for (const line of describeFollow(name, version, sites)) console.log(`[plugins] ${line}`);
+      return sites;
+    } catch (e) {
+      console.warn(`[plugins] switching sites to ${name} ${version} failed: ${e.message}`);
+      return { switched: [], held: [], failed: [{ app: '*', error: e.message }] };
+    }
+  };
 
   let running = null;
   app.post('/_dms/plugins/install', async (req, res) => {
@@ -195,9 +212,10 @@ function registerAdminRoutes(app, { dir, controller, siteCan, requireUser, verif
       const r = await running;
       store.setCurrentVersion(r.name, r.version, d);
       if (controller) await recordInstall(controller, { name: r.name, version: r.version, url, user });
+      const sites = await switchSites(r.name, r.version, user, d);
       const index = store.releaseIndex(r.name, r.version, d);
       res.json({
-        name: r.name, version: r.version, already: r.already,
+        name: r.name, version: r.version, already: r.already, sites,
         // client, SSR and themes are live at once; server code at the next (rolling) restart (D2)
         restartNeeded: Boolean(index?.entries?.server),
       });

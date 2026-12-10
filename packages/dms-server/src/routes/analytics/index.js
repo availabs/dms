@@ -23,6 +23,8 @@
  *
  *     GET  <base>                    settings, site types, summary (?days=&type=&offset=), hosts, data environments, exposures
  *     GET  <base>/top                ?dim=pages|referrers|hosts|devices|browsers|os|events|flags&days=&type=&limit=&offset=
+ *     GET  <base>/dashboard          ?days=&offset=&type=&f=dim:value (repeatable; dim:!value excludes) — the page's
+ *                                    report (store.dashboard; analytics-page-design-a.md)
  *                                    offset: how many windows of `days` back the window ends (0 = now)
  *     POST <base>/settings           { enabled, do_not_track, allowed_hosts }
  *     POST <base>/expose             { pgEnv }       show the analytics in a DataManager (./expose.js)
@@ -185,6 +187,7 @@ function registerAnalyticsRoutes(app) {
   for (const base of bases) {
     app.get(base, handle((who, req) => describe(who.app, { days: req.query.days, type: req.query.type, offset: req.query.offset })));
     app.get(`${base}/top`, handle((who, req) => store.top(who.app, { dim: req.query.dim, days: req.query.days, type: req.query.type, limit: req.query.limit, offset: req.query.offset })));
+    app.get(`${base}/dashboard`, handle((who, req) => store.dashboard(who.app, { days: req.query.days, type: req.query.type, offset: req.query.offset, filters: req.query.f })));
     app.post(`${base}/settings`, handle(async (who, req) => {
       const body = req.body || {};
       const patch = {};

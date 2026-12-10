@@ -93,7 +93,8 @@ export function isUserAuthed ({user={}, reqPermissions=[], authPermissions={}}) 
 
     const userAuthPermissions = [
       ...(authedUsers[user?.id] || []),
-      ...(user.groups || [])
+      // `authenticated`: the built-in grantee every signed-in user carries (utils/authJudge.js holds)
+      ...[...(user.groups || []), ...(user.authed ? ['authenticated'] : [])]
         .filter(group => authedGroups[group])
         .reduce((acc, group) => {
             const groupPermissions = Array.isArray(authedGroups[group]) ? authedGroups[group] : [authedGroups[group]];

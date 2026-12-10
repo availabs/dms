@@ -377,7 +377,8 @@ const buildInHeader = (fontStyleOptions, imageSizeOptions) => [
     { type: 'toggle', label: 'Is Link', key: 'isLink', displayCdn: ({ isEdit }) => isEdit },
     { type: 'toggle', label: 'Is External', key: 'isLinkExternal', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink },
     { type: 'input', inputType: 'text', label: 'Link Text', key: 'linkText', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink },
-    { type: 'input', inputType: 'text', label: 'Location', key: 'location', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink },
+    // `~/page` = the site root as written, never prefixed with this pattern's mount (utils/mountPath.js)
+    { type: 'input', inputType: 'text', label: 'Location', key: 'location', placeHolder: '/page, or ~/page for the site root', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink },
     { type: 'select', label: 'Search Params', key: 'searchParams', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink,
         options: [
             { label: 'None', value: undefined },

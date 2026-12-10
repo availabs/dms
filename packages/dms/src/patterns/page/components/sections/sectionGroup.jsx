@@ -32,8 +32,11 @@ export default function SectionGroup ({group, attributes, edit}) {
   // by `theme`), where "first content group" would wrongly land on a header band.
   // Fallback to the legacy `'default'` group so existing docs pages (title/level-1
   // nav, content in the `default` group) keep attaching exactly where they did.
-  const groupSource = (edit ? item?.draft_section_groups : item?.section_groups) || []
-  const sectionSource = (edit ? item?.draft_sections : item?.sections) || []
+  // Arrays only: a route that matched the wrong pattern (a page pattern's `/*` catching another pattern's
+  // path) can hand this an item whose fields aren't section lists, and `.find` on those used to throw.
+  const asList = (v) => Array.isArray(v) ? v : []
+  const groupSource = asList(edit ? item?.draft_section_groups : item?.section_groups)
+  const sectionSource = asList(edit ? item?.draft_sections : item?.sections)
   // Attach the rail to the band holding the nav sections; with no navLabels yet,
   // fall back to the first content band, then the legacy 'default' name — so the
   // rail renders as soon as `item.sidebar` is on, even before any navLabel is set.

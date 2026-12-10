@@ -7,7 +7,7 @@ import { sum as d3sum, extent as d3extent, range as d3range } from "d3-array"
 import * as d3shape from "d3-shape"
 import { interpolate as d3interpolate } from "d3-interpolate"
 
-import get from "lodash/get"
+import get from "lodash-es/get"
 
 import { useSetSize } from "./utils"
 

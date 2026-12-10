@@ -150,7 +150,7 @@ export default function UserMenuEditor({ value, apiLoad, apiUpdate, tabs = null 
     let cancelled = false;
     if (!user?.token || !AuthAPI?.getGroups) return;
     AuthAPI.getGroups({ user })
-      .then(res => { if (!cancelled) setGroups((res?.groups || []).map(g => g?.name ?? g).filter(g => typeof g === 'string' && g !== 'public')); })
+      .then(res => { if (!cancelled) setGroups((res?.groups || []).map(g => g?.name ?? g).filter(g => typeof g === 'string' && g !== 'public' && g !== 'authenticated')); })
       .catch(e => console.error('<UserMenuEditor:groups>', e));
     return () => { cancelled = true; };
   }, [user?.token]);

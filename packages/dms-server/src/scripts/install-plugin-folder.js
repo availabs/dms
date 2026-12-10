@@ -10,7 +10,8 @@
  * The folder is served on 127.0.0.1 for the length of the run and installed by the server's own installer
  * (plugins/installer.js): index.json validated, every listed file checked by size and sha512, written to
  * `<plugins dir>/<name>/<version>/` atomically; versions are immutable. Then the version is made current (unless
- * --no-current), as POST /_dms/plugins/install does. Dry run by default: the same checks into a temp folder,
+ * --no-current), as POST /_dms/plugins/install does, and every site's activation of the plugin switches to it
+ * (plugins/activations.js followCurrent; a site the version asks new permissions of is held and listed). Dry run by default: the same checks into a temp folder,
  * which is removed. Unsigned, like every install until signatures exist: this script is run by someone with a shell
  * on the server, which is the trust it relies on.
  *
@@ -66,6 +67,17 @@ server.listen(0, '127.0.0.1', async () => {
       const index = store.releaseIndex(r.name, r.version, dir);
       console.log(`${r.already ? 'already installed' : 'installed'}: ${r.name} ${r.version} in ${r.dir}${makeCurrent ? ' (current)' : ''}`);
       if (index?.entries?.server) console.log('its server code runs after the server restarts.');
+      // the current version is what every site runs: each site's activation switches to it (activations.js
+      // followCurrent). Not with --no-current, which installs without changing what anything serves.
+      if (makeCurrent) {
+        // the server registers the activation write check at start (index.js); a script has to, or a version asking
+        // for new permissions would switch a site without them being accepted
+        require('../routes/dms/write-checks').registerWriteCheck('plugin_activation', store.activationWriteCheck({ dir }));
+        const { followCurrent, describeFollow } = require('../plugins/activations');
+        const lines = describeFollow(r.name, r.version, await followCurrent({ plugin: r.name, version: r.version, dir }));
+        console.log(lines.length ? `sites:\n  ${lines.join('\n  ')}` : `sites: none had another ${r.name} version`);
+        console.log('client code is live on each site\'s next page load.');
+      }
     }
   } catch (e) {
     console.error(`not installed: ${e.message}`);
@@ -73,5 +85,6 @@ server.listen(0, '127.0.0.1', async () => {
   } finally {
     if (!apply) fs.rmSync(dir, { recursive: true, force: true });
     server.close();
+    process.exit(process.exitCode || 0); // the database pool, opened to switch sites, would keep the process alive
   }
 });

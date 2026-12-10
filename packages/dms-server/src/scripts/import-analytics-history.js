@@ -22,7 +22,7 @@
  *   import_runaway  a session with more than 1,000 events (the old tracker's replaceState loop: the July
  *                   2026 TransportNY flood)
  * `bot` is set when any flag is a bot_ reason. The stale-browser rule (bot_stale) needs the traffic around
- * each row: run scripts/reclassify-analytics-bots.js after an import.
+ * each row: run scripts/reclassify-analytics.js after an import.
  *
  * The side-by-side days: while the tracker posted to both collectors, each event reached the app's table
  * live AND the old view. An old row is skipped when its live twin is already there: a row the collector

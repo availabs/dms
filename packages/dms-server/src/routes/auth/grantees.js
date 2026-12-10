@@ -34,7 +34,7 @@ function namedIn(raw, subdomain = '') {
   const some = (v) => [].concat(v == null ? [] : v).length > 0;
   for (const b of buckets) {
     if (!b || typeof b !== 'object') continue;
-    for (const [name, verbs] of Object.entries(b.groups || {})) if (name !== 'public' && some(verbs)) groups.add(name);
+    for (const [name, verbs] of Object.entries(b.groups || {})) if (name !== 'public' && name !== 'authenticated' && some(verbs)) groups.add(name); // built-ins: no members to list
     for (const [id, verbs] of Object.entries(b.users || {})) if (some(verbs)) users.add(String(id));
   }
   return { groups: [...groups], users: [...users] };

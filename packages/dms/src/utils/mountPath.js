@@ -24,6 +24,11 @@
 // links are broken right now and this makes them work.
 //
 // See planning/tasks/current/mount-aware-absolute-links.md.
+//
+// `~/` means "the site root, as written": `~/year_end_list?dj=4` is `/year_end_list?dj=4` on every mount,
+// never prefixed. It is how a link on a mounted pattern (a Card on `/admin`) reaches a page of a pattern
+// mounted at `/`, which `siteRootPaths` can't name (a `/` mount has no first segment to exempt).
+// planning/tasks/current/platform-patches-wcdb-deploy.md, item 5.
 
 // Leading slash, no trailing slash; '' and '/' both normalize to ''.
 const normalizeBase = (base) => {
@@ -38,6 +43,7 @@ export const firstSegment = (path) => {
 };
 
 export function resolveMountPath(path, mountBaseUrl, siteRootPaths = []) {
+    if (typeof path === 'string' && path.startsWith('~/')) return path.slice(1); // site root, as written
     const base = normalizeBase(mountBaseUrl);
     if (!base) return path;                                   // primary/root mount — no-op (BC)
     if (typeof path !== 'string' || !path.startsWith('/')) return path; // relative slug, sub://, http(s), ''

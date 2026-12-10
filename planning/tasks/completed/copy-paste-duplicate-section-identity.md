@@ -24,7 +24,7 @@ Measured on `rowauth-test`: **72 components were listed by two pages each** — 
 
 ## Every path that copies a section, and what it does
 
-Swept across `packages/dms/src`, `packages/dms/cli`, `packages/dms-server/src` and `src/themes`.
+Swept across `packages/dms/src`, `packages/dms-cli`, `packages/dms-server/src` and `src/themes`.
 
 | Path | Verdict |
 |---|---|

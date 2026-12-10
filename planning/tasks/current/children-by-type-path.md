@@ -686,7 +686,7 @@ upload, publish, delete source, and a section bound to an internal and to an ext
       and "legacy sources on pattern" branch in the controller, the UDA utils, the client
       (`render/spa/utils/index.js` "KEEP: old variables", `buildDatasources` legacy fallback) is
       deleted. Scripts retired per the generic-machinery table are deleted.
-- [ ] **P8.6 The sweep.** These searches over `packages/dms/src`, `packages/dms/cli`,
+- [ ] **P8.6 The sweep.** These searches over `packages/dms/src`, `packages/dms-cli`,
       `packages/dms-server/src`, `src/patterns` return no code hits: `dms-format`, `parent_id`,
       `childRefs`, `child_refs`, `cms-section`, `\.ref\b` used as a row ref, `draft_sections`,
       `theme_refs`, `dms_envs`, `rowAuthCaps`, `DMS_CHILD_SWEEP_MODE`, `stampSiteRow`,

@@ -38,7 +38,7 @@ In CLI `publish()`:
 
 ## Files
 
-- `packages/dms/cli/src/commands/page.js`
+- `packages/dms-cli/src/commands/page.js`
 
 ## Testing checklist
 

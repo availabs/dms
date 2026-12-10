@@ -141,10 +141,10 @@ That answers "has production changed?" before a CLI script runs in production. I
 
 | File | Change |
 |---|---|
-| `packages/dms/cli/src/commands/stack.js` | new: `diff` |
-| `packages/dms/cli/bin/dms.js` | wire `stack diff` |
-| `packages/dms/cli/docs/README.md` | a "Stack" section |
-| `packages/dms/cli/test/run.js`, `harness.js` | a second server for the tests (below) |
+| `packages/dms-cli/src/commands/stack.js` | new: `diff` |
+| `packages/dms-cli/bin/dms.js` | wire `stack diff` |
+| `packages/dms-cli/docs/README.md` | a "Stack" section |
+| `packages/dms-cli/test/run.js`, `harness.js` | a second server for the tests (below) |
 | dms-template `deploy/stacks.mjs` | after the database step, write `_stack.json` into the stack's served site folder. Not a library file; a small change |
 
 No server code, no new routes (owner, 2026-11-09).

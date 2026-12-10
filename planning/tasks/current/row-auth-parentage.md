@@ -477,7 +477,7 @@ restored them. `sweepAllChildren` reported the page's other six (its published s
    sync and plain branches of section create — and **read by no client code**. Method, since the
    claim is only worth as much as the search: `['parent']`, `["parent"]`, `?.['parent']` and
    `{… parent …} =` destructuring return **zero** hits across `packages/dms/src`,
-   `packages/dms/cli`, `src/patterns` and `src/themes`, so dot access is the whole surface — 117
+   `packages/dms-cli`, `src/patterns` and `src/themes`, so dot access is the whole surface — 117
    hits, every one a page/nav read, a d3 hierarchy node (`TreemapGraph`, `SunburstGraph`,
    `HoverComps`), or commander's `this.parent` in the CLI's `node_modules`.
 

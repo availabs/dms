@@ -112,13 +112,13 @@ the next server render of that app includes the plugin, with no restart.
 
 | File | Change |
 |---|---|
-| `packages/dms/cli/src/auth.js` (new) | `getAuthToken`, token cache |
-| `packages/dms/cli/src/config.js` | email / token sources |
-| `packages/dms/cli/src/commands/plugin.js` | `installed`, `install`, `current`, `site`, `activate`, `deactivate` |
-| `packages/dms/cli/src/commands/auth.js` (new) | `login`, `logout`, `whoami` |
-| `packages/dms/cli/bin/dms.js` | register the commands |
-| `packages/dms/cli/test/plugin.js`, `test/auth.js` (new) | tests |
-| `packages/dms/cli/docs/README.md` | Plugin + Auth sections |
+| `packages/dms-cli/src/auth.js` (new) | `getAuthToken`, token cache |
+| `packages/dms-cli/src/config.js` | email / token sources |
+| `packages/dms-cli/src/commands/plugin.js` | `installed`, `install`, `current`, `site`, `activate`, `deactivate` |
+| `packages/dms-cli/src/commands/auth.js` (new) | `login`, `logout`, `whoami` |
+| `packages/dms-cli/bin/dms.js` | register the commands |
+| `packages/dms-cli/test/plugin.js`, `test/auth.js` (new) | tests |
+| `packages/dms-cli/docs/README.md` | Plugin + Auth sections |
 | `packages/dms-server/src/plugins/activations.js`, `plugins/routes.js` | change notice on activation / current |
 | `packages/dms-server/tests/test-plugin-routes.js` | the render-refresh test |
 

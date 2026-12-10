@@ -59,9 +59,9 @@
       `raw get` now explains itself on a split row instead of returning silent nulls. FIXED +
       verified on live data 2026-07-27.
 
-- [x] DMS CLI tool (`packages/dms/cli/`) — terminal access to DMS data via shared API code and Falcor protocol (sites, patterns, pages, sections, datasets)
+- [x] DMS CLI tool (`packages/dms-cli/`) — terminal access to DMS data via shared API code and Falcor protocol (sites, patterns, pages, sections, datasets)
 - [ ] DMS MCP Server — Claude tool for reading, creating, and editing DMS pages/sections via structured MCP tools (Lexical builder, .dmsrc-aware config)
-- [x] [CLI refresh for type-system refactor + per-app tables + dmsEnv ownership](./tasks/completed/cli-refresh-type-refactor.md) — rewrote type resolution throughout `packages/dms/cli/` to use `{parent}:{instance}|{rowKind}`; dropped `doc_type` reads; app-namespaced every falcor path; `dataset list` walks `pattern.dmsEnvId → dmsEnv.sources`; `dataset dump`/`query` use the `:data` split-table types via the hydrating `options` route. 21/21 integration tests pass; verified live against `asm+nhomb`.
+- [x] [CLI refresh for type-system refactor + per-app tables + dmsEnv ownership](./tasks/completed/cli-refresh-type-refactor.md) — rewrote type resolution throughout `packages/dms-cli/` to use `{parent}:{instance}|{rowKind}`; dropped `doc_type` reads; app-namespaced every falcor path; `dataset list` walks `pattern.dmsEnvId → dmsEnv.sources`; `dataset dump`/`query` use the `:data` split-table types via the hydrating `options` route. 21/21 integration tests pass; verified live against `asm+nhomb`.
 
 ## local-first
 
@@ -150,6 +150,7 @@
 - [ ] [Web Push and an after-write hook in dms-server](./tasks/current/web-push-and-write-hook.md) — filed and **built** 2026-12-08 (needs a real-browser check, VAPID keys on the servers, deploy), `tes_chat_pattern`. `DMS_WRITE_HOOK` (called after every committed row write, both write paths), `push_subscriptions` in the auth DB with `/push/*` routes, `web-push` sending, push + notificationclick in `/sw.js`, client helpers in `utils/webPush.js`, sign-out drops the device. Library half of Tessera's chat-web-push.md.
 - [ ] [Auth: source redaction judged fresh, so a site-named catalog reloads the snapshot once per source](./tasks/current/auth-redaction-fresh-reload.md) — found and built 2026-12-02, `dms_page_load_performance`. `redactSourceRow` asked `authorize` about editor verbs, and every non-read verb was judged fresh, so a 393-source listing with `dms_app` took 106 s. Now `fresh: false` there (0.5 s cold). Test added; needs a dms-server restart/deploy.
 - [ ] [Platform web analytics: one analytics table per app, routed by app and type, with an Analytics settings page](./tasks/current/platform-web-analytics.md) — filed 2026-12-01, `plat_web_analytics`. Every app gets `dms_<app>.analytics` (created on first use, like `formats`); a collector `POST /_dms/visits` keyed by app + type; the default `index.html` loads the tracker and `DmsSite` configures it; an Analytics sub page in app Settings; showing the table in a DataManager pgEnv is opt-in. Builds on the site-web-analytics collector (dms-template hub). Decisions D1–D8 taken 2026-12-01; phases 1–4 BUILT and deployed (server 12-02, MitigateNY 12-03). Phase 5 (cutover) done 12-08 (`/_dms/visits` live on both sites, history imported). Phase 6 built, not committed: `bot` column + `bot_stale` rule (Linux Chrome-145 crawler), reclassify script, Analytics page stacked by host with ‹ › window and a bot card, copy-batch fix. Next: commit, deploy server, run the reclassify script on mercury, rebuild the sites; retire the avail-falcor route.
+- [ ] [Analytics page: build design A ("the one page") as Settings → Analytics](./tasks/current/analytics-page-design-a.md) — started 2026-12-09, `plat_web_analytics`. The reviewed Tessera v6 mockup becomes the page: a `/dashboard` report (visits, visitors, pageviews, bounce, duration vs the previous period; per-host stacks; pages / sources / devices / hosts; filters that select visits) and the page rebuilt around it. BUILT 12-09, not committed: tests pass on SQLite + Postgres; checked in a harness with MitigateNY's data. Next: owner review, commit, deploy dms-server, rebuild the sites.
 - [ ] [Login tokens carry a stamp of the password, not the password hash](./tasks/current/login-token-password-stamp.md) — found 2026-11-21, built 2026-11-22, `shared_server_security`. `createUserToken` put the bcrypt hash in every token; now an HMAC stamp of it (`pw`), old tokens accepted until they expire. Tests pass; needs a dms-server deploy, then remove the legacy branch.
 - [ ] [Files: serve stored files through an authorised route](./tasks/current/gated-file-downloads.md) — filed 2026-11-18 from chat DMs, `tes_chat_pattern`. Stored upload files are served at `/files/…` (`express.static`, before auth) and maybe a public S3 URL, so a reach-limited source's files are readable by URL. Chat DMs ship without attachments until this is done.
 - [ ] [Database configs outside the submodule: `DMS_DB_CONFIG_DIRS`](./tasks/current/db-config-dirs.md) — filed and built 2026-11-17. dms-server searches `DMS_DB_CONFIG_DIRS` folders, then its built-in `src/db/configs`; a name in two folders throws. dms-template keeps its configs in root `db-configs/` (env files, Dockerfiles, deploy.sh, preview stacks, scripts updated). Uncommitted; needs a dms-server redeploy.
@@ -646,6 +647,10 @@
 
 ## patterns
 
+### patterns/static_app
+
+- [ ] [`static_app` pattern: publish plain HTML/JS that uses DMS rows and auth from a sandbox](./tasks/current/static-app-pattern.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **next**. A built-in pattern that serves an app's files from a separate origin in a sandboxed iframe; a `postMessage` bridge makes row requests as the signed-in user without the app holding the token; a manifest declares the app's row kinds and rules. Two owner decisions first: the content origin, and registering formats from a manifest. First app: sf2e-aerth.
+
 ### patterns/registry
 
 - [ ] [Platform patches from the WCDB music / year-end deploy](./tasks/current/platform-patches-wcdb-deploy.md) — filed 2026-12-06 (initiative `dms_author_primitives`), **next**. Seven fixes that WCDB worked around: confirm the plugin installer is in the image; installing a plugin version doesn't move the site's pinned activation (and `setActivation` deadlocked once against the running server); Add pattern leaves `subdomain` empty; the `lookup` results menu is clipped by `overflow-hidden` (needs a popover); Card links from `/admin` to the root page pattern get `/admin` prefixed; `/admin/edit/<slug>` bounces to `/` on a fresh load; no "any signed-in user" grantee.
@@ -977,6 +982,8 @@
 
 ### patterns/auth
 
+- [ ] [Access pages: build the v6 designs in the auth pattern](./tasks/current/access-pages-build-from-v6-designs.md) — 2026-12-10, `dms_tessera_default_theme`. Build the accepted mockups: Access in Layout `app` with a SideNav, people including those in no group, a bucket on every verb, the access summary read, group and person pages, Overview and Access map, sign-ins, the all-sites directory, and the account page in the site's theme. Five open questions in the task; three answered 2026-12-10.
+- [x] [Access redesign: overview, people and group pages, access summaries, and a directory across all sites](./tasks/completed/access-redesign-directory-and-access-summaries.md) — 2026-12-09, `dms_tessera_default_theme`. Design phase: platform research, levels (verbs bucketed per area), default-plus-exceptions summaries, hygiene chips (no groups, never signed in, …), an all-sites directory for the platform group. v6 mockups `access-*-v2.html`.
 
 
 - [x] [Section data queries run several times per page load](./tasks/completed/section-data-query-repeats.md) — 2026-11-24, `dms_page_load_performance`. From the fusion perf analysis: every dataset query ran 2 to 11 times per load. Step 2 (stop the repeats at the source) built; steps 3–5 (indexes, slim table, database memory) are on the production database and wait for the owner; step 1 (server result cache) deferred.
@@ -1018,6 +1025,10 @@
 - [x] Unified project configuration — consolidate hardcoded `App.jsx` arrays, dms-server `.env`, and SSR CLI env vars into a single root `.env` file read by both Vite (`VITE_*`) and dms-server (`--env-file-if-exists`)
 
 ## project maintenance
+
+- [ ] [`create-dms-app`: the starter template](./tasks/current/create-dms-app-starter.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **doing**. `packages/create-dms-app/`: the create script and a 17-file template (one command, server render, SQLite). A clean-room run from its packed tarball passed: create, dev, site creation, hot reload, production build, sign-in. Open: an example plugin, the editor's icons, a run by a fresh agent.
+
+- [ ] [The three packages install and run from npm](./tasks/current/npm-packages-install-and-run.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **doing**. First clean-room run passed with tarballs: install, build, New site form, site and admin created, pages render on SQLite. Phase 1 (publish allowlists, source entry points, missing dependencies, MIT) is in the working tree, not committed. A `npm publish` of dms-server before this would have uploaded `var/`, `logs/` and `.env.bak`. Next: zero-config server start, a Vite preset, the smoke test.
 
 - [x] Upgrade to Vite 8 — Rolldown replaces esbuild+Rollup, rename rollupOptions→rolldownOptions, update React Compiler to use @rolldown/plugin-babel + reactCompilerPreset, verify CJS interop and WASM plugins
 - [x] Vite HMR / Fast Refresh fixes — fix ~127 files with patterns that break hot module reload (mixed exports, anonymous components, object-wrapped exports, wrong file extensions)

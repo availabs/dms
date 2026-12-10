@@ -83,7 +83,10 @@ async function run() {
   await t('install: installed, made current, recorded on the plugin row', async () => {
     const r = await call('POST', '/_dms/plugins/install', { user: 1, body: { url: releaseUrl } });
     assert.strictEqual(r.status, 200, r.text);
-    assert.deepStrictEqual(r.json, { name: 'hello', version: '1.0.0', already: false, restartNeeded: true });
+    const { sites, ...rest } = r.json;
+    assert.deepStrictEqual(rest, { name: 'hello', version: '1.0.0', already: false, restartNeeded: true });
+    // every site's activation follows the current version (activations.js followCurrent; test-plugin-rows.js)
+    assert.deepStrictEqual(Object.keys(sites).sort(), ['failed', 'held', 'switched']);
     assert.strictEqual(store.currentVersion('hello', dir), '1.0.0');
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].type, 'prod|hello:plugin');

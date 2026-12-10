@@ -23,6 +23,11 @@ export const defaultCheck = ( checkAuth, {user}, activeConfig, navigate ,path) =
 export const defaultCheckAuth = ( props, navigate, path ) => {
   const {user = {}, reqPermissions, authPermissions = {}} = props
 
+  // A stored token seeds a placeholder user (`authed`, groups ['public'], `isAuthenticating`) while the real
+  // groups load (auth/providers.jsx). Judging it would send an admin home on a fresh load of a gated route
+  // (/admin/edit/<slug> → `/`). Wait: the check re-runs when the user changes (dms-manager/index.jsx).
+  if (user?.isAuthenticating) return false
+
   const userAuthed = user?.authed || false
 
     const authedGroups = authPermissions.groups || {};
@@ -31,7 +36,8 @@ export const defaultCheckAuth = ( props, navigate, path ) => {
   const userAuthPermissions =
       [
           ...(authedUsers[user?.id] || []),
-          ...(user.groups || [])
+          // `authenticated`: the built-in grantee every signed-in user carries (routes/auth/grants.js holds)
+          ...[...(user.groups || []), ...(userAuthed ? ['authenticated'] : [])]
               .filter(group => authedGroups[group])
               .reduce((acc, group) => {
                   const groupPermissions = Array.isArray(authedGroups[group]) ? authedGroups[group] : [authedGroups[group]];

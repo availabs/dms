@@ -9,12 +9,12 @@
 -- Runs after initDms + initSync + initDmsTasks, so every table those create is
 -- guaranteed to exist here.
 
--- Audit columns on change_log, added with the request-tracking work
--- (7e6a9e4c, 2026-06-30).
-ALTER TABLE dms.change_log
-    ADD COLUMN IF NOT EXISTS ip         TEXT,
-    ADD COLUMN IF NOT EXISTS user_agent TEXT,
-    ADD COLUMN IF NOT EXISTS auth_state TEXT;
+-- LOCK ORDER. The whole file is one transaction, and its locks are held to the end. A write takes
+-- `data_items` (row update) and then `dms.change_log` (insert), so this file must take them in that
+-- order too: the `data_items` indexes (the DO block) before the change_log ALTER. The ALTER first held
+-- change_log (ACCESS EXCLUSIVE, even with nothing to add) while the index waited on a write holding
+-- data_items, which waited on change_log: 40P01 deadlock (hub.wcdb.fm 2026-12-06, a `docker exec node`
+-- script's own init against the running server; platform-patches-wcdb-deploy.md, item 2).
 
 -- Page visit log: one row per page view, written by POST /track/visit.
 -- Also declared in change_log.sql for fresh databases; repeated here so
@@ -124,6 +124,13 @@ END $$;
 
 -- Format declarations (routes/auth/formats.js), added 2026-11-06: the auth rules, permission
 -- vocabulary and childRefs a site's client pushes per format key.
+-- Audit columns on change_log, added with the request-tracking work
+-- (7e6a9e4c, 2026-06-30).
+ALTER TABLE dms.change_log
+    ADD COLUMN IF NOT EXISTS ip         TEXT,
+    ADD COLUMN IF NOT EXISTS user_agent TEXT,
+    ADD COLUMN IF NOT EXISTS auth_state TEXT;
+
 ALTER TABLE dms.formats
     ADD COLUMN IF NOT EXISTS auth_vocabulary jsonb,
     ADD COLUMN IF NOT EXISTS auth_rules      jsonb,

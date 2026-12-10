@@ -494,7 +494,17 @@ async function setupAndListen() {
   let ssrHandle = null;
   if (process.env.DMS_SSR) {
     const path = require('path');
-    const { mountSSR } = await import('../../dms/src/render/ssr2/express/setup.mjs');
+    // The app's folder: DMS_APP_ROOT (the launcher sets it to the working folder), else the repo layout
+    // where this package sits five folders under the app (dms-template).
+    const root = process.env.DMS_APP_ROOT ? path.resolve(process.env.DMS_APP_ROOT) : path.resolve(__dirname, '../../../../..');
+    // The render setup: the sibling package in the repo. With DMS_APP_ROOT (an app that installed this server
+    // from npm) it comes from the app's own copy of @availabs/dms, so the server and the page run one copy.
+    let ssrSetup = '../../dms/src/render/ssr2/express/setup.mjs';
+    if (process.env.DMS_APP_ROOT) {
+      const fromApp = require('module').createRequire(path.join(root, 'package.json'));
+      ssrSetup = require('url').pathToFileURL(fromApp.resolve('@availabs/dms/src/render/ssr2/express/setup.mjs')).href;
+    }
+    const { mountSSR } = await import(ssrSetup);
     const pgEnvStr = process.env.DMS_PG_ENVS || process.env.VITE_DMS_PG_ENVS || '';
     const pgEnvs = pgEnvStr.split(',').filter(Boolean);
 
@@ -502,7 +512,6 @@ async function setupAndListen() {
     // dist), holding client/ and server/entry-ssr.js as `vite build` writes them. A local production run
     // can keep its build in dist-ssr/, away from the dist/ the Netlify scripts upload (deploy/build_ssr.mjs
     // builds into the same setting). Dev mode (NODE_ENV not production) ignores it and serves from src/.
-    const root = path.resolve(__dirname, '../../../../..');
     const distDir = path.resolve(root, process.env.DMS_DIST_DIR || 'dist');
     const ssr = await mountSSR(app, {
       root,
@@ -551,7 +560,8 @@ async function setupAndListen() {
     res.status(404).send("Invalid Request.");
   });
 
-  const server = app.listen(PORT, () => {
+  // HOST unset: every interface, as always. The dms-server launcher sets 127.0.0.1 (bin/dms-server.js).
+  const server = app.listen(...(process.env.HOST ? [PORT, process.env.HOST] : [PORT]), () => {
     console.log(`DMS Server running on port ${PORT}`);
     try {
       console.log(`  Split mode: ${loadConfig(syncDbEnv).splitMode} (${syncDbEnv}; per-app unless the config or DMS_SPLIT_MODE says legacy)`);

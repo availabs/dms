@@ -343,8 +343,11 @@ function PatternList({
 			return;
 		}
 
+		// The picker asks for no subdomain. On a tenant host the pattern takes the tenant's label; on a
+		// single-tenant site it answers on every host ('*'), so it routes on hub.example.org as well as on
+		// the root domain. An empty subdomain routes only on the root domain (utils/patternMounts.js).
 		const tenantSub = isMultiTenant ? getSubdomainFromHost() : '';
-		if (tenantSub && !data.subdomain) data.subdomain = tenantSub;
+		if (!data.subdomain) data.subdomain = isMultiTenant ? tenantSub : '*';
 
 		// The type may refuse the new pattern or set its initial settings
 		// (patterns/registry.js admin.beforeCreate).

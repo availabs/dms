@@ -571,7 +571,7 @@ async function ensureAnalyticsTable(db, app, dbType, splitMode = DEFAULT_SPLIT_M
  * Tables made before 2026-12-08 have no `bot` column (platform-web-analytics.md, Phase 6). Adds it and
  * sets it from the bot flags already stored (bot_ua, bot_viewport, bot_hint, …: any `bot_` reason), once:
  * only when the column was missing. Rows the stale-browser rule would catch are marked by
- * scripts/reclassify-analytics-bots.js.
+ * scripts/reclassify-analytics.js.
  */
 async function addAnalyticsBotColumn(db, resolved, dbType) {
   const name = resolved.fullName;

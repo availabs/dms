@@ -251,7 +251,7 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
     let cancelled = false;
     if (!user?.token || !AuthAPI?.getGroups) return;
     AuthAPI.getGroups({ user })
-      .then(res => { if (!cancelled) setGroups((res?.groups || []).map(g => g?.name ?? g).filter(g => typeof g === 'string' && g !== 'public')); })
+      .then(res => { if (!cancelled) setGroups((res?.groups || []).map(g => g?.name ?? g).filter(g => typeof g === 'string' && g !== 'public' && g !== 'authenticated')); })
       .catch(e => console.error('<SideNavEditor:groups>', e));
     return () => { cancelled = true; };
   }, [user?.token]);

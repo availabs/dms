@@ -781,7 +781,7 @@ sync UI at all). Fixed by setting both explicitly to `0` in the mode file.
 not just an omitted var.
 
 **Separate CLI tool bug found (not a matrix/app bug) — `dms page update
---set`** (`packages/dms/cli/src/commands/page.js`'s `update()`) read-modify-
+--set`** (`packages/dms-cli/src/commands/page.js`'s `update()`) read-modify-
 writes via plain lodash `merge(cloneDeep(currentData), data)`, which merges
 arrays by index — the exact defect class Bug 12 already fixed in the app's
 own `wrapper.jsx` (`mergeWith` + array-replace customizer), just never

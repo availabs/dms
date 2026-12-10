@@ -460,7 +460,7 @@ Once table splitting is in place, per-type tables enable targeted indexing that 
 | `packages/dms/src/api/updateDMSAttrs.js` | Update byId/edit paths |
 | `packages/dms/src/api/createRequest.js` | Update `getIdPath` |
 | `packages/dms/src/patterns/page/.../componentsIndexTable.jsx` | Get app from context |
-| `packages/dms/cli/src/commands/raw.js`, `cli/src/utils/data.js` | Update byId paths |
+| `packages/dms-cli/src/commands/raw.js`, `cli/src/utils/data.js` | Update byId paths |
 | `tests/test-table-splitting.js` | Add Tier 2 tests |
 
 ### Migration

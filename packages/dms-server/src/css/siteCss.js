@@ -28,7 +28,7 @@ const crypto = require('crypto');
 const { getDb } = require('../db');
 const { resolveTable } = require('../db/table-resolver');
 
-const CSS_DIR = process.env.DMS_CSS_DIR || path.resolve(__dirname, '../../var/css');
+const CSS_DIR = process.env.DMS_CSS_DIR || require('../utils/var-dir').varDir('css');
 // how long the site route (a statically served page's sheet) waits for an app's first content scan
 const siteWaitMs = () => { const n = Number(process.env.DMS_CSS_SITE_WAIT_MS); return Number.isFinite(n) && n >= 0 ? n : 20000; };
 const SEGMENT = /^[\w.+-]+$/;

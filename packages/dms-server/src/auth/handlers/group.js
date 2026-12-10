@@ -151,7 +151,8 @@ async function groupsForProject(db, body, ctx) {
     });
   }
 
-  return { groups: [{ name: 'public' }, ...visible] };
+  // the built-in grantees, offered to every permissions editor: everyone, and every signed-in user
+  return { groups: [{ name: 'public' }, { name: 'authenticated' }, ...visible.filter(g => g.name !== 'authenticated')] };
 }
 
 /**

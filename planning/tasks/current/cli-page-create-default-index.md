@@ -16,7 +16,7 @@ its siblings, the same as a page created in the UI, instead of a hardcoded `'0'`
 
 ## Current state
 
-- `packages/dms/cli/src/commands/page.js:197` — `if (!data.index) data.index = '0';`
+- `packages/dms-cli/src/commands/page.js:197` — `if (!data.index) data.index = '0';`
 - The UI never produces a collision: `patterns/page/pages/edit/editFunctions.jsx` sets the index to
   the highest sibling index + 1 in `insertSubPage` (children of the parent), `duplicateItem`
   (top level) and `newPage`.

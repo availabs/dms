@@ -5,8 +5,8 @@ import { select as d3select } from "d3-selection"
 import { range as d3range } from "d3-array"
 import { format as d3format } from "d3-format"
 
-import isEqual from "lodash/isEqual"
-import get from "lodash/get"
+import isEqual from "lodash-es/isEqual"
+import get from "lodash-es/get"
 
 import {
   AxisBottom,

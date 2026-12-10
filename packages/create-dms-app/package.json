@@ -1,0 +1,30 @@
+{
+  "name": "create-dms-app",
+  "version": "0.1.0-next.2",
+  "description": "Start a new DMS app: npm create dms-app my-app",
+  "license": "MIT",
+  "bin": {
+    "create-dms-app": "index.js"
+  },
+  "files": [
+    "index.js",
+    "template",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/availabs/dms.git",
+    "directory": "packages/create-dms-app"
+  },
+  "author": "AVAIL",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "publishConfig": {
+    "tag": "next"
+  }
+}

@@ -3,7 +3,7 @@ import React from "react"
 import {
   groups as d3groups
 } from "d3-array"
-import get from "lodash/get"
+import get from "lodash-es/get"
 
 import { PieGraph, Legend } from "./avl-graph"
 

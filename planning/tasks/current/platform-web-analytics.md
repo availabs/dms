@@ -374,7 +374,7 @@ selector, just back / forward given the time frame".
   app's own last 30 days (highest major with ≥ 20 rows and ≥ 1% of Chrome rows; `store.newestChromeFor`,
   cached an hour). Never a hard-coded version. Chromium forks that report old numbers on purpose (Samsung
   Internet, in-app web views, Opera, …) are left out. Catches the Linux Chrome 145 crawler (newest 158).
-- [x] `src/scripts/reclassify-analytics-bots.js --app <app> [--db] [--apply]`: dry run by default; marks stored
+- [x] `src/scripts/reclassify-analytics.js --app <app> [--db] [--apply]`: dry run by default; marks stored
   rows bot_stale, judging "newest" month by month (UTC), carried forward; re-runnable.
 - [x] Reports: counts still leave every flagged row out; `summary.totals.bots`, `all_events` and
   `by_day[].bots` give the automated traffic; `?offset=N` steps the window back N windows (every report route).
@@ -390,8 +390,20 @@ selector, just back / forward given the time frame".
   the column, the reclassify script month by month, bot counts, per-host days adding up, an earlier window);
   `test:pg:analytics` 13/13 (a 3,000+ row copy in several INSERTs, `bot` copied and imported); tracker end to
   end 18/18; production build exit 0; the page rendered in Chromium from canned data, light and dark, ‹ › clicked.
-- To do after commit + `npm run deploy -- server`: run the reclassify script on mercury for `mitigat-ny-prod`
-  and `npmrdsv5` (dry run, then `--apply`); then rebuild the sites for the new page (tnyprod, mnyprod).
+- [x] 2026-12-08, server deployed (image `9cf7413a` / dms `6df9bcd1`): reclassify applied on mercury, 15,048
+  MitigateNY rows and 11,812 TransportNY rows flagged `bot_stale` (spot-checked: Chrome 81/99/133 on Windows with a
+  new session per page, Linux Chrome 137 sending thousands of rows from a few sessions); `bot` agrees with the
+  flags on every row; new crawler rows are flagged live (newest Chrome: MitigateNY 158, TransportNY 159).
+- [x] **Bug found the same day: every pageview from the 12-08 builds was dropped.** DmsSite's `configure()` sent
+  the site row's whole type (`prod:site`, from `dmsConfig.format.type`); the collector wants the instance
+  (`prod`) and refused it. TransportNY lost everything from its 17:21 UTC build, MitigateNY from its ~18:02 UTC
+  build (the old collector is gone, so those visits are not recoverable). Fixed both ends: the collector reads
+  `prod:site` as `prod` (restores collection for the live builds as soon as the server is deployed), and DmsSite
+  sends `getInstance(type)`. Test added. Not committed.
+- [x] Imported history carried MitigateNY's dev and design sites (devmny.org, lhmpdesign2.devmny.org, …) as clean
+  rows: the old collectors stored any host. The reclassify script (renamed `reclassify-analytics.js`) now also
+  flags imported rows from hosts that don't belong to the app `unverified_host`, as the collector flags a live
+  row; listing a host in Settings clears it again. Test added. Not committed; to run after the next deploy.
 
 ## Deviations from the plan (2026-12-01)
 

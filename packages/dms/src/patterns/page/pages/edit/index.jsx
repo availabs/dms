@@ -333,6 +333,8 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 		</PageStateScreen>
 		: <div>page does not exist.</div>;
 
+	// the placeholder user (groups still loading) would fail this and be sent to the view page: wait for it
+	if (user?.isAuthenticating) return null;
 	if( !isUserAuthed(reqPermissions) || !isUserAuthed(reqPermissions, pageAuthPermissions) ){
 		if (user?.authed) {
 			return <Navigate to={`${baseUrl}/${item.url_slug}${search}`} />;
