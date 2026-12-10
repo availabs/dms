@@ -971,6 +971,13 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       );
     },
 
+    // How many rows of each type the app's main table holds (routes/auth/summary.js: what sits beneath
+    // each container). Dataset rows live in split tables and are not counted.
+    async getTypeCounts(app) {
+      const table = await mainTable(app);
+      return dms_db.promise(`SELECT type, COUNT(1) AS count FROM ${table} WHERE app = $1 GROUP BY type`, [app]);
+    },
+
     // A key is `<site>+<format key>` (dms.route.js splits on the first `+`); each site's rows live in
     // its own formats table (db/table-resolver.js resolveFormatsTable), so the keys are grouped by site.
     getFormat: async appKeys => {

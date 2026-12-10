@@ -54,6 +54,9 @@ function collapse(entries) {
         const e = byVerb.get(v);
         const out = { value: e.value, implies: [...(e.implies || [])] };
         if (e.label !== undefined) out.label = e.label;
+        // which of see / change / manage a summary files the verb under, when `implies` cannot say
+        // (patterns/auth/access/accessModel.js verbBucket). Read by the client only.
+        if (e.bucket !== undefined) out.bucket = e.bucket;
         // `fields` / `when` ride through untouched: they say which ATTRIBUTES this verb governs,
         // which the server reads the same way it reads `implies`. See the row kind's format.
         if (Array.isArray(e.fields)) out.fields = [...e.fields];

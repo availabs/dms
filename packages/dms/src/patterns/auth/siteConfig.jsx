@@ -1,11 +1,10 @@
 import React from "react";
-import {useLocation} from "react-router";
+import {Navigate, useLocation} from "react-router";
 import UI from "../../ui";
 import {getPatternTheme, getAdminTheme, ThemeContext} from "../../ui/useTheme";
-import { AccessLayout, AccountLayout } from "./components/AccessLayout";
+import { AccountLayout } from "./components/AccessLayout";
 import authFormat from "./auth.format.js";
 import { lazyComponent } from "../../utils/lazyComponent";
-import { useAuth } from "./context";
 import { siteCan, VIEW_PATTERN_LIST, AUTH_USERS, AUTH_GROUPS } from "../../utils/adminPermissions";
 import { setAuthRequestScope } from "./api";
 import OpenAuthWarning from "./components/OpenAuthWarning";
@@ -17,34 +16,46 @@ import { siteHomePath } from "../../utils/patternMounts";
 const AuthLogin = lazyComponent('auth/AuthLogin', () => import("./pages/authLogin"));
 const AuthLogout = lazyComponent('auth/AuthLogout', () => import("./pages/authLogout"));
 const AuthSignup = lazyComponent('auth/AuthSignup', () => import("./pages/authSignup"));
-const AuthUsers = lazyComponent('auth/AuthUsers', () => import("./pages/authUsers"));
-const AuthGroups = lazyComponent('auth/AuthGroups', () => import("./pages/authGroups"));
 const AuthResetPassword = lazyComponent('auth/AuthResetPassword', () => import("./pages/authResetPassword"));
 const AuthForgotPassword = lazyComponent('auth/AuthForgotPassword', () => import("./pages/authForgotPassword"));
 const AuthVerifyEmail = lazyComponent('auth/AuthVerifyEmail', () => import("./pages/authVerifyEmail"));
-const Profile = lazyComponent('auth/Profile', () => import("./pages/profile"));
+// The Access pages (access/*.jsx; planning/tasks/current/access-pages-build-from-v6-designs.md)
+const AccessShell = lazyComponent('auth/AccessShell', () => import("./access/AccessShell"));
+const Overview = lazyComponent('auth/AccessOverview', () => import("./access/overview"));
+const People = lazyComponent('auth/AccessPeople', () => import("./access/people"));
+const Person = lazyComponent('auth/AccessPerson', () => import("./access/person"));
+const Groups = lazyComponent('auth/AccessGroups', () => import("./access/groups"));
+const Group = lazyComponent('auth/AccessGroup', () => import("./access/group"));
+const AccessMap = lazyComponent('auth/AccessMap', () => import("./access/accessMap"));
+const SignIns = lazyComponent('auth/AccessSignIns', () => import("./access/signIns"));
+const AllPeople = lazyComponent('auth/AccessAllPeople', () => import("./access/allPeople"));
+const AllPerson = lazyComponent('auth/AccessAllPerson', () => import("./access/allPerson"));
+const AllSitesList = lazyComponent('auth/AccessAllSites', () => import("./access/allSitesList"));
+const AllGroups = lazyComponent('auth/AccessAllGroups', () => import("./access/allGroups"));
+const AllSignIns = lazyComponent('auth/AccessAllSignIns', () => import("./access/allSignIns"));
+const Account = lazyComponent('auth/Account', () => import("./access/account"));
 const AuthAccessLog = lazyComponent('auth/AuthAccessLog', () => import("./pages/authAccessLog"));
 import {cloneDeep, merge} from "lodash-es";
 
 
 let authImgI = null;
 
-// Users / Groups / Access log render in the Access shell, Profile in the Account shell
-// (components/AccessLayout.jsx; src/dms/planning/tasks/completed/auth-admin-ui-separation.md). Neither
-// carries the admin SideNav: site admin is one link away, shown only to those who can use it.
-// The live user from AuthContext, not the route's `props.user`: these manage routes load no
-// data, so nothing re-renders the route wrapper once the real groups replace the placeholder
-// `['public']` seeded on refresh, and permission-gated links would stay hidden (found 2026-09-30).
-const ManageShell = ({children, buildTabs, canSiteAdmin, adminPath, accountPath, siteHome}) => {
-    const { user } = useAuth();
+// The manage routes' shell. Your account is for everyone signed in and wears the site's own theme
+// (the auth pattern's, as the sign-in pages do); everything else is the Access shell, in the theme
+// site admin uses (access/AccessShell.jsx).
+const ManageShell = ({children, theme, accountTheme, siteHome, apiUpdate, ...shell}) => {
     const location = useLocation();
-    if (/\/profile\/?$/.test(location.pathname)) {
-        return <AccountLayout siteHome={siteHome}>{children}</AccountLayout>;
+    if (/\/manage\/account(\/|$)/.test(location.pathname)) {
+        return (
+            <ThemeContext.Provider value={{theme: accountTheme, UI}}>
+                <AccountLayout siteHome={siteHome}>{children}</AccountLayout>
+            </ThemeContext.Provider>
+        );
     }
     return (
-        <AccessLayout tabs={buildTabs(user)} adminPath={adminPath} showSiteAdmin={canSiteAdmin(user)} accountPath={accountPath} siteHome={siteHome}>
-            {children}
-        </AccessLayout>
+        <ThemeContext.Provider value={{theme, UI}}>
+            <AccessShell {...shell} siteHome={siteHome} apiUpdate={apiUpdate}>{children}</AccessShell>
+        </ThemeContext.Provider>
     );
 }
 
@@ -203,20 +214,10 @@ const manageAuthConfig = ({
     baseUrl = baseUrl === '/' ? '' : baseUrl;
     setAuthRequestScope({ app });
 
-    // The Access tabs `user` can open: each shows exactly when its page's own gate would let them
-    // in (pages/useManagePageGate.js), so nobody lands on a page with no tabs. The Access log is
-    // for admins only, as its server route (`${app} Admin` / AVAIL; pages/authAccessLog.jsx).
-    const buildTabs = (user) => [
-        ...(canOpenManagePage(user, app, AUTH_USERS, adminAuthPermissions) ? [{
-            name: 'Users', path: `${baseUrl}/manage/users`, icon: 'User'
-        }] : []),
-        ...(canOpenManagePage(user, app, AUTH_GROUPS, adminAuthPermissions) ? [{
-            name: 'Groups', path: `${baseUrl}/manage/groups`, icon: 'Group'
-        }] : []),
-        ...(canOpenManagePage(user, app, null, adminAuthPermissions) ? [{
-            name: 'Access log', path: `${baseUrl}/manage/access-log`, icon: 'Shield'
-        }] : []),
-    ];
+    const base = `${baseUrl}/manage`;
+    // Where "Manage access" on Your account goes: the Access pages, for someone who may open them
+    const accessPathFor = (user) => (canOpenManagePage(user, app, AUTH_USERS, adminAuthPermissions)
+        || canOpenManagePage(user, app, AUTH_GROUPS, adminAuthPermissions) ? base : null);
     // "View site" (Access) and "Back to site" (Account): the site's home on this host, not a bare "/",
     // which is wrong where nothing is mounted at the root. The auth and admin mounts are tools, not the site.
     const siteHome = siteHomePath(sitePatterns, subdomain, {
@@ -226,9 +227,14 @@ const manageAuthConfig = ({
     const canSiteAdmin = (user) => siteCan(user, app, adminAuthPermissions, VIEW_PATTERN_LIST);
     // The site's Access tab (the Admin pattern's, which edits the site row), for the open-auth warning
     const accessPatternId = adminPatternRow?.id || pattern?.id;
-    const authAccessUrl = accessPatternId
-        ? `${adminPath.replace(/\/+$/, '')}/manage_pattern/${accessPatternId}/permissions`
-        : null;
+    const patternAccessUrl = (id) => `${adminPath.replace(/\/+$/, '')}/manage_pattern/${id}/permissions`;
+    const authAccessUrl = accessPatternId ? patternAccessUrl(accessPatternId) : null;
+    // Where a row's access is edited whole: the site's, or a pattern's own Access tab. A data
+    // environment has no tab of its own here, so it gets no link.
+    const accessUrlFor = (container) => (container.isSite ? authAccessUrl
+        : container.kind === 'pattern' ? patternAccessUrl(container.id) : null);
+    // the pattern type whose format declares the site row's verbs: the admin row's own
+    const siteVerbsType = adminPatternRow?.pattern_type || 'admin';
 
     // Same theme as the admin pattern's pages (Sites/Themes/Pattern Editor):
     // the library default plus this auth pattern's theme's `admin` key (its
@@ -252,42 +258,50 @@ const manageAuthConfig = ({
     format: { ...authFormat, app },
     children: [
       {
-        type: (props) => {
-          return (
-              <ThemeContext.Provider value={{theme, UI}}>
-                  <ManageShell buildTabs={buildTabs} canSiteAdmin={canSiteAdmin} adminPath={adminPath} accountPath={`${baseUrl}/manage/profile`} siteHome={siteHome}>
-                      {props.children}
-                  </ManageShell>
-              </ThemeContext.Provider>
-          )
-        },
+        type: (props) => (
+            <ManageShell theme={theme} accountTheme={authTheme} siteHome={siteHome} apiUpdate={props.apiUpdate}
+                app={app} base={base} authBase={baseUrl} adminPath={adminPath} canSiteAdmin={canSiteAdmin}
+                sitePatterns={sitePatterns} sitePermissions={adminAuthPermissions} siteType={siteVerbsType}
+                accessUrlFor={accessUrlFor} emailTheme={emailTheme} subdomain={subdomain}>
+                {props.children}
+            </ManageShell>
+        ),
         action: 'list',
         path: `/*`,
         children: [
           {
-            type: props => <>
+            type: () => <>
                 <OpenAuthWarning app={app} authPermissions={adminAuthPermissions} editUrl={authAccessUrl} />
-                <AuthUsers {...props} app={app} authPermissions={adminAuthPermissions} emailTheme={emailTheme} />
+                <Overview />
             </>,
-            reqPermissions: ['auth-users'],
-            path: "users",
+            path: "",
           },
+          { type: () => <People />, reqPermissions: ['auth-users'], path: "people" },
+          { type: () => <Person />, reqPermissions: ['auth-users'], path: "people/:id" },
+          { type: () => <Groups />, reqPermissions: ['auth-groups'], path: "groups" },
+          { type: () => <Group />, reqPermissions: ['auth-groups'], path: "groups/:name" },
+          { type: () => <AccessMap />, path: "map" },
+          { type: () => <SignIns />, reqPermissions: ['auth-users'], path: "sign_ins" },
+          // every site: the platform group only, checked by each page and by the server
+          { type: () => <AllPeople />, path: "all/people" },
+          { type: () => <AllPerson />, path: "all/people/:email" },
+          { type: () => <AllSitesList />, path: "all/sites" },
+          { type: () => <AllGroups />, path: "all/groups" },
+          { type: () => <AllSignIns />, path: "all/sign_ins" },
+          // Your account: everyone signed in
+          ...[['profile', 'account'], ['sign_in', 'account/sign_in'], ['access', 'account/access']].map(([tab, path]) => ({
+            type: () => <Account tab={tab} accountBase={`${base}/account`} accessPathFor={accessPathFor}
+                app={app} sitePatterns={sitePatterns} siteType={siteVerbsType} />,
+            path,
+          })),
+          // the old addresses, still linked from menus and themes
+          { type: () => <Navigate to={`${base}/people`} replace />, path: "users" },
+          { type: () => <Navigate to={`${base}/account`} replace />, path: "profile" },
+          // routed, and out of the nav: it is not part of Access (owner 2026-12-10)
           {
-            type: props => <>
-                <OpenAuthWarning app={app} authPermissions={adminAuthPermissions} editUrl={authAccessUrl} />
-                <AuthGroups {...props} authPermissions={adminAuthPermissions} />
-            </>,
-            reqPermissions: ['auth-groups'],
-            path: "groups",
+            type: props => <AuthAccessLog {...props} app={app} API_HOST={API_HOST} />,
+            path: "access-log",
           },
-            {
-                type: props => <Profile {...props} buildTabs={buildTabs} />,
-                path: "profile",
-            },
-            {
-                type: props => <AuthAccessLog {...props} app={app} API_HOST={API_HOST} />,
-                path: "access-log",
-            },
         ]
       }
     ]

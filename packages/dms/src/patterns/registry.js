@@ -237,6 +237,20 @@ export function patternPermissionOptions(patternType) {
         .map(({ label, value }) => ({ label: label ?? value, value }))
 }
 
+/**
+ * A pattern type's verbs as declared, for a reader that needs more than the editor's label and value:
+ * `{ value, label, implies, bucket?, scope }` (patterns/auth/access/accessModel.js). `scope` narrows to
+ * `self` (the pattern row's own verbs) or `descendants` (the rows beneath it); omitted, both, deduped.
+ */
+export function patternVerbs(patternType, scope = null) {
+    const vocabulary = patternTypes[patternType]?.authVocabulary || {}
+    const seen = new Set()
+    return ['self', 'descendants']
+        .filter(s => !scope || s === scope)
+        .flatMap(s => (vocabulary[s] || []).map(v => ({ ...v, label: v.label ?? v.value, scope: s })))
+        .filter(v => !seen.has(v.value) && seen.add(v.value))
+}
+
 // Registered definitions in admin order (admin.order, then registration order).
 export function listPatternTypes() {
     return Object.values(patternTypes)

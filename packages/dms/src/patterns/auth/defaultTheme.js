@@ -1,7 +1,10 @@
 import { viewAsBarTheme } from './components/ViewAsBar.theme';
+import { accessTheme } from './access/access.theme';
 
 const theme = {
     viewAsBar: viewAsBarTheme,
+    // the Access pages (access/*.jsx): one flat key map, read as `auth.accessPages`
+    accessPages: accessTheme,
     emailTheme: {
         primaryColor:    '#1e3a8a',  // blue-900 — titles, button text
         accentColor:     '#dbeafe',  // blue-100 — header bg, button bg, card border

@@ -1,9 +1,6 @@
 import React from "react";
-import {Link} from "react-router";
 import {ThemeContext} from "../../../ui/useTheme";
 import {AuthContext} from "../context";
-import { rankUserGroups } from "../../../utils/auth";
-import { PatternAuthContext } from "../../../utils/patternAuthContext";
 import { callAuthServer, syncSessionCookie } from "../api";
 
 const EMPTY_PASSWORDS = { current: '', password: '', confirm: '' };
@@ -13,7 +10,7 @@ const EMPTY_PASSWORDS = { current: '', password: '', confirm: '' };
 // password makes the old token invalid, so the token it returns replaces the old one everywhere the
 // session keeps it: localStorage, the auth context, and the page host's session cookie.
 // Task: src/dms/planning/tasks/completed/account-change-password-inline.md
-function ChangePassword({ a }) {
+export function ChangePassword({ a }) {
     const { theme, UI } = React.useContext(ThemeContext);
     const { user, setUser, AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext);
     const { Button, Input, FieldLabel, Icon } = UI;
@@ -97,7 +94,7 @@ function ChangePassword({ a }) {
 // Sign out of every other device: the auth server bumps the user's session version, so every token they hold
 // stops working, and returns a fresh one for this device (kept like a changed password's).
 // Task: src/dms/planning/tasks/current/auth-sessions-renew-on-use.md
-function SignOutOtherDevices({ a }) {
+export function SignOutOtherDevices({ a }) {
     const { UI } = React.useContext(ThemeContext);
     const { user, setUser, AuthAPI } = React.useContext(AuthContext);
     const { Button, Icon } = UI;
@@ -142,66 +139,4 @@ function SignOutOtherDevices({ a }) {
             )}
         </div>
     );
-}
-
-// The signed-in person's own page, in the Account shell (components/AccessLayout.jsx AccountLayout;
-// mockup design_system_v6/pages/account-profile.html): their groups on this site (from their
-// sign-in, ranked like the user menu), change password, sign out, and "Manage access" for those
-// who may. Nothing here needs an admin grant.
-//   buildTabs  the Access tabs a user may open (siteConfig.jsx); the first is where "Manage access" goes
-export default function Profile ({ buildTabs }) {
-    const {theme, UI} = React.useContext(ThemeContext);
-    const { user, baseUrl } = React.useContext(AuthContext);
-    const patternAuth = React.useContext(PatternAuthContext);
-    const {Icon} = UI;
-    const groups = rankUserGroups({ user, ...patternAuth });
-    const accessPath = buildTabs?.(user)?.[0]?.path;
-    const a = theme?.auth?.authPages?.account || {};
-
-    if(!user?.authed) return <div className={a.notice}>Sign in to see your account.</div>
-
-    return (
-        <div>
-            <div className={a.identity}>
-                <span className={a.avatar}>{(user.email || '?')[0].toLowerCase()}</span>
-                <div className={a.identityText}>
-                    <h1 className={a.title}>{user.email}</h1>
-                </div>
-            </div>
-
-            <section className={a.card}>
-                <ChangePassword a={a} />
-                {!user.fake ? <SignOutOtherDevices a={a} /> : null}
-                <div className={a.row}>
-                    <div className={a.rowText}>
-                        <p className={a.label}>Your groups on this site</p>
-                        {groups.length ? (
-                            <div className={a.groups}>
-                                {groups.map(g => <span key={g} className={a.group}>{g}</span>)}
-                            </div>
-                        ) : (
-                            <p className={a.none}>None</p>
-                        )}
-                    </div>
-                </div>
-            </section>
-
-            <div className={a.footer}>
-                {!user.fake ? (
-                    <Link to={`${baseUrl}/logout`} className={a.signOut}>
-                        <Icon icon="Logout" className={a.actionIcon} />
-                        Sign out
-                    </Link>
-                ) : null}
-                <span className={a.spacer} />
-                {accessPath ? (
-                    <Link to={accessPath} className={a.manageLink}>
-                        <Icon icon="Key" className={a.smallIcon} />
-                        Manage access
-                        <Icon icon="ArrowUpRight" className={a.smallIcon} />
-                    </Link>
-                ) : null}
-            </div>
-        </div>
-    )
 }

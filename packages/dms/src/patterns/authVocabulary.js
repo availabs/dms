@@ -11,6 +11,9 @@
 //     value    the permission string that appears in a grant ('view-page')
 //     label    what the Access editor shows ('View Page') — read by the CLIENT
 //     implies  the structural verbs it confers — read by the SERVER
+//     bucket   OPTIONAL: see / change / manage, for the Access pages' summaries across patterns.
+//              Only a verb whose `implies` cannot say needs one (a capability with `implies: []`):
+//              otherwise it is read off `implies`. Read by the CLIENT (auth/access/accessModel.js)
 //
 // It is therefore directly usable as a `permissionDomain`, which is why the two are the same shape
 // rather than a map plus a parallel label table.
@@ -24,6 +27,9 @@
 export const STRUCTURAL_VERBS = ['read', 'create', 'edit', 'delete', 'grant']
 
 export const SCOPES = ['self', 'descendants']
+
+/** What a summary across patterns files a verb under (patterns/auth/access/accessModel.js). */
+export const SUMMARY_BUCKETS = ['see', 'change', 'manage']
 
 /**
  * Top-level keys that are DECLARATIONS ABOUT the vocabulary rather than scopes of verbs.
@@ -72,6 +78,8 @@ export function validateAuthVocabulary(vocabulary, label = 'authVocabulary') {
             if (!entry || typeof entry !== 'object') throw new Error(`${at} must be an object`)
             if (typeof entry.value !== 'string' || !entry.value) throw new Error(`${at}.value must be a non-empty string`)
             if (entry.label !== undefined && typeof entry.label !== 'string') throw new Error(`${at}.label must be a string`)
+            // the summaries' bucket, for a verb whose `implies` does not say (accessModel.js verbBucket)
+            if (entry.bucket !== undefined && !SUMMARY_BUCKETS.includes(entry.bucket)) throw new Error(`${at}.bucket must be one of ${SUMMARY_BUCKETS.join(' / ')}`)
             if (!Array.isArray(entry.implies)) throw new Error(`${at}.implies must be an array (use [] for a verb with no structural effect)`)
             const bad = entry.implies.filter(v => !STRUCTURAL_VERBS.includes(v))
             if (bad.length) throw new Error(`${at}.implies has non-structural verb(s) ${bad.join(', ')} — expected ${STRUCTURAL_VERBS.join(' / ')}`)

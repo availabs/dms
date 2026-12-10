@@ -486,8 +486,7 @@ const getMenuItems = (baseUrl, authPath, user, { app, authPermissions, isMultiTe
     // tabs; Profile moved to the user menu as "Account" (auth-admin-ui-separation.md).
     // Shown exactly when the page would open (utils/auth.js canOpenManagePage, the pages' own gate).
     const canAuth = perm => canOpenManagePage(user, app, perm, authPermissions);
-    const accessPath = canAuth(AUTH_USERS) ? `${authPath}/manage/users`
-      : canAuth(AUTH_GROUPS) ? `${authPath}/manage/groups` : null;
+    const accessPath = canAuth(AUTH_USERS) || canAuth(AUTH_GROUPS) ? `${authPath}/manage` : null;
     if (accessPath) {
       menuItems.push({
         name: "Access",

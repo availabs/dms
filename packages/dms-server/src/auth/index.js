@@ -11,9 +11,11 @@ const projectRoutes = require('./routes/project.routes');
 const messageRoutes = require('./routes/message.routes');
 const preferencesRoutes = require('./routes/preferences.routes');
 const pushRoutes = require('./routes/push.routes');
+const accessRoutes = require('./routes/access.routes');
 const { tokenCache } = require('./jwt');
 const { createSiteAuth } = require('./utils/permissions');
 const { createSiteGrants } = require('./utils/siteGrants');
+const { createSiteAccess } = require('../routes/auth/summary');
 const { getSubdomain } = require('../utils/subdomain');
 
 const allRoutes = [
@@ -24,6 +26,7 @@ const allRoutes = [
   ...messageRoutes,
   ...preferencesRoutes,
   ...pushRoutes,
+  ...accessRoutes,
 ];
 
 // Routes that change what a token resolves to (its password, the user's groups, a group's projects or
@@ -32,7 +35,7 @@ const allRoutes = [
 const IDENTITY_ROUTES = new Set([
   '/password/set', '/password/force', '/password/update', '/password/reset',
   '/sessions/revoke', '/sessions/revoke/user',
-  '/user/delete', '/user/project/remove', '/user/group/assign', '/user/group/remove',
+  '/user/delete', '/user/disable', '/user/project/remove', '/user/group/assign', '/user/group/remove',
   '/group/delete', '/group/project/assign', '/group/project/remove', '/group/project/adjust',
   '/group/create/project/assign', '/project/delete',
   '/signup/accept', '/signup/assign/group', '/invite/accept', '/init/setup',
@@ -66,7 +69,7 @@ const loadSiteGrants = async (dmsApp, subdomain) => {
 
 /**
  * Register all auth routes with the Express app.
- * Handlers are called as handler(authDb, body, ctx); ctx = { subdomain, siteAuth, siteGrants }
+ * Handlers are called as handler(authDb, body, ctx); ctx = { subdomain, siteAuth, siteGrants, siteAccess }
  * (auth/utils/permissions.js, auth/utils/siteGrants.js).
  * @param {Object} app - Express app instance
  * @param {Object} db - Database adapter for auth database
@@ -74,10 +77,12 @@ const loadSiteGrants = async (dmsApp, subdomain) => {
  * @param {Object} [options]
  * @param {Function} [options.loadSiteGrants] - (app, subdomain) => the site row's grants; tests pass their own
  * @param {Object} [options.siteGrants] - createSiteGrants() result; tests pass their own
+ * @param {Object} [options.siteAccess] - createSiteAccess() result (routes/auth/summary.js); tests pass their own
  */
 function registerAuthRoutes(app, db, basePath = '', options = {}) {
   const siteAuth = createSiteAuth({ loadSiteGrants: options.loadSiteGrants || loadSiteGrants });
   const siteGrants = options.siteGrants || createSiteGrants({ getController: getDmsController });
+  const siteAccess = options.siteAccess || createSiteAccess({ getController: getDmsController });
   for (const { route, method, handler } of allRoutes) {
     const fullRoute = basePath + route;
 
@@ -86,7 +91,7 @@ function registerAuthRoutes(app, db, basePath = '', options = {}) {
 // console.log("dms-server/auth::req.clientIp", req.clientIp);
 
       try {
-        const result = await handler(db, { ...req.body, clientIp: req.clientIp }, { subdomain: getSubdomain(req), siteAuth, siteGrants });
+        const result = await handler(db, { ...req.body, clientIp: req.clientIp }, { subdomain: getSubdomain(req), siteAuth, siteGrants, siteAccess });
         afterAuthCall(route, result);
         res.json(typeof result === 'string' ? { message: result } : result);
       } catch (e) {

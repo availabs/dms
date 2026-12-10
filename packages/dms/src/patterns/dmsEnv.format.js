@@ -121,7 +121,7 @@ export const source = {
       // see the source's metadata (owner, 2026-10-30).
       permissionDomain: [
         { label: 'View source',      value: 'view-source',      implies: ['read'] },                        // THE read verb
-        { label: 'Download source',  value: 'download-source',  implies: [] },                              // capability: the signed-link route checks it by name
+        { label: 'Download source',  value: 'download-source',  implies: [], bucket: 'see' },                              // capability: the signed-link route checks it by name
         // `fields`: which attributes each verb governs — see page.format.js for the full note.
         // `update-source` claims everything unclaimed, and shares `views` with the two verbs below:
         // adding or removing a VERSION through the source's `views` list is not an ordinary edit.
@@ -129,7 +129,7 @@ export const source = {
         { label: 'Edit source data', value: 'edit-source-data', implies: ['read', 'create', 'edit', 'delete'] }, // rows on editable sources
         { label: 'Create version',   value: 'create-view',      implies: ['read', 'create'], fields: ['views'] },
         { label: 'Manage downloads', value: 'manage-downloads', implies: [] },                              // capability: one UI control
-        { label: 'View source API',  value: 'view-source-api',  implies: [] },                              // capability; checked nowhere today
+        { label: 'View source API',  value: 'view-source-api',  implies: [], bucket: 'see' },                              // capability; checked nowhere today
         { label: 'Delete source',    value: 'delete-source',    implies: ['read', 'delete'], fields: ['views'] },
         { label: 'Edit permissions', value: 'edit-source-permissions', implies: ['read', 'edit', 'grant'], fields: ['auth_permissions'] },
         { label: 'All (*)',          value: '*' },                                                          // an affordance, never a declared verb

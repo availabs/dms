@@ -491,8 +491,8 @@ const patternAdminFormat = {
         // The auth verbs. Users and groups are not DMS rows, so the verbs over them are SITE verbs
         // (rule 3), judged on the site row by dms-server's auth handlers (auth/utils/permissions.js).
         // They were on the auth pattern row until 2026-11-05 (scripts/sweep-site-grants.js moves them).
-        { label: 'Manage Users',      value: 'auth-users',        implies: [] },
-        { label: 'Manage Groups',     value: 'auth-groups',       implies: [] },
+        { label: 'Manage Users',      value: 'auth-users',        implies: [], bucket: 'manage' },
+        { label: 'Manage Groups',     value: 'auth-groups',       implies: [], bucket: 'manage' },
         { label: 'View As User',      value: 'view-as',           implies: [] },
       ],
     }

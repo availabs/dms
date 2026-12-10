@@ -319,6 +319,59 @@ async function removeFromProject(db, body, ctx = {}) {
   return { ...plan, message: `Removed ${plan.user_email} from ${plan.project}.` };
 }
 
+/**
+ * "Disable account" — shorthand, for now, for removing the person from every group (owner 2026-12-10).
+ * Platform group only. On each site they are on through a group it does what "Remove from site" does:
+ * their own grants on the site's rows are stripped, then the memberships go. It does not stop them
+ * signing in: the account stays, and so does whatever everyone signed in is given.
+ *
+ * Split like the other destructive routes: the plan only reads, and is all `/user/disable/plan` reaches.
+ */
+async function planDisable(db, body, ctx) {
+  const { token, user_email } = body;
+  const userData = await verifyAndGetUserData(db, token);
+  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to disable accounts.');
+  if (String(user_email || '').toLowerCase() === userData.email) throw new Error('You cannot disable your own account.');
+  const { rows: [target] } = await q.getUserByEmail(db, user_email);
+  if (!target) throw new Error(`No account ${user_email}.`);
+
+  const { rows: memberships } = await db.query(
+    `SELECT uig.group_name, gip.project_name
+     FROM users_in_groups AS uig
+     LEFT JOIN groups_in_projects AS gip ON uig.group_name = gip.group_name
+     WHERE uig.user_email = $1 ORDER BY gip.project_name, uig.group_name`, [target.email]);
+  const groups = [...new Set(memberships.map(m => m.group_name))];
+  const bySite = {};
+  for (const m of memberships) if (m.project_name) (bySite[m.project_name] = bySite[m.project_name] || []).push(m.group_name);
+
+  if (!ctx.siteGrants) throw new Error('Site grants are unavailable.');
+  const who = { users: target.id };
+  const sites = [];
+  for (const [project, siteGroups] of Object.entries(bySite)) {
+    // a project with no site rows in this DMS database has no grants to strip
+    const { grants, skipped } = await ctx.siteGrants.listSiteGrants(project, who).catch(() => ({ grants: [], skipped: [] }));
+    sites.push({ project, groups: siteGroups, siteGrants: grants.map(({ id, type }) => ({ id, type })), skippedGrants: skipped });
+  }
+  return { plan: { user_email: target.email, groups, sites }, actor: { id: userData.id, email: userData.email }, who };
+}
+
+/** POST /user/disable/plan — what /user/disable would remove, per site. Never writes. */
+async function planDisableUser(db, body, ctx = {}) {
+  return (await planDisable(db, body, ctx)).plan;
+}
+
+/** POST /user/disable — see planDisable. Grants first, memberships last, as "Remove from site". */
+async function disableUser(db, body, ctx = {}) {
+  const { plan, actor, who } = await planDisable(db, body, ctx);
+  for (const site of plan.sites) {
+    site.skippedGrants = (await ctx.siteGrants.stripSiteGrants(site.project, who, actor)).skipped;
+  }
+  await db.withTransaction(async (tx) => {
+    for (const g of plan.groups) await q.removeUserFromGroup(tx, plan.user_email, g);
+  });
+  return { ...plan, message: `Removed ${plan.user_email} from every group.` };
+}
+
 /** POST /user/create/fake — create test user (platform admin: AVAIL member) */
 async function createFake(db, { token }) {
   const userData = await verifyAndGetUserData(db, token);
@@ -400,6 +453,8 @@ module.exports = {
   deleteUser,
   removeFromProject,
   planRemoveFromProject,
+  disableUser,
+  planDisableUser,
   createFake,
   getUsersPreferences,
 };
