@@ -107,6 +107,11 @@ export function DmsSite (config) {
     const localStorePatterns = isTenantSubdomain
         ? null
         : parseIfJSON(localStorage.getItem(dmsConfig.app+'-'+dmsConfig.type), null)
+    // What the first routes are built from. The server's site data (`defaultData`, present only when this
+    // page was server-rendered) comes before this browser's snapshot: the HTML being hydrated was rendered
+    // from it, and a snapshot saved before the site changed (a pattern added a moment ago) builds different
+    // routes, fails hydration and leaves the page's content in the document twice.
+    const firstSiteData = defaultData?.length ? defaultData : localStorePatterns?.length ? localStorePatterns : null
     // `themes` is a function when it's the lazy loader from src/themes/index.js
     // (the normal cold-SPA case — App.jsx passes it straight through) — dynamic
     // import() can never be synchronous, so this fast path can't resolve routes
@@ -116,15 +121,11 @@ export function DmsSite (config) {
     // caller), this synchronous branch is unchanged from before.
     const isLazyThemes = typeof themes === 'function';
     const [loading, setLoading] = useState(() => {
-        const hasCache = localStorePatterns?.length || defaultData?.length;
-        return !hasCache || isLazyThemes;
+        return !firstSiteData || isLazyThemes;
     });
     const [dynamicRoutes, setDynamicRoutes] = useState(() => {
         if (isLazyThemes) return EMPTY_ROUTES;
-        if (localStorePatterns?.length || defaultData?.length) {
-            // console.log('has localstore patterns')
-            return pattern2routes(localStorePatterns?.length ? localStorePatterns : defaultData, routeProps)
-        }
+        if (firstSiteData) return pattern2routes(firstSiteData, routeProps)
         return EMPTY_ROUTES
     });
 
@@ -155,7 +156,7 @@ export function DmsSite (config) {
     // loads twice (rsc-view-pages.md, phase 1 measurements).
     const appliedSiteDataRef = useRef(undefined);
     if (appliedSiteDataRef.current === undefined) {
-        const initialData = isLazyThemes ? null : (localStorePatterns?.length ? localStorePatterns : defaultData?.length ? defaultData : null);
+        const initialData = isLazyThemes ? null : firstSiteData;
         try { appliedSiteDataRef.current = initialData ? JSON.stringify(initialData) : null; }
         catch { appliedSiteDataRef.current = null; }
     }
@@ -165,7 +166,7 @@ export function DmsSite (config) {
     // resolve, without waiting for the full network fetch below.
     useEffect(() => {
         if (!isLazyThemes) return;
-        const cached = localStorePatterns?.length ? localStorePatterns : defaultData;
+        const cached = firstSiteData;
         if (!cached?.length) return;
         let isStale = false;
         (async () => {

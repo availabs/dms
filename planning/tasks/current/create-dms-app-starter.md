@@ -70,9 +70,14 @@ packages/create-dms-app/
       Limits: a plugin with several pattern types must name files `<type>.format.js`
       (others are reported and skipped); the run writes the whole set, so a format file that is deleted
       has its row removed.
-- [ ] Seen twice (2026-12-09, 2026-12-10): right after the pattern is added and `/notes` opened in the same
-      browser session, the page's form is in the document twice (two "Post note" buttons, the first
-      disabled). A fresh load showed one the first time. Not traced.
+- [x] **The page's content in the document twice on the first load after adding a pattern** (fixed
+      2026-12-10, `render/spa/dmsSiteFactory.jsx`). The first routes were built from this browser's saved
+      snapshot of the site in preference to the site data the server rendered the page with. The snapshot is
+      not rewritten when a pattern is added, so the next server-rendered load hydrated against routes without
+      the new pattern, failed, and left the server's copy beside the client's. The server's data now comes
+      first when the page was server-rendered. Checked in an app from the registry with the patched file:
+      two more patterns added, first load of each showed one form and no hydration error (before: two forms,
+      "Hydration failed"). This also affects dms-template's server-rendered sites; not checked there.
 - [ ] The editor's icons (`/images/icons/*.svg`, finding 15 of `npm-packages-install-and-run.md`): the template
       has no `public/` folder, so those requests 404.
 - [ ] Windows: `npm start` sets `NODE_ENV` in POSIX syntax.
