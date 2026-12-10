@@ -11,7 +11,7 @@ rather than line numbers, which drift.
 | Side | Count | Registered by |
 |---|---|---|
 | Plugins (both sides) | 3 | `registerPlugin(s)` (client), a `register(host)` module (server), the `package.json` `dms` key |
-| Client: pattern types | 14 | `registerPatternTypes` and the type's definition keys |
+| Client: pattern types | 15 | `registerPatternTypes` and the type's definition keys |
 | Client: sections and theme keys | 13 | `registerComponents`/`registerWidget`/…, or keys on a site theme |
 | Client: entry props and host files | 8 | `<DmsSite>` props, `lazyComponent`, the SSR entry file, the islands browser entry |
 | Server | 3 (+4 parts) | env variables naming a module; `registerWriteCheck` |
@@ -58,6 +58,7 @@ registers `{ mapeditor, qa, chat }` in `app/src/plugins/index.js`, imported by b
 |---|---|---|---|---|
 | `siteConfig` (required, array) | C `render/spa/utils/index.js` `pattern2routes` | the config-function contract, plus `sitePatterns` | mapeditor, qa, chat | routes for the type's pattern rows |
 | ↳ `preload` on a `siteConfig` entry | C `render/dmsPageFactory.jsx` loader, after the route's rows load (server and browser) | `async (falcor, data, request, params, { reload, shown }) → data`; may `throw redirect(…)`. `reload`: the loader is re-reading the page already on screen; `shown`: the loader data on screen then | page (section rows before first render; a link page's redirect) | add to, or redirect from, a route's loader data |
+| ↳ `bucket` on a `permissionDomain` verb | C `patterns/auth/access/accessModel.js` `verbBucket` (validated in `patterns/authVocabulary.js`); the server never reads it | `'see' \| 'change' \| 'manage'`; only for a verb whose `implies` is empty, which would otherwise be filed under *change* | none yet (library: `auth-users`, `auth-groups`, `download-source`, `view-source-api`) | where the Access pages' cross-pattern summaries file a capability verb |
 | `label`, `description`, `admin.addable/order/defaultName` | C `patterns/admin/components/AddPatternPicker.jsx`, `admin.format.js` | data | all three | the type select and Add Pattern cards |
 | `admin.usesDmsEnv` | C `patterns/admin/pages/patternEditor/default/settings.jsx` | bool | mapeditor | shows the dmsEnv picker |
 | `admin.duplicable` | C `utils/adminPermissions.js`, `patterns/admin/components/patternList.jsx` | bool | qa, chat | `false` hides Duplicate |

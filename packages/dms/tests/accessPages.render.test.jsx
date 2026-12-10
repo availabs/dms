@@ -10,9 +10,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import UI from '../src/ui'
 import { ThemeContext } from '../src/ui/useTheme'
+import defaultTheme from '../src/ui/defaultTheme'
 import { AuthContext } from '../src/patterns/auth/context'
 import { AccessContext } from '../src/patterns/auth/access/AccessContext'
 import { describeContainers } from '../src/patterns/auth/access/accessModel'
+import AccessShell from '../src/patterns/auth/access/AccessShell'
 import Overview from '../src/patterns/auth/access/overview'
 import People from '../src/patterns/auth/access/people'
 import Person from '../src/patterns/auth/access/person'
@@ -158,6 +160,22 @@ describe('the Access pages', () => {
             </MemoryRouter>
         )
         expect(text(html)).toContain('Only the platform group')
+    })
+    it('the shell: both nav groups for the platform group, site admin when allowed, the page inside', () => {
+        const html = renderToStaticMarkup(
+            <MemoryRouter initialEntries={[paths.people]}>
+                <ThemeContext.Provider value={{ theme: defaultTheme, UI }}>
+                    <AuthContext.Provider value={auth}>
+                        <AccessShell app="demo" base={base} adminPath="/admin" canSiteAdmin={() => true} siteHome="/" sitePatterns={[]} sitePermissions={{}}>
+                            <div>the page</div>
+                        </AccessShell>
+                    </AuthContext.Provider>
+                </ThemeContext.Provider>
+            </MemoryRouter>
+        )
+        const out = text(html)
+        for (const label of ['Overview', 'People', 'Groups', 'Access map', 'Sign-ins', 'All people', 'Sites', 'All groups', 'All sign-ins', 'Site admin', 'the page']) expect(out).toContain(label)
+        expect(html).not.toContain('access-log')
     })
     it('your account: three tabs, and nothing about other people', () => {
         const page = (tab) => text(render(`${base}/account`, `${base}/account`, <Account tab={tab} accountBase={`${base}/account`} accessPathFor={() => base} app="demo" />))

@@ -1,6 +1,6 @@
 # Access pages: build the v6 designs in the auth pattern
 
-**Initiatives:** [dms_tessera_default_theme](../../../../../planning/initiatives/dms_tessera_default_theme.md) · **Status:** next · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [dms_tessera_default_theme](../../../../../planning/initiatives/dms_tessera_default_theme.md) · **Status:** in_progress · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 **Project:** DMS library (`src/dms` submodule) · **Topic:** patterns/auth
 
@@ -98,12 +98,69 @@ Server, `packages/dms-server/src/`:
 Formats that declare a `permissionDomain` today: `page.format.js`, `datasets.format.js`, `dmsEnv.format.js`,
 `admin.format.js`, `auth.format.js`, and `dms-template/src/plugins/qa/qa.format.js`.
 
+## Implementation status (2026-12-10)
+
+Everything below is written, bundled by a production build and covered by tests. **No page has been opened
+in a browser yet**: the root `.env` points the dev client at production data, so nothing was run against it.
+The first job of the next session is a look at each page on a safe local stack, against its mockup.
+
+**Where things are.** Client: `packages/dms/src/patterns/auth/access/` (`AccessShell.jsx`, `AccessList.jsx`,
+`parts.jsx`, `dialogs.jsx`, one file per page, `accessModel.js`, `access.theme.js` registered as
+`auth.accessPages`). Server: `auth/handlers/access.js` + `auth/routes/access.routes.js`,
+`routes/auth/summary.js`, `peopleOfProject` / `disableUser` in `auth/handlers/user.js`,
+`getTypeCounts` on the dms controller.
+
+**Routes** (all under `<auth mount>/manage`): `` (overview), `people`, `people/:id`, `groups`,
+`groups/:name`, `map`, `sign_ins`, `all/people`, `all/people/:email`, `all/sites`, `all/groups`,
+`all/sign_ins`, `account`, `account/sign_in`, `account/access`. `users` and `profile` redirect to `people`
+and `account`. `access-log` stays routed and has no nav link. Site admin's Access link opens the overview.
+
+**Deviations from the plan above.**
+
+- **Phase 3, buckets are derived, not declared per verb.** `accessModel.js verbBucket` reads `implies`:
+  `grant` → manage; `create` / `edit` / `delete` → change; `read` alone → see; nothing → change. A format
+  sets `bucket` only on a verb whose `implies` is empty and that default is wrong: `auth-users`,
+  `auth-groups` (manage), `download-source`, `view-source-api` (see). The server never reads it. This
+  answers open question 3 (an undeclared verb counts under *change*).
+- **Phase 4, the summary is an auth route**, `POST /access/summary` (and `/access/mine` for your own),
+  not `GET /dms/:app/access_summary`: it is judged with the same `auth-users` / `auth-groups` check as the
+  lists beside it. It reuses `appSnapshot`, `grantsOf` and `rowReach`; it adds no second judge. Each
+  container also carries `stored` (`{ key, value }`: its grants as kept), which `/access/mine` strips.
+- **Containers.** A container is a row directly beneath the site: a pattern or a data environment. An
+  environment is its own line, named by the datasets patterns that point at it. External (pgEnv) sources
+  are not in the summary. The admin-type pattern is folded into the site line.
+- **Phase 5, editing from the group page** writes the container row's stored grants through `apiUpdate`,
+  as the pattern Access tab does. It only rewrites the plain shapes (`{groups, users}`, or that per
+  subdomain). A row with no grants yet, or split by `self` / `descendants`, shows a link to its Access tab
+  (`accessModel.js withGroupVerbs`): a first grant changes who can read the pattern.
+- **Phase 8.** "On no site" is a filter and the first band of all people. Sites and groups elsewhere are
+  not links: nothing here opens another site's pages. Add-to-group on another site sends that site as the
+  request's `app`.
+- **Phase 9, the account page** wears the auth pattern's theme inside the existing `AccountLayout` shell,
+  not the site theme's `Layout` (open question 7 still decides its nav). Built: email, your groups,
+  appearance (the existing light/dark toggle, kept in the browser), change password, sign out other
+  devices, sign out, and *Your access*. **Not built:** name, title, picture (no default dmsEnv yet), start
+  page, time zone and notification blocks (nothing reads those settings, so no control was drawn).
+- **Phase 10.** `extension-points.md` has the `bucket` row. Still to do: rewrite `admin-permissions.md`,
+  delete `pages/authUsers.jsx`, `pages/authGroups.jsx` and `AccessLayout` (unreferenced now; left until the
+  new pages have been seen), and check the skills for the old routes.
+
+**Tests.** Client (vitest): `tests/accessModel.test.js` (18), `tests/accessPages.render.test.jsx` (12: every
+page and the shell rendered from one fixture). Server: `tests/test-auth-users.js` (31),
+`tests/test-auth-access.js` (13), `tests/test-access-summary.js` (6), the last two added to `npm test`.
+
+**Found, not caused by this work** (each also fails on an untouched copy of the last commit):
+`test-graph`, `test-workflow`, `test-transactions`, `test-field-read-auth` and `test-auth-groups` (2 of 22);
+vitest `deriveAuthVocabulary.test.js` "auth — the new user/group formats" (not compared against a clean
+tree). `npm test` itself stops at `test-config-dirs.js`: the preload `tests/no-remote-dms.js` wraps
+`loadConfig` and drops its second argument.
+
 ## Plan
 
 Phases 1 to 3 are the groundwork; 4 to 8 are pages and can be reordered. Phase 9 (the account page) depends
 on nothing here but Phase 1's routes and can be built at any point.
 
-### Phase 1: shell, routes and the list — NOT STARTED
+### Phase 1: shell, routes and the list — BUILT 2026-12-10, not yet seen in a browser
 
 - [ ] Replace `AccessLayout.jsx`'s top band with Layout `app` + SideNav, the way `patterns/admin` builds
       its shell. Two nav groups; the *all sites* group only when the user is in the platform group.
@@ -118,7 +175,7 @@ on nothing here but Phase 1's routes and can be built at any point.
 - [ ] The *recorded, not enforced* strip: needs the mode on the client. Find out whether a route already
       returns it; if none does, add it to what the Access pages load (a read, behind the same guard).
 
-### Phase 2: people on a site, including those in no group — NOT STARTED
+### Phase 2: people on a site, including those in no group — DONE 2026-12-10
 
 - [ ] A person is on a site without a group when they have a `logins` row for the project, or a signup
       request or invite for it (owner, 2026-12-10). All three are in the auth database. Many accounts will
@@ -133,7 +190,7 @@ on nothing here but Phase 1's routes and can be built at any point.
 - [ ] Tests in `packages/dms-server/tests/test-auth-users.js`: a user whose last group is removed is still
       listed; a user who only ever signed in elsewhere is not.
 
-### Phase 3: a bucket on every verb — NOT STARTED
+### Phase 3: a bucket on every verb — DONE 2026-12-10 (derived, see status)
 
 - [ ] `bucket: 'see' | 'change' | 'manage'` beside `implies` on each verb in every format's
       `permissionDomain` (the six files above). The mockup's placements are guesses, and two need the
@@ -147,7 +204,7 @@ on nothing here but Phase 1's routes and can be built at any point.
       manage-access verb) leaves that mark empty; whether to hide it is open question 4.
 - [ ] Add the key to `documentation/extension-points.md` and the pattern-registry doc.
 
-### Phase 4: the access summary — NOT STARTED
+### Phase 4: the access summary — DONE 2026-12-10 (as an auth route, see status)
 
 The one new read that the group page, person page, list phrases, map and account page all draw from.
 
@@ -170,7 +227,7 @@ The one new read that the group page, person page, list phrases, map and account
       inherited one; a `reach` key; a subdomain-keyed grant; a datasets pattern whose grants live on its
       env row.
 
-### Phase 5: group page and person page — NOT STARTED
+### Phase 5: group page and person page — BUILT 2026-12-10, not yet seen in a browser
 
 - [ ] `manage/groups/:name`: access per pattern with baseline drawn grey, exceptions list, people, delete
       (with what Delete does, from the existing `/group/delete/plan`).
@@ -182,7 +239,7 @@ The one new read that the group page, person page, list phrases, map and account
       merge rule stated; groups (add, remove); direct grants; account facts (created, last sign-in here).
 - [ ] People and Groups lists gain the access phrase column.
 
-### Phase 6: Overview and Access map — NOT STARTED
+### Phase 6: Overview and Access map — BUILT 2026-12-10, not yet seen in a browser
 
 - [ ] Overview: the three-sentence *how access works* block; the find box (people and groups, each result
       opens its page; the last line of a block opens the list filtered to the query); *to check* (counts from
@@ -192,7 +249,7 @@ The one new read that the group page, person page, list phrases, map and account
       and header, *differs from baseline* filter. A cell is the three marks plus *N of M actions* or
       *Everything*, verb names in the tooltip.
 
-### Phase 7: sign-ins — NOT STARTED
+### Phase 7: sign-ins — BUILT 2026-12-10, not yet seen in a browser
 
 - [ ] Server reads over `logins`: per day for a range; per person (count, 12 weekly counts, last); who did
       not sign in. Per site for one project; the same per site across all projects for the platform group.
@@ -201,7 +258,7 @@ The one new read that the group page, person page, list phrases, map and account
 - [ ] **Open sessions are not built here.** They need a row per session, which does not exist; see
       `auth-sessions-renew-on-use.md`. Leave the section out, not stubbed.
 
-### Phase 8: all sites — NOT STARTED
+### Phase 8: all sites — BUILT 2026-12-10, not yet seen in a browser
 
 - [ ] Client calls for `/users`, `/groups`, `/projects` with memberships: each person's sites, groups and
       last sign-in per site; each group's sites. Auth database only, so no app reads another app's rows.
@@ -221,7 +278,7 @@ The one new read that the group page, person page, list phrases, map and account
       The confirmation says so, and the person then shows as *on no site* or *in no group*.
 - [ ] Tests in `test-auth-platform.js`: every read refused to a non-`AVAIL` user.
 
-### Phase 9: your account — NOT STARTED
+### Phase 9: your account — PARTLY BUILT 2026-12-10 (no name, title, picture or stored preferences)
 
 - [ ] Route the account page like the sign-in pages: `getPatternTheme(themes, authPattern)`, inside that
       theme's `Layout`, built from UI components and `theme.auth.account.*` keys with defaults in
@@ -253,7 +310,7 @@ The one new read that the group page, person page, list phrases, map and account
       sessions, as Phase 7.
 - [ ] Your access: the person's own lines from Phase 4, read-only, with who to ask.
 
-### Phase 10: docs and clean-up — NOT STARTED
+### Phase 10: docs and clean-up — PARTLY DONE
 
 - [ ] Rewrite `documentation/admin-permissions.md` (stale: says the auth verbs live on the auth pattern).
 - [ ] Remove `authUsers.jsx` / `authGroups.jsx` / the old `AccessLayout` once their routes are replaced.

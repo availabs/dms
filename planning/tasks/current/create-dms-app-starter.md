@@ -85,6 +85,35 @@ packages/create-dms-app/
       scripted.
 - [ ] `--static` variant, when the `static_app` pattern exists.
 
+## Fresh-agent run (2026-12-10)
+
+An agent given only an app from `npm create dms-app@next` (`@availabs/dms` 0.2.0-next.2) and its `AGENTS.md`
+built a `reading_list` pattern (books by status), in about 15 minutes. It reported: site and admin created;
+adds, a status edit, a delete and a reload as admin; signed-out read; signed-out create, edit and delete
+refused by the server; a rule changed afterwards with `npm run formats -- --apply` taking effect in about 15 s;
+`npm run build` passing. Not exercised: any rule clause as a non-admin user, because it could not create one.
+These are the agent's observations; none is re-checked here.
+
+What it had to find by reading library source (so, what the packaged docs must cover):
+
+- [ ] The rule grammar (`[verbs]`, `{ perms, creator }`, `{ blank }`, `{ anyOf }`, `escape`, `noChange`, `owner`;
+      no `read` op means open to everyone) — read from `dms-server/src/routes/auth/judge.js`
+- [ ] The built-in grantees `public` and `authenticated`; "any signed-in user" is a grant, not a rule
+- [ ] Editing a row with `apiUpdate`, and the props a route component receives
+- [ ] How a component asks "may this user do this?" (the client judge is not exported from `@availabs/dms`)
+- [ ] Unreadable rows arrive as `{ id: 'no-access' }` placeholders with the true total
+- [ ] Where grants are made (`/list/manage_pattern/<id>/permissions`)
+- [ ] The setup form is at `/list`; `/` on a new database shows a bare "404" (README and AGENTS.md say otherwise)
+
+Blocked, large: **no way to make a second user with a known password on a machine with no mail.** "Add new"
+takes only an email; "Reset password" says an email was sent and the log prints `generated pwd` with no value.
+
+Reported as possible bugs (unverified): refused writes answer HTTP 500, with different messages for
+create/edit and delete; hydration mismatch on `/`, `/list`, `/list/create` before the site exists; the new row
+in the pattern list reads "undefined / ? / —" until reload; `/list/access` is an empty page; a banner on
+`/auth/manage/users` says anyone signed in can manage users; `public: ["view-page"]` is seeded on a non-page
+pattern; the "Blank" start option may still create a Pages pattern.
+
 ## Files
 
 `packages/create-dms-app/**` (new).
