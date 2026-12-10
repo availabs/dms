@@ -5,7 +5,7 @@ The core (client, server, CLI) holds no knowledge of any app, pattern type or th
 points below. **When you add one, add its row here.**
 
 Checked against the code on 2026-11-17; plugin rows added 2026-11-23. Paths: **C** = `packages/dms/src` (client), **S** =
-`packages/dms-server/src`, **CLI** = `packages/dms/cli`, **app** = the host app (dms-template). Functions are named
+`packages/dms-server/src`, **CLI** = `packages/dms-cli`, **app** = the host app (dms-template). Functions are named
 rather than line numbers, which drift.
 
 | Side | Count | Registered by |

@@ -739,7 +739,7 @@ pattern.
     `pageComponents`, `derivePageVariables` and `deriveSectionPageVariables`),
     `skills/creating-pages-from-a-design-pattern.md` (pattern-type table without forms, plus qa and
     mapeditor-as-app-type), `skills/traversing-dms-pages.md`, `packages/dms/CLAUDE.md` (the patterns
-    list, and theme registration through the registry), `packages/dms/cli/docs/TYPES.md`.
+    list, and theme registration through the registry), `packages/dms-cli/docs/TYPES.md`.
   - `dms-template/CLAUDE.md` (architecture: `src/patterns/`, the built-in list, no forms).
   - Repointed links and comments: `planning/shared/component-qa-prompt.md` (8 links into the old Map
     path), transportny `scripts/convert_old_reports_lib/route_map.py`, and 2 design-system HTML pages.

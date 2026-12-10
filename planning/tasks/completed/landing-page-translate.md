@@ -104,7 +104,7 @@ rule below).
 - **Pattern:** `dev2|landing:pattern` (id **1700630**, `pattern_type: page`, `base_url: /`,
   `subdomain: *`). Pages here are `npmrdsv5+landing|page`; sections `landing|component`.
 - **Host / CLI:** `DMS_HOST=http://localhost:3001 DMS_APP=npmrdsv5 DMS_TYPE=dev2`,
-  run via `node src/dms/packages/dms/cli/bin/dms.js …`. **Always pass `--pattern 1700630`**
+  run via `node src/dms/packages/dms-cli/bin/dms.js …`. **Always pass `--pattern 1700630`**
   on `section create` (without it the CLI defaults to the wrong pattern).
 - **Draft-only discipline:** never `dms page publish`. Humans publish.
 

@@ -21,7 +21,7 @@ const CLI_BIN = join(CLI_DIR, 'bin', 'dms.js');
 // connecting to every `dama`-role config it finds).
 const SERVER_DIR = process.env.DMS_TEST_SERVER_DIR
   ? resolve(process.env.DMS_TEST_SERVER_DIR)
-  : resolve(__dirname, '..', '..', '..', 'dms-server');
+  : resolve(__dirname, '..', '..', 'dms-server');
 const SERVER_ENTRY = join(SERVER_DIR, 'src', 'index.js');
 const SQLITE_PATH = join(SERVER_DIR, 'src', 'db', 'data', 'cli-test.sqlite');
 // `stack diff`'s tests: a copy of the test database served as a preview stack (config cli-test-stack).

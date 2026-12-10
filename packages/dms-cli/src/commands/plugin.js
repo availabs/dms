@@ -19,7 +19,20 @@ import { output } from '../utils/output.js';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { validateManifest, safeRelative } = require(path.resolve(here, '../../../../dms-server/src/plugins/index.js'));
+// The manifest rules are the server's own. Loaded on first use, so the other commands run without the server
+// package installed.
+let server_rules;
+function serverRules() {
+  if (server_rules) return server_rules;
+  try { server_rules = require('@availabs/dms-server/src/plugins/index.js'); }
+  catch (e) {
+    if (e.code !== 'MODULE_NOT_FOUND') throw e;
+    throw new Error('dms plugin needs @availabs/dms-server. Install it with: npm install @availabs/dms-server');
+  }
+  return server_rules;
+}
+const validateManifest = (...args) => serverRules().validateManifest(...args);
+const safeRelative = (...args) => serverRules().safeRelative(...args);
 
 const IGNORE = new Set(['node_modules', '.git', '.DS_Store', 'index.json', 'index.json.sigstore']);
 

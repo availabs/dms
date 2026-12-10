@@ -1,6 +1,6 @@
 // The page list for a pattern, read through the dms CLI. Which of them a run visits: dms-server's src/perf/pages.mjs.
-import { fetchAll, resolvePattern, parseData } from '../packages/dms/cli/src/utils/data.js';
-import { pageTypeFor } from '../packages/dms/cli/src/utils/types.js';
+import { fetchAll, resolvePattern, parseData } from '../packages/dms-cli/src/utils/data.js';
+import { pageTypeFor } from '../packages/dms-cli/src/utils/types.js';
 
 const join = (base, slug) => ('/' + [base, slug].map((s) => String(s || '').replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/'));
 

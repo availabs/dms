@@ -280,7 +280,7 @@ header/RRL sections, with zero errors anywhere in the pipeline.
 
 **Mechanism, confirmed end-to-end:**
 
-1. `dms section create` (`src/dms/packages/dms/cli/src/commands/section.js:181`) attaches a new
+1. `dms section create` (`src/dms/packages/dms-cli/src/commands/section.js:181`) attaches a new
    section to a page by doing its own read-modify-write: `fetchById(falcor, app, pageId, ['id','data'])`
    → read current `draft_sections` → push the new entry → write the whole array back. Several other
    CLI commands do the identical shape — `page.js` (lines 98/137/251/274/292), `raw.js:32/162`,
@@ -293,7 +293,7 @@ header/RRL sections, with zero errors anywhere in the pipeline.
    unauthenticated request, so `null !== undefined` is `true` and the gate fires for **any**
    unauthenticated caller, CLI included. A gated response returns the literal **string** `"no-access"**
    for the `data` attribute (`dms.route.js:110`), not an error and not a 403.
-3. The CLI's `parseData()` (`src/dms/packages/dms/cli/src/utils/data.js:36`) does
+3. The CLI's `parseData()` (`src/dms/packages/dms-cli/src/utils/data.js:36`) does
    `JSON.parse("no-access")`, which throws, and its `catch` returns the string **unchanged** rather
    than surfacing the failure. `pageData.draft_sections` (a property read on a *string*) is
    `undefined`, silently falls back to `[]`, the new section gets pushed onto that empty array, and

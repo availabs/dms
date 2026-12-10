@@ -62,7 +62,7 @@ error instead of deleting.
 4. [x] **Rule written down:** `packages/dms-server/CLAUDE.md` "Destructive routes never take a preview flag";
    `documentation/admin-permissions.md` "Behaviours worth knowing" (the remove-dialog plan routes).
 5. [x] **Sweep (2026-11-02).** grep for `dryRun` / `dry_run` / `dry-run` / `preview: true` / `validateOnly` over
-   `packages/dms/src`, `packages/dms/cli`, dms-server `routes` / `dama` / `auth` / `upload`, root `data-types/`
+   `packages/dms/src`, `packages/dms-cli`, dms-server `routes` / `dama` / `auth` / `upload`, root `data-types/`
    and `src/patterns`:
    - No client call sends a preview flag to a destructive route (library, CLI, admin, datasets, app patterns).
    - Server scripts (`src/scripts/*`, `--dry-run` / `--apply`) and the CLI's options are local: fine.

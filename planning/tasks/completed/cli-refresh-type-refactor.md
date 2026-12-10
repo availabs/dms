@@ -2,7 +2,7 @@
 
 ## Objective
 
-Bring `packages/dms/cli/` back in line with the current server. The CLI was written before three major breaking changes landed — type-system refactor (dropping `doc_type`), per-app split tables (`dms_{app}` schemas / `data_items__{app}`), and dmsEnv ownership of sources — and as a result several commands are broken or silently produce stale output on real databases.
+Bring `packages/dms-cli/` back in line with the current server. The CLI was written before three major breaking changes landed — type-system refactor (dropping `doc_type`), per-app split tables (`dms_{app}` schemas / `data_items__{app}`), and dmsEnv ownership of sources — and as a result several commands are broken or silently produce stale output on real databases.
 
 ## Scope
 
@@ -133,21 +133,21 @@ Delete the `Source has no doc_type` error path — if the source has no views, r
 ## Files Requiring Changes
 
 **New**
-- `src/dms/packages/dms/cli/src/utils/types.js` — type-resolution helpers.
+- `src/dms/packages/dms-cli/src/utils/types.js` — type-resolution helpers.
 
 **Modified**
-- `src/dms/packages/dms/cli/src/commands/raw.js` — app-namespaced routing.
-- `src/dms/packages/dms/cli/src/commands/site.js` — drop `doc_type`, use new types.
-- `src/dms/packages/dms/cli/src/commands/pattern.js` — drop `doc_type`.
-- `src/dms/packages/dms/cli/src/commands/page.js` — page type resolution.
-- `src/dms/packages/dms/cli/src/commands/section.js` — `component` not `cms-section`.
-- `src/dms/packages/dms/cli/src/commands/dataset.js` — dmsEnv traversal, split-table type for dump/query.
-- `src/dms/packages/dms/cli/src/utils/data.js` — `getPageType` / `getDatasetType` / helpers.
-- `src/dms/packages/dms/cli/src/formatters/tree.js` — drop `doc_type` fallback.
-- `src/dms/packages/dms/cli/CLAUDE.md` — type resolution section.
-- `src/dms/packages/dms/cli/docs/{README,TYPES,EXAMPLES}.md` — examples + type strings.
-- `src/dms/packages/dms/cli/test/seed.js` — fixtures to new scheme.
-- `src/dms/packages/dms/cli/test/run.js` — add regressions.
+- `src/dms/packages/dms-cli/src/commands/raw.js` — app-namespaced routing.
+- `src/dms/packages/dms-cli/src/commands/site.js` — drop `doc_type`, use new types.
+- `src/dms/packages/dms-cli/src/commands/pattern.js` — drop `doc_type`.
+- `src/dms/packages/dms-cli/src/commands/page.js` — page type resolution.
+- `src/dms/packages/dms-cli/src/commands/section.js` — `component` not `cms-section`.
+- `src/dms/packages/dms-cli/src/commands/dataset.js` — dmsEnv traversal, split-table type for dump/query.
+- `src/dms/packages/dms-cli/src/utils/data.js` — `getPageType` / `getDatasetType` / helpers.
+- `src/dms/packages/dms-cli/src/formatters/tree.js` — drop `doc_type` fallback.
+- `src/dms/packages/dms-cli/CLAUDE.md` — type resolution section.
+- `src/dms/packages/dms-cli/docs/{README,TYPES,EXAMPLES}.md` — examples + type strings.
+- `src/dms/packages/dms-cli/test/seed.js` — fixtures to new scheme.
+- `src/dms/packages/dms-cli/test/run.js` — add regressions.
 
 ## Testing Checklist
 
@@ -166,6 +166,6 @@ Against the local dms-server + dms-mercury-3 database (same one running on local
 
 - `src/dms/planning/completed.md` — "Type system refactor" entry (the change that prompted this refresh).
 - `src/dms/CLAUDE.md` — current type scheme reference.
-- `src/dms/packages/dms/cli/CLAUDE.md` — architecture of the CLI, source of the broken examples.
+- `src/dms/packages/dms-cli/CLAUDE.md` — architecture of the CLI, source of the broken examples.
 - `src/dms/packages/dms-server/CLAUDE.md` — per-app split-mode spec.
 - `src/dms/planning/tasks/current/dms-mcp-server.md` — MCP server will inherit whatever shape the CLI ends up with; schedule this refresh before the MCP work so both can share the type helpers.

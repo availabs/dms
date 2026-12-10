@@ -221,12 +221,28 @@ means no `.dms/`); `varDir` unset returns each of today's eleven paths exactly.
       tree, then publishes those same tarballs. Smoke run passed 2026-12-10 (84 s).
 - [x] READMEs for `@availabs/dms` and `@availabs/dms-server` (finding 16). The dead Babel `build` and
       `publish-it` scripts are removed.
-- [ ] **`@availabs/dms-cli` is not published: it does not run from npm (finding 27).** Six of its files
-      import the library's source by relative path (`../../../src/utils/type-utils.js`,
-      `api/datasetRows.js`, `utils/descendants.js`), which only exists in the repo. Proposed fix: ship the
-      CLI inside `@availabs/dms` (add `cli` to its `files` and a `dms` bin), so every app has `npx dms` with
-      no third package. Needs the owner's yes, since the agreed name was `@availabs/dms-cli`.
-- [ ] Publish (owner), then repeat the starter run from the registry: `npm create dms-app@next`.
+- [x] **`@availabs/dms-cli` runs from npm (finding 27), built 2026-12-10, not yet published.** It stays its
+      own package (owner, 2026-12-10), at `packages/dms-cli`. Its six imports of the library's source now go
+      through the package name (`@availabs/dms/src/utils/type-utils.js`, `utils/descendants.js`,
+      `api/datasetRows.js`), with `@availabs/dms` as a peer dependency. `dms plugin` loaded the server's
+      manifest rules by a repo-relative path; it now loads `@availabs/dms-server` on first use (optional
+      peer). Checked: CLI tests 42/42 in the repo; from a packed tarball beside `@availabs/dms@next`,
+      `dms --help` runs and `dms plugin validate` asks for the server package when it is missing. Not
+      checked: a data command against a server from the packed copy.
+- [ ] After the CLI is on npm: add it to `@availabs/dms`'s dependencies (owner's preference) or to the
+      starter's, so every app has `npx dms`. Not before: dms-template installs `@availabs/dms` from the
+      folder, so a dependency that isn't on the registry would break its `npm install` and Docker builds.
+- [x] `npm run publish:npm` now includes the CLI and skips any version already on the registry.
+- [x] Published by the owner 2026-12-10. The registry takes about 3 to 5 minutes to make a new version
+      available (it answers the upload with 202 and shows a `0.0.0-stage` placeholder meanwhile); an
+      `npm create` in that window fails with ETARGET and leaves a stale entry in the local npm cache
+      (`--prefer-online` gets past it).
+- [x] Run from the registry in an empty folder: `npm create dms-app@next my-app` (347 MB installed), build,
+      then development and production starts each served a server-rendered `/list` and `/auth/login`.
+      Site creation and sign-in in a browser were not repeated on the registry copy (same files as the
+      tarballs that passed).
+- [ ] Because these were first publishes, `latest` on `create-dms-app` and `@availabs/dms-server` also points
+      at the pre-release. Harmless now; the first stable release moves it.
 
 ### Phase 3: What the app needs from the package — PARTLY DONE (the preset is built in Phase 2; the editor's icons, finding 15, and bundle chunking, finding 18, are open)
 A Vite preset (`@availabs/dms/vite`: Tailwind source, chunking, the SSR aliases), the editor's icons. Findings
@@ -240,8 +256,8 @@ build the client; run before every publish. READMEs. One publish command, `next`
 
 | File | Change |
 |---|---|
-| `package.json`, `packages/dms/package.json`, `packages/dms-server/package.json`, `packages/dms/cli/package.json` | licence MIT; `files`; dms `main` / `exports`, dependencies, optional peers |
-| `packages/dms/LICENSE.md`, `packages/dms-server/LICENSE.md`, `packages/dms/cli/LICENSE.md` | new, copies of the repo's |
+| `package.json`, `packages/dms/package.json`, `packages/dms-server/package.json`, `packages/dms-cli/package.json` | licence MIT; `files`; dms `main` / `exports`, dependencies, optional peers |
+| `packages/dms/LICENSE.md`, `packages/dms-server/LICENSE.md`, `packages/dms-cli/LICENSE.md` | new, copies of the repo's |
 | `packages/dms/src/ui/components/graph_new/**` (10 files) | `lodash/<fn>` → `lodash-es/<fn>` |
 
 ## Testing checklist

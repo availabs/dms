@@ -252,7 +252,7 @@ which is a hole slated to be closed.
 | `packages/dms/src/patterns/admin/pages/editSite.jsx` | tenant add uses `createCorePatterns`; first-load backfill; row actions |
 | `packages/dms/src/patterns/auth/pages/authSignup.jsx` | use `createCorePatterns` |
 | `packages/dms/src/patterns/admin/pages/patternEditor/index.jsx` | admin-type tab set, lock-out guards |
-| `packages/dms/cli/test/seed.js`, `packages/dms-server/tests/*` | seed an admin row where relevant |
+| `packages/dms-cli/test/seed.js`, `packages/dms-server/tests/*` | seed an admin row where relevant |
 
 ## Bug found in browser testing: stale list save wiped auth + admin refs (fixed 2026-09-29)
 

@@ -45,7 +45,7 @@ while (true) {
 return null;
 ```
 
-File changed: `packages/dms/cli/src/config.js`.
+File changed: `packages/dms-cli/src/config.js`.
 
 ## Verification
 

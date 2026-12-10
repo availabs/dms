@@ -31,7 +31,7 @@ From the local prod copy (`prod_check_1111`, 2026-11-11 data, read-only):
 ## How (BUILT 2026-11-17)
 
 **A CLI command, not a server script** (changed from the first plan): `dms site unshare-sections`
-(`packages/dms/cli/src/commands/site.js unshareSections`). Writing through the running server keeps
+(`packages/dms-cli/src/commands/site.js unshareSections`). Writing through the running server keeps
 change_log entries, broadcasts, the parent stamp and the sweep's listed-elsewhere check, and only the
 CLI can sync a page's live-edit room afterwards (`afterDraftSectionsWrite`, Bug 20).
 
@@ -68,4 +68,4 @@ CLI can sync a page's live-edit room afterwards (`afterDraftSectionsWrite`, Bug 
 
 ## Files
 
-- `packages/dms/cli/src/commands/site.js`, `bin/dms.js`, `docs/README.md`, `test/run.js`
+- `packages/dms-cli/src/commands/site.js`, `bin/dms.js`, `docs/README.md`, `test/run.js`

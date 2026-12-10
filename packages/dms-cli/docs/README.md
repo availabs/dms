@@ -4,10 +4,10 @@ Command-line interface for DMS data management. Read, write, and automate DMS co
 
 ## Installation
 
-The CLI lives inside the DMS package at `packages/dms/cli/`. It shares API code with the web client via direct relative imports.
+The CLI lives inside the DMS package at `packages/dms-cli/`. It shares API code with the web client via direct relative imports.
 
 ```bash
-cd packages/dms/cli
+cd packages/dms-cli
 npm install
 
 # Run directly
@@ -507,7 +507,7 @@ dms page update home --data ./partial.json --set title="Override Title"
 The CLI includes an integration test suite that runs against a local SQLite-backed dms-server:
 
 ```bash
-cd packages/dms/cli
+cd packages/dms-cli
 npm test          # Run all integration tests (29)
 npm run test:seed # Just run the seed script
 ```

@@ -62,8 +62,8 @@ lists, and logs the delete in `dms.change_log`.
 
 | File | Change |
 |---|---|
-| `packages/dms/cli/src/commands/stack.js` | the diff's published-copy rule; apply's already-gone delete |
-| `packages/dms/cli/test/run.js` | Phase 7 |
+| `packages/dms-cli/src/commands/stack.js` | the diff's published-copy rule; apply's already-gone delete |
+| `packages/dms-cli/test/run.js` | Phase 7 |
 
 ## Progress
 
