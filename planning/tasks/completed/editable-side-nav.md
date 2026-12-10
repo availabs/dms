@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_page_editor_admin](../../../../../planning/initiatives/dms_page_editor_admin.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
-**Topic:** patterns/admin · **Started:** 2026-12-07 · **Built:** 2026-12-07 (round 1 pushed b36a67c1) · **Completed:** 2026-12-08 (rounds 2 + 3 pushed)
+**Topic:** patterns/admin · **Started:** 2026-12-07 · **Built:** 2026-12-07 (round 1 pushed b36a67c1) · **Completed:** 2026-12-08 (rounds 2 + 3 pushed; rounds 4 + 5 uncommitted)
 
 ## Objective
 
@@ -201,6 +201,66 @@ Verified on the rig (2026-12-08, DB restored after): side nav (pattern 15) shows
 widgets only saved. `/plan/hazards`: a Viewers member gets the "Talk to us" link (href `/contact`) in the side nav;
 admin and signed-out don't; the top nav shows no links. Both-none warning and empty-widgets warning shown.
 Not checked: the widget slots in SideNavMobile (same `getMenu`), the islands chrome.
+
+## Round 4 (2026-12-08): look + depth per nav
+
+Owner: "add active style, sidenav depth (and if topnav has it then that too)". Built, then the mock synced.
+
+- `sideNavEditor.jsx`: under the "shows" choice, **look** = `<target>.activeStyle`: the pattern theme's named
+  `sidenav` / `topnav` styles (shown only when it has more than one), "the theme's default" deletes the key; saved by
+  the style's name (by position for an unnamed one), and an old saved index shows as its style. **pages from** =
+  `<target>.navDepth` (pages mode only): the whole tree (1, key deleted) / the section being viewed (2) / one level
+  further down (3). The top nav gets depth too: Layout's `navs(topNav)` already passed it to `resolveNav`; the Theme
+  tab only offered it for the side nav. The preview shows depth 2+ as on a page in the first section with sub-pages.
+- Theme keys `lookRow`, `lookField`, `lookSelect`.
+- Found: the Theme tab's top nav "Active Style" lists `theme.topNav.styles` (capital N), a key no theme has, so it
+  only ever offered "default" / 0. Menus reads `topnav`, the key TopNav uses. Not fixed in the Theme tab.
+
+Verified on the rig (2026-12-08, DB restored after): side nav look offers the default theme's default / admin /
+icon rail; depth "the section being viewed" saved → `/plan/hazards` side nav lists Flooding, Overview, Drought
+(Hazards' sub-pages); "icon rail" saved → the page's rail switches (`lg:pl-60` → `lg:pl-14`). The default theme has
+one top nav style, so the top nav shows depth only.
+Follow-ups: ~~the preview doesn't draw the chosen look~~ (round 5); the sidenav `admin` style (the admin chrome's) is offered to
+authors as in the Theme tab; remove the nav controls from the Theme tab (same keys, two editors).
+
+## Round 5 (2026-12-09): the preview draws the real nav
+
+Owner: "the preview should reflect the selected look". The drawn imitation could only ever copy the default
+theme, so the preview now renders the site's own components.
+
+- `sideNavEditor.jsx`: the preview renders `UI.SideNav` / `UI.TopNav` inside a nested `ThemeContext` whose theme
+  is `previewTheme` = `mergeTheme(selected theme, pattern row's theme)` (what getPatternTheme gives its pages), with
+  `activeStyle` = the picked look. `navStyles` now reads that theme too, so a pattern's own styles are offered.
+  Items are built as Layout's nav items (`path`, `icon`, `subMenus`); the first link carries `active` (the page
+  being viewed) and the first with sub-links `defaultOpen`. Widgets render as their registered components (the
+  pattern theme's `widgets` over the registry), each in a `PreviewBoundary` that falls back to the name chip if it
+  throws or isn't registered. Clicks on links and buttons inside the preview are stopped (`onClickCapture`).
+- Side nav: the frame has `[transform:translateZ(0)]`, which makes it the containing block for the rail's `fixed`
+  column, so the rail sits in the frame. The rail is `max-lg:hidden` on a page, so below `lg` the frame hides and a
+  note says the rail shows on wide screens.
+- Top nav: its theme's breakpoints follow the window, so at the preview's width the links wrapped as they never do
+  on a page. It's drawn at full size on a 1280×300 canvas (`TOP_CANVAS`) that scrolls sideways in the side column,
+  opening scrolled to the bar's first visible item (a top nav centres its content; a layout effect finds the
+  leftmost visible leaf under `nav`; the desktop items aren't `<a>`s, the hidden phone menu's are). Tried first and
+  dropped on the owner's "preview on the side, not the bottom" (2026-12-10): full width under the editor scaled to
+  fit, and in the side column scaled to fit (about 0.3, unreadable; at 1024 wide the links wrap anyway).
+- Note "N of M links have no icon" when a look is picked and links lack icons (the icon rail draws them blank).
+- Theme keys: `previewFrameSide`, `previewFrameTop`, `previewTopCanvas`, `previewNarrowNote`;
+  the `previewRail*` / `previewBar*` / `previewLogo` keys are gone.
+- Mock: imitates the three default side nav looks (icon rail: 56px tiles on well, logo mark only; admin: mono rows),
+  marks the first link current, the top nav bar scrolls sideways at full size in the side column, and the same notes.
+
+Verified on the rig (2026-12-09, DB restored after): side nav preview in default, icon rail and admin looks matches
+each style (icon rail: tiles only; these pages have no icons, so 5 of 5 blank and the note shows); clicking a
+preview link stays on the editor; top nav preview (2026-12-10: in the side column, opening on "Introduction") matches `/plan/hazards`' real top nav (one row,
+Introduction / Hazards dropdowns); no console errors. Limits: the preview inherits the admin's colour tokens, not
+a brand's page wrapper; widgets render live (the user menu is the signed-in admin's).
+
+Answered (owner asked, 2026-12-09): the Theme tab sets depth as a free-text "SideNav Menu Depth" (side nav only).
+`size` has two values that matter, `'none'` (hidden) and anything else; 'compact' / 'full' in older themes are
+leftovers that nothing reads. The "look" (activeStyle) is the only width/style switch. No top nav look in the
+default or Tessera themes: each has one `topnav` style, and the control shows only with two or more (Community
+Indicators v4, FUSION v5.3, MitigateNY and Tributary define several).
 
 ## Testing checklist
 

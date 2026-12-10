@@ -7,6 +7,11 @@ import { userMenuEditorTheme } from './userMenuEditor.theme';
 export const sideNavEditorTheme = {
   ...userMenuEditorTheme,
 
+  // look + depth, under the "shows" choice
+  lookRow: 'flex flex-wrap items-center gap-x-6 gap-y-3',
+  lookField: 'flex items-center gap-3',
+  lookSelect: 'w-56',
+
   warnNotice: 'flex items-start gap-2 bg-[var(--t-amber-soft)] border border-[var(--t-rule)] rounded-md p-3 t-proseXS text-[var(--t-ink)]',
   warnNoticeIcon: 'size-4 text-[var(--t-amber)] flex-none mt-0.5',
   noticeLink: 'underline underline-offset-2 hover:text-[var(--t-ink)]',
@@ -45,32 +50,15 @@ export const sideNavEditorTheme = {
   widgetEditor: 'px-3 pb-3 pt-1 flex flex-col gap-4',
 
   // preview: a side nav rail, with the v6 sidenav look (page-view.html)
-  previewRail: 'w-60 max-w-full bg-[var(--t-paper)] border border-[var(--t-rule)] rounded-lg flex flex-col overflow-hidden',
-  previewRailHead: 'h-12 flex items-center gap-2 px-4 border-b border-[var(--t-rule)] t-proseSM font-medium text-[var(--t-ink)]',
-  previewRailHeadIcon: 'size-5 text-[var(--t-cobalt)]',
-  previewRailNav: 'py-3 px-3 flex flex-col gap-0.5 min-h-48',
-  previewRailEmpty: 't-proseXS text-[var(--t-pencil)] px-2',
-  previewRailHeading: 't-metaXS text-[var(--t-pencil)] px-2 pt-3 pb-1',
-  previewRailLink: 'flex items-center gap-2.5 px-2 py-1.5 rounded-md t-proseSM text-[var(--t-graphite)]',
-  previewRailIcon: 'size-4 flex-none',
-  previewRailIconBlank: 'w-4 flex-none',
-  previewRailName: 'flex-1 truncate',
-  previewRailSub: 'ml-4 border-l border-[var(--t-rule)] my-1',
-  previewRailSubLink: 'block pl-4 py-1 t-proseSM text-[var(--t-graphite)] truncate',
+  // preview: the site's own SideNav / TopNav, drawn with the pattern's theme in the chosen look.
+  // The transform makes the frame the containing block for the rail's `fixed` column, so the rail
+  // sits in the frame instead of over the editor.
+  previewFrameSide: 'relative w-full h-[30rem] overflow-hidden rounded-lg border border-[var(--t-rule)] bg-[var(--t-paper)] [transform:translateZ(0)] max-lg:hidden',
+  // the top nav's frame scrolls sideways over its full-size, desktop-width drawing
+  previewFrameTop: 'relative w-full overflow-x-auto overflow-y-hidden rounded-lg border border-[var(--t-rule)] bg-[var(--t-paper)]',
+  previewTopCanvas: 'relative flex-none [transform:translateZ(0)]',
+  previewNarrowNote: 'lg:hidden t-proseXS text-[var(--t-pencil)]',
   previewNote: 't-proseXS text-[var(--t-pencil)]',
-  previewRailFoot: 'min-h-10 flex items-center px-4 py-2 border-t border-[var(--t-rule)]',
-  // preview: a widget in a slot (the logo draws as the brand mark + the pattern's name)
-  previewLogo: 'inline-flex items-center gap-2 t-proseSM font-medium text-[var(--t-ink)]',
-  previewWidget: 'inline-flex items-center gap-1.5 t-metaXS text-[var(--t-graphite)] border border-[var(--t-rule)] rounded-full px-2 py-0.5',
-  previewBarEnd: 'flex items-center gap-2 flex-none mr-2',
-  previewBarEndRight: 'flex items-center gap-2 flex-none ml-auto',
-  // preview: the top nav's bar, with the first link that has sub-links shown open
-  previewBar: 'w-full max-w-xl bg-[var(--t-paper)] border border-[var(--t-rule)] rounded-lg',
-  previewBarRow: 'min-h-12 flex flex-wrap items-center gap-1 px-3 py-2 border-b border-[var(--t-rule)]',
-  previewBarHeading: 'font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--t-pencil)] px-2',
-  previewBarLink: 'inline-flex items-center gap-1.5 px-2 py-1 rounded-md t-proseSM text-[var(--t-graphite)]',
-  previewBarLinkOpen: 'inline-flex items-center gap-1.5 px-2 py-1 rounded-md t-proseSM bg-[var(--t-well)] text-[var(--t-ink)]',
-  previewBarDropWrap: 'p-3',
-  previewBarDrop: 'w-48 bg-[var(--t-panel)] border border-[var(--t-rule)] rounded-md shadow-[var(--t-shadow-lift)] p-1',
-  previewBarDropLink: 'px-2 py-1.5 rounded t-proseSM text-[var(--t-graphite)]',
+  // a widget the preview can't draw (not registered on this site, or it failed): its name
+  previewWidget: 'inline-flex items-center gap-1.5 t-metaXS text-[var(--t-graphite)] border border-[var(--t-rule)] rounded-full px-2 py-0.5 m-2',
 };

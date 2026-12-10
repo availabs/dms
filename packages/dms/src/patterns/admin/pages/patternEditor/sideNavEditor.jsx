@@ -17,6 +17,10 @@ import MenusHeader from './menusHeader';
 //                           load (title, order, nesting, hide-in-nav: the Pages tab)
 //   secondary ('secondary') a hand-made list: links, headings, one level of sub-links
 //   widgets   (nav 'none')  the nav shows its widgets and no links
+// Beside the choice: the nav's LOOK (`<target>.activeStyle`, one of the theme's named
+// sidenav / topnav styles; empty = the theme's default) and, for pages, its DEPTH
+// (`<target>.navDepth`, nav2Level: 1 = the whole tree, 2 = the pages under the
+// top-level page being viewed, 3 = one level further). Layout reads both for either nav.
 // Under the links, the nav's WIDGETS: the two slots Layout renders (getMenu), side nav
 // topMenu / bottomMenu, top nav leftMenu / rightMenu. Each entry is { type, options?,
 // groups? }: a registered widget (ui/widgets registerWidget), the settings it declares
@@ -101,6 +105,17 @@ function toNavItems(items) {
 }
 
 const MODE_LABELS = { none: 'none', main: 'primary nav · pages', secondary: 'secondary nav · custom', widgets: 'widgets only' };
+// navDepth choices (utils/nav.js nav2Level)
+const DEPTHS = [
+  { value: 1, label: 'the whole tree' },
+  { value: 2, label: 'the section being viewed' },
+  { value: 3, label: 'one level further down' },
+];
+const DEFAULT_STYLE = '__default__';
+// The top nav preview is drawn at full size as on a desktop window (Tailwind's xl) and scrolls
+// sideways in the preview column: drawn at the column's own width its links would wrap as they
+// never do on a page, and scaled down to fit it's too small to read.
+const TOP_CANVAS = { width: 1280, height: 300 };
 const SLOTS = {
   sideNav: [{ key: 'topMenu', label: 'top' }, { key: 'bottomMenu', label: 'bottom' }],
   topNav: [{ key: 'leftMenu', label: 'left' }, { key: 'rightMenu', label: 'right' }],
@@ -121,9 +136,18 @@ const cleanSlots = (slots) => Object.fromEntries(Object.entries(slots || {}).map
 const ANY_VIEWER = '__any__';
 const TOP_LEVEL = '__top__';
 
+// A widget in the preview that throws draws as its name instead of taking the editor down.
+class PreviewBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e) { console.error('<SideNavEditor:preview widget>', e); }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
 export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['main', 'secondary'], target = 'sideNav', tabs = null }) {
-  const { UI, theme } = React.useContext(ThemeContext) || {};
-  const { Icon, MultiSelect, Button, Input, FieldLabel } = UI;
+  const themeCtx = React.useContext(ThemeContext);
+  const { UI, theme } = themeCtx || {};
+  const { Icon, MultiSelect, Button, Input, FieldLabel, SideNav, TopNav } = UI;
   const t = { ...sideNavEditorTheme, ...(theme?.admin?.sideNavEditor || {}) };
   const { app, user, themes, authPermissions } = React.useContext(AdminContext) || {};
   const { AuthAPI } = React.useContext(AuthContext) || {};
@@ -158,6 +182,11 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
   const [viewer, setViewer] = React.useState('');
   const [widgets, setWidgets] = React.useState({});
   const [openWidget, setOpenWidget] = React.useState(null);   // `${slot}:${index}`
+  const [activeStyle, setActiveStyle] = React.useState('');
+  const [navDepth, setNavDepth] = React.useState(1);
+  // the top nav preview's frame: it opens scrolled to where the bar's first widget or link starts
+  // (a top nav centres its content, so the left of a desktop-wide drawing is empty)
+  const topFrame = React.useRef(null);
 
   // The theme this pattern selects, merged over the library default the way
   // getPatternTheme does (ui/useTheme.js): its layout options and its own list.
@@ -180,6 +209,8 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
       // the other nav shows this same list (and is showing at all)
       otherShowsList: other.nav === 'secondary' && other.size !== 'none',
       otherOff: other.size === 'none',
+      activeStyle: opts.activeStyle ?? '',
+      navDepth: Math.max(1, Math.floor(+opts.navDepth) || 1),
       items: toEditorItems(Array.isArray(own) ? own : themeItems),
       widgets: Object.fromEntries((SLOTS[target] || []).map(({ key }) => [key, (Array.isArray(opts[key]) ? opts[key] : []).filter(w => w?.type)])),
     };
@@ -228,8 +259,28 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
   const allGroups = React.useMemo(() => [...new Set([
     ...groups, ...items.flatMap(it => it?.groups || []), ...Object.values(widgets).flat().flatMap(w => w?.groups || []),
   ])], [groups, items, widgets]);
+  // The theme this pattern's pages get (getPatternTheme): the selected theme with the
+  // pattern's own keys over it. The preview draws the nav with it.
+  const previewTheme = React.useMemo(
+    () => mergeTheme(baseTheme.theme, parseJSON(patternRow?.theme) || {}),
+    [baseTheme, patternRow?.theme],
+  );
+  // the theme's named looks for this nav (sidenav / topnav `styles`); saved by name, or by
+  // position for an unnamed style (getComponentTheme takes either), as the Theme tab saved them
+  const navStyles = React.useMemo(() => {
+    const styles = previewTheme?.[isTop ? 'topnav' : 'sidenav']?.styles;
+    return (Array.isArray(styles) ? styles : []).map((st, i) => ({ value: st?.name || i, label: st?.name || `style ${i + 1}`, index: i }));
+  }, [previewTheme, isTop]);
+  // a saved index or name, as the option it names
+  const styleValue = (v) => {
+    if (`${v}` === '') return DEFAULT_STYLE;
+    const hit = navStyles.find(o => `${o.value}` === `${v}` || `${o.index}` === `${v}`);
+    return hit ? `${hit.value}` : `${v}`;
+  };
   // the registered widgets (ui/widgets), and any a site theme adds; internal ones aren't offered
   const widgetDefs = React.useMemo(() => ({ ...(defaultTheme?.widgets || {}), ...(theme?.widgets || {}) }), [theme?.widgets]);
+  // and the ones the pattern's pages draw with (Layout reads its theme's `widgets`)
+  const previewWidgets = React.useMemo(() => ({ ...widgetDefs, ...(previewTheme?.widgets || {}) }), [widgetDefs, previewTheme]);
 
   // Seed the draft from what's saved. A type without a primary list starts on
   // secondary even if its theme says 'main' (which shows nothing there).
@@ -239,15 +290,30 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
     setMode(savedModeForType);
     setItems(clone(saved.items));
     setWidgets(clone(saved.widgets));
+    setActiveStyle(saved.activeStyle);
+    setNavDepth(saved.navDepth);
   }, [loading, saved, savedModeForType]);
+
+  React.useLayoutEffect(() => {
+    const frame = topFrame.current;
+    if (!frame) return;
+    // the bar's visible leaves (a link's text, a widget's icon), not the full-width rows holding them
+    const lefts = [...frame.querySelectorAll('nav *')]
+      .filter(el => !el.children.length)
+      .map(el => el.getBoundingClientRect())
+      .filter(r => r.width > 0)
+      .map(r => r.left - frame.getBoundingClientRect().left + frame.scrollLeft);
+    if (lefts.length) frame.scrollLeft = Math.max(0, Math.min(...lefts) - 16);
+  }, [isTop, loading, mode, activeStyle]);
 
   const fingerprint = (list) => JSON.stringify(toNavItems(list));
   const listChanged = fingerprint(items) !== fingerprint(saved.items);
   // A type without a primary list that's saved as 'main' needs a save to show anything.
   const modeChanged = mode !== saved.mode;
+  const lookChanged = `${activeStyle}` !== `${saved.activeStyle}` || navDepth !== saved.navDepth;
   const slotsJSON = (w) => JSON.stringify(slots.map(({ key }) => (w?.[key] || []).map(cleanWidget)));
   const widgetsChanged = slotsJSON(widgets) !== slotsJSON(saved.widgets);
-  const dirty = !loading && (modeChanged || (mode === 'secondary' && listChanged) || widgetsChanged);
+  const dirty = !loading && (modeChanged || (mode === 'secondary' && listChanged) || widgetsChanged || lookChanged);
   const linkCount = items.filter(it => !isHeading(it)).length;
   const incomplete = items.some(it => (isHeading(it) ? !`${it.name ?? ''}`.trim()
     : !`${it.name ?? ''}`.trim() || !`${it.url_slug ?? ''}`.trim()));
@@ -383,7 +449,7 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
 
   const toggleOpen = (id) => { if (readOnly) return; setOpenId(openId === id ? null : id); setPickerOpen(false); setIconQuery(''); };
   const switchMode = (m) => { if (readOnly || m === mode) return; setMode(m); setOpenId(null); setJustSaved(false); setConfirmCopy(false); };
-  const discard = () => { setMode(savedModeForType); setItems(clone(saved.items)); setWidgets(clone(saved.widgets)); setOpenId(null); setOpenWidget(null); setPickerOpen(false); setConfirmCopy(false); };
+  const discard = () => { setActiveStyle(saved.activeStyle); setNavDepth(saved.navDepth); setMode(savedModeForType); setItems(clone(saved.items)); setWidgets(clone(saved.widgets)); setOpenId(null); setOpenWidget(null); setPickerOpen(false); setConfirmCopy(false); };
 
   const save = async () => {
     if (!apiUpdate || saveBlocked) return;
@@ -407,6 +473,12 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
           const themeSize = baseTheme.theme?.layout?.options?.[target]?.size;
           set(nextTheme, `layout.options.${target}.size`, themeSize && themeSize !== 'none' ? themeSize : 'compact');
         }
+      }
+      if (lookChanged) {
+        const opts = nextTheme.layout.options[target] || {};
+        if (`${activeStyle}` === '') delete opts.activeStyle; else opts.activeStyle = activeStyle;
+        if (navDepth > 1) opts.navDepth = navDepth; else delete opts.navDepth;
+        set(nextTheme, `layout.options.${target}`, opts);
       }
       if (widgetsChanged) {
         Object.entries(cleanSlots(widgets)).forEach(([slot, list]) => set(nextTheme, `layout.options.${target}.${slot}`, list));
@@ -814,25 +886,63 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
     const sees = (it) => !it?.groups?.length || (viewer && it.groups.includes(viewer));
     let hidden = 0;
     const list = [];
-    if (mode === 'main') {
-      primaryTree.forEach(({ page, kids }) => list.push({ key: `p${page.id}`, name: page.title || 'untitled', icon: page.icon, kids: kids.map(k => ({ key: k.id, name: k.title || 'untitled' })) }));
+    let depthNote = '';
+    // where each link goes (never followed here: the preview's clicks are stopped)
+    const pagePath = (pg) => `/${pg.url_slug || ''}`;
+    const linkPath = (it) => `${it.url_slug || ''}`.trim() || `#${it.id}`;
+    if (mode === 'main' && navDepth > 1) {
+      // what a page in the first section with sub-pages would show (nav2Level)
+      const section = primaryTree.find(({ kids }) => kids.length);
+      if (section) {
+        depthNote = `As on a page under ${section.page.title || 'untitled'}.`;
+        const grand = (k) => pages.filter(c => `${c.parent}` === `${k.id}` && c.published !== 'draft' && !c.hide_in_nav).sort((a, b) => (+a.index || 0) - (+b.index || 0));
+        if (navDepth === 2) section.kids.forEach(k => list.push({ key: `p${k.id}`, name: k.title || 'untitled', icon: k.icon, path: pagePath(k), kids: grand(k).map(g => ({ key: g.id, name: g.title || 'untitled', path: pagePath(g) })) }));
+        else {
+          const k = section.kids.find(x => grand(x).length);
+          if (k) { depthNote = `As on a page under ${k.title || 'untitled'}.`; grand(k).forEach(g => list.push({ key: `p${g.id}`, name: g.title || 'untitled', icon: g.icon, path: pagePath(g), kids: [] })); }
+        }
+      }
+    } else if (mode === 'main') {
+      primaryTree.forEach(({ page, kids }) => list.push({ key: `p${page.id}`, name: page.title || 'untitled', icon: page.icon, path: pagePath(page), kids: kids.map(k => ({ key: k.id, name: k.title || 'untitled', path: pagePath(k) })) }));
     } else {
       items.filter(it => !it.parent).forEach(it => {
         if (!isHeading(it) && !sees(it)) { hidden += 1 + items.filter(c => c.parent === it.id).length; return; }
         const kids = items.filter(c => c.parent === it.id).filter(c => { if (sees(c)) return true; hidden += 1; return false; });
-        list.push({ key: it.id, heading: isHeading(it), name: it.name || (isHeading(it) ? '' : 'untitled link'), icon: it.icon, external: kindOf(it) === 'url', kids: kids.map(c => ({ key: c.id, name: c.name || 'untitled link' })) });
+        list.push({ key: it.id, heading: isHeading(it), name: it.name || (isHeading(it) ? '' : 'untitled link'), icon: it.icon, path: linkPath(it), kids: kids.map(c => ({ key: c.id, name: c.name || 'untitled link', path: linkPath(c) })) });
       });
     }
-    const icon = (x, cls) => (x.icon && x.icon !== 'none' ? <Icon icon={x.icon} className={cls} /> : null);
     const opened = list.find(x => x.kids.length);
     // the widget slots, as this viewer gets them (Layout's getMenu)
     let hiddenWidgets = 0;
     const slotFor = (slot) => (widgets[slot] || []).filter(w => { if (sees(w)) return true; hiddenWidgets += 1; return false; });
-    const chip = (w, i) => (w.type === 'Logo'
-      ? <span key={i} className={t.previewLogo}><Icon icon="Tile" className={t.previewRailHeadIcon} />{patternName}</span>
-      : <span key={i} className={t.previewWidget}>{w.options?.label || widgetLabel(w.type)}</span>);
+    const chip = (w, i) => <span key={i} className={t.previewWidget}>{w.options?.label || widgetLabel(w.type)}</span>;
     const [firstSlot, secondSlot] = slots.map(s => slotFor(s.key));
     const noLinks = mode === 'widgets';
+    // the nav itself, drawn by the site's own SideNav / TopNav in the look picked above: the
+    // first link stands for the page being viewed, and the first with sub-links is open
+    const firstLink = list.find(x => !x.heading);
+    const navItems = noLinks ? [] : list.map(x => (x.heading ? { name: x.name } : {
+      name: x.name,
+      icon: x.icon && x.icon !== 'none' ? x.icon : undefined,
+      path: x.path,
+      active: x === firstLink,
+      defaultOpen: x === opened,
+      subMenus: x.kids.map(k => ({ name: k.name, path: k.path })),
+    }));
+    // a widget as the site draws it; one that isn't registered here, or fails, as its name
+    const widgetEl = (w, i) => {
+      const Comp = previewWidgets[w.type]?.component;
+      return Comp
+        ? <PreviewBoundary key={i} fallback={chip(w, i)}><Comp {...(w.options || {})} /></PreviewBoundary>
+        : chip(w, i);
+    };
+    const look = activeStyle === '' ? undefined : activeStyle;
+    // links with no icon, for a look that draws only icons
+    const links = noLinks ? [] : list.filter(x => !x.heading);
+    const linkTotal = links.length;
+    const noIcon = links.filter(x => !x.icon || x.icon === 'none').length;
+    // links and buttons in the preview do nothing (it's a picture of the nav, not a way off this page)
+    const stopClicks = (e) => { if (e.target.closest?.('a,button')) { e.preventDefault(); e.stopPropagation(); } };
     const hiddenNote = [hidden ? `${hidden} ${hidden === 1 ? 'link' : 'links'}` : '', hiddenWidgets ? `${hiddenWidgets} ${hiddenWidgets === 1 ? 'widget' : 'widgets'}` : '']
       .filter(Boolean).join(' and ');
     return (
@@ -852,53 +962,33 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
           </div>
         </div>
         <div className={t.previewBody}>
-          {isTop ? (
-            <div className={t.previewBar}>
-              <div className={t.previewBarRow}>
-                {firstSlot.length > 0 && <span className={t.previewBarEnd}>{firstSlot.map(chip)}</span>}
-                {noLinks ? null : list.length ? list.map(x => x.heading
-                  ? <span key={x.key} className={t.previewBarHeading}>{x.name}</span>
-                  : (
-                    <span key={x.key} className={x === opened ? t.previewBarLinkOpen : t.previewBarLink}>
-                      {icon(x, t.previewRailIcon)}{x.name}
-                      {x.kids.length > 0 && <Icon icon="CaretDown" className={t.previewRailIcon} />}
-                      {x.external && <Icon icon="ArrowUpRight" className={t.previewRailIcon} />}
-                    </span>
-                  )) : <span className={t.previewRailEmpty}>empty</span>}
-                {secondSlot.length > 0 && <span className={t.previewBarEndRight}>{secondSlot.map(chip)}</span>}
-              </div>
-              {opened && !noLinks && (
-                <div className={t.previewBarDropWrap}>
-                  <div className={t.previewBarDrop}>
-                    {opened.kids.map(k => <div key={k.key} className={t.previewBarDropLink}>{k.name}</div>)}
-                  </div>
+          <ThemeContext.Provider value={{ ...(themeCtx || {}), theme: previewTheme }}>
+            {isTop ? (
+              <div ref={topFrame} className={t.previewFrameTop} onClickCapture={stopClicks}>
+                <div className={t.previewTopCanvas} style={{ width: TOP_CANVAS.width, height: TOP_CANVAS.height }}>
+                  <TopNav
+                    activeStyle={look}
+                    leftMenu={<>{firstSlot.map(widgetEl)}</>}
+                    menuItems={navItems}
+                    rightMenu={<>{secondSlot.map(widgetEl)}</>}
+                  />
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className={t.previewRail}>
-              {firstSlot.map((w, i) => <div key={i} className={t.previewRailHead}>{chip(w, i)}</div>)}
-              <div className={t.previewRailNav}>
-                {noLinks ? null : list.length ? list.map(x => x.heading
-                  ? <div key={x.key} className={t.previewRailHeading}>{x.name}</div>
-                  : (
-                    <React.Fragment key={x.key}>
-                      <div className={t.previewRailLink}>
-                        {icon(x, t.previewRailIcon) || <span className={t.previewRailIconBlank} />}
-                        <span className={t.previewRailName}>{x.name}</span>
-                        {x.external && <Icon icon="ArrowUpRight" className={t.previewRailIcon} />}
-                      </div>
-                      {x.kids.length > 0 && (
-                        <div className={t.previewRailSub}>
-                          {x.kids.map(k => <div key={k.key} className={t.previewRailSubLink}>{k.name}</div>)}
-                        </div>
-                      )}
-                    </React.Fragment>
-                  )) : <p className={t.previewRailEmpty}>empty</p>}
               </div>
-              {secondSlot.map((w, i) => <div key={i} className={t.previewRailFoot}>{chip(w, i)}</div>)}
-            </div>
-          )}
+            ) : (
+              <div className={t.previewFrameSide} onClickCapture={stopClicks}>
+                <SideNav
+                  activeStyle={look}
+                  topMenu={<>{firstSlot.map(widgetEl)}</>}
+                  menuItems={navItems}
+                  bottomMenu={<>{secondSlot.map(widgetEl)}</>}
+                />
+              </div>
+            )}
+          </ThemeContext.Provider>
+          {!isTop && <p className={t.previewNarrowNote}>On a narrow screen the side nav opens from a menu button; widen the window to see the rail.</p>}
+          {!noLinks && !list.length && <p className={t.previewNote}>No links yet.</p>}
+          {depthNote && <p className={t.previewNote}>{depthNote}</p>}
+          {noIcon > 0 && look !== undefined && <p className={t.previewNote}>{noIcon} of {linkTotal} {linkTotal === 1 ? 'link has' : 'links have'} no icon. A look that shows only icons leaves them blank; set icons in the Pages tab or on each link.</p>}
           {hiddenNote && <p className={t.previewNote}>{hiddenNote} hidden from this viewer.</p>}
         </div>
       </div>
@@ -941,6 +1031,45 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
                   <Button key={c} disabled={readOnly} activeStyle={mode === c ? 'segmentOn' : 'segment'} onClick={() => switchMode(c)}>{MODE_LABELS[c]}</Button>
                 ))}
               </div>
+            </div>
+          )}
+          {mode !== 'none' && (navStyles.length > 1 || mode === 'main') && (
+            <div className={t.lookRow}>
+              {navStyles.length > 1 && (
+                <div className={t.lookField}>
+                  <span className={t.modeLabel}>look</span>
+                  <div className={t.lookSelect}>
+                    <MultiSelect
+                      value={styleValue(activeStyle)}
+                      options={[{ label: "the theme's default", value: DEFAULT_STYLE }, ...navStyles.map(o => ({ label: o.label, value: `${o.value}` }))]}
+                      singleSelectOnly
+                      searchable={false}
+                      disabled={readOnly}
+                      onChange={(v) => {
+                        if (readOnly || Array.isArray(v)) return;
+                        const hit = navStyles.find(o => `${o.value}` === `${v}`);
+                        setJustSaved(false);
+                        setActiveStyle(!v || v === DEFAULT_STYLE ? '' : hit ? hit.value : v);
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              {mode === 'main' && (
+                <div className={t.lookField}>
+                  <span className={t.modeLabel}>pages from</span>
+                  <div className={t.lookSelect}>
+                    <MultiSelect
+                      value={`${navDepth}`}
+                      options={DEPTHS.map(d => ({ label: d.label, value: `${d.value}` }))}
+                      singleSelectOnly
+                      searchable={false}
+                      disabled={readOnly}
+                      onChange={(v) => { if (readOnly || Array.isArray(v) || !v) return; setJustSaved(false); setNavDepth(+v || 1); }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
