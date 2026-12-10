@@ -46,9 +46,23 @@ packages/create-dms-app/
 
 ## Open
 
-- [ ] **An example plugin** (one pattern type with one row kind, a format, an auth rule and a themed view).
-      Not written: it has to be built and run against the real registration API, not sketched. It is also the
-      first thing the sf2e port needs, so it is the next piece of work.
+- [x] **An example plugin** (2026-12-10): `template/src/plugins/notes/`, a Notes pattern type with one row
+      kind (`note`), a format with a permission list and server rules, routes, one list component and a
+      theme. Written and run in an app made by `npm create dms-app@next` from the registry, then copied
+      here. Checked in a browser against the real server:
+      - Notes is offered under Add pattern; adding it mounts `/notes`
+      - posting two notes, deleting one, reload: the rows persist
+      - signed out: the page and its note render (also in the server's HTML), with no form
+      - a create with no session sent straight to `/graph` is refused ("Sign in to do this")
+      - `npm run smoke:npm` passes with the plugin in the template (24 files)
+      Not checked: the rule's "your own notes" half (`creator: true`) with a second, non-admin user, and the
+      permission list in the pattern's Access editor.
+- [ ] **A pattern's rules can't be updated from an npm app.** They reach the server as a stamp on the
+      pattern row at creation. The proper path (`emit-formats.mjs` then `register-formats.js`) is not usable
+      from an installed app: `packages/dms/scripts/` is not in the published files, and nothing in the
+      starter runs it. The sf2e port will hit this as soon as its rules change after the first install.
+- [ ] Seen once: right after the pattern was added and `/notes` opened in the same session, the page's form
+      was in the document twice for at least 4 seconds. A fresh load showed one. Not reproduced or traced.
 - [ ] The editor's icons (`/images/icons/*.svg`, finding 15 of `npm-packages-install-and-run.md`): the template
       has no `public/` folder, so those requests 404.
 - [ ] Windows: `npm start` sets `NODE_ENV` in POSIX syntax.
@@ -63,3 +77,4 @@ packages/create-dms-app/
 ## Progress log
 
 - 2026-12-09 — built and run from its packed tarball; not committed or published.
+- 2026-12-10 — published under `next` by the owner; `npm create dms-app@next` verified from the registry. Example Notes plugin added (not yet published: needs a new version).

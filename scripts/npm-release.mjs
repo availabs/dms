@@ -3,7 +3,7 @@
  * Tests the npm packages the way a stranger gets them, then (with --publish) publishes those same files.
  *
  *   node scripts/npm-release.mjs             pack, make an app from the packed starter, build it, start it
- *   node scripts/npm-release.mjs --publish   the same, then `npm publish` each tarball that passed
+ *   node scripts/npm-release.mjs --publish   the same, then `npm publish` each tarball whose version is not on npm yet
  *   --keep                                   leave the work folder in place (its path is printed)
  *
  * Nothing here reads the repo's node_modules or .env: the app is created in a temp folder from tarballs.
@@ -22,7 +22,7 @@ const PUBLISH = args.has('--publish');
 const KEEP = args.has('--keep');
 
 // Publish order: the starter's template depends on the two libraries.
-const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/create-dms-app'];
+const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/create-dms-app'];
 // Never in a tarball: settings, databases, runtime files.
 const FORBIDDEN = [/(^|\/)\.env(\.|$)(?!example)/, /\.sqlite(-shm|-wal)?$/, /^package\/var\//, /^package\/logs\//, /\.config\.json$/];
 const ALLOWED = [/\.example\.config\.json$/, /\.env\.example$/];
@@ -117,6 +117,11 @@ async function main() {
 
   if (PUBLISH) {
     for (const p of packed) {
+      // A version already on the registry can't be published again: skip it, so one command releases
+      // whichever packages changed.
+      let live = '';
+      try { live = run('npm', ['view', `${p.name}@${p.version}`, 'version', '--prefer-online'], { stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch {}
+      if (live === p.version) { console.log(`\n== ${p.name}@${p.version} is already published, skipped`); continue; }
       step(`Publish ${p.name}@${p.version}${p.tag ? ` (tag ${p.tag})` : ''}`);
       const argv = ['publish', p.file];
       if (p.tag) argv.push('--tag', p.tag);

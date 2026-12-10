@@ -11,7 +11,7 @@ try {
   const { app, files } = createApp(target);
   assert.strictEqual(app, 'my_app');
   for (const f of ['.gitignore', '.env', 'package.json', 'index.html', 'vite.config.js', 'AGENTS.md', 'CLAUDE.md', 'README.md',
-    'src/App.jsx', 'src/main.jsx', 'src/entry-ssr.jsx', 'src/index.css', 'src/themes.js', 'src/plugins/index.js']) {
+    'src/App.jsx', 'src/main.jsx', 'src/entry-ssr.jsx', 'src/index.css', 'src/themes.js', 'src/plugins/index.js', 'src/plugins/notes/plugin.js', 'src/plugins/notes/notes.format.js']) {
     assert.ok(files.includes(f) && fs.existsSync(path.join(target, f)), `missing ${f}`);
   }
   assert.ok(!fs.existsSync(path.join(target, 'gitignore')));

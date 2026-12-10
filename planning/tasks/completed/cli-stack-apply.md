@@ -116,8 +116,8 @@ output must give the address to click). `--site <the production site's address>`
 
 | File | Change |
 |---|---|
-| `packages/dms/cli/src/commands/stack.js` | `apply`; `diff`'s comparison moved into `buildReport` |
-| `packages/dms/cli/bin/dms.js` | wire `stack apply` |
-| `packages/dms/cli/test/run.js` | Phase 6 |
-| `packages/dms/cli/docs/README.md`, `CLAUDE.md` | docs |
+| `packages/dms-cli/src/commands/stack.js` | `apply`; `diff`'s comparison moved into `buildReport` |
+| `packages/dms-cli/bin/dms.js` | wire `stack apply` |
+| `packages/dms-cli/test/run.js` | Phase 6 |
+| `packages/dms-cli/docs/README.md`, `CLAUDE.md` | docs |
 | dms-template `deploy/README.md`, `src/patterns/qa/skills/agent-ticket-run.md` | docs |

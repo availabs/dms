@@ -17,7 +17,7 @@ import {
   parseRowType,
   buildType,
   nameToSlug,
-} from '../../../src/utils/type-utils.js';
+} from '@availabs/dms/src/utils/type-utils.js';
 
 /**
  * Normalize a user-supplied site identifier into a full site type.

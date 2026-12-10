@@ -5,7 +5,7 @@ Command-line interface for DMS data management. Reads, writes, and automates DMS
 ## Quick Start
 
 ```bash
-cd packages/dms/cli
+cd packages/dms-cli
 npm install
 npm link          # makes `dms` available globally
 dms --help
@@ -141,7 +141,7 @@ Pages resolve by `url_slug`, datasets resolve by `name`. Numeric strings are tre
 - **lodash-es** — `merge`, `cloneDeep` for deep merge in update commands
 - **react-router** — `matchRoutes` used by shared API utils (`_utils-core.js`)
 
-The CLI shares API code with the web client via relative imports into `../../api/` and `../../_utils-core.js`. These files are Node-safe (no browser APIs).
+The CLI is its own package (`@availabs/dms-cli`). It shares a few plain, Node-safe files with the web client, imported by package name (`@availabs/dms/src/utils/type-utils.js`, `utils/descendants.js`, `api/datasetRows.js`), never by relative path, so it also runs when installed from npm.
 
 ## Testing
 

@@ -209,7 +209,7 @@ MAP-21 PM3 compliance card bound to a non-DMS source in the
 ### Step 1 — Dump the reference card
 
 ```bash
-node src/dms/packages/dms/cli/bin/dms.js raw get <reference-card-id> \
+node src/dms/packages/dms-cli/bin/dms.js raw get <reference-card-id> \
   --host <DMS_HOST> --app <APP> --type <TYPE> \
   --pretty --output /tmp/ref-card.json
 ```
@@ -300,7 +300,7 @@ writeFileSync('/tmp/new-section.json', JSON.stringify(section, null, 2));
 ### Step 3 — Create the section as a draft
 
 ```bash
-node src/dms/packages/dms/cli/bin/dms.js raw create \
+node src/dms/packages/dms-cli/bin/dms.js raw create \
   <APP> '<PATTERN>|component' \
   --data "$(cat /tmp/new-section.json)" \
   --host <DMS_HOST> --app <APP> --type <TYPE>
@@ -377,7 +377,7 @@ grep VITE_DMS_PG_ENVS .env
 # → VITE_DMS_PG_ENVS=npmrds2          (e.g., one or more comma-separated)
 
 # dmsEnvs (internal DMS-managed sources)
-node src/dms/packages/dms/cli/bin/dms.js raw get <site-id> \
+node src/dms/packages/dms-cli/bin/dms.js raw get <site-id> \
   --host <DMS_HOST> --app <APP> --type <TYPE> --pretty \
   | python3 -c "import json,sys; d=json.load(sys.stdin); print(json.dumps(d['data']['dms_envs'], indent=2))"
 ```
@@ -386,7 +386,7 @@ Each `dms_envs[].id` is the row ID of a dmsEnv. Fetch each to see
 the sources it holds:
 
 ```bash
-node src/dms/packages/dms/cli/bin/dms.js raw get <dmsenv-id> ...
+node src/dms/packages/dms-cli/bin/dms.js raw get <dmsenv-id> ...
 # → data.sources[] → list of source row refs
 ```
 

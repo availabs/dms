@@ -21,6 +21,7 @@ Open the address it prints. The first time, you'll be asked to name the site and
 | `src/App.jsx` | the app: one `DmsSite`, pointed at this server |
 | `src/entry-ssr.jsx` | the same app, for the server to render pages with |
 | `src/plugins/` | your own pattern types, page sections and themes |
+| `src/plugins/notes/` | an example pattern type to copy or delete: Add pattern → Notes in the admin, then `/notes` |
 | `src/themes.js` | themes by name |
 | `.env` | the site's name in the database (`VITE_DMS_APP`, `VITE_DMS_TYPE`) |
 | `.dms/` | created on first run: the SQLite database, uploaded files, the signing secret. Not in git. Back it up. |

@@ -33,7 +33,7 @@ Configuration goes in `.mcp.json` (project scope, committed) or `~/.claude.json`
     "dms": {
       "type": "stdio",
       "command": "node",
-      "args": ["src/dms/packages/dms/cli/mcp/server.js"],
+      "args": ["src/dms/packages/dms-cli/mcp/server.js"],
       "env": {}
     }
   }
@@ -77,7 +77,7 @@ Alternatively, configuration can be passed via environment variables in the MCP 
     "dms": {
       "type": "stdio",
       "command": "node",
-      "args": ["src/dms/packages/dms/cli/mcp/server.js"],
+      "args": ["src/dms/packages/dms-cli/mcp/server.js"],
       "env": {
         "DMS_HOST": "https://graph.availabs.org",
         "DMS_APP": "mitigat-ny-prod",

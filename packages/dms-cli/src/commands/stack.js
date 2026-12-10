@@ -17,7 +17,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'fs';
-import { getKind } from '../../../src/utils/type-utils.js';
+import { getKind } from '@availabs/dms/src/utils/type-utils.js';
 import { makeClient, fetchById, fetchByIds, resolvePattern } from '../utils/data.js';
 import { patternInstance } from '../utils/types.js';
 import { output, outputError } from '../utils/output.js';

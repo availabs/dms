@@ -26,8 +26,8 @@ wired up today.
   (`packages/dms/src/patterns/admin/pages/patternEditor/pages/pagesEditor.jsx:824-840`). It calls
   `apiUpdate({..., requestType:'delete'})` → `dmsDataEditor` → the Falcor route
   `['dms','data','delete']`.
-- The CLI's `dms page delete` (`packages/dms/cli/src/commands/page.js:360`) and `dms raw delete`
-  (`packages/dms/cli/src/commands/raw.js:191`) call **the exact same Falcor route** — confirmed by
+- The CLI's `dms page delete` (`packages/dms-cli/src/commands/page.js:360`) and `dms raw delete`
+  (`packages/dms-cli/src/commands/raw.js:191`) call **the exact same Falcor route** — confirmed by
   direct grep. A fix scoped to the admin UI component would not cover either of these; a
   server-side fix in the shared handler covers all three (and anything else that ever calls this
   route) at once.

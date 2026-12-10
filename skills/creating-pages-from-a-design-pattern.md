@@ -2,7 +2,7 @@
 
 How to take a completed design system or design mockups (HTML + Tailwind)
 and instantiate the corresponding pages, sections, and components inside
-a live DMS pattern using the [`dms` CLI](../packages/dms/cli/). The
+a live DMS pattern using the [`dms` CLI](../packages/dms-cli/). The
 output is a working set of draft pages that a human user can review,
 edit, and publish.
 
@@ -107,7 +107,7 @@ to exactly one page (referenced by the page's `draft_sections` or
 ## 2. CLI surface (quick reference)
 
 The CLI lives at
-`src/dms/packages/dms/cli/bin/dms.js`. Connection config comes
+`src/dms/packages/dms-cli/bin/dms.js`. Connection config comes
 from `.dmsrc` (searched upward from cwd), env vars
 (`DMS_HOST` / `DMS_APP` / `DMS_TYPE` / `DMS_AUTH_TOKEN`), or
 inline flags (`--host` / `--app` / `--type`), in that override
@@ -126,9 +126,9 @@ order.
 | Low-level rows | `dms raw get <id>`, `dms raw create <app> <type> --data '<json>'`, `dms raw update <id> --set k=v` |
 
 Full surface: `dms --help`,
-[`src/dms/packages/dms/cli/docs/README.md`](../packages/dms/cli/docs/README.md),
-[`EXAMPLES.md`](../packages/dms/cli/docs/EXAMPLES.md), and
-[`TYPES.md`](../packages/dms/cli/docs/TYPES.md).
+[`src/dms/packages/dms-cli/docs/README.md`](../packages/dms-cli/docs/README.md),
+[`EXAMPLES.md`](../packages/dms-cli/docs/EXAMPLES.md), and
+[`TYPES.md`](../packages/dms-cli/docs/TYPES.md).
 
 ### Default invocation pattern in this repo
 
@@ -136,7 +136,7 @@ Full surface: `dms --help`,
 DMS_HOST=https://dmsserver.availabs.org \
 DMS_APP=tessera \
 DMS_TYPE=main \
-node src/dms/packages/dms/cli/bin/dms.js <command…>
+node src/dms/packages/dms-cli/bin/dms.js <command…>
 ```
 
 If you'll issue many commands from a script, set the env vars
@@ -1333,7 +1333,7 @@ The script's structure, briefly:
 1. **Connection setup** — env vars (`DMS_HOST`, `DMS_APP`,
    `DMS_TYPE`) with the run-script defaults baked in.
 2. **CLI runner** — `execFileSync` wrapper around
-   `node src/dms/packages/dms/cli/bin/dms.js`.
+   `node src/dms/packages/dms-cli/bin/dms.js`.
 3. **Lexical builders** — small helpers (`text`, `para`, `head`,
    `list`, `quote`, `lexical`) that produce a Lexical state tree
    and `JSON.stringify` it into the `element-data` shape the
@@ -1784,8 +1784,8 @@ Before authoring pages, read in order:
    (`app` / `type`, the hierarchy, split tables).
 3. **[`src/dms/skills/card-layout.md`](./card-layout.md)** —
    everything an author can do with a Card section without code.
-4. **[`src/dms/packages/dms/cli/docs/README.md`](../packages/dms/cli/docs/README.md)**
-   and **[`EXAMPLES.md`](../packages/dms/cli/docs/EXAMPLES.md)**
+4. **[`src/dms/packages/dms-cli/docs/README.md`](../packages/dms-cli/docs/README.md)**
+   and **[`EXAMPLES.md`](../packages/dms-cli/docs/EXAMPLES.md)**
    — the CLI reference and recipe cookbook.
 5. **[`designing-a-dms-design-system.md`](./designing-a-dms-design-system.md)**
    and **[`translating-design-system-to-dms-theme.md`](./translating-design-system-to-dms-theme.md)**

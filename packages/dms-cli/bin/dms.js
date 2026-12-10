@@ -18,7 +18,7 @@ import * as plugin from '../src/commands/plugin.js';
 import { pathToFileURL } from 'url';
 import { makeClient, resolvePattern, parseData, fetchById } from '../src/utils/data.js';
 import { output, outputError } from '../src/utils/output.js';
-import { loadDatasetRows } from '../../src/api/datasetRows.js';
+import { loadDatasetRows } from '@availabs/dms/src/api/datasetRows.js';
 
 const program = new Command();
 

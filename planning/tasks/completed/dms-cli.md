@@ -4,7 +4,7 @@
 
 ## Objective
 
-Create a CLI tool (`packages/dms/cli/`) that provides terminal-based access to DMS data. The CLI shares the existing API code (`packages/dms/src/api/`) with the web client — the same `dmsDataLoader` and `dmsDataEditor` functions, the same Falcor path construction, the same post-processing logic. This ensures a single source of truth for data operations and prevents divergence between CLI and web client behavior.
+Create a CLI tool (`packages/dms-cli/`) that provides terminal-based access to DMS data. The CLI shares the existing API code (`packages/dms/src/api/`) with the web client — the same `dmsDataLoader` and `dmsDataEditor` functions, the same Falcor path construction, the same post-processing logic. This ensures a single source of truth for data operations and prevents divergence between CLI and web client behavior.
 
 The CLI understands the structure of the core content types: sites, patterns, pages, page sections, and datasets/internal-datasets.
 
@@ -67,7 +67,7 @@ The `data` column uses JSONB (PostgreSQL) with `->>` extraction in queries. The 
 
 ### Package Location & Shared Code Strategy
 
-The CLI lives at `packages/dms/cli/` — co-located inside the DMS package rather than as a separate top-level package. This is a deliberate choice to **share the existing API code** (`packages/dms/src/api/`) between the web client and CLI via direct relative imports.
+The CLI lives at `packages/dms-cli/` — co-located inside the DMS package rather than as a separate top-level package. This is a deliberate choice to **share the existing API code** (`packages/dms/src/api/`) between the web client and CLI via direct relative imports.
 
 **Why co-locate?**
 
@@ -344,7 +344,7 @@ This requires: site → pattern list → for each page pattern: page list → fo
 
 ### Phase 1: Foundation — DONE
 
-- [x] Project scaffolding — `packages/dms/cli/` with `package.json` (`"bin": { "dms": "./bin/dms.js" }`, `"type": "module"`), entry point `bin/dms.js` (Commander.js). Dependencies: `commander`, `lodash-es`, `react-router`.
+- [x] Project scaffolding — `packages/dms-cli/` with `package.json` (`"bin": { "dms": "./bin/dms.js" }`, `"type": "module"`), entry point `bin/dms.js` (Commander.js). Dependencies: `commander`, `lodash-es`, `react-router`.
 - [x] Falcor HTTP client — `cli/src/client.js` exports `createFalcorClient(host, authToken)`. Implements `.get(...paths)`, `.call(callPath, args)`, `.getCache()`, `.invalidate()`. Handles `$atom`/`$ref`/`$error` sentinel unwrapping, range expansion, internal cache with deep merge.
 - [x] Config resolution — `cli/src/config.js` exports `resolveConfig()` and `validateConfig()`. Priority: CLI flags > env vars (`DMS_HOST`, `DMS_APP`, `DMS_AUTH_TOKEN`) > `.dmsrc` file (searched up from cwd).
 - [x] Wire up shared API — `dmsDataLoader`/`dmsDataEditor` from `../src/api/index.js` import cleanly in Node (verified). Raw commands use direct Falcor calls (appropriate for low-level CRUD); the shared API functions are available for Phase 2's content-aware commands which need route-based config matching.

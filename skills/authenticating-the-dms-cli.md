@@ -1,6 +1,6 @@
 # Authenticating the DMS CLI (and Playwright) — minting a session token
 
-How to get a session token so the [`dms` CLI](../packages/dms/cli/) (and the
+How to get a session token so the [`dms` CLI](../packages/dms-cli/) (and the
 Playwright screenshot/diag scripts) can read and write a DMS server. On a local
 dev server, **reads of a known row id work without a token**, but `site tree`,
 `page list`, and all **writes** (`page create`, `section create/update`,
@@ -46,7 +46,7 @@ export DMS_AUTH_TOKEN=$(node -e '
 [ -n "$DMS_AUTH_TOKEN" ] && echo "token ok (${#DMS_AUTH_TOKEN} chars)" || echo "MINT FAILED"
 
 # now reads + writes both work:
-node src/dms/packages/dms/cli/bin/dms.js page list --pattern <pattern>
+node src/dms/packages/dms-cli/bin/dms.js page list --pattern <pattern>
 ```
 
 In a seed script (`execFileSync` runner), the child inherits `process.env`, so
@@ -60,11 +60,11 @@ the script source.**
 The screenshot/diag scripts (`card-shot.mjs`, the `diag_*.mjs` scratchpad scripts)
 read auth from a Playwright `storageState` JSON that seeds the app's
 `userToken` localStorage key.
-[`packages/dms/cli/bin/mint-token.mjs`](../packages/dms/cli/bin/mint-token.mjs)
+[`packages/dms-cli/bin/mint-token.mjs`](../packages/dms-cli/bin/mint-token.mjs)
 does the same `/login` call and writes that file — no browser, no manual login:
 
 ```bash
-node src/dms/packages/dms/cli/bin/mint-token.mjs \
+node src/dms/packages/dms-cli/bin/mint-token.mjs \
   --host http://localhost:3001 \
   --email availabs@gmail.com --password test123 \
   --project npmrdsv5 \
@@ -75,7 +75,7 @@ node src/dms/packages/dms/cli/bin/mint-token.mjs \
 Without `--out` it prints the raw JWT to stdout, so §A's inline mint can also be:
 
 ```bash
-export DMS_AUTH_TOKEN=$(node src/dms/packages/dms/cli/bin/mint-token.mjs \
+export DMS_AUTH_TOKEN=$(node src/dms/packages/dms-cli/bin/mint-token.mjs \
   --host http://localhost:3001 --project npmrdsv5 \
   --email availabs@gmail.com --password test123)
 ```

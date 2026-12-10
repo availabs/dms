@@ -21,7 +21,7 @@ import { createFalcorClient } from '../src/client.js';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import { nameToSlug } from '../../src/utils/type-utils.js';
+import { nameToSlug } from '@availabs/dms/src/utils/type-utils.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

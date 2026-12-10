@@ -6,7 +6,7 @@
 
 ## Objective
 
-`createFalcorClient` (`packages/dms/cli/src/client.js`) failed with a bare
+`createFalcorClient` (`packages/dms-cli/src/client.js`) failed with a bare
 `Connection failed to http://localhost:3001: fetch failed` whenever more than about five
 seconds passed between two requests on the same client. The server was healthy and serving
 throughout. Retry the request once when the connection fails before a response is received.
@@ -41,7 +41,7 @@ elapsed time rather than at the query, the payload or the auth token.
 
 ## What changed
 
-`packages/dms/cli/src/client.js`, `request()` — one retry when `fetch` rejects:
+`packages/dms-cli/src/client.js`, `request()` — one retry when `fetch` rejects:
 
 - `ECONNREFUSED` is **not** retried. That is a genuinely-down server; retrying only doubles
   the wait before the same message. It keeps its existing "Is the DMS server running?" text.

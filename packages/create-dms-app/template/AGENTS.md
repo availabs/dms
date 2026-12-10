@@ -19,6 +19,29 @@ database and page rendering). Both are in `node_modules`, with their source.
 - `.dms/` holds the SQLite database (`.dms/data/dms.sqlite`), uploads and the signing secret. Never commit
   it, and never delete it to "reset": that deletes the site's content and users.
 
+## Adding a pattern type
+
+`src/plugins/notes/` is a working example to copy: a "Notes" pattern with one row kind. To try it, open
+`/list`, choose Add pattern, pick Notes, then open `/notes`.
+
+| File | What it is |
+|---|---|
+| `plugin.js`, `package.json` | the plugin: its name and what it registers |
+| `index.js` | the pattern type: label, admin options, theme, formats |
+| `notes.format.js` | the row kind: its fields, the permissions an admin can grant, and the rules the server checks |
+| `siteConfig.jsx` | the routes: which rows each route loads and which component renders them |
+| `NotesList.jsx` | a route component: gets the rows as `dataItems`, writes with `apiUpdate` |
+| `defaultTheme.js` | every class the pattern's markup uses, so a site theme can restyle it |
+
+- Every row kind a pattern stores needs a format with `rules`. Without rules a signed-in user can write
+  anything of that kind.
+- A pattern's rules are copied onto its row when the pattern is added in the admin. Changing `rules` in code
+  does not change a pattern that already exists, so settle the rules before adding the pattern to a site
+  whose data matters.
+- Get UI components from `ThemeContext` (`const { UI } = useContext(ThemeContext)`), not by importing files
+  from the library. Read and write rows through the `dataItems`, `apiLoad` and `apiUpdate` props.
+- Rows of a pattern named `notes` have the type `notes|note`.
+
 ## Rules
 
 - Import the library as `@availabs/dms`. Don't copy code out of `node_modules`.

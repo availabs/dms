@@ -15,8 +15,8 @@ import {
 } from '../utils/data.js';
 import { pageTypeFor, componentTypeFor, patternInstance } from '../utils/types.js';
 import { pathToFileURL } from 'url';
-import { descendantsOf } from '../../../src/utils/descendants.js';
-import { loadDatasetRows } from '../../../src/api/datasetRows.js';
+import { descendantsOf } from '@availabs/dms/src/utils/descendants.js';
+import { loadDatasetRows } from '@availabs/dms/src/api/datasetRows.js';
 import { output, outputError } from '../utils/output.js';
 import { afterDraftSectionsWrite, syncPageRoom } from '../utils/room-sync.js';
 

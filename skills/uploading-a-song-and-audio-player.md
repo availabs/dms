@@ -254,6 +254,6 @@ curl -I "<dl_url>" | head -5    # expect HTTP/2 200 + content-type audio/mpeg
 - `src/themes/avail/components/AudioPlayer.jsx` — what `Audio Player`
   actually renders. Read this if the section saves but doesn't play —
   the `Edit`/`View` components mirror the same `{title, audioUrl}` shape.
-- `src/dms/packages/dms/cli/CLAUDE.md#Section Data Format` — element-data
+- `src/dms/packages/dms-cli/CLAUDE.md#Section Data Format` — element-data
   string convention; the same shape applies to lexical, Card,
   Spreadsheet, etc.

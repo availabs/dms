@@ -1,6 +1,6 @@
 {
   "name": "@availabs/dms-cli",
-  "version": "0.1.0",
+  "version": "0.1.0-next.0",
   "description": "Command-line interface for DMS data management",
   "files": [
     "bin",
@@ -28,6 +28,24 @@
     "yjs": "^13.6.33"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.17"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  },
+  "peerDependencies": {
+    "@availabs/dms": ">=0.2.0-next.0",
+    "@availabs/dms-server": ">=0.1.0-next.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/availabs/dms.git",
+    "directory": "packages/dms-cli"
+  },
+  "peerDependenciesMeta": {
+    "@availabs/dms-server": {
+      "optional": true
+    }
   }
 }
