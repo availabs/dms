@@ -64,7 +64,7 @@ const USERS = {
   'mgr@t': ['Managers'], 'lvl5@t': ['Editors'], 'admin@t': ['siteA Admin'], 'viewer@t': ['Viewers'],
   'victim@t': ['Viewers'], 'victim2@t': ['Viewers'], 'owner@t': ['Owners'], 'keeper@t': ['Keepers'],
   'shared@t': ['Shared', 'Viewers'], 'multi@t': ['Viewers', 'siteB Admin'],
-  'leaver@t': ['Viewers', 'Shared', 'siteB Admin'], 'leaver2@t': ['Viewers'], 'outsider@t': ['siteB Admin'], 'orphan@t': [], 'openuser@t': ['OpenViewers'],
+  'leaver@t': ['Viewers', 'Shared', 'siteB Admin'], 'leaver2@t': ['Viewers'], 'outsider@t': ['siteB Admin'], 'orphan@t': [], 'nogroup@t': [], 'elsewhere@t': [], 'openuser@t': ['OpenViewers'],
 };
 
 let tmp;
@@ -106,6 +106,52 @@ async function main() {
     assert.strictEqual(m['keeper@t'], false, 'edit-pattern-permissions on the admin row is protected');
     assert.strictEqual(m['shared@t'], true, 'a shared group is judged by the calling site\'s grants alone');
     assert.strictEqual(m['multi@t'], true, 'only this project\'s groups are listed and judged');
+  });
+  await t('a person in no group is listed when they signed in here; not when only elsewhere', async () => {
+    await q.logLogin(db, 'nogroup@t', 'siteA');
+    await q.logLogin(db, 'elsewhere@t', 'siteB');
+    const { users, counts } = await userH.getUsersByProject(db, { token: tok['mgr@t'], project: 'siteA', ...A }, ctx);
+    const by = Object.fromEntries(users.map(u => [u.email, u]));
+    assert.deepStrictEqual(by['nogroup@t'].groups, []);
+    assert.strictEqual(by['nogroup@t'].manageable, true);
+    assert.strictEqual(by['nogroup@t'].sign_ins, 1);
+    assert.ok(by['nogroup@t'].last_login);
+    assert.ok(!by['elsewhere@t'], 'signed in on another site only');
+    assert.ok(!by['orphan@t'], 'no group, sign-in or request anywhere');
+    assert.strictEqual(counts.no_group, 1);
+    assert.strictEqual(counts.total, users.length);
+    assert.strictEqual(counts.never_signed_in, users.filter(u => u.account && !u.last_login).length);
+  });
+  await t('a person whose last group is removed is still listed, in no group', async () => {
+    await q.createUser(db, 'lastgroup@t', hashPassword('pw'));
+    await q.assignUserToGroup(db, 'lastgroup@t', 'Viewers', 'test');
+    await q.logLogin(db, 'lastgroup@t', 'siteA');
+    await q.removeUserFromGroup(db, 'lastgroup@t', 'Viewers');
+    const { users } = await userH.getUsersByProject(db, { token: tok['mgr@t'], project: 'siteA', ...A }, ctx);
+    assert.deepStrictEqual(users.find(u => u.email === 'lastgroup@t').groups, []);
+  });
+  await t('an open invite is listed without an account; a signup request too', async () => {
+    await q.createSignupRequest(db, 'invited@t', 'siteA', 'awaiting');
+    await q.createSignupRequest(db, 'orphan@t', 'siteA', 'pending');
+    const { users, counts } = await userH.getUsersByProject(db, { token: tok['mgr@t'], project: 'siteA', ...A }, ctx);
+    const by = Object.fromEntries(users.map(u => [u.email, u]));
+    assert.strictEqual(by['invited@t'].account, false);
+    assert.strictEqual(by['invited@t'].id, null);
+    assert.strictEqual(by['invited@t'].request, 'awaiting');
+    assert.strictEqual(by['orphan@t'].account, true);
+    assert.strictEqual(counts.invited, 1);
+    await q.deleteSignupRequest(db, 'invited@t', 'siteA');
+    await q.deleteSignupRequest(db, 'orphan@t', 'siteA');
+  });
+  await t('counts: not signed in for 90 days', async () => {
+    const day = 24 * 60 * 60 * 1000, now = Date.parse('2026-12-10T00:00:00Z');
+    const c = userH.peopleCounts([
+      { account: true, groups: ['g'], last_login: '2026-12-01 10:00:00' },
+      { account: true, groups: ['g'], last_login: new Date(now - 100 * day) },
+      { account: true, groups: [], last_login: null },
+      { account: false, groups: [], last_login: null },
+    ], now);
+    assert.deepStrictEqual(c, { total: 4, no_group: 1, invited: 1, never_signed_in: 1, inactive: 1 });
   });
   await t('no permission, level < 10 → refused', async () => {
     await refused(userH.getUsersByProject(db, { token: tok['viewer@t'], project: 'siteA', ...A }, ctx));

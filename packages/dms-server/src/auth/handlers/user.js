@@ -98,10 +98,80 @@ async function getUsersByGroup(db, body, ctx) {
   return filtered;
 }
 
+/** A stored timestamp as ms: Postgres gives a Date, SQLite a UTC 'YYYY-MM-DD HH:MM:SS'. */
+const toMs = (v) => {
+  if (v == null) return null;
+  if (v instanceof Date) return v.getTime();
+  const str = String(v);
+  const ms = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(str) ? str : `${str.replace(' ', 'T')}Z`);
+  return Number.isNaN(ms) ? null : ms;
+};
+const INACTIVE_MS = 90 * 24 * 60 * 60 * 1000;
+
 /**
- * POST /users/byProject — all users in project (`auth-users`, or level ≥ 10). Each user carries
- * `manageable`: whether the caller may change every group the user is in here. The Users page shows
- * the others read-only; the write routes check again.
+ * The people of one project, for both lists of them (this site's, and one site of the all-sites view).
+ *
+ * A person is on a site through a group linked to it, or WITHOUT a group when they have signed in
+ * there or hold a signup request or invite for it (owner 2026-12-10). The second half is what keeps
+ * someone listed after their last group is removed. An invite for an email with no account yet is
+ * listed too (`account: false`, `id: null`).
+ *
+ * @returns {Promise<Array<{ id, email, account, groups, created_at, last_login, sign_ins, request }>>}
+ *   `request`: the signup request's state here (`awaiting` | `pending` | `accepted`), or null
+ */
+async function peopleOfProject(db, project) {
+  const { rows: memberRows } = await db.query(
+    `SELECT uig.user_email AS email, uig.group_name
+     FROM users_in_groups AS uig
+     INNER JOIN groups_in_projects AS gip ON uig.group_name = gip.group_name
+     WHERE gip.project_name = $1`, [project]);
+  const { rows: loginRows } = await db.query(
+    `SELECT user_email AS email, MAX(created_at) AS last_login, COUNT(1) AS sign_ins
+     FROM logins WHERE project_name = $1 GROUP BY user_email`, [project]);
+  const { rows: requestRows } = await db.query(
+    `SELECT user_email AS email, state FROM signup_requests
+     WHERE project_name = $1 AND state <> 'rejected'`, [project]);
+
+  const people = {};
+  const at = (email) => (people[email] = people[email]
+    || { id: null, email, account: false, groups: [], created_at: null, last_login: null, sign_ins: 0, request: null });
+  for (const r of memberRows) at(r.email).groups.push(r.group_name);
+  for (const r of loginRows) Object.assign(at(r.email), { last_login: r.last_login, sign_ins: +r.sign_ins });
+  for (const r of requestRows) at(r.email).request = r.state;
+
+  const emails = Object.keys(people);
+  if (emails.length) {
+    const { rows: accounts } = await db.query(
+      `SELECT id, email, created_at FROM users WHERE email IN (${emails.map((_, i) => `$${i + 1}`).join(', ')})`, emails);
+    for (const u of accounts) Object.assign(people[u.email], { id: u.id, created_at: u.created_at, account: true });
+  }
+  // a sign-in or an accepted request whose account is gone is nobody; an open invite is still someone
+  return Object.values(people)
+    .filter(p => p.account || (p.request && p.request !== 'accepted'))
+    .sort((x, y) => x.email.localeCompare(y.email));
+}
+
+/**
+ * The counts both the list's filters and the Overview's "to check" lines show: one function, so the
+ * two cannot disagree. `now` is injectable for tests.
+ */
+function peopleCounts(people, now = Date.now()) {
+  const counts = { total: people.length, no_group: 0, invited: 0, never_signed_in: 0, inactive: 0 };
+  for (const p of people) {
+    if (!p.account) { counts.invited++; continue; }
+    if (!p.groups.length) counts.no_group++;
+    const last = toMs(p.last_login);
+    if (last == null) counts.never_signed_in++;
+    else if (now - last > INACTIVE_MS) counts.inactive++;
+  }
+  return counts;
+}
+
+/**
+ * POST /users/byProject — the people on a site (`auth-users`), those in no group included
+ * (peopleOfProject). Each carries `manageable`: whether the caller may change every group the person is
+ * in here (true for someone in none). The People page shows the others read-only; the write routes
+ * check again. `counts` is peopleCounts over the same list.
  */
 async function getUsersByProject(db, body, ctx) {
   const { token, project } = body;
@@ -110,34 +180,15 @@ async function getUsersByProject(db, body, ctx) {
 
   if (!a.byPermission) throw new Error(`You do not have the authority to list users for project ${project}.`);
 
-  const { rows } = await db.query(
-    `SELECT u.id, uig.user_email AS email, uig.group_name, u.created_at,
-            (SELECT MAX(l.created_at) FROM logins l
-             WHERE l.user_email = uig.user_email AND l.project_name = $1) AS last_login
-     FROM users_in_groups AS uig
-     INNER JOIN users AS u ON uig.user_email = u.email
-     INNER JOIN groups_in_projects AS gip ON uig.group_name = gip.group_name
-     WHERE gip.project_name = $1
-     ORDER BY uig.user_email`,
-    [project]
-  );
-
-  // Group by user, aggregate groups
-  const userMap = {};
-  for (const row of rows) {
-    if (!userMap[row.email]) {
-      userMap[row.email] = { id: row.id, email: row.email, groups: [], created_at: row.created_at, last_login: row.last_login };
-    }
-    userMap[row.email].groups.push(row.group_name);
-  }
+  const people = await peopleOfProject(db, project);
 
   const groupOk = {};
-  for (const g of new Set(rows.map(r => r.group_name))) {
+  for (const g of new Set(people.flatMap(p => p.groups))) {
     groupOk[g] = (a.byPermission && await canManageGroupIn(db, a.user, g, a.scope))
       || await coversProjects(db, userData, ctx, await groupProjects(db, g), AUTH_USERS);
   }
-  const users = Object.values(userMap).map(u => ({ ...u, manageable: u.groups.every(g => groupOk[g]) }));
-  return { users };
+  const users = people.map(u => ({ ...u, manageable: u.groups.every(g => groupOk[g]) }));
+  return { users, counts: peopleCounts(people) };
 }
 
 /** POST /user/group/assign — add user to group (authority check) */
@@ -341,6 +392,9 @@ module.exports = {
   getUsers,
   getUsersByGroup,
   getUsersByProject,
+  peopleOfProject,
+  peopleCounts,
+  toMs,
   assignToGroup,
   removeFromGroup,
   deleteUser,
