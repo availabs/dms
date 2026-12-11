@@ -1206,6 +1206,18 @@ nothing for null), hold the row with a `cellsRowsTemplate` minimum.
   `subValueCol` subline takes its token whole, and it renders even with `hideValue`, so a cell that names itself
   as its own `subValueCol` and hides its value shows that value exactly in the subline's style (small grey
   labels above a value in the next grid row: the Deploys pages' repo names over commits).
+- **A heading token as `valueFontStyle` loses its size** (measured 2026-12-11, default theme): `theme.value` carries
+  `text-sm`, a Tailwind utility, and the heading classes (`h4`–`h6` → `t-displayMD` / `t-displaySM`) sit in
+  `@layer components`, which utilities outrank. So every heading rendered at 14px, keeping only its weight. Show a
+  heading through the self-subline above instead: `hideValue`, `subValueCol` = the cell itself, `subValueFontStyle`
+  = the heading key (`src/plugins/deploys/pages/helpers.js` `titleCell`). In a section whose query is one
+  aggregate row, make that cell an aggregate (`fn: 'exempt'`) over a literal, `('Sites')`; a row calc there stops
+  the fetch.
+- **One shaded block across stacked sections:** give each section's cards the same `cardsBgColor` and horizontal
+  `cardsGridPadding`, then round only the ends with `cardsRadius` (a CSS radius string): `'8px 8px 0 0'` on the
+  first, `0` on the middle ones and on a list's cards, `'0 0 8px 8px'` on the last. A list's last card can't be
+  singled out, so close the block with a one-row strip section (a hidden static cell, `cardsPadding` for its
+  height). Worked example: the Deploys Overview's "Sites" block.
 - `cellsPadding` defaults to undefined → v1: cells fall through to the theme's class gutter (`headerValueWrapper` `p-2`); v2: the theme's `cellGutter` is applied inline.
 - **(v1 only)** Every cell renders `border border-transparent` when not hovered and not in `cellBorder` mode — **+2px on every cell's bounding box**, so `cellsPadding: 0` never yields a fully flush layout. v2 drops this (edit hover is an outline).
 - **(v1 only) The cards grid fills its box by default** (`gridAutoRows: minmax(max-content, 1fr)`): any card that's shorter than its section box — `height:'fill'`, or a section stretched by a taller `rowspan` sibling — gets the slack distributed *between its rows*. Lists want `cardsVerticalAlign: 'top'`. v2 packs by default (`'stretch'` opts back in).
