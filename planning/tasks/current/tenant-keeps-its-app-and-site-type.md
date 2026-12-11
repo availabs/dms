@@ -41,13 +41,27 @@ fixes.
 
 ## 2. A tenant row may name its site type
 
-**Status:** not started.
+**Status:** built 2026-12-11; unit-tested; not yet run in a browser (comes with the dev hub's local run).
 
 - **Today:** a tenant is loaded with the root's config, app swapped (`tenantScopedConfig`); the site type stays the
   root's (`dmsSiteFactory.jsx` tenant load). Every tenant's site must have the root's instance.
 - **With production's names:** MitigateNY is `prod:site`, TransportNY `dev2:site`. No root instance fits both.
 - **Fix:** the tenant row may carry its site's type; the tenant load uses it when present, the root's otherwise.
   Check the server's tenant resolution (SSR handler, `utils/subdomain.js`) for the same assumption.
+- **Built:**
+  - the tenant format (`patterns/admin/admin.format.js` `tenant`) gains an optional `site_type` (`dev2` or `dev2:site`);
+  - `tenantScopedConfig` moved to `render/spa/utils/tenantScopedConfig.js` and takes the tenant's site type
+    (`type` = instance, `format.type` = `<instance>:site`); `tenantSiteType(tenant)` reads the row's;
+  - the tenant load (`dmsSiteFactory.jsx`) uses it for the site row, the registered formats and attributes, and
+    what it reports (`onResolvedSiteData`, and `onResolvedSyncApp`'s new second argument);
+  - the first render on a tenant host takes the type of the site row the server sent (`firstRenderType`);
+  - sync starts with the tenant's type (`resolvedSyncType`): its skeleton bootstrap reads the site row by exact
+    type (`dms-server routes/sync/sync.js fetchSkeleton`).
+- **Checked, no change needed:**
+  - the server's page render resolves tenants through this same `dmsSiteFactory`;
+  - the server finds a tenant app's site as its one `:site` row, whatever the instance
+    (`plugins/activations.js:95`, `routes/tenants/pgEnvs.js`), and tenant delete reads the hub's own site row;
+  - sign-up on the root keeps the hub's type for the tenant it makes (`authSignup.jsx`), which is right.
 - **Rejected:** rewriting TransportNY's `dev2` type paths in the dev copy. It changes the data, and content carried back
   with `dms stack diff/apply` would then have the wrong types.
 
@@ -55,7 +69,8 @@ fixes.
 
 - `packages/dms/src/render/spa/dmsSiteFactory.jsx`: change 1 (done), then change 2.
 - `packages/dms/src/render/spa/utils/signInProject.js` and `signInProject.test.js` (new).
-- Change 2: to be listed when started.
+- Change 2: `packages/dms/src/patterns/admin/admin.format.js` (`site_type`), `render/spa/utils/tenantScopedConfig.js` and
+  `tenantScopedConfig.test.js` (new), `dmsSiteFactory.jsx`.
 
 ## Testing checklist
 
@@ -63,5 +78,12 @@ fixes.
       → the app; root host → `PROJECT_NAME` or the root app; before the tenant is known → the subdomain.
 - [ ] Change 1 locally: a hub with tenant `mny` → app `mitigat-ny-prod`, signed in on `mny.<root>` (with the dev hub's
       local run).
-- [ ] Change 2 unit test and local run: `tny` → `npmrdsv5` / `dev2:site` loads its pages.
+- [x] Change 2 unit test (`render/spa/utils/tenantScopedConfig.test.js`, 5 tests, pass 2026-12-11).
+- [ ] Change 2 local run: `tny` → `npmrdsv5` / `dev2:site` loads its pages.
 - [ ] availabs.com unchanged: its tenants' names match, so both fixes are no-ops there (checked by reading the rows).
+
+## Found on the way (not this task)
+
+- `tests/deriveAuthVocabulary.test.js` "auth — the new user/group formats reproduce its auth-route verbs" fails
+  (`derived.descendants` is undefined) with or without these changes: the case uses only `deriveAuthVocabulary.js`
+  and `patterns/auth/auth.format.js`, neither touched here. Seen 2026-12-11; not investigated.

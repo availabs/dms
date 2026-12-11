@@ -14,6 +14,7 @@ import { setRootDomain, getRootDomain, setDomainAliases, isAliasCandidate, resol
 import { applyPrimaryDomainRedirect } from '../../utils/primaryDomain'
 import { persistSiteSnapshot } from './utils/snapshot.js'
 import { signInProject } from './utils/signInProject.js'
+import { tenantScopedConfig, tenantSiteType } from './utils/tenantScopedConfig.js'
 import { loadSitePlugins, clientPluginUrl } from '../../plugins/load.js'
 import RootErrorBoundary from './utils/RootErrorBoundary.jsx';
 import { applySavedColorScheme } from '../../ui/components/ThemeToggle';
@@ -28,24 +29,6 @@ if (typeof window !== 'undefined' && !window.__dmsSSRData) applySavedColorScheme
 
 // Stable reference for the default empty routes array — avoids re-creating the
 // router on every DmsSite render when no extra routes are passed as a prop.
-// The master site's dmsConfig with every app reference swapped to a tenant's app. Used by the
-// tenant load below, and by DmsSite's first render on a tenant host (which otherwise builds its
-// routes for the MASTER app until that load lands).
-function tenantScopedConfig(dmsConfig, tenantApp) {
-    const tenantDmsConfig = cloneDeep(dmsConfig);
-    tenantDmsConfig.app = tenantApp;
-    tenantDmsConfig.format = { ...tenantDmsConfig.format, app: tenantApp };
-    if (Array.isArray(tenantDmsConfig.format.registerFormats)) {
-        tenantDmsConfig.format.registerFormats.forEach(rf => { rf.app = tenantApp; });
-    }
-    if (Array.isArray(tenantDmsConfig.format.attributes)) {
-        tenantDmsConfig.format.attributes.forEach(attr => {
-            if (attr.format) attr.format = `${tenantApp}+${attr.format.split('+')[1]}`;
-        });
-    }
-    return tenantDmsConfig;
-}
-
 const EMPTY_ROUTES = [];
 
 const DMS_SYNC_ENABLED = typeof import.meta !== 'undefined'
@@ -86,6 +69,8 @@ export function DmsSite (config) {
     // With the master's, the admin judged `<app> Admin` against the hub's name until that load
     // landed, and sent a tenant admin whose site row grants nothing by group away from /list.
     const firstRenderApp = isTenantSubdomain ? defaultData?.[0]?.app : null;
+    // ...and the tenant's own site type, which may differ from the master's (utils/tenantScopedConfig.js)
+    const firstRenderType = isTenantSubdomain && `${defaultData?.[0]?.type || ''}`.endsWith(':site') ? defaultData[0].type : null;
     // The auth project (utils/signInProject.js): on a tenant's host, the tenant's app once known (set
     // when dmsSiteFactory resolves the tenant, or the server render's app). Without it authProvider
     // would use the master app, and every login/token-check call on a tenant host would hit the
@@ -96,8 +81,8 @@ export function DmsSite (config) {
         PROJECT_NAME, app: dmsConfig.app,
     })
     const firstRenderConfig = React.useMemo(
-        () => (firstRenderApp && firstRenderApp !== dmsConfig.app ? tenantScopedConfig(dmsConfig, firstRenderApp) : dmsConfig),
-        [dmsConfig, firstRenderApp]
+        () => (firstRenderApp && firstRenderApp !== dmsConfig.app ? tenantScopedConfig(dmsConfig, firstRenderApp, firstRenderType) : dmsConfig),
+        [dmsConfig, firstRenderApp, firstRenderType]
     );
     const routeProps = {
         dmsConfig: firstRenderConfig, adminPath, authPath, themes, falcor, API_HOST, DAMA_HOST,
@@ -219,8 +204,10 @@ export function DmsSite (config) {
                 // Single-tenant: fires with the same value resolvedSyncApp already
                 // had (no-op re-render). Multi-tenant: this is the first time the
                 // correct (tenant) app is known — see resolvedSyncApp's init below.
-                onResolvedSyncApp: (resolvedApp) => {
+                onResolvedSyncApp: (resolvedApp, resolvedType) => {
                     if (isTenantSubdomain) setResolvedTenantApp(resolvedApp || null);
+                    // set before the app: the sync effect runs on the app, and starts once
+                    setResolvedSyncType(resolvedType || null);
                     setResolvedSyncApp(resolvedApp);
                 },
             });
@@ -278,6 +265,8 @@ export function DmsSite (config) {
     const [resolvedSyncApp, setResolvedSyncApp] = useState(
         () => isMultiTenant ? null : (dmsConfig?.format?.app || dmsConfig?.app)
     );
+    // A tenant's own site type when its row names one; sync's skeleton bootstrap reads the site row by it
+    const [resolvedSyncType, setResolvedSyncType] = useState(null);
 
 
     const routesWithErrorBoundary = React.useMemo(() => routes.filter(c => !c.isLink).map(c => {
@@ -328,7 +317,7 @@ export function DmsSite (config) {
         if (!resolvedSyncApp) return;
         const app = resolvedSyncApp;
 
-        const siteType = dmsConfig?.format?.type || dmsConfig?.type;
+        const siteType = resolvedSyncType || dmsConfig?.format?.type || dmsConfig?.type;
         const t0 = performance.now();
         import('../../sync/index.js').then(async ({ initSync }) => {
             const tImport = performance.now();
@@ -548,11 +537,15 @@ export default async function dmsSiteFactory(config) {
 
     // Step 3 — build a tenant-scoped config: swap every app reference to tenant.app
     const tenantApp = matchedTenant.app;
-    const tenantDmsConfig = tenantScopedConfig(dmsConfig, tenantApp);
+    // The tenant's site type: its row's `site_type` when named (a hub serving production's sites
+    // unchanged), else the master's instance (utils/tenantScopedConfig.js)
+    const tenantDmsConfig = tenantScopedConfig(dmsConfig, tenantApp, tenantSiteType(matchedTenant));
+    const tenantType = tenantDmsConfig.format?.type || tenantDmsConfig.type;
+    const tenantInstance = getInstance(tenantType) || tenantType;
 
     let tenantDmsConfigUpdated = cloneDeep(tenantDmsConfig);
-    tenantDmsConfigUpdated.registerFormats = updateRegisteredFormats(tenantDmsConfigUpdated.registerFormats, tenantApp, siteInstance)
-    tenantDmsConfigUpdated.attributes = updateAttributes(tenantDmsConfigUpdated.attributes, tenantApp, siteInstance)
+    tenantDmsConfigUpdated.registerFormats = updateRegisteredFormats(tenantDmsConfigUpdated.registerFormats, tenantApp, tenantInstance)
+    tenantDmsConfigUpdated.attributes = updateAttributes(tenantDmsConfigUpdated.attributes, tenantApp, tenantInstance)
 
     // Same name-only `theme_refs` projection as the master load above.
     const tenantThemeRefsAttr = Object.values(tenantDmsConfigUpdated.format?.attributes || {})
@@ -573,8 +566,8 @@ export default async function dmsSiteFactory(config) {
     // Step 5 — build routes scoped to the tenant
     await loadSitePlugins(tenantData?.[0], resolvePluginUrl);
     const tenantResolvedThemes = await resolveThemes(config.themes, tenantData, { falcor, app: tenantDmsConfigUpdated.app });
-    onResolvedSyncApp?.(tenantApp);
-    onResolvedSiteData?.(tenantApp, siteType, tenantData);
+    onResolvedSyncApp?.(tenantApp, tenantType);
+    onResolvedSiteData?.(tenantApp, tenantType, tenantData);
     // The login project is the tenant's app, on an alias domain and on <tenant>.<root> alike
     // (utils/signInProject.js): a tenant's app may be named apart from its subdomain.
     const PROJECT_NAME = tenantApp;

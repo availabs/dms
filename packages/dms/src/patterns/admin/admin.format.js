@@ -193,6 +193,11 @@ export const tenant = {
     { key: "name", type: "text", required: true },
     { key: "subdomain", type: "text", required: true },
     { key: "app", type: "text", required: true },
+    // The tenant's own site type (`dev2` or `dev2:site`), when its site row's instance isn't the hub's.
+    // Absent = the hub's instance, as every tenant Admin → Tenants → Add makes. Written by a hub that
+    // serves production's sites unchanged (MitigateNY `prod:site`, TransportNY `dev2:site`); read by the
+    // tenant load (render/spa/utils/tenantScopedConfig.js).
+    { key: "site_type", type: "text", required: false },
     // Domain aliases (tenant-external-domains.md, Phase B): [{ domain, status, added_at, checked_at,
     // verified_at, problem }] and the primary domain ('' = the default <subdomain>.<root>). Written
     // only by dms-server's /domains routes (verification is the server's), read by every host
