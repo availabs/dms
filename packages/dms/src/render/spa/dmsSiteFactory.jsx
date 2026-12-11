@@ -13,6 +13,7 @@ import { pattern2routes, getTenantSubdomain, resolveThemes } from './utils'
 import { setRootDomain, getRootDomain, setDomainAliases, isAliasCandidate, resolveHost } from '../../utils/hostResolver'
 import { applyPrimaryDomainRedirect } from '../../utils/primaryDomain'
 import { persistSiteSnapshot } from './utils/snapshot.js'
+import { signInProject } from './utils/signInProject.js'
 import { loadSitePlugins, clientPluginUrl } from '../../plugins/load.js'
 import RootErrorBoundary from './utils/RootErrorBoundary.jsx';
 import { applySavedColorScheme } from '../../ui/components/ThemeToggle';
@@ -75,18 +76,8 @@ export function DmsSite (config) {
         host = typeof window !== 'undefined' ? window.location.host : 'localhost'
     } = config
     setRootDomain(isMultiTenant ? rootDomain : '')
-    // On a tenant subdomain the auth project is the subdomain (= tenant.app by convention).
-    // Without this, authProvider would use the master app as PROJECT_NAME and all
-    // login/token-check calls on tenant subdomains would hit the wrong auth project.
-    // On a domain alias (devmny.org) the host says nothing until the root site's tenant rows are
-    // read, so the project there is the resolved tenant's app (aliasProject, set when
-    // dmsSiteFactory resolves it); nothing auth-bound renders before (no routes yet).
     const onAliasHost = isMultiTenant && isAliasCandidate(host);
-    const [aliasProject, setAliasProject] = useState(null);
     const tenantSubdomain = isMultiTenant && !onAliasHost ? getTenantSubdomain(host) : false;
-    let CurrentProjectName = onAliasHost ? (aliasProject || dmsConfig.app)
-        : tenantSubdomain || (PROJECT_NAME ? PROJECT_NAME : dmsConfig.app)
-
     // In multi-tenant+subdomain mode the master-app cache belongs to a different
     // site; skip it to avoid briefly rendering the platform admin routes.
     const isTenantSubdomain = isMultiTenant && (onAliasHost || Boolean(getTenantSubdomain(host)));
@@ -95,6 +86,15 @@ export function DmsSite (config) {
     // With the master's, the admin judged `<app> Admin` against the hub's name until that load
     // landed, and sent a tenant admin whose site row grants nothing by group away from /list.
     const firstRenderApp = isTenantSubdomain ? defaultData?.[0]?.app : null;
+    // The auth project (utils/signInProject.js): on a tenant's host, the tenant's app once known (set
+    // when dmsSiteFactory resolves the tenant, or the server render's app). Without it authProvider
+    // would use the master app, and every login/token-check call on a tenant host would hit the
+    // wrong auth project.
+    const [resolvedTenantApp, setResolvedTenantApp] = useState(null);
+    let CurrentProjectName = signInProject({
+        isMultiTenant, onAliasHost, tenantSubdomain, tenantApp: resolvedTenantApp || firstRenderApp,
+        PROJECT_NAME, app: dmsConfig.app,
+    })
     const firstRenderConfig = React.useMemo(
         () => (firstRenderApp && firstRenderApp !== dmsConfig.app ? tenantScopedConfig(dmsConfig, firstRenderApp) : dmsConfig),
         [dmsConfig, firstRenderApp]
@@ -220,7 +220,7 @@ export function DmsSite (config) {
                 // had (no-op re-render). Multi-tenant: this is the first time the
                 // correct (tenant) app is known — see resolvedSyncApp's init below.
                 onResolvedSyncApp: (resolvedApp) => {
-                    if (onAliasHost) setAliasProject(resolvedApp || null);
+                    if (isTenantSubdomain) setResolvedTenantApp(resolvedApp || null);
                     setResolvedSyncApp(resolvedApp);
                 },
             });
@@ -575,7 +575,8 @@ export default async function dmsSiteFactory(config) {
     const tenantResolvedThemes = await resolveThemes(config.themes, tenantData, { falcor, app: tenantDmsConfigUpdated.app });
     onResolvedSyncApp?.(tenantApp);
     onResolvedSiteData?.(tenantApp, siteType, tenantData);
-    // On a domain alias the login project is the tenant's app; the host label means nothing there.
-    const PROJECT_NAME = resolveHost(currentHost)?.alias ? tenantApp : baseConfig.PROJECT_NAME;
+    // The login project is the tenant's app, on an alias domain and on <tenant>.<root> alike
+    // (utils/signInProject.js): a tenant's app may be named apart from its subdomain.
+    const PROJECT_NAME = tenantApp;
     return pattern2routes(tenantData, { ...baseConfig, PROJECT_NAME, dmsConfig: tenantDmsConfig, themes: tenantResolvedThemes })
 }
