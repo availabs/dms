@@ -20,7 +20,7 @@ export default function Person({ params = {} }) {
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Select } = UI
     const { user, AUTH_HOST, viewAsUser, setViewAsUser } = React.useContext(AuthContext)
-    const { users, groups, summary, containers, paths, app, reload, loading, sitePermissions, may = {} } = useAccess()
+    const { users, groups, summary, summaryLoading, containers, paths, app, reload, loading, sitePermissions, may = {} } = useAccess()
     const allowed = useManagePageGate('auth-users', sitePermissions)
     const [addGroup, setAddGroup] = React.useState('')
     const [status, setStatus] = React.useState('')
@@ -43,7 +43,7 @@ export default function Person({ params = {} }) {
     }, [allowed, may.setPassword, shownEmail, user?.token, AUTH_HOST, app])
 
     if (!allowed) return null
-    if (loading || users === null) return <div className={t.loading}>Loading…</div>
+    if (loading || summaryLoading || users === null) return <div className={t.loading}>Loading…</div>
     const person = users.find(p => String(p.id) === String(params.id))
     if (!person) {
         return (

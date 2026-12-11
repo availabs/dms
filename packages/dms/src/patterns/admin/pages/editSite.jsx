@@ -174,6 +174,8 @@ function PatternList({
 	const [editingItem, setEditingItem] = React.useState(undefined);
 	const [isDuplicating, setIsDuplicating] = React.useState(false);
 	const [deletingItem, setDeletingItem] = React.useState(undefined);
+	// patterns added on this page, by id: what was sent when each was created
+	const [created, setCreated] = React.useState({});
 	const tenantSub = isMultiTenant ? getSubdomainFromHost() : '';
 	const attrToAddNew = ['pattern_type', 'name', ...(tenantSub ? [] : ['subdomain']), 'base_url', 'filters', 'authPermissions'];
 	//console.log('test 123', location)
@@ -378,6 +380,9 @@ function PatternList({
 
 		if (newId) {
 			const newData = [...value, { ref: `${app}+${patternType}`, id: +newId }];
+			// The site row comes back from the save with the new pattern as a bare reference (its fields load
+			// with the next page load), so the list shows the row from what was just created until then.
+			setCreated(c => ({ ...c, [newId]: row }));
 			onChange(newData);
 			const saved = onSubmit(newData);
 			// The type's own set-up (admin.afterCreate) may write the site row too, and this save
@@ -439,8 +444,9 @@ function PatternList({
 	}
 
 	const allData = value.map(v => ({
+		...(v.pattern_type ? {} : created[v.id]),
 		...v,
-		name: v.name || 'undefined',
+		name: v.name || created[v.id]?.name || 'undefined',
 		edit_url: `${baseUrl}/manage_pattern/${v.id}`,
 	}));
 

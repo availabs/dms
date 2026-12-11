@@ -12,6 +12,7 @@ export const patternEditorTheme = {
     // content still gets a gutter (2026-09-20).
     wrapper: 'h-full flex flex-col w-full',
     noAccess: 'flex items-center justify-center h-48 text-sm text-[var(--t-pencil)]',
+    noAccessLink: 'ml-1 underline text-[var(--t-ink)]',
     content: 'flex-1 flex flex-col p-5 lg:p-8',
     // every tab's content width — Overview's own `max-w-5xl` cap, applied to all
     // tabs (and matched by Sites/Themes/Users/Groups/Profile) (2026-09-22).

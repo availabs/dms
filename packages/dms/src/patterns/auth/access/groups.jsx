@@ -25,7 +25,7 @@ export default function Groups() {
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Input } = UI
     const { user, AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext)
-    const { groups, summary, containers, paths, app, reload, loading, errors = {}, canGroups, sitePermissions } = useAccess()
+    const { groups, summary, summaryLoading, containers, paths, app, reload, loading, errors = {}, canGroups, sitePermissions } = useAccess()
     const allowedGroups = useManagePageGate('auth-groups', sitePermissions)
     const [params, setParams] = useSearchParams()
     const search = params.get('q') || ''
@@ -42,9 +42,10 @@ export default function Groups() {
         ...g,
         num_members: g.num_members || 0,
         others: (g.projects || []).filter(p => p.project_name !== app).length,
-        granted: fullAccess(summary, groupSources(g.name), app) || groupHasGrants(summary, g.name),
-        phrase: accessPhrase(containers, groupSources(g.name), { summary, app }).text,
-    })), [groups, summary, containers, app])
+        // until the summary arrives nothing is known about a group's access: no flag, no "to check"
+        granted: summaryLoading || fullAccess(summary, groupSources(g.name), app) || groupHasGrants(summary, g.name),
+        phrase: summaryLoading ? 'Reading access…' : accessPhrase(containers, groupSources(g.name), { summary, app }).text,
+    })), [groups, summary, summaryLoading, containers, app])
 
     if (!allowedGroups && !canGroups) return null
     const shown = list.filter(FILTERS[filter]).filter(g => !search || g.name.toLowerCase().includes(search.toLowerCase()))

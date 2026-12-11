@@ -37,6 +37,7 @@ const { isEqual } = require('lodash');
 const { getKind, isSplitType } = require('#db/type-utils.js');
 const { parseJson, holds, hasGrants, isAppAdmin, resolveAuthPermissions, reachOf, carryReach, storedGrants, GRANT_KEYS, EXPLICIT_VERBS, holdsNamed, namedFor } = require('./grants');
 const RULES = require('./rules');
+const { noteGrantsChange } = require('./summary');
 const owners = require('./owners');
 const { appSnapshot, grantsAt, ruleFor, mapsFor, sourceOfView, clearSnapshots, isDmsEnv } = owners;
 const { judge, ownersIn, STRUCTURAL } = require('./judge');
@@ -166,6 +167,13 @@ async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read',
   const write = plan ? plan.write : patch;
 
   const siteApp = snap.app || app || null;
+  // a write that can change the site's access summary drops its cached copy (summary.js): a grant set
+  // or removed on any row, or a row directly beneath the site made or deleted
+  if (op !== 'read' && siteApp) {
+    const has = (d) => { const o = parseJson(d) || {}; return GRANT_KEYS.some(k => o[k] != null); };
+    const container = (op === 'create' || op === 'delete') && r && snap.site && owners.parentOf(snap, r) === snap.site;
+    if (container || (op === 'edit' ? keys.some(k => GRANT_KEYS.includes(k)) : has(op === 'create' ? (patch || (row && row.data)) : r && r.data))) noteGrantsChange(siteApp);
+  }
   // `reach` along the walk (owners.js reachFor). No reach anywhere above → `open`, today's path exactly.
   let reach;
   try { reach = owners.reachFor(snap, r, { op, subdomain }); } catch (e) { return deny(`lookup failed: ${e.message}`); }

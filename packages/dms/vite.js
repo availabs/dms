@@ -10,6 +10,7 @@
  *   - yjs → one copy, or it warns that it was imported twice
  *   - lodash → lodash-es
  *   - server render: this package and avl-falcor are compiled by Vite, not loaded by Node as they are
+ *   - the rich-text editor's icons, which its styles ask for at `/images/icons/` (dms-template keeps them in `public/`)
  *
  * The app's own config still wins: Vite merges what a plugin's `config` hook returns under the user's.
  */
@@ -34,6 +35,9 @@ export default function dms() {
             { find: /^@availabs\/avl-falcor$/, replacement: path.join(pkgDir('@availabs/avl-falcor'), 'src/index.jsx') },
             { find: /^falcor$/, replacement: path.join(here, 'src/render/ssr2/falcor-shim.js') },
             { find: /^yjs$/, replacement: path.join(pkgDir('yjs'), 'dist/yjs.mjs') },
+            // the rich-text editor's toolbar icons, asked for as `/images/icons/<name>.svg` in its styles. A file
+            // of that name in the app's own `public/` folder still wins (Vite checks there first).
+            { find: /^\/images\/icons\//, replacement: path.join(here, 'src/ui/components/lexical/icons') + '/' },
           ],
         },
         optimizeDeps: {

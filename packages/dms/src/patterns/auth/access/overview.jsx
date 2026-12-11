@@ -15,7 +15,7 @@ export default function Overview() {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Icon, Input } = UI
-    const { users, counts, groups, summary, containers, paths, app, loading, canUsers, errors = {} } = useAccess()
+    const { users, counts, groups, summary, summaryLoading, containers, paths, app, loading, canUsers, errors = {} } = useAccess()
     const [query, setQuery] = React.useState('')
 
     if (loading) return <div className={t.loading}>Loading…</div>
@@ -25,9 +25,10 @@ export default function Overview() {
     const foundPeople = q ? people.filter(p => p.email.toLowerCase().includes(q)) : []
     const foundGroups = q ? own.filter(g => g.name.toLowerCase().includes(q)) : []
 
+    const can = (g) => (summaryLoading ? 'Reading access…' : accessPhrase(containers, groupSources(g.name), { summary, app }).text)
     const direct = people.filter(p => hasDirectAccess(summary, p)).length
     const emptyGroups = own.filter(g => !g.num_members).length
-    const ungranted = own.filter(g => !fullAccess(summary, groupSources(g.name), app) && !groupHasGrants(summary, g.name)).length
+    const ungranted = summaryLoading ? 0 : own.filter(g => !fullAccess(summary, groupSources(g.name), app) && !groupHasGrants(summary, g.name)).length
     // patterns anyone signed in can change: the "open to anyone signed in" case, named
     const openTo = containers.filter(c => { const b = readAccess(c, BASELINE).buckets; return b.change === 'baseline' || b.change === 'all' || b.manage === 'baseline' || b.manage === 'all' })
     const checks = [
@@ -72,7 +73,7 @@ export default function Overview() {
                             {foundGroups.slice(0, MAX_RESULTS).map(g => (
                                 <Link key={g.name} to={paths.group(g.name)} className={t.findRow}>
                                     <Who name={g.name} dashed={!g.num_members}
-                                        line={`${plural(g.num_members || 0, 'person', 'people')} · ${accessPhrase(containers, groupSources(g.name), { summary, app }).text}`} />
+                                        line={`${plural(g.num_members || 0, 'person', 'people')} · ${can(g)}`} />
                                 </Link>
                             ))}
                             {!foundGroups.length && <div className={t.cardEmpty}>No group matches.</div>}
@@ -116,7 +117,7 @@ export default function Overview() {
                         {own.map(g => (
                             <div key={g.name} className={t.cardRow}>
                                 <span className={t.cardRowText}><Who name={g.name} to={paths.group(g.name)} dashed={!g.num_members} line={plural(g.num_members || 0, 'person', 'people')} /></span>
-                                <span>{accessPhrase(containers, groupSources(g.name), { summary, app }).text}</span>
+                                <span>{can(g)}</span>
                             </div>
                         ))}
                         {!own.length && <div className={t.cardEmpty}>This site has no groups yet. <Link to={paths.groups} className={t.cardRowLink}>Make one</Link>, then give it access.</div>}

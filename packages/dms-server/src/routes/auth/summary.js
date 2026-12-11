@@ -137,9 +137,46 @@ function narrowTo(summary, { id, groups = [] }) {
   };
 }
 
-/** @param {{ getController: () => object }} opts - the DMS controller (dms.controller createController) */
-function createSiteAccess({ getController }) {
-  return { summary: (app, subdomain) => siteAccessSummary(app, { subdomain, controller: getController() }) };
+// ---- the cached copy -------------------------------------------------------------------------------
+// Reading the summary scans the site's whole table for rows that carry grants: 30 seconds on a site
+// with 340,000 rows, on every Access page. So one copy is kept per site and subdomain.
+//   - younger than FRESH_MS: served as it is;
+//   - older: served as it is, and read again behind it, so nobody waits for the scan twice;
+//   - after a write that can change it (`noteGrantsChange`, called by the write path's `authorize`):
+//     read again before anything is served, so an edit to access shows on the next load.
+// A change made straight in the database (a script) shows within FRESH_MS.
+const FRESH_MS = 5 * 60 * 1000;
+const SETTLE_MS = 5 * 1000;       // a read begun this soon after a write may have missed it: never kept
+const changed = new Map();        // app → when a write last may have changed its summary
+
+/** A write that may change the site's summary: a grant set or removed, a container made or deleted. */
+function noteGrantsChange(app) { if (app != null) changed.set(String(app), Date.now()); }
+
+/**
+ * @param {{ getController: () => object, now?: () => number }} opts - the DMS controller
+ *   (dms.controller createController); `now` is a test's clock
+ */
+function createSiteAccess({ getController, now = Date.now }) {
+  const cache = new Map();   // `${app}|${subdomain}` → { value, started, pending, pendingStarted }
+  const summary = (app, subdomain = '') => {
+    const key = `${app}|${subdomain}`;
+    const e = cache.get(key) || {};
+    const since = changed.get(String(app)) || 0;
+    const kept = e.value !== undefined && e.started > since + SETTLE_MS;
+    if (kept && now() - e.started < FRESH_MS) return Promise.resolve(e.value);
+    if (!e.pending || e.pendingStarted <= since) {
+      const started = now();
+      e.pendingStarted = started;
+      e.pending = siteAccessSummary(app, { subdomain, controller: getController() })
+        .then(value => { if (e.pendingStarted === started) { e.value = value; e.started = started; } return value; })
+        .finally(() => { if (e.pendingStarted === started) e.pending = null; });
+      cache.set(key, e);
+    }
+    if (!kept) return e.pending;
+    e.pending.catch(() => {});   // the copy being served stands if the read behind it fails
+    return Promise.resolve(e.value);
+  };
+  return { summary };
 }
 
-module.exports = { siteAccessSummary, narrowTo, containerOf, createSiteAccess };
+module.exports = { siteAccessSummary, narrowTo, containerOf, createSiteAccess, noteGrantsChange, FRESH_MS, SETTLE_MS };

@@ -33,11 +33,11 @@ export default function AccessMap() {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button } = UI
-    const { users, groups, summary, containers, paths, app, loading } = useAccess()
+    const { users, groups, summary, summaryLoading, containers, paths, app, loading } = useAccess()
     const [closed, setClosed] = React.useState(new Set())
     const [onlyDiffering, setOnlyDiffering] = React.useState(false)
 
-    if (loading) return <div className={t.loading}>Loading…</div>
+    if (loading || summaryLoading) return <div className={t.loading}>Loading…</div>
     const kinds = []
     for (const c of containers) {
         let k = kinds.find(x => x.label === c.typeLabel)

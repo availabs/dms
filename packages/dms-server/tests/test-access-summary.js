@@ -11,7 +11,7 @@ process.env.DMS_DB_ENV = process.env.DMS_DB_ENV || DMS_DB;
 
 const assert = require('assert');
 const AUTH = require('../src/routes/auth');
-const { siteAccessSummary } = require('../src/routes/auth/summary');
+const { siteAccessSummary, createSiteAccess, noteGrantsChange, FRESH_MS, SETTLE_MS } = require('../src/routes/auth/summary');
 
 let pass = 0, fail = 0;
 const t = async (name, fn) => {
@@ -101,6 +101,50 @@ const t = async (name, fn) => {
     const n = await siteAccessSummary(APP, { controller, subdomain: 'north' });
     const d = n.containers.find(c => c.instance === 'docs');
     assert.deepStrictEqual(d.grants.self, { groups: { Staff: ['view-page'] }, users: {} });
+  });
+
+  // ---- the cached copy: one scan serves every page until a write changes it or it ages out
+  let scans = 0, clock = 1e12;
+  const counting = { ...controller, getGrantRows: (...x) => { scans++; return controller.getGrantRows(...x); }, getTypeCounts: (...x) => controller.getTypeCounts(...x) };
+  const access = createSiteAccess({ getController: () => counting, now: () => clock });
+  await t('a second read is the kept copy; two at once share one scan', async () => {
+    const [a, b] = await Promise.all([access.summary(APP, ''), access.summary(APP, '')]);
+    assert.strictEqual(scans, 1);
+    assert.strictEqual(a, b);
+    assert.strictEqual(await access.summary(APP, ''), a);
+    assert.strictEqual(scans, 1);
+    await access.summary(APP, 'north');
+    assert.strictEqual(scans, 2, 'a subdomain has its own copy');
+  });
+  await t('an old copy is served at once and read again behind it', async () => {
+    const before = await access.summary(APP, '');
+    clock += FRESH_MS + 1;
+    assert.strictEqual(await access.summary(APP, ''), before, 'the old copy, no wait');
+    await new Promise(r => setTimeout(r, 300));
+    assert.strictEqual(scans, 3);
+    assert.notStrictEqual(await access.summary(APP, ''), before, 'the new copy next time');
+    assert.strictEqual(scans, 3);
+  });
+  await t('a write that may change it: read again before anything is served', async () => {
+    const before = await access.summary(APP, '');
+    const real = Date.now;
+    try {
+      Date.now = () => clock + 10;                 // the write lands on the test's clock
+      noteGrantsChange(APP);
+    } finally { Date.now = real; }
+    clock += SETTLE_MS + 20;
+    const after = await access.summary(APP, '');
+    assert.notStrictEqual(after, before);
+    assert.strictEqual(scans, 4);
+    assert.strictEqual(await access.summary(APP, ''), after);
+    assert.strictEqual(scans, 4);
+  });
+  await t('a grants edit through the write path is such a write', async () => {
+    const before = await access.summary(APP, '');
+    const d = await AUTH.authorize({ row: { id: docs, app: APP, type: 'prod|docs:pattern' }, verb: 'edit', patch: { authPermissions: { groups: {}, users: {} } }, user: null, app: APP });
+    assert.ok(d, 'a decision either way');
+    clock = Date.now() + SETTLE_MS + 1;
+    assert.notStrictEqual(await access.summary(APP, ''), before);
   });
 
   console.log(`\n${pass} passed, ${fail} failed`);

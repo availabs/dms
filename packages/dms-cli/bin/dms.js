@@ -16,16 +16,20 @@ import * as formats from '../src/commands/formats.js';
 import * as stack from '../src/commands/stack.js';
 import * as plugin from '../src/commands/plugin.js';
 import { pathToFileURL } from 'url';
+import { readFileSync } from 'fs';
 import { makeClient, resolvePattern, parseData, fetchById } from '../src/utils/data.js';
 import { output, outputError } from '../src/utils/output.js';
 import { loadDatasetRows } from '@availabs/dms/src/api/datasetRows.js';
+
+// the version this package was published as
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const program = new Command();
 
 program
   .name('dms')
   .description('Command-line interface for DMS data management')
-  .version('0.1.0')
+  .version(version)
   .option('--host <url>', 'API host URL')
   .option('--app <name>', 'App namespace')
   .option('--type <type>', 'Site type identifier')

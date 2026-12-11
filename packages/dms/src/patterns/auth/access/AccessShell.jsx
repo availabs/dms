@@ -41,23 +41,29 @@ export default function AccessShell({ children, app, base, adminPath, canSiteAdm
     const isPlatform = !!user?.authed && user.id != null && [].concat(sitePermissions?.users?.[user.id] || []).includes(ALL_SITES)
     const ready = !!user?.authed && !user?.isAuthenticating
 
-    const [data, setData] = React.useState({ users: null, counts: null, groups: null, summary: null, may: {}, errors: {} })
+    const [data, setData] = React.useState({ users: null, counts: null, groups: null, summary: null, summaryLoading: true, may: {}, errors: {} })
+    const latest = React.useRef(0)   // the newest load: an older one's answers are dropped
     const load = React.useCallback(async () => {
         if (!ready || !(canUsers || canGroups)) return
         const body = { token: user.token, project: PROJECT_NAME }
         const ask = (path) => callAuthServer(`${AUTH_HOST}${path}`, body).catch(() => ({ error: 'Cannot contact the authentication server.' }))
-        const [people, groups, summary] = await Promise.all([
+        // The summary is the slow one (it reads every row of the site that carries grants), so the lists
+        // do not wait for it: people and groups show as soon as they arrive, and what the summary says
+        // about each (`summaryLoading`) fills in after.
+        const run = ++latest.current
+        const put = (patch, errors) => { if (run === latest.current) setData(d => ({ ...d, ...patch, errors: { ...d.errors, ...errors } })) }
+        setData(d => ({ ...d, summaryLoading: true }))
+        const lists = Promise.all([
             canUsers ? ask('/users/byProject') : Promise.resolve({ users: [], counts: null }),
-            ask('/groups/byproject'), ask('/access/summary'),
-        ])
-        setData({
+            ask('/groups/byproject'),
+        ]).then(([people, groups]) => put({
             users: people.error ? [] : people.users || [], counts: people.error ? null : people.counts || null,
             // what else the server would let this person do from these pages (create users, set passwords)
             may: people.error ? {} : people.may || {},
             groups: groups.error ? [] : (groups.groups || []),
-            summary: summary.error ? null : summary,
-            errors: { people: people.error, groups: groups.error, summary: summary.error },
-        })
+        }, { people: people.error, groups: groups.error }))
+        const access = ask('/access/summary').then(summary => put({ summary: summary.error ? null : summary, summaryLoading: false }, { summary: summary.error }))
+        await Promise.all([lists, access])
     }, [ready, canUsers, canGroups, user?.token, AUTH_HOST, PROJECT_NAME])
     React.useEffect(() => { load() }, [load])
 

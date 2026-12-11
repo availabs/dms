@@ -20,7 +20,7 @@ export default function Group({ params = {} }) {
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Select } = UI
     const { user, AUTH_HOST } = React.useContext(AuthContext)
-    const { users, groups, summary, containers, paths, app, reload, loading, canUsers, canGroups, sitePermissions, apiUpdate, subdomain, accessUrlFor } = useAccess()
+    const { users, groups, summary, summaryLoading, containers, paths, app, reload, loading, canUsers, canGroups, sitePermissions, apiUpdate, subdomain, accessUrlFor } = useAccess()
     const allowed = useManagePageGate('auth-groups', sitePermissions)
     const [editing, setEditing] = React.useState(null)
     const [verbs, setVerbs] = React.useState([])
@@ -30,7 +30,7 @@ export default function Group({ params = {} }) {
     const navigate = useNavigate()
 
     if (!allowed && !canUsers) return null
-    if (loading || groups === null) return <div className={t.loading}>Loading…</div>
+    if (loading || summaryLoading || groups === null) return <div className={t.loading}>Loading…</div>
     let name = params.name || ''
     try { name = decodeURIComponent(name) } catch { /* already plain */ }
     const group = groups.find(g => g.name === name)

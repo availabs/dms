@@ -32,6 +32,7 @@ const TenantOverviewPage = lazyComponent('admin/TenantOverviewPage', () => impor
 const SiteSettingsPage = lazyComponent('admin/SiteSettingsPage', () => import("./pages/siteSettings"));
 const ThemeEdit = lazyComponent('admin/ThemeEdit', () => import("./pages/themes/editTheme"));
 const PatternEditor = lazyComponent('admin/PatternEditor', () => import("./pages/patternEditor"));
+import AdminNotFound from './pages/adminNotFound';
 //import ThemeManager from './pages/themeManager/index.jsx'
 
 // "admin / <page>" breadcrumb + the ThemeToggle, matching the mockups'
@@ -283,6 +284,8 @@ const adminConfig = ({
             path: "theme/:theme_id/:component?",
             action: "edit",
           },
+          // any other address under the admin
+          { type: AdminNotFound, path: "*", action: "list" },
           // add a themes list page. a user can send themes object to DMSSite, and new themes from that object need to bbe saved to db.
           // after theme list page, create a components list page.
         ],

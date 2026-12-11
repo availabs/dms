@@ -238,22 +238,44 @@ put in front of a fresh agent yet (the second fresh-agent run does that).
 
 Reproduce each; fix if small, otherwise file it and link it here.
 
-- [ ] The new row in the pattern list reads "undefined / ? / —" until reload. (**reported**)
-- [ ] `/list/access` is an empty page. (**reported**; the access pages are being rebuilt in
-      `patterns/auth/access/`, so check against that work before touching it)
-- [ ] `public: ["view-page"]` is seeded on a non-page pattern. (**read:**
-      `patternEditor/default/permissionsEditor.jsx` `DEFAULT_PERMISSIONS`; the pattern-row rule accepts
-      `view-page` beside `view-pattern` during a backfill, so decide whether the default should now be
-      `view-pattern`)
+- [x] The new row in the pattern list reads "undefined / ? / —" until reload. Reproduced: the site row comes
+      back from the save with the new pattern as a bare reference. The list (`admin/pages/editSite.jsx`)
+      now shows a just-created row from what was sent. Checked in a browser: name, type and address show at once.
+- [x] `/list/access` is an empty page. Nothing links there (the Access link goes to the auth pattern's pages);
+      the admin drew an empty shell for any address it has no page for. It now shows "This admin page does
+      not exist" with HTTP 404 (`admin/pages/adminNotFound.jsx`); a non-numeric id under `manage_pattern/`
+      gets the same message.
+- [x] `public: ["view-page"]` is seeded on a non-page pattern. **Removed** (owner, 2026-12-11): the Access
+      editor's default and the route builder's seed are both gone. A type now declares what a new pattern
+      starts with, as data: `defaultGrants` on its registry definition, applied by `stampPatternRow` on
+      every pattern create (`documentation/extension-points.md`). The page type declares
+      `{ public: ['view-page'] }`. The page view asks the rule's read (`can('read')`), and its route no
+      longer names `view-page`.
 - [x] The "Blank" start option may still create a Pages pattern. **Not a bug** (checked 2026-12-11 on a new
       database: Blank creates the auth and admin patterns only, and `/` then answers 404). The earlier
       "confirmed" was a probe mistake: it matched the card by the word "blank", which Simple Site's
       description ("a blank page") also contains, so it clicked Simple Site.
-- [ ] A new site's first page is not readable signed out (seen 2026-12-09). Either the setup form grants
-      public read on the first pattern or it says the site is private until published.
-- [ ] Editor icon warnings: about 60 at build and 404s at run time, because the template has no `public/`
-      icons. Ship them from the package or stop requesting them.
-- [ ] `dms --version` prints a hard-coded 0.1.0.
+- [x] A new site's first page is not readable signed out. **New sites start public** (owner, 2026-12-11),
+      through the page type's `defaultGrants`; provisioning no longer writes an empty `public` on a
+      template's patterns. Checked on a new database: signed out reads `/`, is sent to sign-in from `/edit`.
+
+  What the seed's removal changes on an existing site (checked on the starter by editing the pattern row):
+  - a pages pattern with **no grants at all** still reads for everyone (the page rule's `blank` clause);
+  - a pages pattern with **grants but no `public` entry** is now private in the browser, as the server's
+    rule already says: signed out goes to sign-in, a signed-in user without `view-page` is refused;
+  - **not checked, and affected the same way:** the app's own pattern types whose view route names
+    `view-page` (dms-template `chat`, `deploys`, `qa`, `wcdb/music`). On a pattern of those types with no
+    `public` entry, a visitor who used to pass the route on the seeded grant is now sent to sign-in or
+    home. Each can declare `defaultGrants` for new patterns; existing rows need the grant made on their
+    Access tab, or the route's `reqPermissions` dropped.
+- [x] Editor icon warnings. The 66 icons the editor's styles ask for (Bootstrap Icons, MIT) ship in the
+      package (`src/ui/components/lexical/icons/`), and the Vite preset points `/images/icons/` at them; an
+      app's own `public/images/icons/` still wins. Checked: build warnings 60 → 4, no icon 404s in the editor.
+      **Left:** `/themes/tessera/tessera-mark-v6.svg` (the default logo mark) still 404s in a starter app. It
+      lives in dms-template's `public/`, which is private, so shipping it in the MIT package is the owner's
+      call. `PageBreakNode/index.css` asks for a `scissors.svg` that exists nowhere. The other two warnings
+      are theme paths in comments.
+- [x] `dms --version` prints a hard-coded 0.1.0. It reads the package's own version now (prints `0.1.0-next.0`).
 
 ## Out of scope
 
