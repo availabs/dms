@@ -151,9 +151,8 @@ const AddViewBtn = ({source, setSource}) => {
 
 const Admin = ({ apiUpdate, apiLoad, format, source, setSource, params }) => {
     const {id} = params;
-    const {app, type, baseUrl, pageBaseUrl, UI, isUserAuthed} = React.useContext(DatasetsContext) || {};
+    const {app, type, baseUrl, pageBaseUrl, UI, can = () => false} = React.useContext(DatasetsContext) || {};
     // Each control shows to the users the server lets use it (SourcePage gates the tab on any of these).
-    const can = (perms) => (isUserAuthed ? isUserAuthed(perms) : false);
     const canUpdate = can(['update-source']);
     // Tasks for internal_table sources live in the DMS task tables
     // (`dms.tasks` / `dms_tasks`), not in any DAMA pgEnv. The UDA route

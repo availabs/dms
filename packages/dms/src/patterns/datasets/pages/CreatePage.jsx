@@ -43,9 +43,9 @@ const getSources = async ({envs, falcor}) => {
 
 export default function CreatePage({apiUpdate, format}) {
     const ctx = useContext(DatasetsContext);
-    const {baseUrl, user, falcor, type, app, parent, damaDataTypes, datasources, dmsEnv, UI, isUserAuthed} = ctx;
+    const {baseUrl, user, falcor, type, app, parent, damaDataTypes, datasources, dmsEnv, UI, can} = ctx;
     // New sources need create-source on this pattern (the server's rule, routes/uda/sourceAuth.js).
-    const canCreate = isUserAuthed ? isUserAuthed(['create-source']) : false;
+    const canCreate = can ? can(['create-source']) : false;
     const {theme: fullTheme} = useContext(ThemeContext) || {};
     const theme = { ...createPageTheme, ...(fullTheme?.datasets?.createPage || {}) };
     const {Layout, LayoutGroup, MultiSelect, Input, Button, Icon, FieldLabel} = UI;

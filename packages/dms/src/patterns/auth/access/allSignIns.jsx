@@ -18,7 +18,7 @@ export default function AllSignIns() {
     const { isPlatform, app, paths } = useAccess()
     const [days, setDays] = React.useState(30)
     const { data, error } = usePlatformRead('/access/all/signins', { days }, isPlatform)
-    if (!isPlatform) return <div className={t.notice}>Only the platform group sees every site.</div>
+    if (!isPlatform) return <div className={t.notice}>You need All Sites access to see every site.</div>
     const range = RANGES.find(r => r[0] === days)[1]
     const top = data ? Math.max(1, ...data.sites.flatMap(s => s.weeks)) : 1
     const columns = [

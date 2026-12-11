@@ -93,7 +93,7 @@ function resolveElementData(elementData, dataSources) {
 export function SectionEdit({ i, value, attributes, siteType, format, onChange, onRemove, moveItem, onCancel, onSave, group }) {
     const isEdit = true;
     const {AuthAPI} = React.useContext(AuthContext) || {};
-    const {user, isUserAuthed, pluginActivations} = React.useContext(CMSContext) || {};
+    const {user, can, pluginActivations} = React.useContext(CMSContext) || {};
     const { pageState, apiLoad, apiUpdate, item, editPageMode } = useContext(PageContext);
     const {theme: fullTheme, UI} = React.useContext(ThemeContext);
     const { dataSources, setDataSource, createDataSource } = useContext(DataSourceContext);
@@ -234,11 +234,11 @@ export function SectionEdit({ i, value, attributes, siteType, format, onChange, 
     const helpTextArray = getHelpTextArray(value, true)
     const onAddHelpText = () => updateAttribute('helpText', [...helpTextArray, {text: ''}]);
 
-    const canEditPageContent = isUserAuthed(['edit-page', 'edit-page-layout'], pageAuthPermissions);
+    const canEditPageContent = can(['edit-page', 'edit-page-layout'], { authPermissions: pageAuthPermissions });
     const sectionMenuItems = getSectionMenuItems({
         sectionState: { isEdit, value, attributes, i, showDeleteModal, listAllColumns, state: stateFromRef, setSectionState },
         actions: { moveItem, updateAttribute, updateAttributes, updateElementType, onChange, onCancel, onSave, onAddHelpText, setKey, setState: dwHandle?.setState, setShowDeleteModal, setListAllColumns },
-        auth: { user, isUserAuthed, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
+        auth: { user, can, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
         // `sectionArrayStyle`: the BAND's `pages.sectionArray` style name, so the
         // menu offers the Width/Row span/Border/Padding/Shadow maps this band
         // actually renders with (sectionArray.jsx resolves its grid the same way).
@@ -250,7 +250,7 @@ export function SectionEdit({ i, value, attributes, siteType, format, onChange, 
         siblingSections,
         pageState,
     })
-    const canEditSection = isUserAuthed(['edit', 'edit-section'], sectionAuthPermissions);
+    const canEditSection = can(['edit', 'edit-section'], { authPermissions: sectionAuthPermissions });
     const resolvedControls = typeof component?.controls === 'function'
         ? component.controls(fullTheme)
         : component?.controls;
@@ -267,7 +267,7 @@ export function SectionEdit({ i, value, attributes, siteType, format, onChange, 
                     currentComponent: component, siblingSections,
                     sectionState: { isEdit, value, attributes, i, showDeleteModal, listAllColumns, state: stateFromRef, setSectionState },
                     actions: { moveItem, updateAttribute, updateAttributes, updateElementType, onChange, onCancel, onSave, onAddHelpText, setKey, setState: dwHandle?.setState, setShowDeleteModal, setListAllColumns },
-                    auth: { user, isUserAuthed, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
+                    auth: { user, can, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
                     ui: { Switch, Pill, Icon, TitleEditComp, LevelComp, theme: fullTheme, RegisteredComponents },
                     dataSource: dataSourceFromRef,
                     pageDataSources: { dataSources, dataSourceId, switchDataSource },
@@ -365,7 +365,7 @@ export function SectionEdit({ i, value, attributes, siteType, format, onChange, 
 
 export function SectionView({ i, value, attributes, siteType, format, isActive, editPageMode, onChange, onRemove, moveItem, onEdit, group }) {
     const {AuthAPI} = React.useContext(AuthContext) || {};
-    const {user, isUserAuthed = () => {} } = React.useContext(CMSContext) || {};
+    const {user, can = () => {} } = React.useContext(CMSContext) || {};
     const {theme: fullTheme, UI} = React.useContext(ThemeContext);
     const { pageState, apiLoad, apiUpdate, item } = useContext(PageContext);
     const { dataSources } = useContext(DataSourceContext);
@@ -495,7 +495,7 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
     );
     //
     // `view-page` is accepted alongside `view` because a section's authPermissions are an
-    // OVERRIDE merged onto the PATTERN's (siteConfig.jsx's CMSContext `isUserAuthed`), and
+    // OVERRIDE merged onto the PATTERN's (siteConfig.jsx's CMSContext `can`), and
     // pattern/page permissions are written in the page vocabulary — `view-page`, `edit-page`,
     // … (page.format.js's page-level `permissionDomain`), which has no `view` in it at all.
     // Checking `['view']` alone therefore could only ever be satisfied by a `*` grant: a
@@ -504,7 +504,7 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
     // though both are signed in and both can view the page — the documented contract above
     // was not what the code did. A section that needs to exclude an inherited group still
     // does so the documented way, by disabling that grant explicitly (`{GROUP: []}`).
-    if (sectionHasAuth && !editPageMode && !isUserAuthed(['view', 'view-page'], sectionAuthPermissions)) return null;
+    if (sectionHasAuth && !editPageMode && !can(['view', 'view-page'], { authPermissions: sectionAuthPermissions })) return null;
 
     // ── Menu from handle ──
     const dwAPI = dwHandle?.dwAPI;
@@ -512,11 +512,11 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
     const dataSourceFromRef = dwHandle?.dataSource || {};
     const stateFromRef = dwHandle?.state;
 
-    const canEditPageContent = isUserAuthed(['edit-page', 'edit-page-layout'], pageAuthPermissions);
+    const canEditPageContent = can(['edit-page', 'edit-page-layout'], { authPermissions: pageAuthPermissions });
     const sectionMenuItems = getSectionMenuItems({
         sectionState: { isEdit, value, attributes, i, showDeleteModal, state: stateFromRef },
         actions: { onEdit, moveItem, updateAttribute, updateAttributes, updateElementType, onChange, setState: dwHandle?.setState, setShowDeleteModal },
-        auth: { user, isUserAuthed, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
+        auth: { user, can, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
         ui:  { Switch, Pill, Icon, TitleEditComp, LevelComp, refreshDataBtnRef, isRefreshingData, setIsRefreshingData, theme: fullTheme, RegisteredComponents, sectionArrayStyle: group?.theme, groupCollapsible: group?.collapsible },
         dataSource: dataSourceFromRef,
         dwAPI: dwAPI || {},
@@ -529,7 +529,7 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
         ? component.controls(fullTheme)
         : component?.controls;
 
-    const canEditSection = isUserAuthed(['edit', 'edit-section'], sectionAuthPermissions);
+    const canEditSection = can(['edit', 'edit-section'], { authPermissions: sectionAuthPermissions });
 
     // See SectionEdit's identical headerExtensions computation above.
     const headerExtensions = getSectionHeaderExtensions(component?.name)
@@ -540,7 +540,7 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
                     currentComponent: component, siblingSections,
                     sectionState: { isEdit, value, attributes, i, showDeleteModal, state: stateFromRef },
                     actions: { onEdit, moveItem, updateAttribute, updateAttributes, updateElementType, onChange, setState: dwHandle?.setState, setShowDeleteModal },
-                    auth: { user, isUserAuthed, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
+                    auth: { user, can, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI },
                     ui: { Switch, Pill, Icon, TitleEditComp, LevelComp, refreshDataBtnRef, isRefreshingData, setIsRefreshingData, theme: fullTheme, RegisteredComponents },
                     dataSource: dataSourceFromRef,
                     pageDataSources: {},

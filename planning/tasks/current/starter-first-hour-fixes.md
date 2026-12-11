@@ -1,0 +1,308 @@
+# Starter app: first-hour fix pass
+
+**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** next · **Created by:** amuro@albany.edu · **Edited by:** —
+
+**Project:** DMS library (`src/dms` submodule) · **Topic:** create-dms-app + dms + dms-server · **Filed:** 2026-12-11
+
+## Objective
+
+Someone who runs `npm create dms-app@next`, or an agent given only that folder, gets through the first hour
+without reading library source or meeting a wrong message. That means: the printed address leads to the setup
+form, a refused request says so with the right status, the users page doesn't warn about access the server
+refuses, and `AGENTS.md` covers what the fresh-agent run had to dig out of `node_modules`.
+
+This comes before the sf2e-aerth port (owner, 2026-12-11: "lets create a task for the fix pass"). The port
+would be built with the whole repo in view and would not surface these.
+
+## Source
+
+The fresh-agent run of 2026-12-10, recorded in [create-dms-app-starter.md](./create-dms-app-starter.md)
+§ "Fresh-agent run". Those are the agent's observations. Items below marked **read** were confirmed in code
+while writing this task; items marked **reported** have not been reproduced.
+
+## Scope
+
+### A. The users-page warning
+
+**Checked on a running app, 2026-12-11** (a copy of the fresh-agent run's database, `@availabs/dms-server`
+0.1.0-next.1 from npm, site row with no grants, a non-admin made with `dms-server user add`):
+
+| Call as a signed-in non-admin | `enforce` (the launcher's default) | `log` |
+|---|---|---|
+| List the site's users (`/users/byProject`) | refused | **allowed** |
+| Create a group (`/group/create/project/assign`) | refused | **allowed** |
+| Add a user to that new group (`/user/group/assign`) | refused | **allowed** |
+| Add a user to `<app> Admin` | refused | refused (protected group) |
+
+The same calls as the site admin under `enforce` all succeed. So the warning is false in a starter app and
+true under `log`. Not a hole in the starter; a wrong message.
+
+Why it shows: `patterns/auth/components/OpenAuthWarning.jsx` (mounted by `patterns/auth/siteConfig.jsx`)
+decides from the site row alone ("grants nothing" → warn). The server's `can()`
+(`dms-server/src/auth/utils/permissions.js`) lets a blank row through only when `authMode()` is `log`. The
+client is never told the mode. A new site's row has no grants (the setup form puts `*` for `<app> Admin` on
+the auth and pages pattern rows, nothing on the site row), so every new starter site shows the warning to its
+admin.
+
+Owner, 2026-12-11: `log` exists for legacy reasons and goes away in the next couple of weeks, leaving only
+`enforce`. Starter users are assumed to be on `enforce` always and are not told a mode exists. Take out code
+that refers to `log` rather than teach the client about it.
+
+So the fix is deletion, not a mode check:
+
+- [x] Confirm on a running starter app that a signed-in non-admin is refused under `enforce`.
+- [x] **Done 2026-12-11.** Delete the warning: `patterns/auth/components/OpenAuthWarning.jsx`, `OpenAuthWarning.theme.js`, its
+      import and mount in `patterns/auth/siteConfig.jsx` (lines 10 and 274), and the theme keys and comment
+      in `patterns/auth/defaultTheme.js`. No server change, nothing new sent to the client.
+      Cost: a site still on `log` loses a warning that is true for it until `log` is removed.
+      `siteConfig.jsx` and `defaultTheme.js` had another session's uncommitted edits on 2026-12-11 (the
+      access pages); make this change after those land.
+- [ ] Nothing a starter user reads names the mode. Checked 2026-12-11: the template's `AGENTS.md` and
+      README, both package READMEs and the launcher's `--help` already say only that permissions are
+      enforced. The launcher's startup lines don't print it. Keep it that way; no `DMS_AUTH_MODE` line in
+      the new app's `.env`.
+- [ ] The launcher keeps setting `DMS_AUTH_MODE=enforce` when it is unset (`bin/dms-server.js`), because
+      the server's own default is still `log` (`routes/auth/settings.js`). That line and its test go when
+      the server drops the mode.
+- Not this task: removing `log` from the server (the default in `settings.js`, the blank-row pass in
+  `auth/utils/permissions.js`, `applyMode` in `routes/auth/report.js`, the would-deny logging). The owner
+  has it planned for the next couple of weeks.
+
+Seen during the check, not part of the warning:
+
+- **A seeded platform account. Fixed 2026-12-11** (owner: "lets skip seeding the admin@availabs.org").
+  A new auth database was created with `admin@availabs.org` in the `AVAIL` group (platform authority), with
+  a fixed password hash in public source. Both schema files (`db/sql/auth/auth_tables.sqlite.sql`,
+  `auth_tables.sql`) now seed the `avail_auth` project and the `AVAIL` group and no user. A platform admin
+  is added with `dms-server user add <email> --app avail_auth --group AVAIL`.
+  Databases that already exist keep the account: every starter app made so far, and the lab's servers.
+  Not done: removing or disabling it there.
+- **Refusals answer HTTP 200** with `{ "error": … }` on the auth routes. Section C covers the status codes;
+  include these routes.
+
+### B. The first page
+
+**Checked on a new database, 2026-12-11** (starter app, `@availabs/dms` 0.2.0-next.2 and
+`@availabs/dms-server` 0.1.0-next.1 from npm, a browser with no stored state):
+
+| Address | Server sends | Browser ends on | Shows |
+|---|---|---|---|
+| `/` (what the launcher prints) | HTTP 200, "404 - Not Found" | `/` | "404", no link |
+| `/list` | HTTP 200, the admin overview shell | `/list/create` | the setup form |
+| `/list/create` | HTTP 200, the setup form | `/list/create` | the setup form |
+| `/auth/login` | HTTP 200, "404 - Not Found" | `/auth/login` | "404" |
+
+Every one of the four logs "Hydration failed".
+
+What is behind each:
+
+- **`/` has no route until a site exists.** Routes come from the site's patterns; with no site only the admin
+  pattern is mounted, at `adminPath` (`/list`). Everything else falls to the catch-all.
+- **Two different 404s.** The server's catch-all renders "404 - Not Found" (`render/ssr2/handler.jsx:164`,
+  under a comment saying it must match the client's); the client's renders "404"
+  (`render/spa/dmsSiteFactory.jsx` `PageNotFoundRoute`). That difference is the hydration failure on `/`
+  and `/auth/login`.
+- **A missing page answers HTTP 200.** The server render's status is `context.statusCode || 200` and the
+  catch-all sets none.
+- **`/list` gets to the form by a client redirect.** `patterns/admin/pages/editSite.jsx` navigates to
+  `${baseUrl}/create` in an effect when there is no site, so the server renders the overview first.
+- **The setup form's header links to `/auth/login`,** which is a 404 until the site exists.
+- **The docs point at `/`.** The launcher prints the root address; the template README says "Open the
+  address it prints. The first time, you'll be asked to name the site…"; `create-dms-app` prints the same
+  advice.
+
+Not traced: the hydration failure on `/list/create` itself (server and browser both render the form).
+
+**Built 2026-12-11.** Owner: "render a 404 page in html when there is a 404 … a design for it in tessera v6
+… its ok if the header is also 404".
+
+- [x] **No site yet → every address leads to the setup form.** `render/fallbackRoutes.js`, used by both
+      `render/ssr2/handler.jsx` and `DmsSite`: a real 302 from the server, a router redirect in the browser.
+- [x] **`/list` with no site redirects on the server too.**
+- [x] **Hydration on a new database.** The cause was `DmsSite` treating the server's empty site list as
+      "nothing yet" and rendering a blank loading screen over the server's HTML. It now builds its first
+      routes from that empty list. No hydration error on `/`, `/list`, `/list/create`.
+- [x] **The setup form reloads the site once it has made it** (`utils/siteReloadContext.js`,
+      `reloadSite()` from `DmsSite`): the home page works without a browser reload.
+- [x] **Site-level not-found page**, shared by server and browser, HTTP 404: `render/NotFound.jsx` +
+      `NotFound.theme.js`. Shown where no pattern owns the address. Design:
+      `src/themes/tessera/design_system_v6/pages/not-found.html` (dms-template), listed in `ds-nav.js`.
+      It carries its own CSS (no theme is loaded where no pattern renders) and reads the `--t-*` tokens.
+- [x] **Inside a pages pattern, an address that names no page shows "This page does not exist" with
+      HTTP 404.** This was the larger finding: `dms-manager/wrapper.jsx` fell back to the FIRST page for
+      any address that matched none, so a made-up address rendered the first page with HTTP 200, and the
+      editor at a made-up address opened the first page for editing. Now no row is chosen when the
+      address names one (`matchWildcard`) and none matches; `patterns/page/pages/view.jsx` shows the same
+      state the editor had; `utils/requestScope.js setResponseStatus(404)` tells the server render.
+- [x] Release test: `/` and `/auth/login` on a new database answer a redirect to `/list/create`, which
+      renders the form.
+- [x] **The setup form's sign-in link stays** (owner, 2026-12-11). It comes back to the form, so nothing is
+      hidden.
+- [x] **Tests for the not-found states:** `packages/dms/tests/notFound.test.js`, 18 tests. The row a route
+      shows is now one plain function, `pickItem` in `dms-manager/_utils-core.js` (the wrapper calls it), so
+      the rule is tested directly: a matching slug, the root address, a made-up address (no page, not the
+      first), the `no-access` stub, and a format whose rows the address does not name. The same file covers
+      `fallbackRoutes` (404 with a site, redirect to the setup form without one, no redirect loop) and
+      `setResponseStatus`.
+- [x] **The editor at a made-up address** (`/edit/no/such/page`) shows "This page does not exist". Its
+      on-load redirect to the first page's editor now runs only at the bare `/edit` address. Found while
+      writing the tests: it had been sending every made-up edit address to the first page's editor.
+- Browser checks rerun 2026-12-11 with the scratch app's Vite cache cleared (the browser had been running a
+  cached copy of the library from 13:58): new database to setup form to created site, `/`, `/edit`,
+  `/edit/page_1`, `/edit/no/such/page`, `/no/such/page` (HTTP 404). No console errors beyond one missing
+  image.
+
+Checked in a browser (app built from the working tree): new database → form, no console errors; create
+"Simple Site" → `/list`; `/` then shows the page with no reload; signed in, `/no/such/page` → the panel,
+HTTP 404, no hydration error; with the pages pattern moved off `/`, `/` and `/no/such/page` → the
+site-level page, HTTP 404, at desktop and phone widths.
+
+Found on the way:
+
+- **"Blank" start creates a pages pattern** (the card says "Auth only"). Confirms the report in E.
+- **A visitor who is signed out gets HTTP 200 and the sign-in page for a made-up address** on a site whose
+  pages aren't public: the no-access path wins before "does not exist". Left as is.
+- `/themes/tessera/tessera-mark-v6.svg` 404s in a starter app (same family as the editor icons in E).
+
+**Behaviour change for every existing site** (dms-template's included): a bad address under a pages
+pattern used to show the first page with HTTP 200; it now shows "This page does not exist" with HTTP 404.
+Not run against dms-template or a production site. Check one before deploying: a link that relied on the
+old fallback would now be a not-found page.
+
+### C. Refused writes
+
+**Reported:** a refused create/edit/delete answers HTTP 500, and the message differs between create/edit and
+delete. **Read:** the REST guard answers 401 (`routes/auth/index.js:270`), so the 500 is likely the Falcor
+call path turning a thrown `Sign in to do this` / `Not authorized: …` into a generic failure.
+
+- [x] Reproduced 2026-12-11 on a starter app from the working tree (API only, a second user with no grants):
+
+  | Call | Signed out | Signed in, not allowed |
+  |---|---|---|
+  | `dms.data.create` | 500 `{"error":"Sign in to do this"}` | 500 `{"error":"Not authorized: missing create-page"}` |
+  | `dms.data.edit` | 500 `{"error":"Sign in to do this"}` | 500 `{"error":"Not authorized: missing edit-page"}` |
+  | `dms.data.delete` | 500 `{"error":"Authentication required to delete items"}` | 500 `{"error":"Not authorized: missing edit-page"}` |
+  | `POST /group/create/project/assign` | 200 `{"error":"Token could not be verified.","code":"invalid_token"}` | 200 `{"error":"You do not have the authority…"}` |
+
+  **Cause.** `assertDataWrite` already sets `status` 401 / 403 on what it throws (`routes/auth/index.js`), but
+  the Falcor endpoint's error callback answers 500 for every thrown error (`utils/falcor-express/src/index.js`)
+  and logs it as a route error with a stack. `assertCan` and `requireFalcorUser` throw with no status, and the
+  delete route has its own signed-out check and wording (`routes/dms/dms.route.js`). The auth routes answer
+  every error through one wrapper that never sets a status (`auth/index.js`).
+  **Client.** The Falcor transport passes the body through for 401 / 403 exactly as for 500 (no retry, no
+  sign-out). The auth helper `callAuthServer` (`patterns/auth/api.js`) turns ANY non-200 into "There was a
+  network problem.", so a status on the auth routes needs a client change with it, and breaks older clients.
+  Not read: the sync push path, `utils/authedFetch.js`.
+- [x] **Data writes: not signed in → 401, signed in but not allowed → 403, body `{ "error": "…" }`** for
+      create, edit and delete (2026-12-11). One helper, `refusal(message, user)` in
+      `routes/auth/requestUser.js`, makes every thrown refusal (`assertDataWrite`, `assertCan`,
+      `requireFalcorUser`, the external-row write guard). The Falcor endpoint answers an error carrying 401 or
+      403 with that status and one log line; anything else is still a 500 with a stack. Delete uses
+      `requireFalcorUser`, so its signed-out message is "Sign in to do this" like the others.
+      Checked on the running starter app: 401 x3 signed out, 403 x3 as a user with no grants.
+      Tests: `tests/test-falcor-refusals.js` (6, in `npm test`); source-auth 27, auth-access 13, push 14,
+      falcor-limit 12 still pass.
+- [ ] **Auth routes still answer HTTP 200 with `{ error }`** (owner's call, 2026-12-11: data writes now, auth
+      routes later). A status there needs `callAuthServer` changed in the same step, and an un-rebuilt
+      client would then show "There was a network problem." for a wrong password.
+- [ ] What the library's client does with the new status: **read, not run.** avl-falcor's transport
+      (`falcor-http-datasource/src/request.js`) hands the response body to the same error path for 401 / 403
+      as for 500: no retry, no sign-out. The sync write path already answered with `e.status`
+      (`routes/sync/sync.js`). Not exercised in a browser, on the starter or on dms-template.
+
+### D. What `AGENTS.md` has to say — DONE (2026-12-11)
+
+Each of these the agent found only by reading source. Write them into the template's `AGENTS.md`, short, with
+one example each, checked against a running app:
+
+- [x] The rule grammar: `[verbs]`, `{ perms, creator }`, `{ blank }`, `{ anyOf }`, `escape`, `noChange`,
+      `owner`; no `read` op means open to everyone.
+- [x] The built-in grantees `public` and `authenticated`; "any signed-in user" is a grant made in the admin,
+      not a rule.
+- [x] Where grants are made (`/list/manage_pattern/<id>/permissions`).
+- [x] Editing a row (`apiUpdate` with the row's `id`) and the props a route component receives.
+- [x] Unreadable rows arrive as `{ id: 'no-access' }` placeholders with the true total.
+- [x] How a component asks "may this user do this?": `can(op, row)`, the one check
+      ([auth-allow-one-client-check.md](./auth-allow-one-client-check.md), done the same day).
+- [x] The example Notes plugin shows an edit and a permission-gated button, so the doc points at working code.
+
+This is the first slice of Stage 2 (guides in the packages). It stays in `AGENTS.md` for now; moving it into
+shipped guides plus `dms docs` is Stage 2 proper.
+
+Written as the Permissions section of the template's `AGENTS.md`, and as `skills/writing-permission-rules.md`
+(owner, 2026-12-11: the skills folder too). The grants address is given as "`/list`, open the pattern, Access".
+The examples are the Notes plugin's own code, which was checked in a browser; the guide's wording was not
+put in front of a fresh agent yet (the second fresh-agent run does that).
+
+### E. Smaller things seen in the same run
+
+Reproduce each; fix if small, otherwise file it and link it here.
+
+- [ ] The new row in the pattern list reads "undefined / ? / —" until reload. (**reported**)
+- [ ] `/list/access` is an empty page. (**reported**; the access pages are being rebuilt in
+      `patterns/auth/access/`, so check against that work before touching it)
+- [ ] `public: ["view-page"]` is seeded on a non-page pattern. (**read:**
+      `patternEditor/default/permissionsEditor.jsx` `DEFAULT_PERMISSIONS`; the pattern-row rule accepts
+      `view-page` beside `view-pattern` during a backfill, so decide whether the default should now be
+      `view-pattern`)
+- [ ] The "Blank" start option may still create a Pages pattern. (**reported**, the agent was unsure)
+- [ ] A new site's first page is not readable signed out (seen 2026-12-09). Either the setup form grants
+      public read on the first pattern or it says the site is private until published.
+- [ ] Editor icon warnings: about 60 at build and 404s at run time, because the template has no `public/`
+      icons. Ship them from the package or stop requesting them.
+- [ ] `dms --version` prints a hard-coded 0.1.0.
+
+## Out of scope
+
+- Creating users and setting passwords: [auth-create-user-and-set-password-verbs.md](./auth-create-user-and-set-password-verbs.md), in progress.
+- "Reset password" claiming an email was sent with no mail configured: that task covers it (`emailSent`).
+- The remaining hydration warning on signed-in `/list`, Yjs double-import and `placeHolder` warnings, and the
+  16 `npm audit` warnings: note them in [create-dms-app-starter.md](./create-dms-app-starter.md) if seen
+  again, don't chase them here.
+- Shipping the full guide set and `dms docs` (Stage 2).
+
+## Dependencies
+
+- Checks of a pattern's rules as a non-admin want the create-user command, which exists in the working tree
+  (`dms-server user add`) but is not published yet.
+- Sections B, C and A change library code that dms-template's sites also run. None may change behaviour for
+  a site that already exists.
+
+## Files (expected)
+
+- `packages/dms/src/render/spa/dmsSiteFactory.jsx` (first page, 404)
+- `packages/dms/src/patterns/auth/components/OpenAuthWarning.jsx` and `.theme.js` (deleted), `patterns/auth/siteConfig.jsx`, `patterns/auth/defaultTheme.js`
+- `packages/dms-server/src/routes/auth/index.js`, the Falcor call routes under `packages/dms-server/src/routes/dms/`
+- `packages/dms/src/index.js` (export for the client judge, if chosen)
+- `packages/create-dms-app/template/AGENTS.md`, `README.md`, `src/plugins/notes/**`
+- `packages/dms-server/bin/dms-server.js` (printed address)
+- `scripts/npm-release.mjs` (new checks below)
+
+## Testing
+
+- [ ] Release test (`npm run smoke:npm`) gains: `/` on a new database returns the setup form, not "404";
+      a signed-out create through `/graph` returns 401.
+- [ ] `packages/dms-server` tests: launcher, formats, auth suites pass.
+- [ ] dms-template: one server-rendered site and the admin load with the changes (dev server only; no build
+      into `dist/`).
+- [ ] A second fresh-agent run on an app made from the working tree's packed packages, same brief as 2026-12-10. Done when it finishes
+      without reading `node_modules` for anything in section D and reports none of sections A–C.
+
+## Progress log
+
+- 2026-12-11 — filed. Sections B and part of C and E read in code.
+- 2026-12-11 — section A checked live under `enforce` and `log` (table above). Owner: `log` to be deprecated, template always `enforce`. Found the seeded `admin@availabs.org` account. No code changed.
+- 2026-12-11 — owner: `log` goes away within weeks; starter users are never told about it. Section A becomes "delete the warning"; the mode-aware version is dropped.
+- 2026-12-11 — section A built. Warning deleted (component, theme file, mount, theme keys). Seeded user
+  removed from both schema files; `tests/test-push.js` makes its own user. Checks: access pages render and
+  model tests 32 passed; release smoke test passed (run before the schema change); a new launcher database
+  initialises with no users; server tests push 14, platform 14, user-passwords 38, auth-access 13,
+  access-log 14, launcher 11 all pass. `test-auth-groups` 20 passed, 2 failed (`manageable` flags and what
+  a user with no permission sees in `groupsForProject`): not traced, and that test makes its own users.
+  Found, not changed: the client's `isUserAuthed` (`utils/auth.js`) still lets any signed-in member through
+  when the site grants nothing, so under `enforce` a non-admin is offered the Users and Groups pages that
+  the server then refuses. It goes with the removal of `log`.
+- 2026-12-11 — section B reproduced in a browser on a new database (table in B). Nothing changed.
+- 2026-12-11 — section B built (see B). Release smoke test passes with the new checks. Library vitest run:
+  1105 passed, 20 failed, none in files this task touched (admin permissions, radio theme, avl-map, sync,
+  settings registry, user menus, section-group collapse); not traced.

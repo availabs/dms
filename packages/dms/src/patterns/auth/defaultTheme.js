@@ -34,6 +34,10 @@ const theme = {
         // t6-sheet-fade overlay — must stay positioned (`relative`) or the
         // grid paints over the card on every auth page.
         bareContent: 'relative w-full',
+        // Forgot password (pages/authForgotPassword.jsx): the server's answer above the form, and the
+        // way back to sign in under it.
+        formStatus: 't-proseSM text-[var(--t-ink)] rounded-md border border-[var(--t-rule)] bg-[var(--t-well)] px-3 py-2 mb-3',
+        formLink: 'block mt-4 text-center t-proseSM text-[var(--t-cobalt)] hover:text-[var(--t-cobalt-deep)]',
         sectionGroup: {
             default: {
                 // wrapper1/wrapper2/wrapper3/sideNavContainer* are dead weight
@@ -207,9 +211,6 @@ const theme = {
             profileField: "flex items-baseline gap-3 mb-3",
             profileFieldLabel: "t-metaXS text-[var(--t-pencil)] uppercase tracking-[0.06em] w-16 flex-none",
             profileFieldValue: "text-sm text-[var(--t-ink)]",
-            // Users / Groups: warning to admins while the auth pattern grants nothing (OpenAuthWarning.jsx)
-            openAuthWarning: "mb-3 rounded-md px-4 py-3 text-sm bg-[var(--t-amber-soft)] text-[var(--t-amber)]",
-            openAuthWarningLink: "underline font-medium",
             profileLink: "inline-flex items-center gap-1.5 text-sm font-medium text-[var(--t-ink)] border border-[var(--t-rule-strong)] hover:border-[var(--t-ink)] rounded-md px-3.5 py-1.5 w-fit",
             // The table-header search inputs (Input's className is also a full
             // replacement, same as Button) — compact, since they sit inside a

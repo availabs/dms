@@ -123,7 +123,7 @@ documented resolution so the behaviour is predictable, not a licence to rely on 
     pattern's datasets). `patternList.jsx` doesn't know the site row's id, so it runs `beforeCreate`
     only.
   - **`admin.duplicable: false`** hides Duplicate. `patternActions(user, app, site, row, typeAdmin)`
-    takes the type's `admin` metadata from its callers, so `utils/adminPermissions.js` stays
+    takes the type's `admin` metadata from its callers, so `dms-manager/auth/admin.js` stays
     import-free.
   - **`admin.editorTabs`** become Pattern Editor tabs (`patternEditor/index.jsx`) and admin menu
     entries (`admin/siteConfig.jsx`). Each tab gets the editor's usual props (`value`, `apiLoad`,

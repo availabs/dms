@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { AuthContext } from '../context'
 import { callAuthServer } from '../api'
-import { canOpenManagePage } from '../../../utils/auth'
+import { canOpenManagePage } from '../../../dms-manager/auth/permissions'
 import { patternVerbs, getPatternType } from '../../registry'
 import { AccessContext } from './AccessContext'
 import { accessTheme } from './access.theme'
@@ -11,8 +11,10 @@ import { describeContainers } from './accessModel'
 
 const AUTH_USERS = 'auth-users'
 const AUTH_GROUPS = 'auth-groups'
-// the platform group: the only people who see every site (dms-server auth/utils/permissions.js)
-const PLATFORM_GROUP = 'AVAIL'
+// (the all-sites pages: see ALL_SITES below)
+// The verb that opens the all-sites pages: held only by a person the site row names (dms-server
+// routes/auth/grants.js EXPLICIT_VERBS). The server decides; this only shows or hides the nav.
+const ALL_SITES = 'all-sites'
 
 const CRUMBS = {
     '': 'overview', people: 'people', groups: 'groups', map: 'access map', sign_ins: 'sign-ins',
@@ -21,7 +23,7 @@ const CRUMBS = {
 
 // The Access shell: the Layout site admin uses, with a SideNav in two groups.
 //   this site   overview · people · groups · access map · sign-ins
-//   all sites   all people · sites · all groups · all sign-ins      (the platform group only)
+//   all sites   all people · sites · all groups · all sign-ins      (holders of all-sites)
 // It loads this site's people, groups and access summary once and hands them to every page
 // (AccessContext), so a count on the Overview and the list it opens are the same rows.
 //
@@ -36,10 +38,10 @@ export default function AccessShell({ children, app, base, adminPath, canSiteAdm
 
     const canUsers = canOpenManagePage(user, app, AUTH_USERS, sitePermissions)
     const canGroups = canOpenManagePage(user, app, AUTH_GROUPS, sitePermissions)
-    const isPlatform = !!user?.authed && (user.groups || []).includes(PLATFORM_GROUP)
+    const isPlatform = !!user?.authed && user.id != null && [].concat(sitePermissions?.users?.[user.id] || []).includes(ALL_SITES)
     const ready = !!user?.authed && !user?.isAuthenticating
 
-    const [data, setData] = React.useState({ users: null, counts: null, groups: null, summary: null, errors: {} })
+    const [data, setData] = React.useState({ users: null, counts: null, groups: null, summary: null, may: {}, errors: {} })
     const load = React.useCallback(async () => {
         if (!ready || !(canUsers || canGroups)) return
         const body = { token: user.token, project: PROJECT_NAME }
@@ -50,6 +52,8 @@ export default function AccessShell({ children, app, base, adminPath, canSiteAdm
         ])
         setData({
             users: people.error ? [] : people.users || [], counts: people.error ? null : people.counts || null,
+            // what else the server would let this person do from these pages (create users, set passwords)
+            may: people.error ? {} : people.may || {},
             groups: groups.error ? [] : (groups.groups || []),
             summary: summary.error ? null : summary,
             errors: { people: people.error, groups: groups.error, summary: summary.error },

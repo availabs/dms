@@ -1,8 +1,10 @@
 import React, {useEffect} from 'react'
 import { useLoaderData, useActionData,useSubmit, useLocation, useNavigate, useRevalidator } from "react-router";
-import { getAttributes,filterParams, json2DmsForm } from './_utils'
+import { getAttributes,filterParams, json2DmsForm, namesARow, pickItem } from './_utils'
 import { dmsDataEditor, dmsDataLoader } from '../index'
 import { useImmer } from 'use-immer';
+import { can } from './auth/can.js'
+import { getKind } from '../utils/type-utils.js'
 import { isEqual, mergeWith } from "lodash-es"
 
 
@@ -10,7 +12,7 @@ import { isEqual, mergeWith } from "lodash-es"
 
 
 
-export default function EditWrapper({ Component, format, options, params, user, falcor, mode, reqPermissions, ...props}) {
+export default function EditWrapper({ Component, format, options, params, user, falcor, mode, reqPermissions, authOwners, authSubdomain = '', ...props}) {
 
 	const {app, type} = format;
 	const attributes = getAttributes(format, options, 'edit')
@@ -30,16 +32,17 @@ export default function EditWrapper({ Component, format, options, params, user, 
 	// useEffect(()=> console.log('status change', status), [status])
 
 
-	const [item, setItem] = useImmer(
-		defaultSort(data).filter(d => filterParams(d,params,format))[0]
-		|| (data[0] || {})
-	)
+	// which row this route shows, and no row at all for an address that names one that isn't there
+	const [item, setItem] = useImmer(pickItem(data, params, format, defaultSort))
 	// console.log('item: edit', item)
 	useEffect(() => {
 		let filteredItem = data.filter(d => filterParams(d,params,format))[0]
 		const nextItem = filteredItem ?? data.find(d => d.id === 'no-access');
 		if(!isEqual(item, nextItem) && nextItem){
 			setItem(nextItem)
+		} else if (!nextItem && namesARow(params, format) && item?.id) {
+			// moved to an address that names no row: stop showing the previous one
+			setItem({})
 		}
 	},[data,params])
 
@@ -156,6 +159,14 @@ export default function EditWrapper({ Component, format, options, params, user, 
 		return data
 	}
 
+	// `can(op, row)`: may this user do this to a row of this route's kind? The server's answer, from the rule
+	// the format declares for the kind and the owners' grants the pattern passed (auth/can.js). `op` is
+	// 'read' | 'create' | 'edit' | 'delete' or a permission name; `row` is omitted for a create.
+	const authRule = format?.rules?.[getKind(format?.type || '')]
+	const boundCan = React.useCallback(
+		(op, row) => can({ user, app, rule: authRule, owners: authOwners, subdomain: authSubdomain, op, row }).allow,
+		[user, app, authRule, authOwners, authSubdomain])
+
 	const EditComponent = React.useMemo(() => Component, [])
 	const rendered = React.useMemo(() => (
 		<EditComponent
@@ -169,6 +180,7 @@ export default function EditWrapper({ Component, format, options, params, user, 
 			params={params}
 			apiUpdate={apiUpdate}
 			apiLoad={apiLoad}
+			can={boundCan}
 			options={options}
 			user={user}
 			// -- I believe these are deprecated to apiLoad / apiUpdate / busy

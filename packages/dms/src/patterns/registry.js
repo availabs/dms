@@ -224,7 +224,7 @@ export function declarations() {
 
 /**
  * The Access editor's option list for a pattern of `patternType` — the composition that replaced
- * `permissionOptionsFor`'s switch (utils/adminPermissions.js), which hand-listed the same verbs a
+ * `permissionOptionsFor`'s switch (dms-manager/auth/admin.js), which hand-listed the same verbs a
  * fifth time. Pattern-level grants cover both scopes, so the list is `self` then `descendants`,
  * `*` first, deduped by value with the first occurrence winning.
  */

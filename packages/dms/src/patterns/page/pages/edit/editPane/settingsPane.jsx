@@ -11,7 +11,7 @@ import { nameToSlug } from '../../../../../utils/type-utils';
 import {buildPageTemplatePayload, buildPageTemplateType} from "../../../../utils";
 
 const FilterSettings = ({label, type, value, stateValue, onChange}) => {
-  const { isUserAuthed } = useContext(CMSContext);
+  const { can } = useContext(CMSContext);
   const { pageState } = useContext(PageContext)
   const { UI } = useContext(ThemeContext)
   const {Input, FieldSet, Switch, Button} = UI;
@@ -20,7 +20,7 @@ const FilterSettings = ({label, type, value, stateValue, onChange}) => {
 
     const reqPermissions = ['edit-page-params']
     const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
-    const userHasEditPageParamsAccess = isUserAuthed(reqPermissions, pageAuthPermissions)
+    const userHasEditPageParamsAccess = can(reqPermissions, { authPermissions: pageAuthPermissions })
 
   const updateFilters = (idx, key, valueToUpdate) => {
     setTmpValue(tmpValue.map((v, i) => i === idx ? {...v, [key]: valueToUpdate} : v))
@@ -313,7 +313,7 @@ function SaveAsTemplateSection({ t }) {
 
 function LegacySettingsPane () {
   const { theme, UI } = React.useContext(ThemeContext);
-  const { baseUrl, user, isUserAuthed  } = React.useContext(CMSContext) || {}
+  const { baseUrl, user, can  } = React.useContext(CMSContext) || {}
   const { item, pageState, dataItems, apiUpdate } =  React.useContext(PageContext) || {}
   const { baseUrl: mountBaseUrl, siteRootPaths } = React.useContext(MountContext) || {}
   const { Button, FieldSet, Icon, Input } = UI;
@@ -471,7 +471,7 @@ function LegacySettingsPane () {
               },
               ...themeSettings,
               // Page filters moved to their own drawer pane (FiltersPane, 2026-10-08).
-          ].filter(f => !f.reqPermissions || isUserAuthed(f.reqPermissions, pageAuthPermissions))
+          ].filter(f => !f.reqPermissions || can(f.reqPermissions, { authPermissions: pageAuthPermissions }))
           } />
           <SaveAsTemplateSection />
       </div>
@@ -526,7 +526,7 @@ function LayoutThumb({ t, label, kind, active, disabled, onClick }) {
 
 function SettingsPaneV3({ t }) {
   const { theme, UI } = React.useContext(ThemeContext);
-  const { baseUrl, user, isUserAuthed } = React.useContext(CMSContext) || {}
+  const { baseUrl, user, can } = React.useContext(CMSContext) || {}
   const { item, pageState, dataItems = [], apiUpdate } = React.useContext(PageContext) || {}
   const { baseUrl: mountBaseUrl, siteRootPaths } = React.useContext(MountContext) || {}
   const { Icon, Switch, Select, FieldSet, Button, Input, Textarea } = UI;

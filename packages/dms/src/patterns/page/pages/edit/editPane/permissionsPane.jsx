@@ -7,7 +7,7 @@ import {getPageAuthPermissions} from "../../_utils";
 
 function PermissionsPane() {
     const { UI } = React.useContext(ThemeContext);
-    const { user, isUserAuthed, authPermissions: patternAuthPermissions} = React.useContext(CMSContext) || {}
+    const { user, can, authPermissions: patternAuthPermissions} = React.useContext(CMSContext) || {}
     const {item, apiUpdate, format, pageState} = React.useContext(PageContext) || {}
     const {AuthAPI} = React.useContext(AuthContext) || {};
     const [authPermissions, setAuthPermissions] = React.useState(item.authPermissions);
@@ -16,7 +16,7 @@ function PermissionsPane() {
 
     const reqPermissions = ['edit-page-permissions']
     const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
-    const userHasEditPermissionsAccess = isUserAuthed(reqPermissions, pageAuthPermissions)
+    const userHasEditPermissionsAccess = can(reqPermissions, { authPermissions: pageAuthPermissions })
 
     useEffect(() => {
         const id = setTimeout(() => {

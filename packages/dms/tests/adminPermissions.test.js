@@ -21,7 +21,7 @@ import {
   EDIT_PATTERN,
   EDIT_PATTERN_PERMISSIONS,
   DELETE_PATTERN,
-} from "../src/utils/adminPermissions.js";
+} from "../src/dms-manager/auth/admin.js";
 
 const APP = "testapp";
 const user = (groups = ["editors"], extra = {}) => ({ id: 7, authed: true, groups, ...extra });

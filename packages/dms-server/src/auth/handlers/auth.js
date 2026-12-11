@@ -12,11 +12,14 @@ const {
   hashPassword,
   createUserToken,
   signToken,
-  passwordGen
+  passwordGen,
+  resetCode,
+  resetCodeMatches,
 } = require('../utils/crypto');
 const q = require('../utils/queries');
-const { sendEmail, buildEmailHtml } = require('../utils/email');
-const { AUTH_USERS, authority, canManageGroupIn, platformAuthority, groupProjects } = require('../utils/permissions');
+const { sendEmail, buildEmailHtml, mailConfigured } = require('../utils/email');
+const { checkPassword, createAccount, setAccountPassword } = require('../utils/accounts');
+const { AUTH_USERS, authority, canManageGroupIn, allSitesAuthority, groupProjects } = require('../utils/permissions');
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -384,15 +387,18 @@ async function passwordSet(db, { token, password }) {
   return { token: newToken, message: 'Your password has been set.' };
 }
 
-/** POST /password/force — a platform admin (AVAIL member) sets a user's password */
-async function passwordForce(db, { token, userEmail, password }) {
+/** POST /password/force — a holder of `all-sites` on the calling site sets a user's password */
+async function passwordForce(db, body, ctx) {
+  const { token, userEmail, password } = body;
   const userData = await verifyAndGetUserData(db, token);
 
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to set the password for other users.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the authority to set the password for other users.');
 
-  const passwordHash = hashPassword(password);
-  await q.updateUserPassword(db, userEmail, passwordHash);
-  const newToken = await createUserToken(userData.email, userData.password, userData.project, userData.session_version);
+  await setAccountPassword(db, { email: userEmail, password });
+  const self = String(userEmail).toLowerCase() === String(userData.email).toLowerCase();
+  // the caller's own token only changes when they set their own password
+  const mine = self ? (await q.getUserByEmail(db, userData.email)).rows[0] : userData;
+  const newToken = await createUserToken(userData.email, mine.password, userData.project, mine.session_version);
   return { token: newToken, message: `You successfully set the password for user ${userEmail}.` };
 }
 
@@ -433,10 +439,11 @@ async function sessionsRevoke(db, { token }) {
   return { token: newToken, message: 'You are signed out on every other device.' };
 }
 
-/** POST /sessions/revoke/user — a platform admin (the same authority as /password/force) signs a user out everywhere. */
-async function sessionsRevokeUser(db, { token, userEmail }) {
+/** POST /sessions/revoke/user — the same authority as /password/force signs a user out everywhere. */
+async function sessionsRevokeUser(db, body, ctx) {
+  const { token, userEmail } = body;
   const userData = await verifyAndGetUserData(db, token);
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to sign out other users.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the authority to sign out other users.');
   if (!userEmail) throw new Error('userEmail is required.');
   const { rows } = await q.getUserByEmail(db, userEmail);
   if (!rows[0]) throw new Error('Unknown email.');
@@ -449,50 +456,105 @@ async function sessionsRevokeUser(db, { token, userEmail }) {
   };
 }
 
-/**
- * POST /password/reset — generate a random password and email it. It needs no sign-in (forgot password), so the
- * response says nothing but that it was done: it used to return the new password and a login token, which let
- * anyone take over any account by its email (auth-sessions-renew-on-use.md; auth-invite-link-and-reset-hardening.md
- * Phase 1). The only way to the new password is the user's own inbox.
- */
-async function passwordReset(db, { email, project_name, url, emailTheme = {} }) {
-  email = email.toLowerCase();
-  const { rows } = await q.getUserByEmail(db, email);
-  const userData = rows[0];
-  if (!userData) throw new Error('Unknown email.');
-
-  const newPassword = passwordGen();
-  const passwordHash = hashPassword(newPassword);
-  await q.updateUserPassword(db, email, passwordHash);
-  const loginUrl = url
-    ? (url.startsWith('http') ? url : `${emailTheme.siteOrigin || ''}${url}`)
-    : null;
-
-  await sendEmail(
-    email,
-    'Your password has been reset',
-    `Your password has been reset. Temporary password: ${newPassword}. Sign in and change it soon.`,
-    buildEmailHtml({
-      title: 'Password Reset',
-      body: `Your password has been reset.<br><br>Your new temporary password is:<br><strong style="font-size:16px">${newPassword}</strong><br><br>Please sign in and update your password as soon as possible.`,
-      ctaText: loginUrl ? 'Sign In' : undefined,
-      ctaUrl:  loginUrl || undefined,
-      footer: "If you didn't request a password reset, contact your administrator.",
-      theme: emailTheme,
-    })
-  );
-
-  return { message: 'Your password has been reset. You should receive an email shortly.' };
+// How often the two reset routes may be used, counted in memory (one server process): a restart forgets
+// the counts, which only ever loosens them for a moment.
+const RESET_WINDOW_MS = 30 * 60 * 1000;
+const RESET_MAILS_PER_EMAIL = 3;      // code mails to one address per window
+const RESET_MAILS_PER_IP = 20;        // code mails asked for from one address per window
+const RESET_TRIES_PER_EMAIL = 5;      // wrong codes for one account per window
+const resetCounts = new Map();
+/** Counts one use of `key`; false once it has been used `max` times in the window. */
+function underLimit(key, max, now = Date.now()) {
+  if (resetCounts.size > 50000) for (const [k, v] of resetCounts) if (now - v.since > RESET_WINDOW_MS) resetCounts.delete(k);
+  const cur = resetCounts.get(key);
+  if (!cur || now - cur.since > RESET_WINDOW_MS) { resetCounts.set(key, { since: now, n: 1 }); return true; }
+  cur.n++;
+  return cur.n <= max;
 }
 
 /**
- * POST /create/user — a platform admin (AVAIL member) creates a user in a group. The
+ * POST /password/reset — forgot password, step 1: mail the account a code. It needs no sign-in, so it
+ * CHANGES NOTHING: until 2026-12-10 it replaced the password of whatever email it was given with a random
+ * one, so anyone could lock anyone out by typing their email (and with no mail set up the new password
+ * reached nobody). The password now changes only in /password/reset/confirm, with the code from the inbox.
+ *
+ * The answer is the same whether the email has an account or not, so the route cannot be used to find
+ * out who has one. The mail carries a code and no link: the page address would come from the request,
+ * and a link built from it could send the code to someone else's site.
+ * Task: planning/tasks/current/auth-password-reset-by-code.md (library planning).
+ */
+async function passwordReset(db, { email, clientIp, emailTheme = {} }) {
+  email = String(email || '').trim().toLowerCase();
+  if (!email) throw new Error('An email is required.');
+  const emailSent = mailConfigured();
+  const answer = {
+    message: emailSent
+      ? 'If that email has an account, a code is on its way to it. Enter the code to choose a new password.'
+      : 'No mail is set up on this server, so no code can be sent. Ask a site admin to set a password for you.',
+    emailSent,
+  };
+  if (!emailSent) return answer;
+  // both counted before the lookup, so the limits say nothing about who has an account either
+  const ipOk = underLimit(`mail-ip|${clientIp || ''}`, RESET_MAILS_PER_IP);
+  const emailOk = underLimit(`mail|${email}`, RESET_MAILS_PER_EMAIL);
+  const { rows } = await q.getUserByEmail(db, email);
+  const userData = rows[0];
+  if (!userData || !ipOk || !emailOk) return answer;
+
+  const code = resetCode(email, userData.password, userData.session_version);
+  const shown = `${code.slice(0, 4)}-${code.slice(4)}`;
+  // not awaited into the answer: how long a send takes would also say whether the account exists
+  sendEmail(
+    email,
+    'Your password reset code',
+    `Your password reset code is ${shown}. Enter it on the page where you asked for it, within 30 minutes. Your password has not changed. If you did not ask for this, ignore this email.`,
+    buildEmailHtml({
+      title: 'Password reset code',
+      body: `Enter this code on the page where you asked for it, within 30 minutes:<br><br><strong style="font-size:20px;letter-spacing:2px">${shown}</strong><br><br>Your password has not changed.`,
+      footer: 'If you did not ask for this, ignore this email.',
+      theme: emailTheme,
+    })
+  ).catch(() => {});
+  return answer;
+}
+
+/**
+ * POST /password/reset/confirm — forgot password, step 2: the code from the inbox and a new password.
+ * A wrong code, an unknown email and a used or expired code all get the same answer. After
+ * RESET_TRIES_PER_EMAIL wrong codes for one account the route refuses that account until the window ends.
+ * Signs nobody in: the person signs in with the new password. Their other sessions end.
+ */
+async function passwordResetConfirm(db, { email, code, password }) {
+  email = String(email || '').trim().toLowerCase();
+  const wrong = () => new Error('That code is not right, or it has expired. Ask for a new one.');
+  if (!email || !code) throw wrong();
+  checkPassword(password);
+  const tries = resetCounts.get(`try|${email}`);
+  if (tries && Date.now() - tries.since <= RESET_WINDOW_MS && tries.n >= RESET_TRIES_PER_EMAIL) {
+    throw new Error('Too many wrong codes. Wait half an hour, then ask for a new one.');
+  }
+  const { rows } = await q.getUserByEmail(db, email);
+  const userData = rows[0];
+  if (!userData || !resetCodeMatches(code, email, userData.password, userData.session_version)) {
+    underLimit(`try|${email}`, RESET_TRIES_PER_EMAIL);
+    throw wrong();
+  }
+  await setAccountPassword(db, { email, password });
+  resetCounts.delete(`try|${email}`);
+  console.log(`[auth] ${email} chose a new password with a reset code`);
+  return { message: 'Your password has been changed. Sign in with the new one.' };
+}
+
+/**
+ * POST /create/user — a holder of `all-sites` on the calling site (`app`) creates a user in a group. The
  * group must exist, and belong to `project` when one is named (it used to take any name, existing or not).
  */
-async function createUser(db, { token, email, password, project, group }) {
+async function createUser(db, body, ctx) {
+  const { token, email, password, project, group } = body;
   const userData = await verifyAndGetUserData(db, token);
 
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to create users.');
+  // `project` names the group's project; the calling site is `app` when the request sends one
+  if (!(await allSitesAuthority(db, userData, { app: body.app || project }, ctx))) throw new Error('You do not have the authority to create users.');
   if (!group) throw new Error('A group is required.');
   const { rows: [g] } = await db.query('SELECT count(1) AS count FROM groups WHERE name = $1', [group]);
   if (!+(g?.count || 0)) throw new Error(`Group "${group}" does not exist.`);
@@ -500,18 +562,7 @@ async function createUser(db, { token, email, password, project, group }) {
     throw new Error(`Group "${group}" is not in project ${project}.`);
   }
 
-  email = email.toLowerCase();
-  const passwordHash = hashPassword(password);
-
-  await db.withTransaction(async (tx) => {
-    await q.createUser(tx, email, passwordHash);
-    await q.assignUserToGroup(tx, email, group, userData.email);
-    // Update any existing signup request to accepted
-    await tx.query(
-      "UPDATE signup_requests SET state = 'accepted', resolved_by = $1 WHERE user_email = $2 AND project_name = $3",
-      [userData.email, email, project]
-    );
-  });
+  await createAccount(db, { email, password, group, project, by: userData.email });
   return { message: 'New user successfully created.' };
 }
 
@@ -520,8 +571,8 @@ async function initSetup(db, { email, password, project }) {
   if (!email || !project) throw new Error('Invalid request.');
   email = email.toLowerCase();
 
-  const groupAdmin = `${project} Admin`;
-  const groupPublic = `${project} Public`;
+  // a new site's groups, stated in routes/auth/siteDefaults.js
+  const { admin: groupAdmin, public: groupPublic } = require('../../routes/auth/siteDefaults').defaultSiteGroups(project);
 
   const userEmail = await db.withTransaction(async (tx) => {
     // A project with groups already linked is fully initialized — refuse, so
@@ -645,9 +696,9 @@ async function signupAssignGroup(db, body, ctx) {
     ? (url.startsWith('http') ? url : `${emailTheme.siteOrigin || ''}${url}`)
     : null;
 
+  let emailSent;
   if (generatedPassword) {
-    console.log('generated pwd')
-    await sendEmail(
+    emailSent = await sendEmail(
       userEmail,
       'Your account has been created',
       `Your account has been created. Temporary password: ${generatedPassword}. Please sign in and change it.`,
@@ -661,8 +712,7 @@ async function signupAssignGroup(db, body, ctx) {
       })
     );
   } else {
-    console.log('pwd already set')
-    await sendEmail(
+    emailSent = await sendEmail(
       userEmail,
       'Your account has been created',
       'Your account has been created. You can now sign in.',
@@ -676,7 +726,8 @@ async function signupAssignGroup(db, body, ctx) {
     );
   }
 
-  return { message: 'success!' };
+  // `emailSent` false with a generated password: nobody has it. The caller should say so.
+  return { message: 'success!', emailSent, passwordGenerated: !!generatedPassword };
 }
 
 module.exports = {
@@ -695,6 +746,7 @@ module.exports = {
   passwordForce,
   passwordUpdate,
   passwordReset,
+  passwordResetConfirm,
   sessionsRevoke,
   sessionsRevokeUser,
   createUser,

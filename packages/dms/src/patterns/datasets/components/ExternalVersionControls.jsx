@@ -10,7 +10,7 @@ const isCalculatedCol = (attr={}) => {
     return attr.display === 'calculated' || attr.type === 'calculated' || attr.origin === 'calculated-column';
 }
 
-// legacy numeric SOURCE_AUTH_CONFIG removed — gating now via isUserAuthed string permissions
+// legacy numeric SOURCE_AUTH_CONFIG removed — gating now via can string permissions
 
 export const OUTPUT_FILE_TYPES = [
     "CSV",
@@ -152,7 +152,7 @@ const DownloadModalCheckboxGroup = ({
 };
 
 export default function ExternalVersionControls({isDms, source, view, sourceId, viewId}) {
-    const { datasources, baseUrl, user, isUserAuthed, falcor, falcorCache, UI, API_HOST, app, parent } = useContext(DatasetsContext);
+    const { datasources, baseUrl, user, can, falcor, falcorCache, UI, API_HOST, app, parent } = useContext(DatasetsContext);
     // the datasets pattern these external sources are managed from (their grants are inherited)
     const pattern = { app, id: parent?.id };
     const { theme } = useContext(ThemeContext) || {};
@@ -383,7 +383,7 @@ export default function ExternalVersionControls({isDms, source, view, sourceId, 
     //console.log('do i get here?', user, sourceDataColumns)
     return (
         <div className={t.wrapper}>
-            {isUserAuthed(['manage-downloads']) ? (
+            {can(['manage-downloads']) ? (
                 <div className={t.adminControls}>
                     {t.sectionLabel ? <div className={t.sectionLabel}>downloads</div> : null}
                     <Button

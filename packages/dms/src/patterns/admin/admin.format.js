@@ -494,6 +494,16 @@ const patternAdminFormat = {
         { label: 'Manage Users',      value: 'auth-users',        implies: [], bucket: 'manage' },
         { label: 'Manage Groups',     value: 'auth-groups',       implies: [], bucket: 'manage' },
         { label: 'View As User',      value: 'view-as',           implies: [] },
+        // An account with a password someone else knows. Each its own verb, and `auth-users` implies
+        // neither: widening it would widen every grant already made. Judged with no blank-row pass
+        // (dms-server auth/utils/permissions.js holdsOnSite).
+        { label: 'Create Users',      value: 'create-user',       implies: [], bucket: 'manage' },
+        { label: 'Set Passwords',     value: 'set-user-password', implies: [], bucket: 'manage' },
+        // The auth pattern's all-sites pages and the routes over every site's accounts. `explicit`: held
+        // only by a person the grants name (never `*`, `<app> Admin` or a group), and given only by
+        // someone who holds it; the first holder is named on the server (dms-server
+        // scripts/grant-all-sites.js, routes/auth/grants.js EXPLICIT_VERBS).
+        { label: 'All Sites',         value: 'all-sites',         implies: [], bucket: 'manage', explicit: true },
       ],
     }
   ]

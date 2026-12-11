@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useNavigation, useRevalidator } from 'r
 import { nameToSlug, getInstance, nextAvailableCopyName } from '../../../utils/type-utils';
 import { backfillAdminPattern } from '../../../utils/tenantProvisioning';
 import { parseIfJSON, saveSiteRefList } from '../utils';
-import { siteCan, patternActions, VIEW_PATTERN_LIST, CREATE_PATTERN, MANAGE_DOMAINS, MANAGE_TENANTS } from '../../../utils/adminPermissions';
+import { siteCan, patternActions, VIEW_PATTERN_LIST, CREATE_PATTERN, MANAGE_DOMAINS, MANAGE_TENANTS } from '../../../dms-manager/auth/admin';
 import { editSiteTheme } from './editSite.theme'
 import { activationsOf } from '../../../plugins/registries'
 import { AddPatternPicker } from '../components/AddPatternPicker'
@@ -45,7 +45,7 @@ function SiteEdit ({
 
 	const resolvedId = item?.id
 	// The list page is the admin panel's entry point: view-pattern-list (or
-	// site `*` / `${app} Admin`). See utils/adminPermissions.js.
+	// site `*` / `${app} Admin`). See dms-manager/auth/admin.js.
 	const hasAccess = siteCan(user, app, authPermissions, VIEW_PATTERN_LIST)
 	// navState === 'loading' means a loader is in-flight (e.g. router just recreated by
 	// dmsSiteFactory). dataItems is [] by default in wrapper.jsx until the loader
@@ -179,7 +179,7 @@ function PatternList({
 	//console.log('test 123', location)
 
 	// What this user may do to each row: site-level grants (AdminContext) plus
-	// the row's own authPermissions. See utils/adminPermissions.js.
+	// the row's own authPermissions. See dms-manager/auth/admin.js.
 	const rowActions = (row) => patternActions(user, app, authPermissions, row, getPatternType(row?.pattern_type)?.admin);
 	const canCreatePattern = siteCan(user, app, authPermissions, CREATE_PATTERN);
 

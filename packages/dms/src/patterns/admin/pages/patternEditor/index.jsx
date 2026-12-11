@@ -3,7 +3,7 @@ import {Link, useLocation, useNavigate} from 'react-router'
 import {AdminContext} from "../../context";
 import { ThemeContext } from '../../../../ui/useTheme';
 import { patternEditorTheme } from './patternEditor.theme'
-import { siteCan, patternCan, tabPermission, PATTERN_EDITOR_PERMISSIONS, VIEW_PATTERN_LIST, EDIT_PATTERN, MANAGE_STORAGE } from '../../../../utils/adminPermissions';
+import { siteCan, patternCan, tabPermission, PATTERN_EDITOR_PERMISSIONS, VIEW_PATTERN_LIST, EDIT_PATTERN, MANAGE_STORAGE } from '../../../../dms-manager/auth/admin';
 
 import { PatternSettingsEditor } from "./default/settings";
 import { PatternThemeEditor } from "./default/themeEditor";
@@ -123,7 +123,7 @@ const PatternEditor = ({params, dataItems, item, format, attributes, apiUpdate, 
 
   // Pattern gate: THIS pattern's own grants (plus site `*`), never the
   // site-level value alone. edit-pattern opens every tab but Access;
-  // edit-pattern-permissions opens Access. See utils/adminPermissions.js.
+  // edit-pattern-permissions opens Access. See dms-manager/auth/admin.js.
   // The server returns a pattern row only to users it lets read it (view-page
   // or a pattern-level admin permission). Anyone else gets a stub the loader
   // drops, so `item` arrives empty — no id, no grants. Checking grants on that

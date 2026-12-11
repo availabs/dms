@@ -1,0 +1,92 @@
+# Writing permission rules for a pattern
+
+How a pattern type says who may read, create, edit and delete its rows, and how a component asks. The
+same text ships to apps made with `create-dms-app` (its `AGENTS.md`); keep the two in step.
+
+**Worked example:** `packages/create-dms-app/template/src/plugins/notes/` (`notes.format.js`,
+`NotesList.jsx`). **Code:** `packages/dms/src/dms-manager/auth/` (`can.js` is the one client check;
+`judge.js` is the rule interpreter, kept identical to the server's `dms-server/src/routes/auth/judge.js`).
+**Registering the pattern type itself:** [registering-a-pattern-type.md](./registering-a-pattern-type.md).
+
+In this repo the formats are registered with `dms-server/src/scripts/register-formats.js` (a starter app
+wraps it as `npm run formats`).
+
+Three things decide whether a user may do something to a row, and each lives in one place:
+
+| What | Where | Changed by |
+|---|---|---|
+| The permissions that exist for a row kind | `permissionDomain` in its `*.format.js` | code, then `npm run formats -- --apply` |
+| What each operation needs | `rules` in the same file | code, then `npm run formats -- --apply` |
+| Who holds which permission | grants, stored on the pattern row | the admin: `/list`, open the pattern, Access |
+
+A rule cannot say "any signed-in user". It names permissions, and an admin grants a permission to a group.
+Two groups always exist: `public` (everyone, signed out included) and `authenticated` (anyone signed in).
+So "signed-in users may post" is the rule `create: ['create-note']` plus a grant of `create-note` to
+`authenticated`, made on the pattern's Access tab.
+
+## What a rule can say
+
+`rules.<row kind>` in `notes.format.js` is a full example.
+
+- `owner`: whose grants are read. `'ancestor:pattern'` is the pattern's; `'self'` is the row's own;
+  a list spreads them in order.
+- `escape: { owner: 'site', perms: ['*'] }`: a site admin may always act.
+- `ops.read`, `ops.create`, `ops.delete`: what the operation needs, in one of these forms:
+  - `['create-note']`: holds this permission (several names: any one of them).
+  - `{ perms: ['create-note'], creator: true }`: holds it and created this row.
+  - `{ blank: true }`: nobody has been granted anything on the owner yet.
+  - `{ anyOf: [ ... ] }`: any one of the forms above.
+- `ops.edit` is `{ default: <one of the forms above> }`.
+- `noChange`: what a save that changes no field needs.
+- Leave `read` out and every row of the kind is readable by everyone.
+
+One consequence of `{ blank: true }` on `read`: rows are public until the first grant is made. After that,
+reading needs the view permission, so granting only `create-note` hides every note from that group, their
+own included. Grant `view-note` with it.
+
+## Asking in a component
+
+Every route component gets `can(op, row)`, which answers with the same rules and grants the server uses:
+
+```jsx
+function NotesList({ dataItems, apiUpdate, can }) {
+  // ...
+  {can('create') && <NoteForm />}
+  {can('edit', note) && <button onClick={() => startEdit(note)}>Edit</button>}
+  {can('delete', note) && <button onClick={() => remove(note)}>Delete</button>}
+}
+```
+
+- `op` is `'read'`, `'create'`, `'edit'` or `'delete'`, or a permission name such as `'edit-note'`
+  (a list of names: any one of them).
+- Pass the row for anything about one row, so "your own" rules can be judged.
+- `can` only decides what to show. The server still checks every write: signed out it answers 401
+  "Sign in to do this", signed in without the permission 403 "Not authorized: missing <permission>".
+- It is judged on the pattern's grants and the site's, which need no setup. Only a rule that names another
+  owner (not `'ancestor:pattern'`, `'self'` or `'site'`) needs `authOwners` returned from `siteConfig.jsx`.
+
+## Rows the user may not read
+
+A list still includes them, as placeholders with `id: 'no-access'` and no content, so a count stays true.
+Filter them out before rendering: `dataItems.filter(n => n.id !== 'no-access')`.
+
+## Changing a row
+
+`apiUpdate` creates when the data has no `id`, and changes that row when it has one. Send only the fields
+that change:
+
+```jsx
+await apiUpdate({ data: { title, body } })                // create
+await apiUpdate({ data: { id: note.id, title, body } })   // edit
+await apiUpdate({ data: { id: note.id }, requestType: 'delete' })
+```
+
+## In the library's own patterns
+
+- The pages and datasets patterns put the same check on their context: `const { can } = useContext(CMSContext)`
+  (or `DatasetsContext`). A page or source with its own grants is asked as a row:
+  `can(['edit-page'], { authPermissions: pageAuthPermissions })`.
+- Admin pages use `siteCan` and `patternCan` (`dms-manager/auth/admin.js`), which call `can`.
+- There is no other client check. `isUserAuthed` was removed on 2026-12-11.
+- Not mirrored in the browser: sealed rows, kinds only the server writes, and rule variants. The server
+  refuses those whatever a button shows.

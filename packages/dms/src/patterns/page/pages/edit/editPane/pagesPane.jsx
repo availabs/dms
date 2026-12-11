@@ -60,7 +60,7 @@ function AddPageButton ({ t }) {
 
 function PagesPane () {
   const { item, dataItems, apiUpdate, baseUrl, pageState } =  React.useContext(PageContext) || {};
-  const { isUserAuthed, user} = React.useContext(CMSContext);
+  const { can, user} = React.useContext(CMSContext);
   const { UI, theme: themeFromContext = {} } = React.useContext(ThemeContext)
   const t = { ...editPanesTheme, ...getComponentTheme(themeFromContext, 'pages.editPanes') };
   const [find, setFind] = useState('');
@@ -71,7 +71,7 @@ function PagesPane () {
 
         return duplicateItem(dataItems.find(dI => dI.id === itemId), dataItems, user, apiUpdate)
     }
-    const canAdd = isUserAuthed(['create-page'], pageAuthPermissions);
+    const canAdd = can(['create-page'], { authPermissions: pageAuthPermissions });
   if (t.pagesWrap) {
     const {Icon, Input} = UI;
     const q = find.trim().toLowerCase();
@@ -299,13 +299,13 @@ function DraggableNavItem ({activeItem, item, dataItems, handleCollapseIconClick
 // which hides pages this user can't view). A page this user may not delete (`edit-page`) is marked and blocks
 // the whole delete. The ids go to the server in one `dms.data.delete` (`delete_with`), which judges each again
 // and deletes all or nothing (safe-delete-removes-rows.md, F3).
-function pageDeletePlan (item, pages, isUserAuthed) {
+function pageDeletePlan (item, pages, can) {
   const sectionCount = p => new Set([...(Array.isArray(p.draft_sections) ? p.draft_sections : []), ...(Array.isArray(p.sections) ? p.sections : [])]
       .map(r => String(r?.id ?? r))).size;
   const rows = [{ row: item, depth: 0 }, ...descendantsOf(item.id, pages, 'parent')];
   const items = rows.map(({ row, depth }) => {
     const n = sectionCount(row);
-    const canDelete = isUserAuthed ? isUserAuthed(['edit-page'], getPageAuthPermissions(row.authPermissions)) : true;
+    const canDelete = can ? can(['edit-page'], { authPermissions: getPageAuthPermissions(row.authPermissions) }) : true;
     return {
       id: row.id,
       label: `${depth ? `${'— '.repeat(depth)}` : ''}${row.title || `Page ${row.id}`}`,
@@ -320,15 +320,15 @@ function pageDeletePlan (item, pages, isUserAuthed) {
 function DeleteModal ({title, prompt, item={}, activeItem, open, setOpen, t})  {
   const cancelButtonRef = useRef(null);
   const { UI } = React.useContext(ThemeContext) || {};
-  const { isUserAuthed, baseUrl } = React.useContext(CMSContext) || {};
+  const { can, baseUrl } = React.useContext(CMSContext) || {};
   const { allDataItems, dataItems, apiUpdate } = React.useContext(PageContext) || {};
   const { pathname = '/edit' } = useLocation();
   const {Button, Dialog, Input, FieldLabel} = UI;
   const [loading, setLoading] = useState(false);
 
   const plan = React.useMemo(
-    () => open ? pageDeletePlan(item, allDataItems?.length ? allDataItems : (dataItems || []), isUserAuthed) : { items: [], descendantIds: [] },
-    [open, item, allDataItems, dataItems, isUserAuthed]
+    () => open ? pageDeletePlan(item, allDataItems?.length ? allDataItems : (dataItems || []), can) : { items: [], descendantIds: [] },
+    [open, item, allDataItems, dataItems, can]
   );
   const blocked = plan.items.some(i => i.blocked);
 
@@ -522,12 +522,12 @@ function RenameModal ({title, prompt, item={}, dataItems, open, setOpen, t})  {
 export function PublishButton () {
   const {item, apiLoad, apiUpdate, reqPermissions, pageState } =  React.useContext(PageContext) || {}
   const hasChanges = item.published === 'draft' || item.has_changes
-  const { user, authPermissions, isUserAuthed, pattern, sitePatterns, type, app, baseUrl } = React.useContext(CMSContext) || {};
+  const { user, authPermissions, can, pattern, sitePatterns, type, app, baseUrl } = React.useContext(CMSContext) || {};
   const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
   const { UI, theme: themeFromContext = {} } = React.useContext(ThemeContext)
   const {Button} = UI;
   const t = { ...editPaneTheme, ...getComponentTheme(themeFromContext, 'pages.editPane') };
-  if(!isUserAuthed(['publish-page'], pageAuthPermissions)) return null;
+  if(!can(['publish-page'], { authPermissions: pageAuthPermissions })) return null;
   // what each pattern type's onPagePublish gets (editFunctions publish)
   const publishContext = { pattern, sitePatterns, type, app, baseUrl, apiLoad };
   // '' publishBtnStyle → the pre-v6 UI.Button pair (project themes, via src/themes/_legacy/pages.js)

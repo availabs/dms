@@ -1,7 +1,7 @@
 import React from 'react'
 import { AdminContext } from "../../context";
 import { ThemeContext } from '../../../../ui/useTheme';
-import { siteCan, MANAGE_DOMAINS, MANAGE_TENANTS, MANAGE_THEMES } from '../../../../utils/adminPermissions';
+import { siteCan, MANAGE_DOMAINS, MANAGE_TENANTS, MANAGE_THEMES } from '../../../../dms-manager/auth/admin';
 import { getRootDomain } from '../../../../utils/hostResolver';
 import { editSiteTheme } from '../editSite.theme'
 import { DomainsCard } from '../../components/domainsCard'

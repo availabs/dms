@@ -116,6 +116,29 @@ test('formats: the subcommand and its flags', () => {
   assert.throws(() => parseArgs(['--port', '1', 'formats']), /Unknown option formats/);
 });
 
+test('user: the subcommand, its flags, and no --password', () => {
+  assert.deepStrictEqual(parseArgs(['user', 'add', 'a@b.c', '--group', 'Editors', '--apply', '--password-stdin']),
+    { ssr: true, help: false, command: 'user', action: 'add', email: 'a@b.c', group: 'Editors', apply: true, passwordStdin: true });
+  assert.deepStrictEqual(parseArgs(['user', 'password', 'a@b.c', '--db', 'prod']),
+    { ssr: true, help: false, command: 'user', action: 'password', email: 'a@b.c', db: 'prod' });
+  assert.throws(() => parseArgs(['user', 'remove', 'a@b.c']), /user add <email>/);
+  assert.throws(() => parseArgs(['user', 'add']), /user add <email>/);
+  assert.throws(() => parseArgs(['user', 'add', 'a@b.c', '--password', 'hunter2']), /no --password option/);
+  assert.throws(() => parseArgs(['user', 'add', 'a@b.c', '--password=hunter2']), /no --password option/);
+});
+
+test('user: a database from your own configuration must be named with --db', () => {
+  const { userDatabase } = require('../bin/dms-server.js');
+  // the launcher's own .dms database: no naming needed
+  assert.strictEqual(userDatabase('/app/.dms/data/dms.sqlite', 'local', undefined), 'local');
+  assert.throws(() => userDatabase('/app/.dms/data/dms.sqlite', 'local', 'prod'), /not this folder's database/);
+  // DMS_AUTH_DB_ENV from the shell or .env: refused until --db repeats it
+  assert.throws(() => userDatabase(null, 'prod-auth', undefined), /run it again with --db prod-auth/);
+  assert.throws(() => userDatabase(null, 'prod-auth', 'other'), /run it again with --db prod-auth/);
+  assert.strictEqual(userDatabase(null, 'prod-auth', 'prod-auth'), 'prod-auth');
+  assert.throws(() => userDatabase(null, undefined, undefined), /No auth database/);
+});
+
 test('formats: plugin format files are named by their pattern type', (dir) => {
   const plugin = (name, patterns, files) => {
     const folder = path.join(dir, 'src/plugins', name);

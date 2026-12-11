@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
     verbBucket, readAccess, accessPhrase, fullAccess, describeContainers, coverage, hasDirectAccess, groupHasGrants,
     groupSources, personSources, BASELINE, withGroupVerbs,
+    exceptionCount,
 } from '../src/patterns/auth/access/accessModel.js'
 
 const PAGE = [
@@ -54,6 +55,15 @@ describe('readAccess', () => {
     it('a type with no verb in a bucket: null, even holding everything', () => {
         const a = readAccess(container(g({ Staff: ['*'] }), [], TICKETS), groupSources('Staff'))
         expect(a.buckets).toEqual({ see: 'all', change: 'all', manage: null })
+    })
+    it('exceptions that stand for many rows keep their count; without one it is 1', () => {
+        const c = container(g({ Staff: ['view-page'] }), [
+            { id: 10, label: null, kind: 'component', count: 60794, grants: g({ Staff: ['view-page', 'edit-page'] }), reach: open },
+            { id: 11, label: 'one page', kind: 'page', grants: g({ Staff: [] }), reach: open },
+        ])
+        const a = readAccess(c, groupSources('Staff'))
+        expect(a.exceptions.map(e => [e.id, e.count])).toEqual([[10, 60794], [11, 1]])
+        expect(exceptionCount(a)).toBe(60795)
     })
     it('exceptions: a row that adds a verb, one that removes all, one that cuts inheritance', () => {
         const c = container(g({ Staff: ['view-page', 'edit-page'] }), [

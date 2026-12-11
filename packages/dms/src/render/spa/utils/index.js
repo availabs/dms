@@ -5,7 +5,7 @@ import { cloneDeep, get } from "lodash-es"
 import { useFalcor } from "@availabs/avl-falcor"
 import { withAuth,  dmsPageFactory } from '../../../'
 import { parseIfJSON } from '../../../patterns/page/pages/_utils';
-import { resolveSubdomainAuthPermissions, hasAuthGrants } from '../../../utils/auth';
+import { resolveSubdomainAuthPermissions, hasAuthGrants } from '../../../dms-manager/auth/permissions';
 import { PatternAuthContext } from '../../../utils/patternAuthContext';
 import { getInstance } from '../../../utils/type-utils';
 import { collectSiteRootPaths } from '../../../utils/mountPath';
@@ -44,8 +44,8 @@ function resolveSubdomainFilters(rawFilters, subdomain) {
     return parsed[subdomain] || parsed['*'] || [];          // new format
 }
 
-// resolveSubdomainAuthPermissions / hasAuthGrants live in utils/auth.js (a
-// leaf module, so utils/adminPermissions.js can use them without an
+// resolveSubdomainAuthPermissions / hasAuthGrants live in dms-manager/auth/permissions.js (a
+// leaf module, so dms-manager/auth/admin.js can use them without an
 // import cycle back through this file); re-exported for existing importers.
 export { resolveSubdomainAuthPermissions, hasAuthGrants };
 
@@ -276,7 +276,7 @@ export function pattern2routes (siteData, props) {
     // selects one, the auth pattern's until then (getAdminTheme).
     const adminThemeSource = hasThemeSelection(savedAdminPattern) ? savedAdminPattern : authPattern;
     // Resolved site-level grants for the admin chrome of OTHER patterns' pages (the auth manage
-    // pages' Sites/Themes/Users/Groups links). See utils/adminPermissions.js.
+    // pages' Sites/Themes/Users/Groups links). See dms-manager/auth/admin.js.
     const adminAuthPermissions = resolveSubdomainAuthPermissions(AdminPattern.authPermissions, SUBDOMAIN || '');
   const patterns = [
     AdminPattern,
@@ -427,7 +427,7 @@ export function pattern2routes (siteData, props) {
                   const authPermissions = resolveSubdomainAuthPermissions(pattern?.authPermissions, SUBDOMAIN || '');
                   // Don't add the public default for patterns blocked by the server —
                   // their id is 'no-access' (set in the minimal data atom returned for
-                  // restricted patterns). Adding public view-page would let isUserAuthed
+                  // restricted patterns). Adding public view-page would let the check
                   // pass for anonymous users, defeating the auth check in view.jsx.
                   if (pattern?.id !== 'no-access' && !authPermissions?.groups?.public) {
                       authPermissions.groups ??= {};
@@ -494,7 +494,12 @@ export function pattern2routes (siteData, props) {
                     isMultiTenant,
                     ssrCollect,
                 });
-                // console.log('dmssitefactory Config obj', configObj)
+                // What the pattern's permission checks are judged on (dms-manager/auth/can.js): the grants of the
+                // rows its rules name as owners. Every pattern gets its own grants and the site's; one whose
+                // rules name another owner (datasets: the env row) returns its own `authOwners`.
+                if (configObj && !configObj.authOwners) {
+                    configObj.authOwners = { 'ancestor:pattern': authPermissions, site: adminAuthPermissions };
+                }
                 const route = dmsPageFactory({
                     dmsConfig: configObj,
                     API_HOST,

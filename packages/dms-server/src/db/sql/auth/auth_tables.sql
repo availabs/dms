@@ -642,6 +642,7 @@ ALTER TABLE ONLY public.user_preferences
 
 insert into public.projects (name, created_at, created_by) values ('avail_auth', NOW(), 'admin@availabs.org');
 insert into public.groups (name, created_at, created_by) values ('AVAIL', NOW(), 'admin@availabs.org');
-insert into public.users (email, password, created_at) values ('admin@availabs.org','$2a$10$b1fJhYT.RiXWdL.rkEpMmuktmZJBRDdZ6rsSX2Euq.XUvw9ka00Um', NOW());
-insert into public.users_in_groups (user_email, group_name, created_at, created_by) values ('admin@availabs.org','AVAIL', NOW(),'admin@availabs.org');
 insert into public.groups_in_projects (project_name, group_name, auth_level, created_at, created_by) values ('avail_auth','AVAIL', 10, NOW(),'admin@availabs.org');
+-- No user is seeded. A site's first admin comes from its setup form. A platform admin (a member of AVAIL)
+-- is added by someone who can open the database, with
+--   dms-server user add <email> --app avail_auth --group AVAIL

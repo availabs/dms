@@ -11,7 +11,7 @@ export default function Validate ({apiUpdate, apiLoad, format, source, setSource
 
     const navigate = useNavigate();
     const {theme} = useContext(ThemeContext) || {};
-    const { falcor, baseUrl, pageBaseUrl, user, isUserAuthed, API_HOST, datasources } = useContext(DatasetsContext) || {};
+    const { falcor, baseUrl, pageBaseUrl, user, API_HOST, datasources } = useContext(DatasetsContext) || {};
     const pgEnv = getExternalEnv(datasources);
 
     useEffect(() => {

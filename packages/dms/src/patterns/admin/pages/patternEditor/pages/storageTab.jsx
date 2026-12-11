@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { AdminContext } from '../../../context';
 import { ThemeContext, getComponentTheme } from '../../../../../ui/useTheme';
 import { getInstance } from '../../../../../utils/type-utils';
-import { siteCan, MANAGE_STORAGE } from '../../../../../utils/adminPermissions';
+import { siteCan, MANAGE_STORAGE } from '../../../../../dms-manager/auth/admin';
 import { storageTheme } from '../../../components/storage.theme';
 import { StorageHeader, StorageUsage, CleanupRow, CleanupDialog } from '../../../components/storage';
 import { useStoragePlan, expectFor, childKindsOf, ownerKindsOf, kindLabel, capitalize, fmtBytes, fmtNum, sum } from '../../../components/storageUtils';

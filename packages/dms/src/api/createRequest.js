@@ -39,7 +39,7 @@ export const createRequest = (wrapperConfig,format, path, length) => {
 				 options !== '{}' ? 'opts' : false,
 				 options !== '{}' ? options : false,
 				'byIndex', {from: fromIndex, to: toIndex },
-				[ "id", "updated_at", "app", "type",...dataAttrs]
+				[ "id", "updated_at", "created_by", "app", "type",...dataAttrs]
 			].filter(d => d)
 		}
 		case 'view':
@@ -51,7 +51,7 @@ export const createRequest = (wrapperConfig,format, path, length) => {
 				[
 				'dms', 'data', `${ app }+${ type }`, 'byIndex',
 				{from: fromIndex, to: toIndex },
-				[ "id", "updated_at", "created_at","app", "type",...dataAttrs]
+				[ "id", "updated_at", "created_at", "created_by", "app", "type",...dataAttrs]
 			]
 		}
 case 'uda': { // use a new route that can accept filter and calculate length
@@ -99,7 +99,7 @@ export function getIdPath (wrapperConfig,format) {
 	return id ?
   [
 		'dms', 'data', app, 'byId', id,
-		[ "id", "updated_at", "created_at","app", "type",...dataAttrs]
+		[ "id", "updated_at", "created_at", "created_by", "app", "type",...dataAttrs]
 	] : wildKey ? [
 		'dms', 'data', `${ app }+${ type }`,
 		'searchOne',
@@ -108,7 +108,7 @@ export function getIdPath (wrapperConfig,format) {
 			params: wrapperConfig.params['*'] || '',
 			defaultSearch
 		})],
-		[ "id", "updated_at", "created_at","app", "type", ...dataAttrs]
+		[ "id", "updated_at", "created_at", "created_by", "app", "type", ...dataAttrs]
 	] :  null
 
 

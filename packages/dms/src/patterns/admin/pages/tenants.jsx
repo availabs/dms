@@ -2,7 +2,7 @@ import React from 'react'
 import { useFalcor } from "@availabs/avl-falcor";
 import { useNavigate, useNavigation } from 'react-router'
 import { AdminContext } from "../context";
-import { siteCan, MANAGE_TENANTS } from '../../../utils/adminPermissions';
+import { siteCan, MANAGE_TENANTS } from '../../../dms-manager/auth/admin';
 import { saveSiteRefList } from '../utils';
 import { TenantList } from '../components/tenantList';
 

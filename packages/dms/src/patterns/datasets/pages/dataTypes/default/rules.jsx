@@ -175,11 +175,11 @@ const RuleForm = ({ t, info, editing, onApply, onCancel, busy, error }) => {
 
 export default function RulesPage({ params, isDms }) {
     const { id } = params;
-    const { falcor, datasources, isUserAuthed, datasetsPattern } = useContext(DatasetsContext) || {};
+    const { falcor, datasources, can, datasetsPattern } = useContext(DatasetsContext) || {};
     const { theme: themeFromContext = {} } = useContext(ThemeContext) || {};
     const t = { ...rulesPageTheme, ...getComponentTheme(themeFromContext, 'datasets.rulesPage') };
     const pgEnv = getExternalEnv(datasources);
-    const canEdit = isUserAuthed ? isUserAuthed(['update-source']) : false;
+    const canEdit = can ? can(['update-source']) : false;
 
     const [info, setInfo] = useState(null);
     const [loadError, setLoadError] = useState(null);

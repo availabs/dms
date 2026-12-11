@@ -5,19 +5,20 @@
 // `authPermissions`).
 //
 // THE SAME JUDGE AS THE SERVER. `patternCan` runs dms-server's rule interpreter
-// (utils/authJudge.js, a verified copy of routes/auth/judge.js) over the `pattern` rule the admin
+// (dms-manager/auth/judge.js, a verified copy of routes/auth/judge.js) over the `pattern` rule the admin
 // format declares (admin.format.js `rules.pattern`, read from the registry) and the grants the
 // client already holds — so the site `*` escape, the open-pattern clause (a pattern granting nothing
 // is open to whoever may see the pattern list, core patterns excepted) and the name-match are the
 // server's, not a hand copy of them. The access matrix:
 // planning/tasks/completed/admin-granular-permissions.md.
 //
-// Unlike utils/auth.js's isUserAuthed, nothing here has an "unconfigured → allow" rule: a site with
+// Nothing here has an "unconfigured → allow" rule: a site with
 // no admin grants lets in only `${app} Admin`.
 
-import { resolveSubdomainAuthPermissions } from './auth.js';
-import { holds, judge, judgeEnv } from './authJudge.js';
-import { getPatternType } from '../patterns/registry.js';
+import { resolveSubdomainAuthPermissions } from './permissions.js';
+import { can } from './can.js';
+import { isAppAdmin } from './judge.js';
+import { getPatternType } from '../../patterns/registry.js';
 
 // Site level — the admin row (falling back to the auth pattern).
 export const VIEW_PATTERN_LIST = 'view-pattern-list';
@@ -55,9 +56,8 @@ export const PATTERN_ADMIN_PERMISSIONS = [EDIT_PATTERN, EDIT_PATTERN_PERMISSIONS
 // Checks
 // ---------------------------------------------------------------------------
 
-export function isAppAdmin(user, app) {
-    return (user?.groups || []).some(g => g === `${app} Admin`);
-}
+// the interpreter's own (./judge.js), kept identical to the server's
+export { isAppAdmin };
 
 // The `pattern` rule, as the admin format declares it and the server reads it. Without a registry
 // (a test that never registered the built-ins) the site `*` escape alone applies.
@@ -65,13 +65,15 @@ const patternRule = () =>
     getPatternType('admin')?.authRules?.pattern
     || { owner: 'self', escape: { owner: 'site', perms: ['*'] }, ops: {} };
 
+// A site-level verb is asked of the site row's grants alone.
+const SITE_RULE = { owner: 'site', ops: {} };
+
 // Whether `user` holds site-level `perm` (or `*`). `siteAuthPermissions` is
 // AdminContext.authPermissions — flat or subdomain-keyed, string or object.
 // `${app} Admin` always passes; logged-out users never do.
 export function siteCan(user, app, siteAuthPermissions, perm) {
     if (!user?.authed) return false;
-    if (isAppAdmin(user, app)) return true;
-    return holds(user, resolveSubdomainAuthPermissions(siteAuthPermissions, ''), [perm]);
+    return can({ user, app, rule: SITE_RULE, owners: { site: siteAuthPermissions }, op: perm }).allow;
 }
 
 // Whether `user` holds pattern-level `perm` on `pattern`, judged by the pattern rule:
@@ -82,12 +84,9 @@ export function siteCan(user, app, siteAuthPermissions, perm) {
 // - otherwise the pattern's own grants decide; `*` covers every perm
 export function patternCan(user, app, siteAuthPermissions, pattern, perm) {
     if (!user?.authed) return false;
-    if (isAppAdmin(user, app)) return true;
-    const grants = {
-        self: resolveSubdomainAuthPermissions(pattern?.authPermissions, pattern?.subdomain || ''),
-        site: resolveSubdomainAuthPermissions(siteAuthPermissions, ''),
-    };
-    return judge(patternRule(), judgeEnv(user, grants), { op: perm, row: pattern || {} }).allow;
+    // the pattern's grants are read for its own subdomain, the site's for none
+    const row = { ...(pattern || {}), authPermissions: resolveSubdomainAuthPermissions(pattern?.authPermissions, pattern?.subdomain || '') };
+    return can({ user, app, rule: patternRule(), owners: { site: resolveSubdomainAuthPermissions(siteAuthPermissions, '') }, op: perm, row }).allow;
 }
 
 // The row actions on the admin list (and the Overview's danger zone) for one

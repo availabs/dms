@@ -191,7 +191,7 @@ CMSContext = {
   user,                 // Current user object
   falcor,               // Falcor data client
   authPermissions,      // User's permissions
-  isUserAuthed,         // Auth check function
+  can,                  // May this user do this? can(permissions, row) (dms-manager/auth/can.js)
   patternFilters,       // Global filter configuration
   datasetPatterns,      // Dataset pattern definitions
   damaBaseUrl,          // DAMA API base URL
@@ -748,7 +748,7 @@ authPermissions = {
 
 ```javascript
 // Check if user has required permissions
-isUserAuthed(requiredPermissions, userPermissions)
+can(requiredPermissions, { authPermissions: pageAuthPermissions })
 
 // Returns true if:
 // - No permissions required

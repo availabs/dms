@@ -26,7 +26,7 @@
 // the built-in paths are reserved.
 
 import { lazyComponent } from '../../utils/lazyComponent'
-import { siteCan, MANAGE_DOMAINS, MANAGE_THEMES, MANAGE_STORAGE, INSTALL_PLUGINS, ACTIVATE_PLUGINS, MANAGE_TENANTS } from '../../utils/adminPermissions'
+import { siteCan, MANAGE_DOMAINS, MANAGE_THEMES, MANAGE_STORAGE, INSTALL_PLUGINS, ACTIVATE_PLUGINS, MANAGE_TENANTS } from '../../dms-manager/auth/admin'
 import { listPatternTypes } from '../registry'
 import { activeIn, isPatternTypeActive } from '../../plugins/registries'
 

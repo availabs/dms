@@ -8,9 +8,10 @@ const { getKind, getParent, isSplitType } = require('#db/type-utils.js');
 
 // Every decision on this route comes from `routes/auth`: `authorize` for reads, `assertDataWrite` for writes.
 const { assertDataWrite, authorize, applyMode, NO_CHANGE } = require('../auth');
+const { requireFalcorUser } = require('../auth/requestUser');
 const { checkWrite, checkMassEdit } = require('./write-checks');
 const { AUTH_DATA_KEYS } = require('../auth/owners');
-const { parseJson } = require('../auth/grants');
+const { parseJson, GRANT_KEYS, EXPLICIT_VERBS } = require('../auth/grants');
 
 // What a by-id read fetches: the requested attributes, plus what the auth check judges a row by. With
 // `data` requested the check reads it; otherwise only the auth keys of `data`, never the whole column.
@@ -539,6 +540,10 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
         // every row of `type`: judged as one edit of that type
         await assertDataWrite(this, 'edit', app, { id: null, type, data: null }, { [column]: null });
         checkMassEdit(type, column);
+        // a mass edit cannot be judged row by row: it may not hand out a verb only its holders give (grants.js)
+        if (GRANT_KEYS.includes(column) && EXPLICIT_VERBS.some(v => JSON.stringify(maps || '').includes(`"${v}"`))) {
+          throw new Error(`Not authorized: ${column} with ${EXPLICIT_VERBS.join(', ')} can't be mass-edited`);
+        }
         return controller.setMassData(app, type, column, maps, this.user?.id ?? null).then((rows) => {
           return [{
             path: ['dms', 'data', 'massedit'],
@@ -601,9 +606,8 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
     {
       route: "dms.data.delete",
       call: async function(callPath, args) {
-        if (!this.user) {
-          throw new Error('Authentication required to delete items');
-        }
+        // signed out is refused here too: with no stored row to judge, nothing below would refuse
+        requireFalcorUser(this);
         const [app, type, ...ids] = args;
         for (const row of await storedRows(app, ids, type)) {
           await assertDataWrite(this, 'delete', app, row, null);

@@ -2,7 +2,7 @@ import React from 'react'
 import { Link, useNavigate, useNavigation } from 'react-router'
 import { AdminContext } from "../context";
 import { ThemeContext } from '../../../ui/useTheme';
-import { siteCan, MANAGE_TENANTS } from '../../../utils/adminPermissions';
+import { siteCan, MANAGE_TENANTS } from '../../../dms-manager/auth/admin';
 import { settingsPagesFor } from '../settingsRegistry'
 import { editSiteTheme } from './editSite.theme'
 import SettingsPages from './settingsPages'

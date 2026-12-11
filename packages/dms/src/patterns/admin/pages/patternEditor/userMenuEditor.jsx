@@ -12,7 +12,7 @@ import {
   sanitizeMenuItems,
   themeOwnMenuItems,
 } from '../../../../utils/userMenus';
-import { patternCan, EDIT_PATTERN } from '../../../../utils/adminPermissions';
+import { patternCan, EDIT_PATTERN } from '../../../../dms-manager/auth/admin';
 import { SiteUserMenuContext } from '../../../../utils/userMenuContext';
 import { userMenuEditorTheme } from './userMenuEditor.theme';
 import MenusHeader from './menusHeader';

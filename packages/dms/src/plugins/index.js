@@ -22,7 +22,7 @@
 // ES modules can't be unloaded, so there is no unregister: activation decides what is offered and served.
 
 import { registerPatternTypes, getPatternType } from '../patterns/registry'
-import { defaultCheckAuth } from '../dms-manager/_auth'
+import { defaultCheckAuth } from '../dms-manager/auth/routeGuard'
 import { registerComponents } from '../patterns/page/components/sections/componentRegistryStore'
 import { registerColumnType } from '../ui/columnTypes'
 import { registerFormatFunction } from '../patterns/page/components/sections/components/dataWrapper/utils/utils.jsx'

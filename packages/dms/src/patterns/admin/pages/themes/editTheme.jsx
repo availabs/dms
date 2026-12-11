@@ -9,7 +9,7 @@ import { cloneDeep, get, set } from "lodash-es";
 import { ThemeContext, mergeTheme } from "../../../../ui/useTheme";
 import { AdminContext } from "../../context";
 import { parseIfJSON } from '../../utils';
-import { siteCan, MANAGE_THEMES } from '../../../../utils/adminPermissions';
+import { siteCan, MANAGE_THEMES } from '../../../../dms-manager/auth/admin';
 import { editThemeTheme } from './editTheme.theme';
 const DefaultComp = () => <div>Component not registered.</div>
 const ComponentRenderer = ({Component=DefaultComp, props}) => <Component {...props} />;

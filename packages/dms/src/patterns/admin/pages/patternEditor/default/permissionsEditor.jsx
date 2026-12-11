@@ -6,8 +6,8 @@ import { AdminContext } from "../../../context";
 import { ThemeContext } from "../../../../../ui/useTheme";
 import { permissionsEditorTheme } from './permissionsEditor.theme';
 import { parseIfJSON } from '../../../utils';
-import { hasAuthGrants, GRANT_META_KEYS } from '../../../../../utils/auth.js';
-import { siteCan, isAppAdmin } from '../../../../../utils/adminPermissions';
+import { hasAuthGrants, GRANT_META_KEYS } from '../../../../../dms-manager/auth/permissions.js';
+import { siteCan, isAppAdmin } from '../../../../../dms-manager/auth/admin';
 import { patternPermissionOptions } from '../../../../registry';
 import { loadSiteData } from './settings';
 

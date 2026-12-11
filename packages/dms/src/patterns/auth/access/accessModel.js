@@ -84,7 +84,7 @@ const sameSet = (a, b) => a.size === b.size && [...a].every(v => b.has(v))
  *   held: Set<string>,                       verbs held on the container itself
  *   everything: boolean,                     every declared verb
  *   lines: [{ source, verbs: string[], everything }],   what each source gives, sources that give nothing left out
- *   exceptions: [{ id, label, kind, type, added: string[], removed: string[], sealed: boolean }],
+ *   exceptions: [{ id, label, kind, type, count, added: string[], removed: string[], sealed: boolean }],
  *   buckets: { see, change, manage },        'all' | 'part' | 'baseline' | 'none' | null (the type has no verb in it)
  *   baselineOnly: boolean                    everything held comes from the baseline
  * }}
@@ -106,7 +106,8 @@ export function readAccess(container, sources) {
         const here = union(sources.map(s => expand(exceptionVerbs(container, e, s), verbs)))
         if (sameSet(here, held)) continue
         exceptions.push({
-            id: e.id, label: e.label, kind: e.kind, type: e.type,
+            // `count`: how many rows of this kind say exactly this (the server groups them; older servers send none)
+            id: e.id, label: e.label, kind: e.kind, type: e.type, count: e.count || 1,
             added: [...here].filter(v => !held.has(v)), removed: [...held].filter(v => !here.has(v)),
             sealed: !!(e.reach && e.reach.inherit === false), held: here,
         })
@@ -267,3 +268,6 @@ export function withGroupVerbs(stored, group, verbs, subdomain = '') {
     const next = { ...entry, groups }
     return { value: keyed ? { ...stored, [at]: next } : next }
 }
+
+/** How many rows the exceptions of one reading stand for (an exception may be many rows that say the same). */
+export const exceptionCount = (access) => (access?.exceptions || []).reduce((n, e) => n + (e.count || 1), 0)

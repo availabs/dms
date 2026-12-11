@@ -1,4 +1,4 @@
-// The client judge (utils/authJudge.js) is a COPY of dms-server's routes/auth/{grants,vocabulary,judge}.js.
+// The client judge (dms-manager/auth/judge.js) is a COPY of dms-server's routes/auth/{grants,vocabulary,judge}.js.
 // This keeps every shared function identical, body for body: change the server, then paste the change
 // here. Reads the server files as text only (test-time); the package never imports dms-server.
 import { readFileSync } from 'fs';
@@ -6,9 +6,9 @@ import { createRequire } from 'module';
 import { describe, expect, test } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const SERVER = '../../../dms-server/src/routes/auth/';
+const SERVER = '../../../../dms-server/src/routes/auth/';
 const read = (f) => readFileSync(require.resolve(f), 'utf8');
-const client = read('./authJudge.js');
+const client = read('./judge.js');
 const server = {
   grants: read(SERVER + 'grants.js'),
   vocabulary: read(SERVER + 'vocabulary.js'),
@@ -32,7 +32,7 @@ function definition(src, name) {
 const SHARED = {
   grants: ['parseJson', 'asList', 'resolveAuthPermissions', 'scopeOf', 'hasGrants', 'holds', 'reachOf', 'isAppAdmin', 'mergeAuthPermissions'],
   vocabulary: ['SCOPES', 'fieldMaps', 'verbsForFields'],
-  judge: ['allow', 'deny', 'list', 'STRUCTURAL', 'one', 'req', 'key', 'satisfied', 'blankSwap', 'editRequirements', 'judge'],
+  judge: ['allow', 'deny', 'list', 'STRUCTURAL', 'one', 'req', 'key', 'satisfied', 'blankSwap', 'editRequirements', 'judge', 'ownersIn'],
 };
 
 describe('the client judge is the server judge', () => {
@@ -42,7 +42,7 @@ describe('the client judge is the server judge', () => {
         const theirs = definition(server[file], name);
         const ours = definition(client, name);
         expect(theirs, `${name} not found in the server's ${file}.js`).toBeTruthy();
-        expect(ours, `${name} not found in utils/authJudge.js`).toBeTruthy();
+        expect(ours, `${name} not found in dms-manager/auth/judge.js`).toBeTruthy();
         expect(ours).toBe(theirs);
       });
     }

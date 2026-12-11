@@ -9,8 +9,8 @@ The `@availabs/dms` library providing a pattern-based routing system for React a
 `branch --show-current`. Never run `checkout`/`switch`, `branch` (create/delete), `commit`, `stash`, `reset`,
 `restore`, `merge`, `rebase`, `pull`, `push`, `fetch` or `tag`. That includes `git stash` to compare a test run
 "before and after": run the suite on the current tree and report it, or ask the user.
-- When the work is done, say which files changed and suggest a commit message; the user commits.
-- Suggestions about git are welcome. Actions aren't.
+- The rule is only about what an agent may do with git; the user commits. It asks for nothing at the end of
+  a piece of work: no list of changed files, no suggested commit message.
 - The consuming app's `CLAUDE.md` (dms-template) says the same.
 
 (Owner, 2026-12-04.)
@@ -287,6 +287,11 @@ All **library** tasks are tracked in the `planning/` directory following a consi
 > - Run `node planning/shared/scripts/refresh_initiatives.mjs` from the dms-template root.
 >
 > See this folder's `planning/planning-rules.md`, section "Initiatives, the header line and Created by".
+
+**A task is done when the work runs the way we want on the machine it was built on.** Committing, deploying
+and publishing are the user's and are not tracked in task docs: no release steps, no "waiting on deploy"
+status. The one exception is noting, on a task about to start, that it is blocked until something is
+deployed. Full rule: "What done means" in dms-template's `planning/planning-rules.md`. (Owner, 2026-12-11.)
 
 ### Directory Structure
 

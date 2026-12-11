@@ -74,16 +74,16 @@ export default function Overview ({
   isDms,
   dataType
 }) {
-    const {pageBaseUrl, isUserAuthed, UI, falcor, datasources, DAMA_HOST, API_HOST, user, parent, datasetsPattern} = useContext(DatasetsContext);
+    const {pageBaseUrl, can, UI, falcor, datasources, DAMA_HOST, API_HOST, user, parent, datasetsPattern} = useContext(DatasetsContext);
     const { theme: fullTheme } = useContext(ThemeContext) || {};
     const t = {...sourceOverviewTheme, ...getComponentTheme(fullTheme, 'datasets.sourceOverview')};
     const pgEnv = getExternalEnv(datasources);
     const {ColumnTypes, Icon, Table, Button, Input} = UI;
 
     const {id} = params;
-    const isAdmin = isUserAuthed(['update-source']);
+    const isAdmin = can(['update-source']);
     // Exports go through the signed route, which checks download-source; file_upload files stay public (task 6).
-    const canDownload = isUserAuthed(['download-source']);
+    const canDownload = can(['download-source']);
 
     const [editing, setEditing] = useState();
     const [showAllColumns, setShowAllColumns] = useState(false);

@@ -110,7 +110,7 @@ describe("adminNavOptions (admin and auth-manage chrome)", () => {
 // Who gets the Pattern Editor's User Menu tab: edit access to the admin row only
 // (patternEditor/index.jsx and admin siteConfig.jsx's sidenav run this same check).
 describe("User Menu tab gate", async () => {
-  const { patternCan, EDIT_PATTERN } = await import("../src/utils/adminPermissions.js");
+  const { patternCan, EDIT_PATTERN } = await import("../src/dms-manager/auth/admin.js");
   const app = "site";
   const siteGrants = { groups: { editors: ["view-pattern-list"] } };
   const editor = { authed: true, id: 7, groups: ["editors"] };

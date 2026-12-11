@@ -6,7 +6,7 @@
 
 const { verifyAndGetUserData } = require('./auth');
 const q = require('../utils/queries');
-const { AUTH_GROUPS, AUTH_USERS, authority, canManageGroup, isPlatformAdmin } = require('../utils/permissions');
+const { AUTH_GROUPS, AUTH_USERS, authority, canManageGroup, allSitesAuthority } = require('../utils/permissions');
 
 /** POST /messages — get messages for authenticated user */
 async function getMessages(db, { token, project }) {
@@ -32,7 +32,7 @@ async function postMessage(db, body, ctx) {
     case 'project':
       return sendToProject(db, userData, heading, message, project, site);
     case 'all':
-      return sendToAll(db, userData, heading, message);
+      return sendToAll(db, userData, heading, message, site);
     default:
       throw new Error(`Unknown message type ${type}.`);
   }
@@ -138,9 +138,9 @@ async function sendToProject(db, senderData, heading, message, project, site = {
   return `Sent message to project ${project}.`;
 }
 
-async function sendToAll(db, senderData, heading, message) {
-  // Platform admins only: AVAIL members (task permissions-auth-platform-admin)
-  if (!(await isPlatformAdmin(db, senderData.email))) throw new Error('You do not have the authority to message all users.');
+async function sendToAll(db, senderData, heading, message, { body, ctx } = {}) {
+  // `all-sites` on the calling site (permissions.js allSitesAuthority)
+  if (!(await allSitesAuthority(db, senderData, body, ctx))) throw new Error('You do not have the authority to message all users.');
 
   const { rows: users } = await db.query(
     'SELECT DISTINCT email FROM users WHERE email != $1',

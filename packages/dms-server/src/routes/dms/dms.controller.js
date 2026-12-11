@@ -971,6 +971,33 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       );
     },
 
+    // The rows that carry grants, for a reader that only arranges them (routes/auth/summary.js): each
+    // row's grants, its `parent_id` and what names it, never the rest of `data`. getRowsWithGrants above
+    // returns the whole column twice, which on a site with 60,000 granted section rows is ~2 GB a call.
+    // Rows whose grants are blank are left out here; the reader still checks what it is handed.
+    async getGrantRows(app) {
+      const table = await mainTable(app);
+      if (dbType !== 'postgres') {
+        return dms_db.promise(
+          `SELECT id, type, data FROM ${table}
+           WHERE app = $1
+             AND (json_extract(data, '$.authPermissions') IS NOT NULL OR json_extract(data, '$.auth_permissions') IS NOT NULL)`,
+          [app]
+        );
+      }
+      return dms_db.promise(
+        `SELECT id, type, jsonb_strip_nulls(jsonb_build_object(
+                  'authPermissions', data->'authPermissions', 'auth_permissions', data->'auth_permissions',
+                  'parent_id', data->'parent_id',
+                  'title', data->'title', 'name', data->'name', 'display_name', data->'display_name')) AS data
+         FROM ${table}
+         WHERE app = $1
+           AND ((data ? 'authPermissions' AND data->'authPermissions' NOT IN ('{}'::jsonb, '""'::jsonb, 'null'::jsonb, '[]'::jsonb))
+             OR (data ? 'auth_permissions' AND data->'auth_permissions' NOT IN ('{}'::jsonb, '""'::jsonb, 'null'::jsonb, '[]'::jsonb)))`,
+        [app]
+      );
+    },
+
     // How many rows of each type the app's main table holds (routes/auth/summary.js: what sits beneath
     // each container). Dataset rows live in split tables and are not counted.
     async getTypeCounts(app) {

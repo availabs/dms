@@ -133,7 +133,8 @@ const withEnv = async (vars, fn) => {
     const server = express();
     let as = null;
     server.use((req, _res, next) => { req.availAuthContext = { user: as }; next(); });
-    accessLog.registerAccessLogRoutes(server, { authDb });
+    // ops is the one person named for every site, on siteA's row (the site the requests come from)
+    accessLog.registerAccessLogRoutes(server, { holdsAllSites: async (site, user) => user.id === ops.id });
     accessLog._reset({ db });   // registering activates; keep the test db
     accessLog.record({ app: 'siteA', guard: 'data', kind: 'edit page', target: '7 docs|page', user: viewer, reason: 'missing edit-page' });
     accessLog.record({ app: 'siteB', guard: 'data', kind: 'edit page', target: '9 b|page', user: viewer, reason: 'missing edit-page' });
@@ -163,7 +164,7 @@ const withEnv = async (vars, fn) => {
         assert.strictEqual((await get(admin, '/dms-admin/siteA/access-log?user=nobody')).body.rows.length, 0);
         assert.deepStrictEqual((await get(admin, '/dms-admin/siteA/access-log?target=docs')).body.rows.map(x => x.target), ['7 docs|page']);
     });
-    await t('AVAIL sees any app and the unattributed rows (`_none`); a site admin can\'t', async () => {
+    await t('a holder of all-sites sees any app and the unattributed rows (`_none`); a site admin can\'t', async () => {
         assert.strictEqual((await get(ops, '/dms-admin/siteB/access-log')).status, 200);
         const none = await get(ops, '/dms-admin/_none/access-log');
         assert.strictEqual(none.status, 200);

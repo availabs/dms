@@ -28,7 +28,7 @@ export function timeAgo(input) {
   }
 }
 
-// Admin access checks (site level and per pattern) live in utils/adminPermissions.js.
+// Admin access checks (site level and per pattern) live in dms-manager/auth/admin.js.
 
 // Save a list attribute of the site row (`patterns`, `tenants`). The page's copy
 // can be stale: with sync on it's the local store's, which never sees refs

@@ -17,7 +17,9 @@ module.exports = [
   { route: '/password/set', method: 'post', handler: handlers.passwordSet },
   { route: '/password/force', method: 'post', handler: handlers.passwordForce },
   { route: '/password/update', method: 'post', handler: handlers.passwordUpdate },
+  // forgot password: mail a code (changes nothing), then the code and a new password
   { route: '/password/reset', method: 'post', handler: handlers.passwordReset },
+  { route: '/password/reset/confirm', method: 'post', handler: handlers.passwordResetConfirm },
   { route: '/sessions/revoke', method: 'post', handler: handlers.sessionsRevoke },
   { route: '/sessions/revoke/user', method: 'post', handler: handlers.sessionsRevokeUser },
   { route: '/create/user', method: 'post', handler: handlers.createUser },

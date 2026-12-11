@@ -227,14 +227,17 @@ async function main() {
     await refused(groupH.planRemoveFromProject(db, { token: tok['gmgr@t'], group_name: 'siteA Admin', project_name: 'siteA', ...A }, ctx));
     assert.deepStrictEqual(await snapshot(), before);
   });
-  await t('a group in no project: platform only (AVAIL member; avail_auth 5 no longer counts)', async () => {
-    await refused(groupH.deleteGroup(db, { token: tok['admin@t'], name: 'Orphan', ...A }, ctx), /platform only/);
-    await refused(groupH.planDeleteGroup(db, { token: tok['admin@t'], name: 'Orphan', ...A }, ctx), /platform only/);
-    await refused(groupH.planDeleteGroup(db, { token: tok['ops@t'], name: 'Orphan' }, ctx), /platform only/);
-    assert.deepStrictEqual(await groupH.planDeleteGroup(db, { token: tok['plat@t'], name: 'Orphan' }, ctx),
+  await t('a group in no project: a holder of all-sites only (not a site admin, not a member of AVAIL)', async () => {
+    await refused(groupH.deleteGroup(db, { token: tok['admin@t'], name: 'Orphan', ...A }, ctx), /in no project/);
+    await refused(groupH.planDeleteGroup(db, { token: tok['admin@t'], name: 'Orphan', ...A }, ctx), /in no project/);
+    await refused(groupH.planDeleteGroup(db, { token: tok['ops@t'], name: 'Orphan' }, ctx), /in no project/);
+    await refused(groupH.planDeleteGroup(db, { token: tok['plat@t'], name: 'Orphan', ...A }, ctx), /in no project/);
+    await q.assignUserToGroup(db, 'plat@t', 'Viewers', 'test');
+    GRANTS[A.app].users[(await q.getUserByEmail(db, 'plat@t')).rows[0].id] = ['all-sites'];
+    assert.deepStrictEqual(await groupH.planDeleteGroup(db, { token: tok['plat@t'], name: 'Orphan', ...A }, ctx),
       { group_name: 'Orphan', projects: [], deletes: true });
     assert.ok(await exists('Orphan'), 'the plan deletes nothing');
-    await groupH.deleteGroup(db, { token: tok['plat@t'], name: 'Orphan' }, ctx);
+    await groupH.deleteGroup(db, { token: tok['plat@t'], name: 'Orphan', ...A }, ctx);
     assert.ok(!(await exists('Orphan')));
   });
   await t('a level alone deletes nothing', async () => {

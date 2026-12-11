@@ -10,7 +10,9 @@ import { enrichSection, loadPageHistory, loadSectionsByRefs } from './pagesEdito
 import { AdminContext } from '../../../context';
 import { appendHistoryEntry } from '../../../../utils';
 import { descendantsOf } from '../../../../../utils/descendants';
-import { isUserAuthed, mergeAuthPermissions, resolveSubdomainAuthPermissions } from '../../../../../utils/auth';
+import { resolveSubdomainAuthPermissions } from '../../../../../dms-manager/auth/permissions';
+import { can } from '../../../../../dms-manager/auth/can';
+import { getPatternType } from '../../../../registry';
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -566,7 +568,7 @@ export function PatternPagesEditor({ value = {}, apiLoad, apiUpdate, falcor }) {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const { UI, theme: themeFromContext = {} } = useContext(ThemeContext) || {};
-    const { user, subdomain } = useContext(AdminContext) || {};
+    const { user, subdomain, authPermissions: siteAuthPermissions } = useContext(AdminContext) || {};
     const t = { ...pagesEditorTheme, ...(getComponentTheme(themeFromContext, 'admin.pagesEditor')) };
 
     // Ensure the Table inside this editor uses the default table theme (which has
@@ -920,11 +922,12 @@ export function PatternPagesEditor({ value = {}, apiLoad, apiUpdate, falcor }) {
             .map(r => String(r?.id ?? r))).size;
         const rows = [{ row: deletingPage, depth: 0 }, ...descendantsOf(deletingPage.id, pages, 'parent')];
         const items = rows.map(({ row, depth }) => {
-            const canDelete = isUserAuthed({
-                user,
-                authPermissions: mergeAuthPermissions(patternAuth, pageAuth(row.authPermissions)),
-                reqPermissions: ['edit-page'],
-            });
+            // the page rule's delete, on the pattern's grants with the page's own spread over them
+            const canDelete = can({
+                user, app: value.app, rule: getPatternType(value.pattern_type)?.authRules?.page,
+                owners: { 'ancestor:pattern': patternAuth, site: siteAuthPermissions },
+                op: 'delete', row: { ...row, authPermissions: pageAuth(row.authPermissions) },
+            }).allow;
             const n = sectionCount(row);
             return {
                 id: row.id,

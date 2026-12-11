@@ -22,60 +22,163 @@ export function Dialog({ title, open, onClose, children }) {
     )
 }
 
-// Add a person by email: the server creates the account if there is none, adds them to the site's
-// public group and emails them a link (dms-server /signup/assign/group).
+// Add a person. Two ways:
+//   invite        the server makes the account, puts it in the site's public group and mails a temporary
+//                 password (dms-server /signup/assign/group). With no mail set up nobody gets it, and the
+//                 dialog says so.
+//   set password  for someone who holds `create-user` (`may.createUser`): the account is made with a
+//                 password typed here, in a group chosen here (dms-server /user/create). Nothing is mailed.
 export function AddPersonDialog({ open, onClose, onDone }) {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
-    const { Input, Button } = UI
+    const { Input, Button, Select } = UI
     const { user, AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext)
-    const { emailTheme, authBase } = useAccess()
+    const { emailTheme, authBase, may = {}, groups = [] } = useAccess()
     const [email, setEmail] = React.useState('')
+    const [mode, setMode] = React.useState('invite')
+    const [password, setPassword] = React.useState('')
+    const [group, setGroup] = React.useState('')
     const [status, setStatus] = React.useState('')
-    React.useEffect(() => { if (open) { setEmail(''); setStatus('') } }, [open])
+    const [done, setDone] = React.useState('')
+    React.useEffect(() => { if (open) { setEmail(''); setMode('invite'); setPassword(''); setGroup(''); setStatus(''); setDone('') } }, [open])
+    const assignable = (groups || []).filter(g => g.assignable !== false && g.name !== 'public' && g.name !== 'authenticated')
+    const busy = status === 'Adding…'
     const add = async () => {
         setStatus('Adding…')
-        const res = await callAuthServer(`${AUTH_HOST}/signup/assign/group`, {
-            token: user.token, email, url: `${window.location.origin}${authBase}/login`, project: PROJECT_NAME,
-            emailTheme: { ...emailTheme, logoTitle: emailTheme.logoTitle || PROJECT_NAME, siteOrigin: window.location.origin },
-        }).catch(() => ({ error: 'Cannot contact the authentication server.' }))
+        const res = await (mode === 'password'
+            ? callAuthServer(`${AUTH_HOST}/user/create`, { token: user.token, project: PROJECT_NAME, email, password, group })
+            : callAuthServer(`${AUTH_HOST}/signup/assign/group`, {
+                token: user.token, email, url: `${window.location.origin}${authBase}/login`, project: PROJECT_NAME,
+                emailTheme: { ...emailTheme, logoTitle: emailTheme.logoTitle || PROJECT_NAME, siteOrigin: window.location.origin },
+            })
+        ).catch(() => ({ error: 'Cannot contact the authentication server.' }))
         if (res.error) { setStatus(res.error); return }
         await onDone()
+        setStatus('')
+        if (mode === 'password') { setDone(`${email} can sign in now with the password you set. It was not emailed: tell them yourself.`); return }
+        // an older server sends no `emailSent`: say nothing rather than guess
+        if (res.emailSent === false) { setDone(`${email} was added, but no mail is set up on this server, so the temporary password reached nobody.${may.setPassword ? ' Open their page and set a password for them.' : ' Someone who can set passwords needs to set one for them.'}`); return }
         onClose()
+    }
+    if (done) {
+        return (
+            <Dialog title="Add a person" open={open} onClose={onClose}>
+                <div role="status">{done}</div>
+                <div><Button activeStyle="primary" onClick={onClose}>Done</Button></div>
+            </Dialog>
+        )
     }
     return (
         <Dialog title="Add a person" open={open} onClose={onClose}>
-            <div>They get an email with a link to sign in. Add them to a group afterwards to give them more than everyone has.</div>
-            <div className={t.modalRow}>
-                <Input type="text" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email address" aria-label="Email address" />
-                <Button activeStyle="primary" disabled={!email.trim() || status === 'Adding…'} onClick={add}>Add person</Button>
+            {may.createUser && (
+                <div className={t.choiceRow} role="group" aria-label="How to add them">
+                    <Button activeStyle={mode === 'invite' ? 'chipOn' : 'chip'} aria-pressed={mode === 'invite'} onClick={() => setMode('invite')}>Email them a password</Button>
+                    <Button activeStyle={mode === 'password' ? 'chipOn' : 'chip'} aria-pressed={mode === 'password'} onClick={() => setMode('password')}>Set a password now</Button>
+                </div>
+            )}
+            <div>{mode === 'password'
+                ? 'The account is made with the password you type. Nothing is emailed, so you tell them the password.'
+                : 'They get an email with a temporary password. Add them to a group afterwards to give them more than everyone has.'}</div>
+            <label className={t.field}>
+                <span className={t.fieldLabel}>Email address</span>
+                <Input type="text" value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" />
+            </label>
+            {mode === 'password' && <>
+                <label className={t.field}>
+                    <span className={t.fieldLabel}>Password</span>
+                    <Input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" />
+                    <span className={t.fieldHint}>At least 10 characters.</span>
+                </label>
+                <div className={t.field}>
+                    <span className={t.fieldLabel}>Group</span>
+                    <Select value={group} onChange={setGroup} placeholder="Choose a group" options={assignable.map(g => ({ label: g.name, value: g.name }))} />
+                    <span className={t.fieldHint}>Only groups you can add people to.</span>
+                </div>
+            </>}
+            <div>
+                <Button activeStyle="primary" onClick={add}
+                    disabled={busy || !email.trim() || (mode === 'password' && (password.length < 10 || !group))}>
+                    {mode === 'password' ? 'Create user' : 'Add person'}
+                </Button>
             </div>
             {status && <div role="status">{status}</div>}
         </Dialog>
     )
 }
 
+// "Send a reset code" for someone else: mails them a code (dms-server /password/reset, which changes
+// nothing). They enter it under "Forgot password" on the sign-in page to choose a new one.
 export function ResetPasswordDialog({ person, onClose }) {
     const { UI } = React.useContext(ThemeContext) || {}
     const { Button } = UI
     const { AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext)
-    const { emailTheme, authBase } = useAccess()
+    const { emailTheme = {}, may = {} } = useAccess()
     const [status, setStatus] = React.useState('')
     React.useEffect(() => { setStatus('') }, [person?.email])
     const send = async () => {
         setStatus('Sending…')
         const res = await callAuthServer(`${AUTH_HOST}/password/reset`, {
-            project_name: PROJECT_NAME, email: person.email, host: `${window.location.host}`,
-            url: `${window.location.origin}${authBase}/login`,
+            project_name: PROJECT_NAME, email: person.email,
             emailTheme: { ...emailTheme, logoTitle: emailTheme.logoTitle || PROJECT_NAME, siteOrigin: window.location.origin },
         }).catch(() => ({ error: 'Cannot contact the authentication server.' }))
-        setStatus(res.error || res.message || 'Sent.')
+        if (res.error) setStatus(res.error)
+        else if (res.emailSent === false) setStatus(`No mail is set up on this server, so no code was sent.${may.setPassword ? ' Set a password for them instead.' : ''}`)
+        else setStatus('A code is on its way to them. They enter it under "Forgot password" on the sign-in page. Their password has not changed.')
     }
     return (
-        <Dialog title="Reset password" open={!!person} onClose={onClose}>
-            <div>Email {person?.email} a link to choose a new password?</div>
-            <div><Button activeStyle="primary" disabled={status === 'Sending…'} onClick={send}>Send reset email</Button></div>
+        <Dialog title="Send a reset code" open={!!person} onClose={onClose}>
+            <div>Email {person?.email} a code to choose a new password? Their password stays as it is until they use the code.</div>
+            <div><Button activeStyle="primary" disabled={status === 'Sending…'} onClick={send}>Send code</Button></div>
             {status && <div role="status">{status}</div>}
+        </Dialog>
+    )
+}
+
+// Set someone's password to one typed here. `path` is the route: /user/password/set for a holder of
+// `set-user-password` on this site, /password/force for a holder of `all-sites` on the all-sites pages.
+// Their sessions end; the password is never emailed.
+export function SetPasswordDialog({ person, onClose, path = '/user/password/set' }) {
+    const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
+    const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
+    const { Input, Button } = UI
+    const { user, AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext)
+    const { emailTheme = {} } = useAccess()
+    const [password, setPassword] = React.useState('')
+    const [again, setAgain] = React.useState('')
+    const [status, setStatus] = React.useState('')
+    const [done, setDone] = React.useState('')
+    React.useEffect(() => { setPassword(''); setAgain(''); setStatus(''); setDone('') }, [person?.email])
+    const mismatch = again !== '' && password !== again
+    const save = async () => {
+        setStatus('Saving…')
+        const res = await callAuthServer(`${AUTH_HOST}${path}`, {
+            token: user.token, project: PROJECT_NAME, userEmail: person.email, password,
+            emailTheme: { ...emailTheme, logoTitle: emailTheme.logoTitle || PROJECT_NAME, siteOrigin: window.location.origin },
+        }).catch(() => ({ error: 'Cannot contact the authentication server.' }))
+        if (res.error) { setStatus(res.error); return }
+        setStatus('')
+        setDone(`Password set for ${person.email}. They are signed out everywhere. It was not emailed: tell them yourself.${res.emailSent ? ' They were emailed a notice that you changed it.' : ''}`)
+    }
+    return (
+        <Dialog title="Set password" open={!!person} onClose={onClose}>
+            {done ? <>
+                <div role="status">{done}</div>
+                <div><Button activeStyle="primary" onClick={onClose}>Done</Button></div>
+            </> : <>
+                <div>Choose a new password for {person?.email}. They are signed out everywhere, and you tell them the password.</div>
+                <label className={t.field}>
+                    <span className={t.fieldLabel}>New password</span>
+                    <Input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" />
+                    <span className={t.fieldHint}>At least 10 characters.</span>
+                </label>
+                <label className={t.field}>
+                    <span className={t.fieldLabel}>Again</span>
+                    <Input type="password" value={again} onChange={e => setAgain(e.target.value)} autoComplete="new-password" />
+                    {mismatch && <span className={t.fieldHint}>The two passwords are not the same.</span>}
+                </label>
+                <div><Button activeStyle="dangerSolid" disabled={status === 'Saving…' || password.length < 10 || password !== again} onClick={save}>Set password</Button></div>
+                {status && <div role="status">{status}</div>}
+            </>}
         </Dialog>
     )
 }

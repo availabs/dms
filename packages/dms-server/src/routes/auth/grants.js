@@ -6,7 +6,7 @@
  * subdomain (`{ '*': {…}, 'sub': {…} }`) or split by scope (`{ self: {…}, descendants: {…} }`).
  * Everything here is pure and reads nothing but its arguments.
  *
- * Mirrors the client's utils/auth.js (`resolveSubdomainAuthPermissions`, `hasAuthGrants`,
+ * Mirrors the client's dms-manager/auth/permissions.js (`resolveSubdomainAuthPermissions`, `hasAuthGrants`,
  * `mergeAuthPermissions`); the two packages share no code, so keep them in step.
  */
 
@@ -92,7 +92,7 @@ function carryReach(stored, next) {
   return { ...n, reach: s.reach };
 }
 
-/** Mirrors utils/adminPermissions.js isAppAdmin: membership of the group named `<app> Admin`. */
+/** Mirrors dms-manager/auth/admin.js isAppAdmin: membership of the group named `<app> Admin`. */
 const isAppAdmin = (user, app) => !!app && ((user && user.groups) || []).some(g => g === `${app} Admin`);
 
 /** `override` on `base`, per principal: `[]` revokes an inherited entry, a non-empty list replaces it. */
@@ -117,6 +117,38 @@ function unionAuthPermissions(list) {
         out[key][who] = [...new Set([...(out[key][who] || []), ...asList(perms)])];
       }
     }
+  }
+  return out;
+}
+
+/**
+ * EXPLICIT VERBS: a verb that reaches past the site it is granted on (the auth pattern's all-sites pages
+ * read every site's accounts). It is held only by a PERSON the grants name for it:
+ *   - `*` does not cover it, `<app> Admin` does not pass, and a group cannot hold it (whoever manages a
+ *     group's members would be handing it out);
+ *   - a write that gives it to someone is refused unless the writer holds it on that site (index.js
+ *     explicitWrite), so the first holder on a site comes from the server (scripts/grant-all-sites.js).
+ * Named here and not read from the formats: a site whose formats are not registered must be held to it too.
+ * Task: planning/tasks/current/auth-all-sites-verbs-and-site-defaults.md (library planning).
+ */
+const ALL_SITES = 'all-sites';
+const EXPLICIT_VERBS = [ALL_SITES];
+
+/** Whether the grants name `user` (by id) for the explicit verb `perm`. */
+function holdsNamed(user, ap, perm) {
+  if (!user || user.id == null) return false;
+  return asList(((ap && ap.users) || {})[user.id]).includes(perm);
+}
+
+/** `users:<id>` / `groups:<name>` for every principal a grants value gives `perm`, at any depth (per-subdomain grants nest). */
+function namedFor(value, perm, out = new Set()) {
+  const v = typeof value === 'string' ? parseJson(value) : value;
+  if (!v || typeof v !== 'object') return out;
+  if (Array.isArray(v)) { v.forEach(x => namedFor(x, perm, out)); return out; }
+  for (const [k, inner] of Object.entries(v)) {
+    if ((k === 'users' || k === 'groups') && inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      for (const [who, perms] of Object.entries(inner)) if (asList(perms).includes(perm)) out.add(`${k}:${who}`);
+    } else if (inner && typeof inner === 'object') namedFor(inner, perm, out);
   }
   return out;
 }
@@ -160,6 +192,7 @@ function normaliseGrants(data, type = '') {
 }
 
 module.exports = {
+  ALL_SITES, EXPLICIT_VERBS, holdsNamed, namedFor,
   GRANT_KEYS, storedGrants, normaliseGrants, reachOf, carryReach,
   parseJson, asList, resolveAuthPermissions, scopeOf, hasGrants, holds, isAppAdmin,
   mergeAuthPermissions, unionAuthPermissions,

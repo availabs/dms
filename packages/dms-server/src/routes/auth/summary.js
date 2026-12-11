@@ -7,12 +7,15 @@
  *       site:       { id, type, grants, stored },   the site row's own grants (site verbs live there, rule 3)
  *       containers: [{ id, type, kind, instance, grants: { self, descendants }, reach, stored,
  *                      rows: { [kind]: count },             what sits beneath it, by row kind
- *                      exceptions: [{ id, type, kind, label, grants, reach }] }],
+ *                      exceptions: [{ id, type, kind, label, grants, reach, count }] }],
  *       skipped:    [{ id, type, reason }] }   rows whose grants are not well formed
  *
  * A CONTAINER is a row directly beneath the site (a pattern, a data environment): the row whose grants
  * the rows under it inherit. An EXCEPTION is a row beneath a container that carries grants of its own
- * (a page, a source), which is where a principal's access departs from the container's. `stored` is the
+ * (a page, a source), which is where a principal's access departs from the container's. Rows of one
+ * kind under one container that say exactly the same thing are ONE exception with a `count` (a site can
+ * hold 60,000 sections with the same grant); `id`, `type` and `label` are then the first row's, and
+ * `label` is null when `count` is more than 1. `stored` is the
  * row's grants as they are kept (`{ key, value }`: which key of `data`, and its value unresolved), for a
  * page that edits them in place and must write back the shape it found.
  *
@@ -22,7 +25,8 @@
  * mergeAuthPermissions`, applied by the reader with the same per-principal rule the judge uses.
  * Nothing here names a kind, a verb or a pattern type.
  *
- * Only rows that carry grants are scanned (`getRowsWithGrants`), plus one count per row type.
+ * Only rows that carry grants are read, and only their grants, parent and name (`getGrantRows`), plus
+ * one count per row type.
  */
 const { appSnapshot, parentOf, ancestors, grantsOf, rowReach, wrap } = require('./owners');
 const { authMode } = require('./settings');
@@ -38,6 +42,10 @@ function storedOf(row) {
 
 const principals = (g) => ({ groups: (g && g.groups) || {}, users: (g && g.users) || {} });
 const names = (g) => Object.keys(g.groups).length + Object.keys(g.users).length;
+
+/** One string per distinct grant: principals and their verbs in a fixed order, then reach. */
+const sorted = (o) => Object.keys(o).sort().map(k => [k, [].concat(o[k] || []).slice().sort()]);
+const sameAs = (kind, grants, reach) => JSON.stringify([kind, sorted(grants.groups), sorted(grants.users), !!reach.inherit, !!reach.override]);
 
 /** The row directly beneath the site that `row` sits under (the row itself when it is one), or null. */
 function containerOf(snap, row) {
@@ -56,6 +64,7 @@ async function siteAccessSummary(app, { subdomain = '', controller } = {}) {
   out.site = { id: snap.site.id, type: snap.site.type, grants: principals(grantsOf(snap.site, 'self', subdomain)), stored: storedOf(snap.site) };
 
   const byId = new Map();
+  const alike = new Map();   // container id → (what a row says → its exception)
   const entry = (row) => {
     if (!byId.has(String(row.id))) {
       byId.set(String(row.id), {
@@ -63,12 +72,13 @@ async function siteAccessSummary(app, { subdomain = '', controller } = {}) {
         grants: { self: principals(grantsOf(row, 'self', subdomain)), descendants: principals(grantsOf(row, 'descendants', subdomain)) },
         reach: rowReach(row, subdomain), stored: storedOf(row), rows: {}, exceptions: [],
       });
+      alike.set(String(row.id), new Map());
     }
     return byId.get(String(row.id));
   };
   for (const row of snap.rows) if (row !== snap.site && parentOf(snap, row) === snap.site) entry(row);
 
-  for (const r of await controller.getRowsWithGrants(app)) {
+  for (const r of await controller.getGrantRows(app)) {
     const row = snap.byId.get(String(r.id)) || wrap(r, app);
     if (row === snap.site || byId.has(String(row.id))) continue;
     const stored = row.data.authPermissions !== undefined ? row.data.authPermissions : row.data.auth_permissions;
@@ -80,8 +90,15 @@ async function siteAccessSummary(app, { subdomain = '', controller } = {}) {
     if (!names(grants) && reach.inherit && reach.override) continue;
     const top = containerOf(snap, row);
     if (!top || top === snap.site) continue;
+    const container = entry(top);
+    const seen = alike.get(String(top.id));
+    const key = sameAs(row.kind, grants, reach);
+    const first = seen.get(key);
+    if (first) { first.count++; first.label = null; continue; }
     const label = row.data.title || row.data.name || row.data.display_name || null;
-    entry(top).exceptions.push({ id: row.id, type: row.type, kind: row.kind, label: typeof label === 'string' ? label : null, grants, reach });
+    const exception = { id: row.id, type: row.type, kind: row.kind, label: typeof label === 'string' ? label : null, grants, reach, count: 1 };
+    seen.set(key, exception);
+    container.exceptions.push(exception);
   }
 
   for (const { type, count } of await controller.getTypeCounts(app)) {

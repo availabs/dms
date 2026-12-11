@@ -1,30 +1,46 @@
 import React from 'react'
-import { Link, useParams } from 'react-router'
+import { Link } from 'react-router'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { AuthContext } from '../context'
 import { callAuthServer } from '../api'
-import { isUserAuthed } from '../../../utils/auth'
+import { siteCan } from '../../../dms-manager/auth/admin'
 import { useManagePageGate } from '../pages/useManagePageGate'
 import { accessTheme } from './access.theme'
 import { useAccess } from './AccessContext'
 import { PageHeader, Section, PatternAccessTable, MarksLegend, Flag } from './parts'
-import { ResetPasswordDialog, RemovePersonDialog } from './dialogs'
+import { ResetPasswordDialog, RemovePersonDialog, SetPasswordDialog } from './dialogs'
 import { accessPhrase, personSources, hasDirectAccess, fullAccess } from './accessModel'
 import { ago, BUILT_IN } from './format'
 
 // One person on this site: per pattern, what they can do, what it covers and what each source gives.
-export default function Person() {
-    const params = useParams()
+// `params` comes from the route (dms-manager matches the child path itself; React Router's own
+// useParams only has the raw remainder under '*').
+export default function Person({ params = {} }) {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Select } = UI
     const { user, AUTH_HOST, viewAsUser, setViewAsUser } = React.useContext(AuthContext)
-    const { users, groups, summary, containers, paths, app, reload, loading, sitePermissions } = useAccess()
+    const { users, groups, summary, containers, paths, app, reload, loading, sitePermissions, may = {} } = useAccess()
     const allowed = useManagePageGate('auth-users', sitePermissions)
     const [addGroup, setAddGroup] = React.useState('')
     const [status, setStatus] = React.useState('')
     const [resetting, setResetting] = React.useState(null)
     const [removing, setRemoving] = React.useState(null)
+    const [setting, setSetting] = React.useState(null)
+    // "Set password" shows only for a person the server would let this caller set it for: its rule looks
+    // at every site the person is on, which this page cannot see (dms-server /user/password/set/check).
+    const [canSetPassword, setCanSetPassword] = React.useState(false)
+    const shown = (users || []).find(p => String(p.id) === String(params.id))
+    const shownEmail = shown?.account ? shown.email : null
+    React.useEffect(() => {
+        setCanSetPassword(false)
+        if (!allowed || !may.setPassword || !shownEmail || !user?.token) return undefined
+        let live = true
+        callAuthServer(`${AUTH_HOST}/user/password/set/check`, { token: user.token, project: app, userEmail: shownEmail })
+            .catch(() => ({ allowed: false }))
+            .then(res => { if (live) setCanSetPassword(!!res.allowed) })
+        return () => { live = false }
+    }, [allowed, may.setPassword, shownEmail, user?.token, AUTH_HOST, app])
 
     if (!allowed) return null
     if (loading || users === null) return <div className={t.loading}>Loading…</div>
@@ -43,7 +59,7 @@ export default function Person() {
     const phrase = accessPhrase(containers, sources, { summary, app }).text
     const direct = hasDirectAccess(summary, person)
     const canManage = person.manageable !== false
-    const canViewAs = (user?.groups || []).includes(`${app} Admin`) || isUserAuthed({ user, authPermissions: sitePermissions, reqPermissions: ['view-as'] })
+    const canViewAs = siteCan(user, app, sitePermissions, 'view-as')
     const viewing = viewAsUser?.email === person.email
     const joinable = (groups || []).filter(g => !BUILT_IN.includes(g.name) && g.assignable !== false && !person.groups.includes(g.name))
 
@@ -66,7 +82,8 @@ export default function Person() {
                         {viewing ? 'Stop viewing as them' : 'View site as them'}
                     </Button>
                 )}
-                {canManage && <Button activeStyle="action" onClick={() => setResetting(person)}>Reset password</Button>}
+                {canManage && <Button activeStyle="action" onClick={() => setResetting(person)}>Send a reset code</Button>}
+                {canSetPassword && <Button activeStyle="action" onClick={() => setSetting(person)}>Set password</Button>}
             </PageHeader>
 
             <Section title="What they can do" note="read from this site's access settings just now">
@@ -126,6 +143,7 @@ export default function Person() {
                 </Section>
             </div>
             <ResetPasswordDialog person={resetting} onClose={() => setResetting(null)} />
+            <SetPasswordDialog person={setting} onClose={() => setSetting(null)} />
             <RemovePersonDialog person={removing} onClose={() => setRemoving(null)} onDone={reload} />
         </div>
     )

@@ -2,7 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router'
 import { AdminContext } from "../context";
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme';
-import { siteCan, INSTALL_PLUGINS } from '../../../utils/adminPermissions';
+import { siteCan, INSTALL_PLUGINS } from '../../../dms-manager/auth/admin';
 import { authedFetch } from '../../../utils/authedFetch';
 import { editSiteTheme } from './editSite.theme'
 import { pluginsPageTheme } from './plugins.theme'

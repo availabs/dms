@@ -1,5 +1,5 @@
 import React from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { AuthContext } from '../context'
 import { callAuthServer } from '../api'
@@ -13,8 +13,9 @@ import { ago, plural, BUILT_IN } from './format'
 
 // One group: its access per pattern (baseline shown grey), edited here; the rows that depart from it;
 // its people.
-export default function Group() {
-    const params = useParams()
+// `params` comes from the route (dms-manager matches the child path itself; React Router's own
+// useParams only has the raw remainder under '*').
+export default function Group({ params = {} }) {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Select } = UI
@@ -30,7 +31,8 @@ export default function Group() {
 
     if (!allowed && !canUsers) return null
     if (loading || groups === null) return <div className={t.loading}>Loading…</div>
-    const name = params.name
+    let name = params.name || ''
+    try { name = decodeURIComponent(name) } catch { /* already plain */ }
     const group = groups.find(g => g.name === name)
     if (!group || BUILT_IN.includes(name)) {
         return (

@@ -23,6 +23,8 @@ const { spawn } = require('child_process');
 
 const HELP = `Usage: dms-server [options]
        dms-server formats [--apply] [--app <name>] [--dir <path>]
+       dms-server user add <email> [--group <name>] [--app <name>] [--apply] [--password-stdin]
+       dms-server user password <email> [--apply] [--password-stdin]
 
 Starts the DMS server in the current folder. With no configuration it uses a SQLite database in .dms/,
 listens on localhost only, and enforces permissions. In an app folder it also renders the app's pages.
@@ -39,6 +41,17 @@ dms-server formats
   grant, fields) in this folder's database: the built-in patterns plus every plugin in src/plugins. Run it
   after changing a *.format.js file; a pattern added in the admin otherwise keeps the rules it was created
   with. Prints what would change; --apply writes it. A running server picks the change up within 30 seconds.
+
+dms-server user add <email> / dms-server user password <email>
+  Creates a user with a password, or sets a user's password, in this folder's database. For a machine
+  with no mail set up: test accounts, a second sign-in, someone locked out. It talks to the database, not
+  to a server, so it works only for someone who can already open that database.
+  Prints what it would do; --apply does it, and then asks for the password at a prompt (typed twice, not
+  shown) or reads it from stdin with --password-stdin. There is no --password option. A password needs
+  at least 10 characters.
+  "add" puts the user in --group (default: the site's public group), which must already be in the site.
+  With a database from your own configuration (DMS_AUTH_DB_ENV) and not the one this command creates in
+  .dms/, repeat its config name with --db so a stray variable can't send this to the wrong database.
 `;
 
 /** Reads the launcher's flags. @param {string[]} argv @returns {{port?:string, host?:string, dir?:string, ssr:boolean, help:boolean}} */
@@ -53,6 +66,20 @@ function parseArgs(argv) {
     };
     if (a === '--help' || a === '-h') out.help = true;
     else if (a === 'formats' && i === 0) out.command = 'formats';
+    else if (a === 'user' && i === 0) {
+      out.command = 'user';
+      out.action = argv[++i];
+      out.email = argv[++i];
+      if (!['add', 'password'].includes(out.action) || !out.email || out.email.startsWith('-')) {
+        throw new Error('Use "user add <email>" or "user password <email>"');
+      }
+    }
+    else if (a === '--group') out.group = value();
+    else if (a === '--db') out.db = value();
+    else if (a === '--password-stdin') out.passwordStdin = true;
+    else if (a === '--password' || a.startsWith('--password=')) {
+      throw new Error('There is no --password option: it would be saved in your shell history. Type it at the prompt, or pipe it in with --password-stdin');
+    }
     else if (a === '--apply') out.apply = true;
     else if (a === '--app') out.app = value();
     else if (a === '--no-ssr') out.ssr = false;
@@ -205,6 +232,48 @@ function formats(dir, args) {
   child.on('exit', (code, signal) => process.exit(signal ? 1 : code ?? 0));
 }
 
+/**
+ * The `--db` rule for `dms-server user`: a database this launcher made in .dms/ needs no naming; any
+ * other (DMS_AUTH_DB_ENV from the shell or .env) must be repeated with --db, so a production variable
+ * left in a shell cannot send the command to the wrong place.
+ * @param {string|null} launcherDatabase - prepare()'s `database`: the .dms file, or null
+ * @param {string|undefined} authEnv - DMS_AUTH_DB_ENV after prepare()
+ * @param {string|undefined} named - the --db value
+ * @returns {string} the config to open
+ */
+function userDatabase(launcherDatabase, authEnv, named) {
+  if (!authEnv) throw new Error('No auth database is configured (DMS_AUTH_DB_ENV)');
+  if (launcherDatabase) {
+    if (named && named !== authEnv) throw new Error(`--db ${named} is not this folder's database (${authEnv})`);
+    return authEnv;
+  }
+  if (named !== authEnv) {
+    throw new Error(`This would change the database "${authEnv}", named by your configuration and not created by dms-server in .dms/. If that is the one you mean, run it again with --db ${authEnv}`);
+  }
+  return authEnv;
+}
+
+/** `dms-server user add|password`: a user or a password, straight in this folder's auth database. Dry run unless --apply. */
+function user(dir, args) {
+  const info = prepare(dir, process.env, { ssr: false });
+  let db;
+  try {
+    db = userDatabase(info.database, process.env.DMS_AUTH_DB_ENV, args.db);
+  } catch (e) {
+    console.error(`dms-server: ${e.message}`);
+    process.exit(2);
+  }
+  const app = args.app || process.env.DMS_APP || process.env.VITE_DMS_APP || appName(readPackageName(dir));
+  console.log(`dms-server user ${args.action}\n  folder     ${info.dir}`);
+  const script = path.join(__dirname, '../src/scripts/local-user.js');
+  const child = spawn(process.execPath, [
+    script, args.action, args.email, '--db', db, '--app', app,
+    ...(args.group ? ['--group', args.group] : []), ...(args.apply ? ['--apply'] : []),
+    ...(args.passwordStdin ? ['--password-stdin'] : []),
+  ], { cwd: dir, env: process.env, stdio: 'inherit' });
+  child.on('exit', (code, signal) => process.exit(signal ? 1 : code ?? 0));
+}
+
 /** The folder's package.json name, or ''. @param {string} dir @returns {string} */
 function readPackageName(dir) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name || ''; } catch (e) { return ''; }
@@ -235,6 +304,7 @@ function main() {
   if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
   if (args.command === 'formats') return formats(dir, args);
+  if (args.command === 'user') return user(dir, args);
 
   const info = prepare(dir, process.env, args);
   const port = process.env.PORT || '3001';
@@ -257,4 +327,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseArgs, prepare, appName, pluginFormats };
+module.exports = { parseArgs, prepare, appName, pluginFormats, userDatabase };

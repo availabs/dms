@@ -79,7 +79,7 @@ const AddViewBtn = ({source, format, apiLoad, apiUpdate}) => {
 const DeleteDamaSourceBtn = ({source, baseUrl, pgEnv}) => {
     const { theme } = useContext(ThemeContext) || {};
     const t = { ...adminTheme, ...(theme?.datasets?.admin || {}) };
-    const {UI, falcor, pageBaseUrl, datasetsPattern, isUserAuthed} = useContext(DatasetsContext);
+    const {UI, falcor, pageBaseUrl, datasetsPattern, can} = useContext(DatasetsContext);
     const {Icon, Button} = UI;
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -110,7 +110,7 @@ const DeleteDamaSourceBtn = ({source, baseUrl, pgEnv}) => {
     };
 
     // Hidden without delete-source (the server refuses it anyway).
-    if (!isUserAuthed || !isUserAuthed(['delete-source'])) return null;
+    if (!can || !can(['delete-source'])) return null;
 
     return (
         <>
@@ -259,11 +259,10 @@ const Admin = ({ apiUpdate, apiLoad, format, source, setSource, params, isDms })
     const {id} = params;
     const { theme } = React.useContext(ThemeContext) || {};
     const t = { ...adminTheme, ...(theme?.datasets?.admin || {}) };
-    const {baseUrl, pageBaseUrl, parent, UI, datasources, isUserAuthed} = React.useContext(DatasetsContext) || {};
+    const {baseUrl, pageBaseUrl, parent, UI, datasources, can = () => false} = React.useContext(DatasetsContext) || {};
     const pgEnv = getExternalEnv(datasources);
     const {Button, Icon} = UI;
     // Each control shows to the users the server lets use it (SourcePage gates the tab on any of these).
-    const can = (perms) => (isUserAuthed ? isUserAuthed(perms) : false);
     const canUpdate = can(['update-source']);
     const canAddVersion = can(isDms ? ['create-view'] : ['create-view', 'update-source']);
     const navigate = useNavigate();

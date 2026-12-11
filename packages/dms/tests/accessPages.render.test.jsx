@@ -9,9 +9,12 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import UI from '../src/ui'
+import { configMatcher } from '../src/dms-manager/_utils-core'
+import authSiteConfig from '../src/patterns/auth/siteConfig'
 import { ThemeContext } from '../src/ui/useTheme'
 import defaultTheme from '../src/ui/defaultTheme'
 import { AuthContext } from '../src/patterns/auth/context'
+import { PatternAuthContext } from '../src/utils/patternAuthContext'
 import { AccessContext } from '../src/patterns/auth/access/AccessContext'
 import { describeContainers } from '../src/patterns/auth/access/accessModel'
 import AccessShell from '../src/patterns/auth/access/AccessShell'
@@ -82,9 +85,11 @@ const render = (path, route, element) => renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
         <ThemeContext.Provider value={{ theme: {}, UI }}>
             <AuthContext.Provider value={auth}>
-                <AccessContext.Provider value={access}>
-                    <Routes><Route path={route} element={element} /></Routes>
-                </AccessContext.Provider>
+                <PatternAuthContext.Provider value={{ app: 'demo', authPermissions: {} }}>
+                    <AccessContext.Provider value={access}>
+                        <Routes><Route path={route} element={element} /></Routes>
+                    </AccessContext.Provider>
+                </PatternAuthContext.Provider>
             </AuthContext.Provider>
         </ThemeContext.Provider>
     </MemoryRouter>
@@ -109,14 +114,14 @@ describe('the Access pages', () => {
         expect(out).toMatch(/ana@t.*Editors/)
     })
     it('a person: the type\'s own verbs, the source of each, the direct grant', () => {
-        const out = text(render(paths.person(7), `${base}/people/:id`, <Person />))
+        const out = text(render(paths.person(7), `${base}/people/:id`, <Person params={{ id: '7' }} />))
         expect(out).toContain('ana@t')
         expect(out).toContain('Edit Page Content')
         expect(out).toContain('Edit Page Permissions')
         expect(out).toContain('Editors')
     })
     it('a person not on the site says so', () => {
-        expect(text(render(paths.person(99), `${base}/people/:id`, <Person />))).toContain('Not on this site')
+        expect(text(render(paths.person(99), `${base}/people/:id`, <Person params={{ id: '99' }} />))).toContain('Not on this site')
     })
     it('groups: empty and ungranted groups first', () => {
         const out = text(render(paths.groups, paths.groups, <Groups />))
@@ -125,13 +130,13 @@ describe('the Access pages', () => {
         expect(out).not.toContain('public')
     })
     it('a group: its verbs, its exception, its people', () => {
-        const out = text(render(paths.group('Editors'), `${base}/groups/:name`, <Group />))
+        const out = text(render(paths.group('Editors'), `${base}/groups/:name`, <Group params={{ name: 'Editors' }} />))
         expect(out).toContain('Edit Page Content')
         expect(out).toContain('1 exception')
         expect(out).toContain('ana@t')
     })
     it('the admins group is said to have full access', () => {
-        expect(text(render(paths.group('demo Admin'), `${base}/groups/:name`, <Group />))).toContain('full access to the site')
+        expect(text(render(paths.group('demo Admin'), `${base}/groups/:name`, <Group params={{ name: 'demo Admin' }} />))).toContain('full access to the site')
     })
     it('access map: baseline, groups and the person granted directly', () => {
         const out = text(render(paths.map, paths.map, <AccessMap />))
@@ -144,12 +149,12 @@ describe('the Access pages', () => {
     it('the pages that fetch their own data render their first frame', () => {
         expect(text(render(paths.signIns, paths.signIns, <SignIns />))).toContain('Sign-ins')
         expect(text(render(paths.allPeople, paths.allPeople, <AllPeople />))).toContain('All people')
-        expect(text(render(paths.allPerson('ana@t'), `${base}/all/people/:email`, <AllPerson />))).toContain('Loading')
+        expect(text(render(paths.allPerson('ana@t'), `${base}/all/people/:email`, <AllPerson params={{ email: 'ana@t' }} />))).toContain('Loading')
         expect(text(render(paths.allSites, paths.allSites, <AllSitesList />))).toContain('Sites')
         expect(text(render(paths.allGroups, paths.allGroups, <AllGroups />))).toContain('All groups')
         expect(text(render(paths.allSignIns, paths.allSignIns, <AllSignIns />))).toContain('All sign-ins')
     })
-    it('all-sites pages refuse anyone outside the platform group', () => {
+    it('all-sites pages refuse anyone without the all-sites verb', () => {
         const html = renderToStaticMarkup(
             <MemoryRouter initialEntries={[paths.allPeople]}>
                 <ThemeContext.Provider value={{ theme: {}, UI }}>
@@ -159,14 +164,14 @@ describe('the Access pages', () => {
                 </ThemeContext.Provider>
             </MemoryRouter>
         )
-        expect(text(html)).toContain('Only the platform group')
+        expect(text(html)).toContain('You need All Sites access')
     })
-    it('the shell: both nav groups for the platform group, site admin when allowed, the page inside', () => {
+    it('the shell: both nav groups for someone the site row names for all-sites, site admin when allowed, the page inside', () => {
         const html = renderToStaticMarkup(
             <MemoryRouter initialEntries={[paths.people]}>
                 <ThemeContext.Provider value={{ theme: defaultTheme, UI }}>
                     <AuthContext.Provider value={auth}>
-                        <AccessShell app="demo" base={base} adminPath="/admin" canSiteAdmin={() => true} siteHome="/" sitePatterns={[]} sitePermissions={{}}>
+                        <AccessShell app="demo" base={base} adminPath="/admin" canSiteAdmin={() => true} siteHome="/" sitePatterns={[]} sitePermissions={{ groups: {}, users: { 1: ['all-sites'] } }}>
                             <div>the page</div>
                         </AccessShell>
                     </AuthContext.Provider>
@@ -176,6 +181,45 @@ describe('the Access pages', () => {
         const out = text(html)
         for (const label of ['Overview', 'People', 'Groups', 'Access map', 'Sign-ins', 'All people', 'Sites', 'All groups', 'All sign-ins', 'Site admin', 'the page']) expect(out).toContain(label)
         expect(html).not.toContain('access-log')
+    })
+    it('the shell: no all-sites nav for a site admin, a `*` holder or a member of a group called AVAIL', () => {
+        const html = renderToStaticMarkup(
+            <MemoryRouter initialEntries={[paths.people]}>
+                <ThemeContext.Provider value={{ theme: defaultTheme, UI }}>
+                    <AuthContext.Provider value={auth}>
+                        <AccessShell app="demo" base={base} adminPath="/admin" canSiteAdmin={() => true} siteHome="/" sitePatterns={[]} sitePermissions={{ groups: { AVAIL: ['*', 'all-sites'], 'demo Admin': ['*'] }, users: { 1: ['*'] } }}>
+                            <div>the page</div>
+                        </AccessShell>
+                    </AuthContext.Provider>
+                </ThemeContext.Provider>
+            </MemoryRouter>
+        )
+        const out = text(html)
+        expect(out).toContain('People')
+        for (const label of ['All people', 'All groups', 'All sign-ins']) expect(out).not.toContain(label)
+    })
+    // The DMS manager matches a child route itself and hands its params to the route as a prop
+    // (dms-manager/_utils-core.js configMatcher); React Router's useParams only has '*'. The routes
+    // must pass them on: /manage/people/175 once drew "Not on this site" for everyone (2026-12-10).
+    it('the routes hand their params to the pages', () => {
+        const manage = authSiteConfig[1]({ app: 'demo', baseUrl: '/auth', adminPath: '/admin', themes: {}, pattern: { id: 5 } })
+        const routes = manage.children[0].children
+        const at = (path) => {
+            const [route] = configMatcher(routes.map(r => ({ ...r })), path)
+            return { route, element: route.type({ params: route.params, user }) }
+        }
+        expect(at('/people/175').element.props.params).toEqual({ id: '175' })
+        expect(at('/groups/Site%20Editors').element.props.params).toEqual({ name: 'Site Editors' })
+        expect(at('/all/people/ana%40t').element.props.params).toEqual({ email: 'ana@t' })
+        for (const path of ['/', '/people', '/groups', '/map', '/sign_ins', '/all/people', '/all/sites', '/all/groups', '/all/sign_ins', '/account', '/account/sign_in', '/account/access', '/users', '/profile', '/access-log']) {
+            expect(configMatcher(routes.map(r => ({ ...r })), path).length, path).toBe(1)
+        }
+    })
+    it('set password is offered only with the server\'s say-so, and add person offers a password only with create-user', () => {
+        // first render: the check route has not answered, so the action is not there yet
+        const page = text(render(paths.person(7), `${base}/people/:id`, <Person params={{ id: '7' }} />))
+        expect(page).toContain('Send a reset code')
+        expect(page).not.toContain('Set password')
     })
     it('your account: three tabs, and nothing about other people', () => {
         const page = (tab) => text(render(`${base}/account`, `${base}/account`, <Account tab={tab} accountBase={`${base}/account`} accessPathFor={() => base} app="demo" />))

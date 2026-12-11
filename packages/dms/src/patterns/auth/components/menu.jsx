@@ -2,7 +2,7 @@ import React, {useContext} from "react"
 import {Link, useLocation} from 'react-router'
 import { AuthContext } from '../context'
 import { ThemeContext } from "../../../ui/useTheme";
-import { rankUserGroups } from "../../../utils/auth";
+import { rankUserGroups } from "../../../dms-manager/auth/permissions";
 import { PatternAuthContext } from "../../../utils/patternAuthContext";
 
 // import {NavItem, NavMenu, NavMenuItem, NavMenuSeparator, withAuth} from 'components/avl-components/src'

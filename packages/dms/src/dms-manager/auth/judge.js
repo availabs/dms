@@ -2,7 +2,7 @@
 // vocabulary.js, judge.js), so a gate in the UI and the gate on the server read the same rule and
 // the same grants and cannot drift.
 //
-// The two packages share no code, so these are COPIES. `authJudge.sync.test.js` compares each
+// The two packages share no code, so these are COPIES. `judge.sync.test.js` compares each
 // function here with its server original, body for body, and fails when they differ: change the
 // server, then paste the change here.
 //
@@ -12,7 +12,7 @@
 //                                                            (`{ perms, creator: true }`: the row's creator only)
 //
 // A rule comes from the registry (`getPatternType(type).authRules[kind]`); grants come from the rows
-// the client already holds (a pattern's `authPermissions`, the site's). See utils/adminPermissions.js.
+// the client already holds (a pattern's `authPermissions`, the site's). See dms-manager/auth/admin.js.
 
 // ---- grants.js ----------------------------------------------------------------------------------
 
@@ -235,6 +235,21 @@ function judge(rule, env, { op, keys = [], patch = {}, split = false, row = {}, 
   return allow('granted');
 }
 
+function ownersIn(rule) {
+  const out = new Map();
+  const add = (o) => { if (o) out.set(key(o), o); };
+  add(rule.owner);
+  const walk = (n) => {
+    if (n && typeof n === 'object') {
+      if (typeof n.owner === 'string' || Array.isArray(n.owner)) add(n.owner);
+      if (typeof n.blank === 'string' || Array.isArray(n.blank)) add(n.blank);
+      for (const v of Object.values(n)) walk(v);
+    }
+  };
+  walk(rule);
+  return [...out.values()];
+}
+
 /**
  * The `env` a client judge runs with: the user, the grants per owner position, the two predicates,
  * and `creator` (the user created the row being judged: its `created_by` is theirs).
@@ -250,5 +265,5 @@ export function judgeEnv(user, grants, { creator = false } = {}) {
 
 export {
   parseJson, asList, resolveAuthPermissions, scopeOf, hasGrants, holds, reachOf, isAppAdmin, mergeAuthPermissions,
-  fieldMaps, verbsForFields, judge, STRUCTURAL,
+  fieldMaps, verbsForFields, judge, ownersIn, STRUCTURAL,
 };

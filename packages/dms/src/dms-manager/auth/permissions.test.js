@@ -1,7 +1,7 @@
 // Which group a user menu shows (rankUserGroups): the group that gives access on this pattern, with
 // the pattern's grants already resolved for the subdomain.
 import { describe, expect, test } from 'vitest';
-import { rankUserGroups, resolveSubdomainAuthPermissions } from './auth';
+import { rankUserGroups, resolveSubdomainAuthPermissions } from './permissions';
 
 // `meta` carried an `authLevel` per group until 2026-11-03, and `rankUserGroups` used it as a
 // tiebreak. Auth levels are deprecated and nothing reads them, so the ordering falls back to name.

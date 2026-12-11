@@ -4,13 +4,13 @@
  *
  * Two audiences, two checks:
  *   - one site:   `auth-users` or `auth-groups` on its site row (permissions.js authority)
- *   - every site: membership of the platform group (permissions.js isPlatformAdmin)
+ *   - every site: `all-sites` on the calling site's row (permissions.js allSitesAuthority)
  * `mine` is the exception: anyone signed in may read what names them.
  */
 
 const { verifyAndGetUserData } = require('./auth');
 const q = require('../utils/queries');
-const { AUTH_USERS, AUTH_GROUPS, authority, isPlatformAdmin } = require('../utils/permissions');
+const { AUTH_USERS, AUTH_GROUPS, authority, allSitesAuthority } = require('../utils/permissions');
 const { peopleOfProject, peopleCounts, toMs } = require('./user');
 const { narrowTo } = require('../../routes/auth/summary');
 
@@ -24,9 +24,9 @@ async function siteManager(db, body, ctx) {
   return { userData, a };
 }
 
-async function platformAdmin(db, body) {
+async function platformAdmin(db, body, ctx) {
   const userData = await verifyAndGetUserData(db, body.token);
-  if (!(await isPlatformAdmin(db, userData.email))) throw new Error('You do not have the authority to see every site.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the authority to see every site.');
   return userData;
 }
 
@@ -109,7 +109,7 @@ async function signIns(db, body, ctx, now = Date.now()) {
  * `failed_logins` records an address and a time only: no site and no account, so it is not split.
  */
 async function allSignIns(db, body, ctx, now = Date.now()) {
-  await platformAdmin(db, body);
+  await platformAdmin(db, body, ctx);
   const days = clampDays(body.days);
   const cutoff = since(db, now - WEEKS * 7 * DAY_MS);
   const from = now - days * DAY_MS;
@@ -150,8 +150,8 @@ async function allSignIns(db, body, ctx, now = Date.now()) {
  * site. `counts.no_site`: accounts on no site at all, the ones a site's own People list cannot show.
  * Invites for an email with no account are listed under their site (`account: false`).
  */
-async function allPeople(db, body) {
-  await platformAdmin(db, body);
+async function allPeople(db, body, ctx) {
+  await platformAdmin(db, body, ctx);
   const { rows: users } = await db.query('SELECT id, email, created_at FROM users ORDER BY email');
   const { rows: projects } = await q.getProjects(db);
   const { rows: memberships } = await db.query('SELECT user_email, group_name FROM users_in_groups');
@@ -183,8 +183,8 @@ async function allPeople(db, body) {
 }
 
 /** POST /access/all/groups — every group, with its people count and the sites it is on. */
-async function allGroups(db, body) {
-  await platformAdmin(db, body);
+async function allGroups(db, body, ctx) {
+  await platformAdmin(db, body, ctx);
   const { rows: groups } = await db.query('SELECT name, meta, created_at, created_by FROM groups ORDER BY name');
   const { rows: links } = await db.query('SELECT group_name, project_name FROM groups_in_projects ORDER BY project_name');
   const { rows: members } = await db.query('SELECT group_name, COUNT(1) AS count FROM users_in_groups GROUP BY group_name');
@@ -204,8 +204,8 @@ async function allGroups(db, body) {
 }
 
 /** POST /access/all/sites — every site: its people (peopleCounts), its groups, its admins group's size, its last sign-in. */
-async function allSites(db, body) {
-  await platformAdmin(db, body);
+async function allSites(db, body, ctx) {
+  await platformAdmin(db, body, ctx);
   const { rows: projects } = await q.getProjects(db);
   const { rows: links } = await db.query('SELECT project_name, COUNT(1) AS count FROM groups_in_projects GROUP BY project_name');
   const { rows: last } = await db.query('SELECT project_name, MAX(created_at) AS last_login FROM logins GROUP BY project_name');

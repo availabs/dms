@@ -53,6 +53,11 @@ function getTransporter() {
  * @param {string} [html] - HTML body (optional)
  * @returns {Promise<boolean>} true if sent, false if skipped
  */
+/** Whether this server can send mail at all (a transport is configured and loadable). */
+function mailConfigured() {
+  return !!getTransporter();
+}
+
 async function sendEmail(to, subject, text, html) {
   const t = getTransporter();
   if (!t) return false;
@@ -179,7 +184,7 @@ function htmlTemplateSimple(text) {
 }
 
 module.exports = {
-  sendEmail,
+  sendEmail, mailConfigured,
   buildEmailHtml,
   htmlTemplate,
   htmlTemplateNoClick,

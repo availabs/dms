@@ -8,7 +8,9 @@ export { lazyComponent, preloadLazyComponents } from "./utils/lazyComponent";
 export { CMSContext, PageContext, ComponentContext } from './patterns/page/context'
 export { useAuth } from './patterns/auth/context';
 // grants checks an app pattern needs for its own rows (the map editor's per-map access, 2026-12-02)
-export { isUserAuthed, mergeAuthPermissions } from './utils/auth';
+export { mergeAuthPermissions } from './dms-manager/auth/permissions';
+// the one permission check (dms-manager/auth/can.js); route components also get it bound, as the `can` prop
+export { can } from './dms-manager/auth/can';
 export { dataItemsNav } from './utils/nav';
 export { withAuth, authProvider } from './patterns/auth/providers';
 export { default as adminConfig }  from './patterns/admin/siteConfig'
@@ -43,7 +45,7 @@ export { readAuthority, isAuthoritative, keyLabel, singleAuthoritativeViewId, so
 export { loadThemeFonts } from './ui/useTheme'
 export { registerWidget } from './ui/widgets'
 export { default as PageView } from './patterns/page/pages/view'
-export { defaultCheckAuth } from './dms-manager/_auth'
+export { defaultCheckAuth } from './dms-manager/auth/routeGuard'
 export { preloadSectionComponents } from './patterns/page/components/sections/componentRegistry'
 export { pageSectionTypes } from './api/preloadSectionData.js'
 export { applyCreateDefaults } from './patterns/page/components/sections/components/dataWrapper/getData'

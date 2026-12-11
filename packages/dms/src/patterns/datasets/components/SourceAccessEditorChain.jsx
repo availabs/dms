@@ -44,14 +44,14 @@ const flattenDomain = (domain) => {
 };
 
 export default function SourceAccessEditorChain ({ source, setSource, format, apiUpdate, isDms, id }) {
-    const { UI, user, authPermissions: patternAuthPermissions, isUserAuthed, falcor, datasources, datasetsPattern } = useContext(DatasetsContext) || {};
+    const { UI, user, authPermissions: patternAuthPermissions, can, falcor, datasources, datasetsPattern } = useContext(DatasetsContext) || {};
     const { AuthAPI } = useContext(AuthContext) || {};
     const { theme } = useContext(ThemeContext) || {};
     const t = { ...adminTheme, ...(theme?.datasets?.admin || {}) };
     const { Permissions } = UI;
     const pgEnv = getExternalEnv(datasources);
 
-    if (!isUserAuthed || !isUserAuthed(['edit-source-permissions'])) return null;
+    if (!can || !can(['edit-source-permissions'])) return null;
 
     // SourcePage's `format` can be the pattern format (its registerFormats lookup misses: the source
     // format registers as `<instance>|source`, the lookup asks for `<instance>|form-manager|source`),

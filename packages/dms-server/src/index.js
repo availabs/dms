@@ -71,6 +71,8 @@ pluginRoutes.registerFileRoutes(app);
 require('./routes/analytics').registerAnalyticsCollector(app, { sitesDir: `${appRoot}-sites` });
 // an activation names an installed version (or gets the current one): checked on every general write of one
 require('./routes/dms/write-checks').registerWriteCheck('plugin_activation', pluginStore.activationWriteCheck());
+// a site row created with no grants gets a new site's defaults (routes/auth/siteDefaults.js)
+require('./routes/dms/write-checks').registerWriteCheck('site', require('./routes/auth/siteDefaults').siteWriteCheck());
 
 app.use(createSitesMiddleware({
   sitesDir: `${appRoot}-sites`,
@@ -182,9 +184,9 @@ app.post('/_session', createSessionRoute(authDbEnv));
 // JWT auth middleware — validates Authorization header, attaches req.availAuthContext
 app.use(createJwtMiddleware(authDbEnv));
 
-// Access log — the guards' refusals, counted (GET /dms-admin/:app/access-log, `${app} Admin` / AVAIL only)
+// Access log — the guards' refusals, counted (GET /dms-admin/:app/access-log, `${app} Admin` or a holder of all-sites)
 const { registerAccessLogRoutes } = require('./access-log');
-registerAccessLogRoutes(app, { authDbEnv });
+registerAccessLogRoutes(app);
 
 // Format declarations — what scripts/register-formats.js registered for a site, read-only (routes/auth/formats.js)
 require('./routes/auth/formats').registerFormatRoutes(app);

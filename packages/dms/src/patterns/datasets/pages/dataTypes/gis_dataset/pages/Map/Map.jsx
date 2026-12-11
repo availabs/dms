@@ -30,7 +30,7 @@ const MapPage = ({params, source,views, HoverComp, displayPinnedGeomBorder=false
   const urlVariable = searchParams.get("variable")
 
   const {view_id: viewId } = params;
-  const { datasources, isUserAuthed, DAMA_HOST, UI, setHeaderActions } = React.useContext(DatasetsContext);
+  const { datasources, can, DAMA_HOST, UI, setHeaderActions } = React.useContext(DatasetsContext);
   const { theme } = React.useContext(ThemeContext) || {};
   const t = { ...gisMapTheme, ...(theme?.datasets?.gisMap || {}) };
   const pgEnv = getExternalEnv(datasources);
@@ -39,7 +39,7 @@ const MapPage = ({params, source,views, HoverComp, displayPinnedGeomBorder=false
   const { Modal, Icon, Button } = UI || {};
   // Edit-gated: a "Settings" widget injected into the source-page header (next to the version
   // selector) that opens a modal with the layer's sources/layers config. Invisible to non-editors.
-  const canEditMap = isUserAuthed(['update-source']);
+  const canEditMap = can(['update-source']);
   React.useEffect(() => {
     if (!setHeaderActions) return;
     setHeaderActions(canEditMap ? [{ label: 'Settings', onClick: () => setShowSettings(true) }] : []);

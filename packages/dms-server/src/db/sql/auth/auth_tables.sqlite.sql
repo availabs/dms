@@ -148,6 +148,7 @@ CREATE INDEX IF NOT EXISTS idx_failed_logins_ip ON failed_logins(ip);
 -- Insert default data
 INSERT OR IGNORE INTO projects (name, created_at, created_by) VALUES ('avail_auth', datetime('now'), 'admin@availabs.org');
 INSERT OR IGNORE INTO groups (name, created_at, created_by) VALUES ('AVAIL', datetime('now'), 'admin@availabs.org');
-INSERT OR IGNORE INTO users (email, password, created_at) VALUES ('admin@availabs.org', '$2a$10$b1fJhYT.RiXWdL.rkEpMmuktmZJBRDdZ6rsSX2Euq.XUvw9ka00Um', datetime('now'));
-INSERT OR IGNORE INTO users_in_groups (user_email, group_name, created_at, created_by) VALUES ('admin@availabs.org', 'AVAIL', datetime('now'), 'admin@availabs.org');
 INSERT OR IGNORE INTO groups_in_projects (project_name, group_name, auth_level, created_at, created_by) VALUES ('avail_auth', 'AVAIL', 10, datetime('now'), 'admin@availabs.org');
+-- No user is seeded. A site's first admin comes from its setup form. A platform admin (a member of AVAIL)
+-- is added by someone who can open the database, with
+--   dms-server user add <email> --app avail_auth --group AVAIL

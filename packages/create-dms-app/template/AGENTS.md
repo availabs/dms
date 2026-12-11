@@ -30,7 +30,7 @@ database and page rendering). Both are in `node_modules`, with their source.
 | `index.js` | the pattern type: label, admin options, theme, formats |
 | `notes.format.js` | the row kind: its fields, the permissions an admin can grant, and the rules the server checks |
 | `siteConfig.jsx` | the routes: which rows each route loads and which component renders them |
-| `NotesList.jsx` | a route component: gets the rows as `dataItems`, writes with `apiUpdate` |
+| `NotesList.jsx` | a route component: gets the rows as `dataItems`, writes with `apiUpdate`, asks `can` what to show |
 | `defaultTheme.js` | every class the pattern's markup uses, so a site theme can restyle it |
 
 - Every row kind a pattern stores needs a format with `rules`. Without rules a signed-in user can write
@@ -42,6 +42,78 @@ database and page rendering). Both are in `node_modules`, with their source.
 - Get UI components from `ThemeContext` (`const { UI } = useContext(ThemeContext)`), not by importing files
   from the library. Read and write rows through the `dataItems`, `apiLoad` and `apiUpdate` props.
 - Rows of a pattern named `notes` have the type `notes|note`.
+
+## Permissions
+
+Three things decide whether a user may do something to a row, and each lives in one place:
+
+| What | Where | Changed by |
+|---|---|---|
+| The permissions that exist for a row kind | `permissionDomain` in its `*.format.js` | code, then `npm run formats -- --apply` |
+| What each operation needs | `rules` in the same file | code, then `npm run formats -- --apply` |
+| Who holds which permission | grants, stored on the pattern row | the admin: `/list`, open the pattern, Access |
+
+A rule cannot say "any signed-in user". It names permissions, and an admin grants a permission to a group.
+Two groups always exist: `public` (everyone, signed out included) and `authenticated` (anyone signed in).
+So "signed-in users may post" is the rule `create: ['create-note']` plus a grant of `create-note` to
+`authenticated`, made on the pattern's Access tab.
+
+### What a rule can say
+
+`rules.<row kind>` in `notes.format.js` is a full example.
+
+- `owner`: whose grants are read. `'ancestor:pattern'` is the pattern's; `'self'` is the row's own;
+  a list spreads them in order.
+- `escape: { owner: 'site', perms: ['*'] }`: a site admin may always act.
+- `ops.read`, `ops.create`, `ops.delete`: what the operation needs, in one of these forms:
+  - `['create-note']`: holds this permission (several names: any one of them).
+  - `{ perms: ['create-note'], creator: true }`: holds it and created this row.
+  - `{ blank: true }`: nobody has been granted anything on the owner yet.
+  - `{ anyOf: [ ... ] }`: any one of the forms above.
+- `ops.edit` is `{ default: <one of the forms above> }`.
+- `noChange`: what a save that changes no field needs.
+- Leave `read` out and every row of the kind is readable by everyone.
+
+One consequence of `{ blank: true }` on `read`: rows are public until the first grant is made. After that,
+reading needs the view permission, so granting only `create-note` hides every note from that group, their
+own included. Grant `view-note` with it.
+
+### Asking in a component
+
+Every route component gets `can(op, row)`, which answers with the same rules and grants the server uses:
+
+```jsx
+function NotesList({ dataItems, apiUpdate, can }) {
+  // ...
+  {can('create') && <NoteForm />}
+  {can('edit', note) && <button onClick={() => startEdit(note)}>Edit</button>}
+  {can('delete', note) && <button onClick={() => remove(note)}>Delete</button>}
+}
+```
+
+- `op` is `'read'`, `'create'`, `'edit'` or `'delete'`, or a permission name such as `'edit-note'`
+  (a list of names: any one of them).
+- Pass the row for anything about one row, so "your own" rules can be judged.
+- `can` only decides what to show. The server still checks every write: signed out it answers 401
+  "Sign in to do this", signed in without the permission 403 "Not authorized: missing <permission>".
+- It is judged on the pattern's grants and the site's, which need no setup. Only a rule that names another
+  owner (not `'ancestor:pattern'`, `'self'` or `'site'`) needs `authOwners` returned from `siteConfig.jsx`.
+
+### Rows the user may not read
+
+A list still includes them, as placeholders with `id: 'no-access'` and no content, so a count stays true.
+Filter them out before rendering: `dataItems.filter(n => n.id !== 'no-access')`.
+
+### Changing a row
+
+`apiUpdate` creates when the data has no `id`, and changes that row when it has one. Send only the fields
+that change:
+
+```jsx
+await apiUpdate({ data: { title, body } })                // create
+await apiUpdate({ data: { id: note.id, title, body } })   // edit
+await apiUpdate({ data: { id: note.id }, requestType: 'delete' })
+```
 
 ## Rules
 
@@ -64,6 +136,23 @@ npx dms --help
 ```
 
 Without a sign-in it sees what a signed-out visitor sees.
+
+## Other users
+
+To test a rule you need a second sign-in. No mail is set up here, so "Add person" and "Forgot password"
+in the browser cannot deliver anything. Make the user from the app folder instead:
+
+```bash
+npx dms-server user add second@example.com            # shows what it would do
+printf '%s\n' 'a-long-password' | npx dms-server user add second@example.com --apply --password-stdin
+npx dms-server user password second@example.com --apply   # asks for the new password
+```
+
+- The first user has to exist already: sign up in the browser once, which makes the site's groups.
+- A password needs at least 10 characters. There is no `--password` option.
+- The new user lands in the site's public group. Use `--group "<name>"` for another group of the site,
+  or move them in the admin under Access → People.
+- What a group can do is set in the admin: Access → Groups, or a pattern's Access tab.
 
 ## Reference
 

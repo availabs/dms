@@ -15,6 +15,8 @@ import { applyPrimaryDomainRedirect } from '../../utils/primaryDomain'
 import { persistSiteSnapshot } from './utils/snapshot.js'
 import { loadSitePlugins, clientPluginUrl } from '../../plugins/load.js'
 import RootErrorBoundary from './utils/RootErrorBoundary.jsx';
+import { fallbackRoutes, siteStateOf } from '../fallbackRoutes.js';
+import { SiteReloadContext } from '../../utils/siteReloadContext';
 import { applySavedColorScheme } from '../../ui/components/ThemeToggle';
 import { SiteUserMenuContext } from '../../utils/userMenuContext';
 import { getDefaultUserMenuItems, patternOwnMenuItems, sanitizeMenuItems } from '../../utils/userMenus';
@@ -112,6 +114,16 @@ export function DmsSite (config) {
     // from it, and a snapshot saved before the site changed (a pattern added a moment ago) builds different
     // routes, fails hydration and leaves the page's content in the document twice.
     const firstSiteData = defaultData?.length ? defaultData : localStorePatterns?.length ? localStorePatterns : null
+    // The server rendered this page and found no site (a new database): an empty list, which is still the
+    // data to build the first routes from. Treated as "nothing yet", the first render was a blank loading
+    // screen over the server's setup form, and hydration failed on every page of a new app.
+    const serverFoundNoSite = Array.isArray(defaultData) && defaultData.length === 0;
+    // Whether a site exists, for the routes that catch an address with no route (render/fallbackRoutes.js).
+    // A ref: those routes are built once and read it when matched.
+    const siteStateRef = useRef(null);
+    if (siteStateRef.current === null) {
+        siteStateRef.current = serverFoundNoSite ? 'none' : firstSiteData ? 'exists' : 'unknown';
+    }
     // `themes` is a function when it's the lazy loader from src/themes/index.js
     // (the normal cold-SPA case — App.jsx passes it straight through) — dynamic
     // import() can never be synchronous, so this fast path can't resolve routes
@@ -121,13 +133,15 @@ export function DmsSite (config) {
     // caller), this synchronous branch is unchanged from before.
     const isLazyThemes = typeof themes === 'function';
     const [loading, setLoading] = useState(() => {
-        return !firstSiteData || isLazyThemes;
+        return !(firstSiteData || serverFoundNoSite) || isLazyThemes;
     });
     const [dynamicRoutes, setDynamicRoutes] = useState(() => {
         if (isLazyThemes) return EMPTY_ROUTES;
-        if (firstSiteData) return pattern2routes(firstSiteData, routeProps)
+        if (firstSiteData || serverFoundNoSite) return pattern2routes(firstSiteData || [], routeProps)
         return EMPTY_ROUTES
     });
+    // Bumped by reloadSite (SiteReloadContext): load the site again and rebuild the routes from it.
+    const [reloadKey, setReloadKey] = useState(0);
 
     // Guards the fast path below from clobbering the full fetch's result.
     // Both paths resolve their own theme(s) independently and asynchronously —
@@ -156,7 +170,7 @@ export function DmsSite (config) {
     // loads twice (rsc-view-pages.md, phase 1 measurements).
     const appliedSiteDataRef = useRef(undefined);
     if (appliedSiteDataRef.current === undefined) {
-        const initialData = isLazyThemes ? null : firstSiteData;
+        const initialData = isLazyThemes ? null : (firstSiteData || (serverFoundNoSite ? [] : null));
         try { appliedSiteDataRef.current = initialData ? JSON.stringify(initialData) : null; }
         catch { appliedSiteDataRef.current = null; }
     }
@@ -226,6 +240,7 @@ export function DmsSite (config) {
             });
             if (!isStale) {
                 routesFinalizedRef.current = true;
+                siteStateRef.current = siteStateOf(fetchedSiteData);
                 // SSR mode only: `dynamicRoutes`'s initial value already hydrated a
                 // real `createBrowserRouter` from `hydrationData` (see `router` memo
                 // below), matching the server-rendered HTML. Swapping in a new
@@ -259,7 +274,7 @@ export function DmsSite (config) {
         }
         load()
         return () => { isStale = true }
-    }, []);
+    }, [reloadKey]);
 
 
     // --- Sync state (effects run after router is defined below) ---
@@ -288,11 +303,19 @@ export function DmsSite (config) {
     }), [routes]);
 
 
-    const PageNotFoundRoute = React.useMemo(() => ({
-        path: "/*",
-        Component: () =>
-            <div className={'w-screen h-screen mx-auto flex items-center justify-center'}>404</div>
-    }), []);
+    // What an address with no route gets: the same routes the server appends (render/ssr2/handler.jsx).
+    const notFoundRoutes = React.useMemo(
+        () => fallbackRoutes({ siteState: () => siteStateRef.current, adminPath }),
+        [adminPath]
+    );
+    // The site changed under the routes built at boot (the setup form created it): load it again. The
+    // server's loader data for this document describes the site as it was, so the rebuilt router must not
+    // hydrate from it.
+    const reloadSite = React.useCallback(() => {
+        if (typeof window !== 'undefined') delete window.__staticRouterHydrationData;
+        siteStateRef.current = 'exists';
+        setReloadKey(k => k + 1);
+    }, []);
 
     const AuthedRouteProvider = React.useMemo(
       () => authProvider(RouterProvider, {
@@ -309,13 +332,13 @@ export function DmsSite (config) {
           [
               ...dynamicRoutes,
               ...routesWithErrorBoundary,
-              PageNotFoundRoute
+              ...notFoundRoutes
           ],
           // v8_middleware: React Router 8's default (rsc-view-pages.md phase 0); no loader reads `context`.
           // Ignored by 8, kept while TransportNY's vendored copy still runs on 7.
-          { future: { v8_middleware: true }, ...(hydrationData ? { hydrationData } : {}) }
+          { future: { v8_middleware: true }, ...(hydrationData && !reloadKey ? { hydrationData } : {}) }
       ),
-      [dynamicRoutes, routesWithErrorBoundary, PageNotFoundRoute, hydrationData]
+      [dynamicRoutes, routesWithErrorBoundary, notFoundRoutes, hydrationData, reloadKey]
     );
 
     // --- Sync initialization (after router is defined) ---
@@ -411,11 +434,13 @@ export function DmsSite (config) {
     }
 
     return (
-      <SiteUserMenuContext.Provider value={userMenuValue}>
-        <AuthedRouteProvider
-          router={router}
-        />
-      </SiteUserMenuContext.Provider>
+      <SiteReloadContext.Provider value={reloadSite}>
+        <SiteUserMenuContext.Provider value={userMenuValue}>
+          <AuthedRouteProvider
+            router={router}
+          />
+        </SiteUserMenuContext.Provider>
+      </SiteReloadContext.Provider>
     )
 }
 

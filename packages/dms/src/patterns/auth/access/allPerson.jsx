@@ -1,19 +1,20 @@
 import React from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { AuthContext } from '../context'
 import { callAuthServer } from '../api'
 import { accessTheme } from './access.theme'
 import { useAccess } from './AccessContext'
 import { PageHeader, Section, Tags, Flag } from './parts'
-import { Dialog, DisableAccountDialog } from './dialogs'
+import { Dialog, DisableAccountDialog, SetPasswordDialog } from './dialogs'
 import { usePlatformRead } from './usePlatformRead'
 import { ago, plural } from './format'
 
 // One account across every site: where it is, its groups there, and the two things only the platform
 // group can do to it.
-export default function AllPerson() {
-    const params = useParams()
+// `params` comes from the route (dms-manager matches the child path itself; React Router's own
+// useParams only has the raw remainder under '*').
+export default function AllPerson({ params = {} }) {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Select } = UI
@@ -27,11 +28,13 @@ export default function AllPerson() {
     const [status, setStatus] = React.useState('')
     const [disabling, setDisabling] = React.useState(null)
     const [deleting, setDeleting] = React.useState(false)
+    const [setting, setSetting] = React.useState(null)
 
-    if (!isPlatform) return <div className={t.notice}>Only the platform group sees every site.</div>
+    if (!isPlatform) return <div className={t.notice}>You need All Sites access to see every site.</div>
     if (error) return <div className={t.error} role="alert">{error}</div>
     if (!data) return <div className={t.loading}>Loading…</div>
-    const email = params.email || ''
+    let email = params.email || ''
+    try { email = decodeURIComponent(email) } catch { /* already plain */ }
     const person = data.people.find(p => p.email === email)
     if (!person) {
         return <div className={t.pageNarrow}><PageHeader title="No such account" back={{ to: paths.allPeople, label: 'All people' }} subtitle="No account has that email. It may have been deleted." /></div>
@@ -103,6 +106,15 @@ export default function AllPerson() {
             <Section title="Account">
                 <div className={t.card}>
                     <div className={t.cardRows}>
+                        {person.email !== user?.email && (
+                            <div className={t.cardRow}>
+                                <span className={t.cardRowText}>
+                                    <span className={`${t.cardRowTitle} ${t.stack}`}>Set password</span>
+                                    <span className={`${t.cardRowNote} ${t.stack}`}>Choose a password for them. They are signed out everywhere, and you tell them the password.</span>
+                                </span>
+                                <Button activeStyle="action" onClick={() => setSetting(person)}>Set password</Button>
+                            </div>
+                        )}
                         <div className={t.cardRow}>
                             <span className={t.cardRowText}>
                                 <span className={`${t.cardRowTitle} ${t.stack}`}>Disable account</span>
@@ -121,6 +133,7 @@ export default function AllPerson() {
                 </div>
             </Section>
 
+            <SetPasswordDialog person={setting} onClose={() => setSetting(null)} path="/password/force" />
             <DisableAccountDialog person={disabling} onClose={() => setDisabling(null)} onDone={reload} />
             <Dialog title="Delete account" open={deleting} onClose={() => setDeleting(false)}>
                 <div>Delete {person.email}? They can no longer sign in to any site, and this cannot be undone.</div>

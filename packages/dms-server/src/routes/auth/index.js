@@ -35,14 +35,14 @@
  */
 const { isEqual } = require('lodash');
 const { getKind, isSplitType } = require('#db/type-utils.js');
-const { parseJson, holds, hasGrants, isAppAdmin, resolveAuthPermissions, reachOf, carryReach, storedGrants, GRANT_KEYS } = require('./grants');
+const { parseJson, holds, hasGrants, isAppAdmin, resolveAuthPermissions, reachOf, carryReach, storedGrants, GRANT_KEYS, EXPLICIT_VERBS, holdsNamed, namedFor } = require('./grants');
 const RULES = require('./rules');
 const owners = require('./owners');
 const { appSnapshot, grantsAt, ruleFor, mapsFor, sourceOfView, clearSnapshots, isDmsEnv } = owners;
 const { judge, ownersIn, STRUCTURAL } = require('./judge');
 const { applyMode, refuse } = require('./report');
 const { authMode, NO_CHANGE } = require('./settings');
-const { requireUser, requireUserOrOpen, requireFalcorUser, requestApp, ANON_CALLER } = require('./requestUser');
+const { requireUser, requireUserOrOpen, requireFalcorUser, refusal, requestApp, ANON_CALLER } = require('./requestUser');
 const { getSubdomain } = require('../../utils/subdomain');
 
 // ---- planEdit -----------------------------------------------------------------------------------
@@ -97,6 +97,32 @@ function sealRefused(snap, r, op, row, patch, keys) {
   const builtIn = RULES[r.kind] || null;
   if (!((declared && declared.adminAlways) || (builtIn && builtIn.adminAlways))) return null;
   return deny(`reach.override: false is refused on a ${r.kind} row: it would lock the site's admins out`);
+}
+
+/**
+ * Giving someone an explicit verb (grants.js EXPLICIT_VERBS) is refused unless the writer holds it by
+ * name on this site's row, and always refused for a group or on a create (a new row has no holder yet).
+ * Checked before the `<app> Admin` shortcut and enforced under every mode: a site's admins edit their
+ * own site row, and this verb reaches every other site. Taking it away is an ordinary grants edit.
+ */
+function explicitWrite(snap, r, op, row, patch, keys, user, subdomain) {
+  if (op !== 'create' && op !== 'edit') return null;
+  const incoming = parseJson(patch) || (op === 'create' ? parseJson(row && row.data) : null) || {};
+  const stored = op === 'edit' ? (r && r.data) || {} : {};
+  for (const verb of EXPLICIT_VERBS) {
+    const added = [];
+    for (const k of GRANT_KEYS) {
+      if (!(k in incoming) || (op === 'edit' && !keys.includes(k))) continue;
+      const had = namedFor(stored[k], verb);
+      for (const who of namedFor(incoming[k], verb)) if (!had.has(who)) added.push(who);
+    }
+    if (!added.length) continue;
+    const refuse = (why) => ({ ...deny(`${verb}: ${why}`), enforced: true });
+    if (added.some(w => w.startsWith('groups:'))) return refuse('it is given to people, not to groups');
+    if (op === 'create' || !snap.site) return refuse('it cannot be given on a new row');
+    if (!holdsNamed(user, grantsAt(snap, snap.site, 'site', { subdomain }), verb)) return refuse('only someone who holds it on this site can give it');
+  }
+  return null;
 }
 
 /**
@@ -156,6 +182,8 @@ async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read',
     try { own = ruleFor(snap, r).rule; } catch { own = null; }
     if (own && own.serverOnly) return { ...deny(`${r.kind}: written by the server only`), enforced: true };
   }
+  const explicit = explicitWrite(snap, r, op, row, patch, keys, user, subdomain);
+  if (explicit) return mark(explicit);
   // `<app> Admin` is allowed everything, unless the row or one above it says `reach.override: false`
   if (isAppAdmin(user, siteApp) && reach.override) return mark({ ...allow(`${siteApp} Admin`), write });
 
@@ -238,9 +266,7 @@ async function assertDataWrite(router, op, app, row, patch, { replace = false, s
   if (applyMode(d, { ...reportCtx({ row, app, verb: op, user }, { kind: getKind(row.type || '') }), mode })) {
     return d.write !== undefined ? d.write : patch;
   }
-  const e = new Error(user ? `Not authorized: ${d.reason}` : 'Sign in to do this');
-  e.status = user ? 403 : 401;
-  throw e;
+  throw refusal(user ? `Not authorized: ${d.reason}` : 'Sign in to do this', user);
 }
 
 /**
@@ -291,10 +317,10 @@ async function assertCan(router, { env, source, view, pattern, row, verb, fields
     : pattern ? { app: pattern.app || site, patternId: pattern.patternId ?? pattern.id }
     : env !== undefined ? { env, app: site }
     : null;
-  if (!address) throw new Error(`Not authorized: needs ${[].concat(verb).join(' or ')}: nothing to judge it on`);
+  if (!address) throw refusal(`Not authorized: needs ${[].concat(verb).join(' or ')}: nothing to judge it on`, user);
   const d = await authorize({ ...address, verb, fields, user, subdomain });
   if (applyMode(d, { ...reportCtx({ ...address, verb, user }), mode })) return user;
-  throw new Error(`Not authorized: ${d.reason} on ${subjectLabel(address)}`);
+  throw refusal(`Not authorized: ${d.reason} on ${subjectLabel(address)}`, user);
 }
 
 /**
@@ -302,6 +328,13 @@ async function assertCan(router, { env, source, view, pattern, row, verb, fields
  * verbs (themes, tenants, domains), never a content row, and a site row cannot refuse the override
  * (`adminAlways`), so `reach` has nothing to say here.
  */
+/** Whether the site row of `app` names `user` for the explicit verb `perm` (grants.js; no `*`, no admin shortcut). */
+async function siteHoldsNamed(app, user, perm, subdomain = '') {
+  if (!app || !user) return false;
+  const snap = await appSnapshot(app);
+  return !!snap.site && holdsNamed(user, grantsAt(snap, snap.site, 'site', { subdomain }), perm);
+}
+
 async function siteCan(app, user, perms, subdomain = '') {
   if (isAppAdmin(user, app)) return true;
   const snap = await appSnapshot(app);
@@ -371,6 +404,6 @@ async function readableSources({ env, sourceIds, user, app, subdomain = '', kind
 
 module.exports = {
   authorize, planEdit, applyMode, refuse, assertDataWrite, requireCan, assertCan, canRead, readableSources,
-  siteCan, patternRow, envRowFor, sourceOfView, clearSnapshots, reachLimited, reachableRows,
+  siteCan, siteHoldsNamed, patternRow, envRowFor, sourceOfView, clearSnapshots, reachLimited, reachableRows,
   authMode, NO_CHANGE, isAppAdmin, holds, hasGrants, resolveAuthPermissions,
 };

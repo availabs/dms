@@ -14,7 +14,7 @@ import { versionTheme } from "./version.theme";
 
 const DeleteViewBtn = ({source, view_id, format, url, apiUpdate}) => {
     const {UI, theme} = useContext(ThemeContext);
-    const {falcor, isUserAuthed} = useContext(DatasetsContext);
+    const {falcor, can} = useContext(DatasetsContext);
     const {DeleteModal, Icon, Button} = UI;
     const t = { ...versionTheme, ...(theme?.datasets?.version || {}) };
     const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -30,7 +30,7 @@ const DeleteViewBtn = ({source, view_id, format, url, apiUpdate}) => {
         await falcor.invalidate(['dms', 'data', format?.app, 'byId', source.id], ['dms', 'data', 'byId', source.id]);
     }
 
-    if (!isUserAuthed || !isUserAuthed(['delete-source'])) return null;
+    if (!can || !can(['delete-source'])) return null;
 
     return (
         <div className={t.btnWrap}>
@@ -86,7 +86,7 @@ const ClearDataBtn = ({app, sourceSlug, view_id, falcor, pattern}) => {
 export default function ManageForm ({ status, apiLoad, apiUpdate, format, source, setSource, params, isDms }) {
     const {id} = params;
     const navigate = useNavigate();
-    const { app, baseUrl, pageBaseUrl, theme, falcor, datasources, isUserAuthed, datasetsPattern } = React.useContext(DatasetsContext) || {}
+    const { app, baseUrl, pageBaseUrl, theme, falcor, datasources, can, datasetsPattern } = React.useContext(DatasetsContext) || {}
     const { theme: fullTheme } = React.useContext(ThemeContext) || {};
     const t = {...sourceOverviewTheme, ...getComponentTheme(fullTheme, 'datasets.sourceOverview')};
     const tv = { ...versionTheme, ...(fullTheme?.datasets?.version || {}) };
@@ -139,14 +139,14 @@ export default function ManageForm ({ status, apiLoad, apiUpdate, format, source
                                 <AuthorityControl t={t} source={source} setSource={setSource} viewId={+params.view_id}
                                                   viewLabel={currentView?.version || currentView?.name}
                                                   envKey={isDms ? `${format?.app}+${source?.type}` : pgEnv}
-                                                  canEdit={isUserAuthed ? isUserAuthed(['update-source']) : false}
+                                                  canEdit={can ? can(['update-source']) : false}
                                                   falcor={falcor}/>
                             </div>
                             ) : (
                                 <AuthorityControl t={t} source={source} setSource={setSource} viewId={+params.view_id}
                                                   viewLabel={currentView?.version || currentView?.name}
                                                   envKey={isDms ? `${format?.app}+${source?.type}` : pgEnv}
-                                                  canEdit={isUserAuthed ? isUserAuthed(['update-source']) : false}
+                                                  canEdit={can ? can(['update-source']) : false}
                                                   falcor={falcor}/>
                             )
                         )}
@@ -157,7 +157,7 @@ export default function ManageForm ({ status, apiLoad, apiUpdate, format, source
                             <div className={tv.mainCol}>
                                 <FieldLabel htmlFor={'version-name'} text={'Version'} />
                                 <Input id={'version-name'} type={'text'} value={currentView.version || currentView.name || ''}
-                                       disabled={!(isUserAuthed && isUserAuthed(['update-source']))}
+                                       disabled={!(can && can(['update-source']))}
                                        onChange={e => {
                                     updateVersionData({
                                         data: e.target.value,
@@ -175,7 +175,7 @@ export default function ManageForm ({ status, apiLoad, apiUpdate, format, source
                                 {
                                     isDms ? (
                                             <>
-                                                {isUserAuthed && isUserAuthed(['edit-source-data', 'delete-source']) ? (
+                                                {can && can(['edit-source-data', 'delete-source']) ? (
                                                     <ClearDataBtn app={app} sourceSlug={nameToSlug(source.name)} view_id={params.view_id} falcor={falcor} pattern={datasetsPattern}/>
                                                 ) : null}
                                                 <DeleteViewBtn source={source} format={format} view_id={params.view_id} url={`${pageBaseUrl}/${params.id}`} apiUpdate={apiUpdate}/>
@@ -185,7 +185,7 @@ export default function ManageForm ({ status, apiLoad, apiUpdate, format, source
                                             <ExternalVersionControl source={source} view={currentView} sourceId={params.id} viewId={params.view_id} />
                                             <DeleteVersionButton t={t} envKey={pgEnv} viewId={+params.view_id}
                                                                  label={currentView?.version || currentView?.name}
-                                                                 canDelete={isUserAuthed ? isUserAuthed(['delete-source']) : false}
+                                                                 canDelete={can ? can(['delete-source']) : false}
                                                                  falcor={falcor}
                                                                  onDeleted={() => {
                                                                      setSource?.(s => ({...s, views: (s.views || []).filter(v => +(v.view_id || v.id) !== +params.view_id)}));

@@ -1,4 +1,5 @@
 import React, {useContext, useEffect, useRef} from 'react'
+import { holdersOf } from '../../../dms-manager/auth/permissions';
 import { Link, Navigate, useLocation } from "react-router";
 import { cloneDeep } from "lodash-es"
 import {
@@ -15,6 +16,7 @@ import { errorPageTheme } from "./errorPage.theme";
 import { PageStateScreen } from "../components/PageStatePanel";
 import { ABSOLUTE_URL } from "../../../utils/nav";
 import { resolveSubdomainPath } from "../../../utils/subdomainPath";
+import { setResponseStatus } from "../../../utils/requestScope";
 import { IslandsCaptureContext } from "../../../render/islands/captureContext";
 import { sectionServerStatic, sectionWakeOnUse, sectionIslandRefused } from "../components/sections/staticSections";
 
@@ -34,9 +36,9 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
     const { search, pathname } = useLocation()
     const pdfRef = useRef(); // To capture the section of the page to be converted to PDF
     const {theme: fullTheme, UI, getComponentTheme} = useContext(ThemeContext);
-    const { Menu, baseUrl, patternFilters = [], isUserAuthed = () => true, authPermissions, user, authBaseUrl, API_HOST, app, type, siteType, hasEditor, pattern, datasources, pgEnv, subdomain } = React.useContext(CMSContext) || {};
+    const { Menu, baseUrl, patternFilters = [], can = () => true, authPermissions, authOwners, user, authBaseUrl, API_HOST, app, type, siteType, hasEditor, pattern, datasources, pgEnv, subdomain } = React.useContext(CMSContext) || {};
     const islandsCapture = useContext(IslandsCaptureContext);
-    const dataItems = allDataItems.filter(d => !d.authPermissions || isUserAuthed(reqPermissions, d.authPermissions));
+    const dataItems = allDataItems.filter(d => !d.authPermissions || can(reqPermissions, { authPermissions: d.authPermissions }));
 
     // LINK PAGE (`nav_link`, page.format.js): the page carries no content — it exists
     // only to put a nav entry pointing somewhere else into the page tree. Landing on
@@ -49,8 +51,8 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
     const {Layout} = UI;
     let theme = mergeTheme(fullTheme, item?.theme || {})
 
-    const isViewDenied = !isUserAuthed(reqPermissions || []) ||
-        (pageState?.authPermissions && !isUserAuthed(reqPermissions, pageState.authPermissions));
+    const isViewDenied = !can(reqPermissions || []) ||
+        (pageState?.authPermissions && !can(reqPermissions, { authPermissions: pageState.authPermissions }));
 
     const hasTrackedVisitRef = useRef(null);
     useEffect(() => {
@@ -146,6 +148,18 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
     if (navLink) {
         return navLinkIsAbsolute ? null : <Navigate to={navLink} replace />;
     }
+    // No page at this address (the editor has the same state, pages/edit/index.jsx). The server answers 404.
+    if (!item?.id) {
+        setResponseStatus(404);
+        const errT = { ...errorPageTheme, ...getThemeKey(fullTheme, 'pages.errorPage') };
+        return errT.statePanel
+            ? <PageStateScreen navItems={menuItems} resolveNav={resolveNav} secondNav={menuItemsSecondNav}
+                icon="Search" tone="amber" title="This page does not exist"
+                text="It may have been deleted or renamed.">
+                <Link to={baseUrl || '/'} className={errT.actionBtn}>Go to home</Link>
+            </PageStateScreen>
+            : <div>page does not exist.</div>;
+    }
   // Islands path: the server pass records what the client chrome needs and renders only the content, each
   // section-group slot in a marker element that render/ssr2/handler.jsx cuts out (captureRender).
   if (islandsCapture) {
@@ -159,6 +173,8 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
         navItems: menuItems,
         secondNav: menuItemsSecondNav,
         baseUrl, app, type, siteType, authPermissions, authBaseUrl, hasEditor,
+        // who holds site `*` (the page rule's escape), and no more of the site's grants than that
+        siteAdmins: holdersOf(authOwners?.site, '*'),
         title: item?.title,
         // what PatternTitle (render/spa/utils) sets in the browser on today's path; the islands path puts it in the HTML
         documentTitle: (typeof pattern?.html_title === 'string' && pattern.html_title.trim()) || pattern?.name || '',

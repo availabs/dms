@@ -8,7 +8,7 @@ import { linkPageTarget } from "./pages/_utils/linkPage.js";
 // components
 import cmsFormat from "./page.format.js";
 import { CMSContext } from "./context";
-import { isUserAuthed } from "../../utils/auth.js";
+import { can } from "../../dms-manager/auth/can.js";
 import UI from "../../ui";
 import { ThemeContext, getPatternTheme, getComponentTheme } from "../../ui/useTheme.js";
 import { MountContext } from "../../ui/mountContext.js";
@@ -52,6 +52,7 @@ const pagesConfig = ({
   siteType,
   baseUrl = "/",
   authPermissions,
+  adminAuthPermissions,
   authBaseUrl = '/auth',
   themes = { default: {} },
   pattern,
@@ -74,6 +75,8 @@ const pagesConfig = ({
   ...rest
 }) => {
   const theme = getPatternTheme(themes, pattern, ssrCollect)
+  // whose grants the page rules are judged on: this pattern's, and the site's (a site admin's `*`)
+  const authOwners = { 'ancestor:pattern': authPermissions, site: adminAuthPermissions }
 
   // Which mount this route set serves, for resolving site-absolute authored link
   // values (utils/mountPath.js). Built once per config — NOT inline in the
@@ -221,24 +224,11 @@ const pagesConfig = ({
               pluginActivations,
               // this pattern's own row (e.g. for a pattern type's onPagePublish)
               pattern,
-              isUserAuthed: (reqPermissions, customAuthPermissions) => {
-                if (!customAuthPermissions) {
-                  return isUserAuthed({ user, authPermissions, reqPermissions });
-                }
-                // Merge page-level overrides onto inherited (pattern-level) permissions.
-                // [] means "disabled" → strip from inherited; non-empty means "add/replace".
-                const mergedUsers = { ...(authPermissions?.users || {}) };
-                const mergedGroups = { ...(authPermissions?.groups || {}) };
-                Object.entries(customAuthPermissions.users || {}).forEach(([id, perms]) => {
-                  if (perms.length === 0) delete mergedUsers[id];
-                  else mergedUsers[id] = perms;
-                });
-                Object.entries(customAuthPermissions.groups || {}).forEach(([name, perms]) => {
-                  if (perms.length === 0) delete mergedGroups[name];
-                  else mergedGroups[name] = perms;
-                });
-                return isUserAuthed({ user, authPermissions: { users: mergedUsers, groups: mergedGroups }, reqPermissions });
-              }
+              // may this user do this? (dms-manager/auth/can.js) `op` is a permission name, a list of them
+              // (any one), or an op on a row; `row` is the page or section asked about, whose own grants
+              // spread over the pattern's (an empty list strips an inherited grant).
+              authOwners,
+              can: (op, row) => can({ user, app, rule: cmsFormat.rules.page, owners: authOwners, subdomain, op, row }).allow,
             }}>
               <ThemeContext.Provider value={{theme, UI, getComponentTheme}}>
                 <MountContext.Provider value={mountContextValue}>
