@@ -245,7 +245,10 @@ Reproduce each; fix if small, otherwise file it and link it here.
       `patternEditor/default/permissionsEditor.jsx` `DEFAULT_PERMISSIONS`; the pattern-row rule accepts
       `view-page` beside `view-pattern` during a backfill, so decide whether the default should now be
       `view-pattern`)
-- [ ] The "Blank" start option may still create a Pages pattern. (**reported**, the agent was unsure)
+- [x] The "Blank" start option may still create a Pages pattern. **Not a bug** (checked 2026-12-11 on a new
+      database: Blank creates the auth and admin patterns only, and `/` then answers 404). The earlier
+      "confirmed" was a probe mistake: it matched the card by the word "blank", which Simple Site's
+      description ("a blank page") also contains, so it clicked Simple Site.
 - [ ] A new site's first page is not readable signed out (seen 2026-12-09). Either the setup form grants
       public read on the first pattern or it says the site is private until published.
 - [ ] Editor icon warnings: about 60 at build and 404s at run time, because the template has no `public/`

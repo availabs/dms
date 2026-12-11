@@ -157,6 +157,7 @@ export function registerPatternTypes(types = {}) {
         })
         if (definition.publicRead) vocabulary.publicRead = true
         validateAuthVocabulary(vocabulary, `registerPatternTypes: "${name}" authVocabulary`)
+        if (definition.defaultGrants) validateDefaultGrants(definition.defaultGrants, name)
         if (definition.childRefs) {
             validateChildRefs(definition.childRefs, `registerPatternTypes: "${name}" childRefs`)
         }
@@ -186,10 +187,28 @@ export function getPatternType(name) {
 
 const hasKeys = (o) => !!o && Object.keys(o).length > 0
 
+// `defaultGrants`: what a NEW pattern of the type starts with, group name → permission names
+// (page: `{ public: ['view-page'] }`, so a new pages pattern is readable by everyone). Data only.
+function validateDefaultGrants(grants, name) {
+    const ok = grants && typeof grants === 'object' && !Array.isArray(grants)
+        && Object.values(grants).every(perms => Array.isArray(perms) && perms.every(p => typeof p === 'string'))
+    if (!ok) throw new Error(`registerPatternTypes: "${name}" defaultGrants must map group names to lists of permission names`)
+}
+
+// The row's grants with the type's defaults added for every group the row does not already name. A
+// subdomain-keyed value (`*` and subdomain keys) or a JSON string is left as it is.
+function withDefaultGrants(authPermissions, defaults) {
+    if (!hasKeys(defaults)) return authPermissions
+    if (authPermissions != null && (typeof authPermissions !== 'object' || authPermissions['*'] !== undefined)) return authPermissions
+    const own = authPermissions || {}
+    return { ...own, groups: { ...defaults, ...(own.groups || {}) }, users: own.users || {} }
+}
+
 /**
  * A new pattern row with what dms-server needs from its type's registry entry, which it cannot read
  * itself (no dependency on this package): `authVocabulary`, `childRefs` and, unless the type's rules
- * go on the site row (`rulesOn: 'site'`), `authRules`. Every pattern create goes through this, so a
+ * go on the site row (`rulesOn: 'site'`), `authRules`; and with the type's `defaultGrants` for any group
+ * the row does not name. Every pattern create goes through this, so a
  * type cannot forget. Rows created before a stamp existed carry nothing; the server falls back to its
  * built-in copies (kindAuth/authRules.js for rules).
  */
@@ -200,6 +219,7 @@ export function stampPatternRow(row) {
     if (entry.authVocabulary) out.authVocabulary = entry.authVocabulary
     if (entry.childRefs) out.childRefs = entry.childRefs
     if (entry.rulesOn !== 'site' && hasKeys(entry.authRules)) out.authRules = entry.authRules
+    if (entry.defaultGrants) out.authPermissions = withDefaultGrants(row.authPermissions, entry.defaultGrants)
     return out
 }
 

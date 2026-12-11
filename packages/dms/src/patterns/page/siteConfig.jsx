@@ -278,8 +278,8 @@ const pagesConfig = ({
             // Islands opt-in (static-html-islands.md): with DMS_ISLANDS on, this route's view pages are served
             // by render/islands as static HTML with islands. The core reads the key, never the pattern type.
             islandsView: 'page-view',
+            // no `reqPermissions`: reading is the page rule's `read`, asked by the view itself (`can('read')`)
             authPermissions,
-            reqPermissions: ['view-page']
           },
         ],
       },

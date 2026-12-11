@@ -328,7 +328,8 @@ export async function provisionTemplatePatterns(falcor, { app, siteInstance, sel
       pattern_type: patternSpec.pattern_type,
       name: patternSpec.name,
       base_url: patternSpec.base_url,
-      authPermissions: { groups: { [adminGroup]: ['*'], public: [] }, users: {} },
+      // `public` is left to the type's `defaultGrants` (patterns/registry.js stampPatternRow)
+      authPermissions: { groups: { [adminGroup]: ['*'] }, users: {} },
       ...(subdomain ? { subdomain } : {}),
     })]);
     const templatePatternId = Object.keys(templatePatternRes?.json?.dms?.data?.byId || {})

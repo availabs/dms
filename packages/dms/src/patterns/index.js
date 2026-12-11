@@ -23,6 +23,8 @@ registerPatternTypes({
     admin: { addable: true, order: 10, usesDmsEnv: true, navModes: ['main', 'secondary'] },
     defaultTheme: pagesTheme,
     formats: [cmsFormat],
+    // a new pages pattern is readable by everyone until an admin changes its Access tab
+    defaultGrants: { public: ['view-page'] },
     childRefs: pageChildRefs,
     themeKey: 'pages',
   },

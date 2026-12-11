@@ -47,9 +47,9 @@ export function resolveSubdomainAuthPermissions(rawAuth, subdomain) {
 // Whether a raw `authPermissions` value (flat or subdomain-keyed, string or
 // object) grants anything to a user or a non-public group. An admin row that
 // doesn't falls back to the auth pattern's permissions — see pattern2routes.
-// `public` is ignored because the Access editor (permissionsEditor.jsx) seeds
-// `public: ['view-page']` into every value it saves: without this, merely
-// saving the admin row's Access tab would cut it off from the auth pattern.
+// `public` is ignored because the Access editor (permissionsEditor.jsx) used to seed
+// `public: ['view-page']` into every value it saved (until 2026-12-11), and stored rows still carry it:
+// without this, having saved the admin row's Access tab would cut it off from the auth pattern.
 export function hasAuthGrants(rawAuth, subdomain = '') {
     if (!rawAuth) return false;
     const resolved = resolveSubdomainAuthPermissions(rawAuth, subdomain);

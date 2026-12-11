@@ -1,5 +1,5 @@
 import React from "react";
-import { isEqual, set, cloneDeep } from "lodash-es";
+import { isEqual, cloneDeep } from "lodash-es";
 
 import { AuthContext } from "../../../../auth/context";
 import { AdminContext } from "../../../context";
@@ -11,7 +11,7 @@ import { siteCan, isAppAdmin } from '../../../../../dms-manager/auth/admin';
 import { patternPermissionOptions } from '../../../../registry';
 import { loadSiteData } from './settings';
 
-const DEFAULT_PERMISSIONS = { groups: { public: ['view-page'] }, users: {} };
+const DEFAULT_PERMISSIONS = { groups: {}, users: {} };
 
 // Normalise raw authPermissions (flat {groups,users} or subdomain-keyed object) → subdomain-keyed object
 function normaliseAuthPermissions(raw) {
@@ -19,11 +19,7 @@ function normaliseAuthPermissions(raw) {
     // New format: has a "*" key
     if (parsed['*'] !== undefined) return parsed;
     // Old format: has groups/users keys, or is empty
-    const base = cloneDeep(parsed);
-    if (!base?.groups?.public) {
-        set(base, 'groups.public', ['view-page']);
-    }
-    return { '*': base };
+    return { '*': cloneDeep(parsed) };
 }
 
 export const PatternPermissionsEditor = ({

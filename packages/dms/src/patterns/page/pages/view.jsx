@@ -38,7 +38,7 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
     const {theme: fullTheme, UI, getComponentTheme} = useContext(ThemeContext);
     const { Menu, baseUrl, patternFilters = [], can = () => true, authPermissions, authOwners, user, authBaseUrl, API_HOST, app, type, siteType, hasEditor, pattern, datasources, pgEnv, subdomain } = React.useContext(CMSContext) || {};
     const islandsCapture = useContext(IslandsCaptureContext);
-    const dataItems = allDataItems.filter(d => !d.authPermissions || can(reqPermissions, { authPermissions: d.authPermissions }));
+    const dataItems = allDataItems.filter(d => !d.authPermissions || can('read', d));
 
     // LINK PAGE (`nav_link`, page.format.js): the page carries no content — it exists
     // only to put a nav entry pointing somewhere else into the page tree. Landing on
@@ -51,8 +51,9 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
     const {Layout} = UI;
     let theme = mergeTheme(fullTheme, item?.theme || {})
 
-    const isViewDenied = !can(reqPermissions || []) ||
-        (pageState?.authPermissions && !can(reqPermissions, { authPermissions: pageState.authPermissions }));
+    // the page rule's read (page.format.js): open while nothing is granted, else `view-page`
+    const isViewDenied = !can('read') ||
+        (pageState?.authPermissions && !can('read', { authPermissions: pageState.authPermissions }));
 
     const hasTrackedVisitRef = useRef(null);
     useEffect(() => {
