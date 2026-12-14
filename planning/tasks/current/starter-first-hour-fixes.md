@@ -1,6 +1,6 @@
 # Starter app: first-hour fix pass
 
-**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** next · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** next · **Created by:** amuro@albany.edu · **Edited by:** rdubowsky@albany.edu
 
 **Project:** DMS library (`src/dms` submodule) · **Topic:** create-dms-app + dms + dms-server · **Filed:** 2026-12-11
 
@@ -134,6 +134,12 @@ Not traced: the hydration failure on `/list/create` itself (server and browser b
       editor at a made-up address opened the first page for editing. Now no row is chosen when the
       address names one (`matchWildcard`) and none matches; `patterns/page/pages/view.jsx` shows the same
       state the editor had; `utils/requestScope.js setResponseStatus(404)` tells the server render.
+  - **Fixed 2026-12-14 (rdubowsky@albany.edu's session):** the view's test was `!item?.id`, so every page a
+    host builds in code and renders through `PageView` (dms-template's Deploys and Tickets plugins: a title,
+    sections, no id) showed "This page does not exist" too. Found on the Deploys Overview in a local client.
+    The test is now `pickItem`'s "no page", an empty object (or none). Checked in a local client against
+    production's `qa_test`: `/deploys/overview` and `/deploys/history` render; `/no-such-page-xyz` still
+    shows "This page does not exist". `notFound.test.js` and `pageVariableClearReset.test.js` pass (27).
 - [x] Release test: `/` and `/auth/login` on a new database answer a redirect to `/list/create`, which
       renders the form.
 - [x] **The setup form's sign-in link stays** (owner, 2026-12-11). It comes back to the form, so nothing is
