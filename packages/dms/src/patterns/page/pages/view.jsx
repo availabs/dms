@@ -150,7 +150,9 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
         return navLinkIsAbsolute ? null : <Navigate to={navLink} replace />;
     }
     // No page at this address (the editor has the same state, pages/edit/index.jsx). The server answers 404.
-    if (!item?.id) {
+    // "No page" is pickItem's empty object, not a missing id: a page a host builds in code (a plugin's
+    // pages, rendered through PageView) has a title and sections but no id.
+    if (!item || !Object.keys(item).length) {
         setResponseStatus(404);
         const errT = { ...errorPageTheme, ...getThemeKey(fullTheme, 'pages.errorPage') };
         return errT.statePanel
