@@ -166,6 +166,15 @@ documented resolution so the behaviour is predictable, not a licence to rely on 
   everyone, signed out included. dms-server has no type-specific code. The type writes `public` from
   its own settings whenever they change.
 
+## A built-in example with its own row kinds: `static_app`
+
+`patterns/static_app/` stores two kinds under its instance, `<instance>|file` (an app's files) and
+`<instance>|record` (what the app writes through its bridge), each with its own format, rules and
+`permissionDomain` (`view-app`/`edit-app`, `use-app`/`manage-records`), and `defaultGrants`
+`{public: ['view-app'], authenticated: ['use-app']}`. Its route needs nothing from the router: the app
+runs in an iframe on a second origin, so the core never names the type. Guide:
+`skills/building-a-static-app.md`.
+
 ## What the server learns, and how
 
 dms-server never imports this package. Everything a type declares that the server must read — each

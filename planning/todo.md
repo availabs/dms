@@ -660,6 +660,7 @@
 ### patterns/static_app
 
 - [ ] [`static_app` pattern: publish plain HTML/JS that uses DMS rows and auth from a sandbox](./tasks/current/static-app-pattern.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **next**. A built-in pattern that serves an app's files from a separate origin in a sandboxed iframe; a `postMessage` bridge makes row requests as the signed-in user without the app holding the token; a manifest declares the app's row kinds and rules. Two owner decisions first: the content origin, and registering formats from a manifest. First app: sf2e-aerth.
+- [x] [`@availabs/dms-mcp`: an MCP server that lets an agent build and edit a DMS app as a signed-in user](./tasks/completed/dms-mcp-server.md) — filed 2026-12-14 (initiative `plat_agent_built_apps`), **done** 2026-12-14.
 
 ### patterns/registry
 

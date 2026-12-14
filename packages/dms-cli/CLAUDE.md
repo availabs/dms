@@ -132,6 +132,7 @@ Pages resolve by `url_slug`, datasets resolve by `name`. Numeric strings are tre
 | `section` | `list`, `show`, `dump`, `create`, `update`, `delete` |
 | `dataset` | `list`, `show`, `views`, `dump`, `query` |
 | `raw` | `get`, `list`, `create`, `update`, `delete` |
+| `login`, `logout`, `whoami` | the browser-approval sign-in (`src/session.js`, shared with `@availabs/dms-mcp`); the token is kept in `.dms/agent-session.json` and `config.js` uses it when no token is given |
 | `plugin` | `build`, `validate`, `pack` — offline, a plugin package folder: build its entry with React shared with the host app, check its manifest, write its release `index.json` (`test/plugin.js`) |
 | `formats` | `list`, `diff` — the site's format declarations on dms-server (auth rules, vocabulary, childRefs), read-only; `dms-server/src/scripts/register-formats.js` is the writer |
 

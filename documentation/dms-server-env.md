@@ -40,7 +40,7 @@ below that are unset (a SQLite database, a generated `JWT_SECRET`, `DMS_VAR_DIR`
 | Variable | Default | What it does |
 |---|---|---|
 | `JWT_SECRET` | — | Signing secret. Required in production. |
-| `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
+| `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax), also for a token from the browser-approval sign-in (`/device/*`, `auth/handlers/device.js`). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
 | SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | — | Outgoing mail (signup, invites, password reset). Without them email is a no-op. |
 
 ## Web Push
@@ -129,6 +129,8 @@ no flag: the rules interpreter (`judge.js`) is the only judge.
 | `DMS_PLUGIN_MAX_MEMORY_MB`, `DMS_PLUGIN_MAX_CPU_PERCENT`, `DMS_PLUGIN_MAX_CONNECTIONS` | none | Operator caps on what an isolated plugin's manifest may ask for (`resources`; defaults 256 MB, 50 %, 3 connections) |
 | `DMS_PLUGIN_ISOLATED` | allow | `refuse`: installed isolated plugins are not loaded (the operator's switch against hub plugins with server code) |
 | `DMS_PLUGIN_REQUIRE_ISOLATION` | unset | `1`: an installed plugin whose server part would run inside the server process is not loaded; only isolated ones are |
+| `DMS_APP_CONTENT_PORT` | unset (the `dms-server` launcher sets the server's port + 1 when it chose the database) | Port of the static apps' content origin (`src/app_content`): serves only `/_app/<app>/<instance>/<path>` and the bridge, with a strict CSP. Unset with no `DMS_APP_CONTENT_ORIGIN`: no content origin, and app pages say so. |
+| `DMS_APP_CONTENT_ORIGIN` | `<request protocol>://<request host>:<DMS_APP_CONTENT_PORT>` | The content origin's public address (`https://apps.example.org`) when a proxy fronts it; what `GET /_app_content/origin` tells the client. |
 | `DMS_APP` / `DMS_TYPE` | `VITE_DMS_APP` / `VITE_DMS_TYPE` | Site to render. |
 | `DMS_BASE_URL` | `VITE_DMS_BASE_URL`, then `/list` | Admin base path. |
 | `DMS_AUTH_PATH` | `VITE_DMS_AUTH_PATH`, then `/auth` | Auth base path. |
@@ -193,3 +195,14 @@ The Pattern Editor's Performance tab runs the perf engine on the server (`src/pe
 | `DMS_PDF_CONCURRENCY` | `1` | PDF jobs run at once. |
 | `DMS_PDF_TABS` | `3` | Browser tabs per job. |
 | `DMS_PDF_PAGE_TIMEOUT_MS` | `120000` | Per-page render timeout. |
+
+## Clients: the dms CLI and the dms MCP server
+
+Read by `@availabs/dms-cli` and `@availabs/dms-mcp`, not by the server. Listed here so every new variable
+has one place.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DMS_MCP_SESSION` | `.dms/agent-session.json` in the app folder | The file the browser-approval sign-in keeps its token in (`dms login`, the MCP server's `dms_login`; `dms-cli/src/session.js`), mode 0600. The CLI uses its token when `DMS_AUTH_TOKEN` is not set and the file was made for the same host and app. |
+| `DMS_HOST`, `DMS_APP`, `DMS_TYPE`, `DMS_AUTH_TOKEN` | `.dmsrc`; for the MCP server then the app's `.env` (`VITE_DMS_APP`, `VITE_DMS_TYPE`) and `http://127.0.0.1:<PORT or 3001>` | The site the client works on, and the token it sends. |
+| `PORT` | `3001` | The MCP server's default host port when `DMS_HOST` is not set (also read from the app's `.env`). |

@@ -237,8 +237,14 @@ export async function dmsDataLoader (falcor, config, path='/') {
 			return out
 		},{})
 
+	// `filter.fresh` on an active config: ask the server, not a cache. The list's paths are invalidated
+	// here and the rows it names after the read (below); the sync layer's local copy is skipped. For a
+	// reader whose rows other people change while it is open (a static app's records, through its bridge).
+	const fresh = activeConfigs.some(ac => ac?.filter?.fresh)
+	if (fresh && app && type) await falcor.invalidate(['dms', 'data', `${ app }+${ type }`])
+
 	// --- Sync intercept: serve synced types from local SQLite ---
-	const sync = _getSyncAPI();
+	const sync = fresh ? null : _getSyncAPI();
 	const mainAction = activeConfigs[0]?.action;
 	if (sync && ['list', 'view', 'edit'].includes(mainAction)) {
 		// If pattern isn't loaded yet, kick off bootstrap in the background
@@ -330,6 +336,13 @@ export async function dmsDataLoader (falcor, config, path='/') {
                 await falcor.get(lengthReq, ...newRequests)
             } else {
                 await falcor.get(...newRequests)
+            }
+            if (fresh && needsDmsLength) {
+                // the rows the list names, read again: their cached copies may be another user's old edit
+                const refs = get(falcor.getCache(), itemReqByIndex, {})
+                const ids = Object.values(refs || {}).map(r => r?.value?.[r.value.length - 1]).filter(id => id != null)
+                for (const id of ids) await falcor.invalidate(['dms', 'data', app, 'byId', id])
+                if (ids.length) await falcor.get(...newRequests)
             }
         }catch (e){
             console.error('Error fetching data', e)

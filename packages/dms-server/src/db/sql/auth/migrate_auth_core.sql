@@ -36,3 +36,23 @@ CREATE TABLE IF NOT EXISTS public.push_subscriptions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON public.push_subscriptions(user_email, topic);
+
+-- `device_codes`: browser-approval sign-ins waiting for an answer (auth/handlers/device.js). A program
+-- (the dms MCP server, `dms login`) starts one, a signed-in person approves or denies it, the program
+-- polls for its token. Only a hash of the device code is kept. Rows live 10 minutes and are deleted once used.
+-- Times are epoch milliseconds.
+CREATE TABLE IF NOT EXISTS public.device_codes (
+    device_code_hash text PRIMARY KEY NOT NULL,
+    user_code text NOT NULL UNIQUE,
+    project_name text NOT NULL,
+    client_name text,
+    state text DEFAULT 'pending' NOT NULL,
+    user_email text,
+    session_version integer,
+    poll_interval integer DEFAULT 5 NOT NULL,
+    last_poll_at bigint,
+    created_at bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_device_codes_expires ON public.device_codes(expires_at);

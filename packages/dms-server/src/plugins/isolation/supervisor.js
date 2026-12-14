@@ -58,7 +58,26 @@ class IsolatedPlugin {
     this.stopping = false;
     this.dataDir = varDir('plugin-data', spec.name);
     this.socketDir = varDir('plugin-sockets', spec.name);
-    this.socketPath = path.join(this.socketDir, 'http.sock');
+    // one socket per server process: two servers run from the same folder (two dev servers on one app) would
+    // otherwise take the plugin's socket from each other (stage4-app-platform-gaps.md). Sockets left by a server
+    // that is gone are removed here.
+    // A Unix socket path is limited to about 108 bytes; an app in a deep folder would exceed it. Then the sockets go
+    // in a short private folder under the host's /tmp instead (0700; the sandbox mounts its own empty /tmp, so the
+    // plugin still can't see it).
+    if (Buffer.byteLength(path.join(this.socketDir, `http.${process.pid}.sock.t`)) > 100) {
+      const hash = require('crypto').createHash('sha1').update(this.socketDir).digest('hex').slice(0, 12);
+      this.socketDir = path.join(require('os').tmpdir(), `dms-psock-${hash}`);
+      fs.mkdirSync(this.socketDir, { recursive: true, mode: 0o700 });
+      fs.chmodSync(this.socketDir, 0o700);
+    }
+    this.socketPath = path.join(this.socketDir, `http.${process.pid}.sock`);
+    try {
+      for (const f of fs.readdirSync(this.socketDir)) {
+        const m = /^http\.(\d+)\.sock$/.exec(f);
+        if (m && +m[1] !== process.pid) { try { process.kill(+m[1], 0); } catch (e) { if (e.code === 'ESRCH') fs.unlinkSync(path.join(this.socketDir, f)); } }
+      }
+      fs.rmSync(path.join(this.socketDir, 'http.sock'), { force: true });
+    } catch { /* the folder is new */ }
     this.pgEnvs = [];
     this.startedAt = null;
     this.coldStartMs = null;
@@ -180,7 +199,7 @@ class IsolatedPlugin {
 
   /** A listening Unix socket at a temporary name in the server-only socket folder; → { server, fd, tmp }. */
   async _listen() {
-    const tmp = `${this.socketPath}.${process.pid}.tmp`;
+    const tmp = `${this.socketPath}.t`;   // the pid is already in the name
     for (const f of [tmp, this.socketPath]) { try { fs.unlinkSync(f); } catch {} }
     const server = net.createServer();
     server.on('connection', (c) => c.destroy());   // the server itself never answers on it

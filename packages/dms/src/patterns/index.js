@@ -12,6 +12,7 @@ import pageChildRefs from './page/page.childRefs'
 import siteFormat from './admin/admin.format'
 import authFormat from './auth/auth.format'
 import datasetsFormat from './datasets/datasets.format'
+import staticAppDefinition from './static_app'
 
 // The built-in pattern types. A host app registers its own the same way — see
 // ./registry.js for the definition shape, and documentation/pattern-registry.md.
@@ -62,6 +63,8 @@ registerPatternTypes({
     // Access to the admin PANEL is decided from the site row's grants; the admin row itself is blank
     // and readable like any other grantless pattern row.
   },
+  // plain HTML/JS/CSS apps in a sandboxed frame, using DMS rows through a bridge (./static_app/index.js)
+  static_app: staticAppDefinition,
 })
 
 export async function resolvePatterns() {

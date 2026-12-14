@@ -25,12 +25,13 @@ test('an empty folder: SQLite, secret, var folder, localhost, enforce; API only'
   assert.strictEqual(env.DMS_AUTH_DB_ENV, 'local');
   assert.strictEqual(env.DMS_DB_CONFIG_DIRS, path.join(dir, '.dms/db-configs'));
   const config = JSON.parse(fs.readFileSync(path.join(dir, '.dms/db-configs/local.config.json'), 'utf8'));
-  assert.deepStrictEqual(config, { type: 'sqlite', role: ['dms', 'auth'], filename: '../data/dms.sqlite', splitMode: 'per-app' });
+  assert.deepStrictEqual(config, { type: 'sqlite', role: ['dms', 'auth', 'dama'], filename: '../data/dms.sqlite', splitMode: 'per-app' });
   assert.match(env.JWT_SECRET, /^[0-9a-f]{64}$/);
   assert.strictEqual(fs.statSync(path.join(dir, '.dms/secret')).mode & 0o777, 0o600);
   assert.strictEqual(env.DMS_VAR_DIR, path.join(dir, '.dms/var'));
   assert.strictEqual(env.HOST, '127.0.0.1');
   assert.strictEqual(env.DMS_AUTH_MODE, 'enforce');
+  assert.strictEqual(env.DMS_APP_CONTENT_PORT, '3002', "static apps' files on the next port");
   assert.strictEqual(fs.readFileSync(path.join(dir, '.dms/.gitignore'), 'utf8'), '*\n');
   assert.strictEqual(env.DMS_SSR, undefined);
   assert.strictEqual(env.DMS_APP_ROOT, undefined);

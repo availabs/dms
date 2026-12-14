@@ -1,0 +1,5 @@
+{
+  "name": "Hello",
+  "entry": "index.html",
+  "kinds": ["note"]
+}

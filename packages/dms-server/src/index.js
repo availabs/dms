@@ -198,6 +198,10 @@ require('./routes/auth/grantees').registerGranteeRoutes(app, { authDbEnv });
 // Tenant domain aliases — the hub only (routes/domains; tenant-external-domains.md, Phase B)
 require('./routes/domains').registerDomainRoutes(app);
 
+// Static apps (the static_app pattern): where the page frames them from, and the check on their file rows.
+// Their files are served by a listener of their own on DMS_APP_CONTENT_PORT, another origin (src/app_content).
+require('./app_content').mount(app);
+
 // Deleting a tenant of the hub, with a backup first (routes/tenants; tenant-subdomain-uniqueness.md)
 require('./routes/tenants').registerTenantRoutes(app);
 
@@ -584,6 +588,9 @@ async function setupAndListen() {
     }
     console.log('');
   });
+
+  // the app content origin: static apps' files, on their own port (src/app_content)
+  require('./app_content').listen();
 
   // WebSocket for sync — attach after server is listening
   const { initWebSocket, notifyChange } = require('./routes/sync/ws');

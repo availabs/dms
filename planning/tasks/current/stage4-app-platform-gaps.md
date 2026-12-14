@@ -2,7 +2,7 @@
 
 **Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
 
-App side: [`planning/shared/tasks/current/sf2e-stage4-closeout.md`](../../../../../planning/shared/tasks/current/sf2e-stage4-closeout.md).
+App side: [`planning/shared/tasks/completed/sf2e-stage4-closeout.md`](../../../../../planning/shared/tasks/completed/sf2e-stage4-closeout.md).
 The aerth port moves its server code into an isolated plugin and its character rules into DMS. These are the
 library changes that needs, plus gaps the port finds on the way.
 
@@ -55,6 +55,55 @@ Found while building the `aerth_table` isolated plugin (2026-12-14, `~/code/aert
 9. **Caveat: two servers on one SQLite file each run their own plugin process with its own memory.** A plugin
    that keeps state in memory (as `aerth_table` does, like the Durable Object it ports) diverges if two servers
    (here 3001 and 4872) serve the same app. No library fix proposed; one server per app.
+
+Found while moving the aerth characters, session log and homebrew onto dataset rows (2026-12-14).
+
+10. **Fixed: a dataset (`:data`) row was judged without its stored data.** `storedRows` (`routes/dms/dms.route.js`)
+    gave split rows `{id, type}` only, so a `user:` clause on a `data` rule variant never matched on edit or
+    delete. The controller's `getSplitRowsForWrite` (was `getSplitRowCreators`) now reads `id, created_by, data`,
+    and the judge sees the stored row. A split row's empty edit is still judged (`assertDataWrite` skips the
+    no-change pass for split types).
+11. **Fixed: a create through `dms.data.create` was judged on `{}`.** `authorize` (`routes/auth/index.js`) now judges
+    a create on the data being created, so `{perms, user: 'player_user_id'}` can say "a player may make a row
+    naming themselves". Tests 10-11: the `data@player_named` section in `tests/test-auth-creator.js` (handover,
+    the named player editing, GM-only field re-sent unchanged, self-naming refused, empty edits, creates,
+    deletes); 25 passed. Also run: test-change-history 24, test-data-auth 67, test-auth-user-field 11,
+    test-datatype-auth 8, test-delete-surfaces 48, test-falcor-refusals 6, test-auth-permissions 17,
+    test-auth-reach 31, test-owner-delete 14, test-parent-id 93, test-graph, test-workflow, chat
+    messageAuthor.server 15. `test-pattern-stub.js` has 3 failures that are there without these changes.
+12. **Fixed: the browser's `can` couldn't ask about a dataset row.** `can()` (`dms-manager/auth/can.js`) takes
+    `split` and passes it to the judge, so a rule with `appliesWhen: 'split'` applies; test in `can.test.js`
+    (vitest `src/dms-manager/auth/`: 46 passed). Variants are not mirrored to the browser: an app passes the same
+    rule object it declares in its format (aerth: `campaign.format.js` `VARIANT_RULES`).
+13. **Open: a rule can't make one value of a field GM-only** (e.g. clearing `deleted_at`): `when.valueNot` only
+    matches "not equal to". Restoring a soft-deleted row is GM-only in the aerth UI only.
+14. **Open: `apiLoad` `list` throws without `format.attributes`** (`api/proecessNewData.js` reads
+    `format.attributes.reduce`). Callers that ask for columns through `filter.attributes` must pass
+    `attributes: []`.
+15. **Open: the auth routes find the site by `app`, not `project`** (`authScope`), so a script that sends only
+    `project` is refused even as the site admin. Either should do.
+16. **Open: the CLI can't build a site from nothing**: no commands for a site row, datasets (env, source, view),
+    groups, users, or a pgEnv source's grants; `raw create --data` reads no file; `dataset dump` fails for a
+    non-admin ("Pattern 'Datasets' has no dmsEnvId"). The aerth seed (`~/code/aerth_dms/scripts/seed_app.mjs`)
+    works around each with `raw create` and the server's routes.
+
+Packed into the app: `availabs-dms-server-0.1.0-next.1.tgz` and `availabs-dms-0.2.0-next.2.tgz` in
+`~/code/aerth_dms/vendor` (both include the other uncommitted library work on the tree at the time).
+
+- **Fixed 2026-12-14: one plugin socket per folder.** Every server run from the same app folder used
+  `var/plugin-sockets/<name>/http.sock`, so a second dev server took the plugin's socket and the first server's
+  proxy answered 403 "not from the server". Now `http.<pid>.sock`, with sockets of servers that are gone removed
+  at start (`isolation/supervisor.js`). Not covered by a test (needs two server processes).
+
+- **Fixed 2026-12-14: the starter's database config had no `dama` role** (`bin/dms-server.js`), so a starter
+  app could not attach a pgEnv for its plugin's sources. Now `['dms', 'auth', 'dama']` on the same SQLite file.
+- **Fixed 2026-12-14: plugin socket paths over the Unix limit** in deep folders (`listen EINVAL`); the supervisor
+  falls back to a private 0700 folder under the host's `/tmp`.
+- **Fixed 2026-12-14: the test guard dropped `loadConfig`'s options** (`tests/no-remote-dms.js`), so
+  `test-config-dirs` failed under `npm test` and stopped the run; and the transaction guard now allows the isolated
+  plugin's own `withTransaction` (`isolation/childDb.js`) and the race test that holds a client open.
+  `npm test` passes in full.
+- **Open: a logged "no such table" when an isolated plugin first queries its source before creating it.**
 
 ## Testing checklist
 

@@ -15,11 +15,13 @@ import * as dataset from '../src/commands/dataset.js';
 import * as formats from '../src/commands/formats.js';
 import * as stack from '../src/commands/stack.js';
 import * as plugin from '../src/commands/plugin.js';
+import * as staticApp from '../src/commands/app.js';
 import { pathToFileURL } from 'url';
 import { readFileSync } from 'fs';
 import { makeClient, resolvePattern, parseData, fetchById } from '../src/utils/data.js';
 import { output, outputError } from '../src/utils/output.js';
 import { loadDatasetRows } from '@availabs/dms/src/api/datasetRows.js';
+import { startDeviceLogin, waitForDeviceLogin, whoami, logout, readSession, sessionPath } from '../src/session.js';
 
 // the version this package was published as
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -564,6 +566,98 @@ datasetCmd
     const config = getConfig(cmd);
     validateConfig(config, ['host', 'app', 'type']);
     await dataset.update(sourceId, rowId, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+// ============================================================================
+// SIGN-IN - browser approval (dms-server /device/*); the session file is src/session.js's
+// ============================================================================
+
+program
+  .command('login')
+  .description('Sign in by approving in the browser; keeps the token in .dms/agent-session.json')
+  .action(async (options, cmd) => {
+    try {
+      const config = getConfig(cmd);
+      validateConfig(config, ['host', 'app']);
+      const start = await startDeviceLogin({ host: config.host, app: config.app, type: config.type, clientName: 'dms CLI' });
+      console.error(`Open ${start.verification_url}\nand approve code ${start.user_code}. Waiting (up to ${Math.round(start.expires_in / 60)} minutes)...`);
+      const result = await waitForDeviceLogin({ host: config.host, app: config.app, start });
+      if (result.state !== 'approved') outputError(`Sign-in ${result.state}.`);
+      output({ state: 'approved', email: result.session.email, project: result.session.project, session_file: result.path }, getOutputOptions(cmd));
+    } catch (error) {
+      outputError(error);
+    }
+  });
+
+program
+  .command('logout')
+  .description('Forget the stored sign-in')
+  .option('--everywhere', "Also end every session of this user, the browser's included")
+  .action(async (options, cmd) => {
+    try {
+      output(await logout({ everywhere: !!options.everywhere }), getOutputOptions(cmd));
+    } catch (error) {
+      outputError(error);
+    }
+  });
+
+program
+  .command('whoami')
+  .description('Who the CLI acts as')
+  .action(async (options, cmd) => {
+    try {
+      const config = getConfig(cmd);
+      validateConfig(config, ['host', 'app']);
+      if (!config.authToken) {
+        output({ signed_in: false, session_file: sessionPath() }, getOutputOptions(cmd));
+        return;
+      }
+      const who = await whoami({ host: config.host, token: config.authToken, project: config.app });
+      const fromSession = readSession()?.token === config.authToken;
+      output({ signed_in: true, ...who, token_from: fromSession ? sessionPath() : 'DMS_AUTH_TOKEN / --auth-token' }, getOutputOptions(cmd));
+    } catch (error) {
+      outputError(error);
+    }
+  });
+
+// ============================================================================
+// STATIC APP COMMANDS - a static app's files (the static_app pattern)
+// ============================================================================
+
+const appCmd = program
+  .command('app')
+  .description("A static app's files: push a folder, pull it back, list them");
+
+appCmd
+  .command('ls')
+  .description("List the app's files")
+  .requiredOption('--pattern <name-or-id>', 'The static app pattern')
+  .action(async (options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await staticApp.ls(config, { ...getOutputOptions(cmd), ...options });
+  });
+
+appCmd
+  .command('push <dir>')
+  .description("Write a folder's files as the app's files (new created, changed edited, the rest left)")
+  .requiredOption('--pattern <name-or-id>', 'The static app pattern')
+  .option('--prune', "Also delete the app's files the folder doesn't have")
+  .option('--dry-run', 'Show what would change, change nothing')
+  .action(async (dir, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await staticApp.push(dir, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+appCmd
+  .command('pull <dir>')
+  .description("Write the app's files into a folder")
+  .requiredOption('--pattern <name-or-id>', 'The static app pattern')
+  .action(async (dir, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await staticApp.pull(dir, config, { ...getOutputOptions(cmd), ...options });
   });
 
 // ============================================================================

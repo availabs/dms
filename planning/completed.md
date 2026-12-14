@@ -36,6 +36,8 @@
 
 ## cli
 
+- [dms-mcp-server.md](./tasks/completed/dms-mcp-server.md) - `@availabs/dms-mcp`: a stdio MCP server (sign-in by browser approval, guides, site reads, static_app files and records, `static_app_check`); `/device/*` sign-in routes and `dms login` / `logout` / `whoami` in the CLI. A fresh sonnet agent with only the MCP server built a working static app (2026-12-14).
+
 - [shared-sections-copy-apart.md](./tasks/completed/shared-sections-copy-apart.md) - `dms site unshare-sections` (dry run unless `--apply`, backup, room sync, refuses when rows are unreadable) gives every page its own copy of a section it shared with another page or borrowed from another pattern. Applied on prod mitigat-ny-prod (323 copies, 63 pages) and npmrdsv5 (28 copies, 3 pages); every copy, list entry and room checked (2026-11-17)
 - [cli-stack-apply.md](./tasks/completed/cli-stack-apply.md) - `dms stack apply <diff file> [--apply]`: writes a saved `stack diff` to production as drafts. A dry run by default; it runs the diff again and refuses on any conflict or if the stack changed; new rows get production's ids; pages get their draft side only, and the output gives each page's edit address to publish from. Tests 37/37; first real run on qa_test, published by the owner (2026-11-16)
 - [cli-stack-diff.md](./tasks/completed/cli-stack-diff.md) - `dms stack diff --stack <url>`: read only; lists what a preview stack changed since its copy and which of those rows production changed after it. Every conflict is listed, then exit 3. The copy time comes from the stack's `/_stack.json` (2026-11-16)

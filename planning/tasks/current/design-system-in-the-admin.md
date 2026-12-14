@@ -15,7 +15,7 @@ maybe making it a part of the admin pattern."
 
 ## Why now
 
-The first sf2e-aerth slice (`dms-template/planning/shared/tasks/current/sf2e-pattern-plugin-port.md`) was built
+The first sf2e-aerth slice (`dms-template/planning/shared/tasks/completed/sf2e-pattern-plugin-port.md`) was built
 with generic styling: the starter says nothing about bringing a design, and the design-system skills and every
 worked example live only in the repo. The agreed order for an app with a look of its own is: extract its
 design system into the standard folder, translate it into a theme, build the pages on the theme.

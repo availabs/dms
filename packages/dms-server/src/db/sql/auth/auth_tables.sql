@@ -184,6 +184,24 @@ CREATE TABLE public.push_subscriptions (
 
 CREATE INDEX idx_push_subscriptions_user ON public.push_subscriptions(user_email, topic);
 
+-- `device_codes`: browser-approval sign-ins waiting for an answer (auth/handlers/device.js). Only a hash
+-- of the device code is kept. Rows live 10 minutes and are deleted once used. Times are epoch milliseconds.
+CREATE TABLE public.device_codes (
+    device_code_hash text PRIMARY KEY NOT NULL,
+    user_code text NOT NULL UNIQUE,
+    project_name text NOT NULL,
+    client_name text,
+    state text DEFAULT 'pending' NOT NULL,
+    user_email text,
+    session_version integer,
+    poll_interval integer DEFAULT 5 NOT NULL,
+    last_poll_at bigint,
+    created_at bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+
+CREATE INDEX idx_device_codes_expires ON public.device_codes(expires_at);
+
 
 
 --

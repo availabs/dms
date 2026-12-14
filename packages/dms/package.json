@@ -12,6 +12,7 @@
   },
   "files": [
     "src",
+    "docs",
     "scripts/emit-formats.mjs",
     "vite.js",
     "LICENSE.md",

@@ -11,6 +11,7 @@
  *   DMS_VAR_DIR              not set → .dms/var (uploads, plugins, compiled CSS, backups)
  *   HOST                     not set → 127.0.0.1
  *   DMS_AUTH_MODE            not set → enforce
+ *   DMS_APP_CONTENT_PORT     not set, database chosen here → the server's port + 1 (static apps' files, another origin)
  *   server render            the folder is an app (index.html + src/entry-ssr.jsx) → DMS_SSR=1, DMS_APP_ROOT
  *   DMS_APP / DMS_TYPE       not set → the package.json name (underscores) / "site"
  *
@@ -126,8 +127,10 @@ function prepare(dir, env, opts = {}) {
     if (!fs.existsSync(configFile)) {
       fs.mkdirSync(configs, { recursive: true });
       fs.mkdirSync(path.join(dmsDir, 'data'), { recursive: true });
+      // `dama` too: the sources and views an app's plugins keep their data in (an isolated plugin owns sources, never
+      // hidden tables), on the same file. Attach it to the site as the pgEnv `local` (stage4-app-platform-gaps.md).
       fs.writeFileSync(configFile, JSON.stringify({
-        type: 'sqlite', role: ['dms', 'auth'], filename: '../data/dms.sqlite', splitMode: 'per-app',
+        type: 'sqlite', role: ['dms', 'auth', 'dama'], filename: '../data/dms.sqlite', splitMode: 'per-app',
       }, null, 2) + '\n');
       created.push('.dms/db-configs/local.config.json');
     }
@@ -155,6 +158,9 @@ function prepare(dir, env, opts = {}) {
 
   if (!env.HOST) env.HOST = '127.0.0.1';
   if (!env.DMS_AUTH_MODE) env.DMS_AUTH_MODE = 'enforce';
+  // static apps' files are served from another origin: the next port (src/app_content). Only for the local
+  // setup this launcher made; a configured deployment opens a second port only when it sets one itself.
+  if (database && !env.DMS_APP_CONTENT_PORT && !env.DMS_APP_CONTENT_ORIGIN) env.DMS_APP_CONTENT_PORT = String((parseInt(env.PORT, 10) || 3001) + 1);
 
   // An app folder: render its pages too.
   const isApp = fs.existsSync(path.join(dir, 'index.html')) && fs.existsSync(path.join(dir, 'src', 'entry-ssr.jsx'));

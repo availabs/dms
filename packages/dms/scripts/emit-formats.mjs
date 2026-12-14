@@ -40,6 +40,7 @@ const BUILT_INS = {
     datasets: { instance: 'src/patterns/datasets/datasets.format.js' },
     auth:     { formats: ['src/patterns/auth/auth.format.js'] },
     admin:    { formats: ['src/patterns/admin/admin.format.js'], rulesOn: 'site' },
+    static_app: { formats: ['src/patterns/static_app/static_app.format.js'] },
 }
 
 // Which of a type's rows own other rows. Only declared where a type actually owns something.

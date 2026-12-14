@@ -21,8 +21,8 @@ const args = new Set(process.argv.slice(2));
 const PUBLISH = args.has('--publish');
 const KEEP = args.has('--keep');
 
-// Publish order: the starter's template depends on the two libraries.
-const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/create-dms-app'];
+// Publish order: the MCP server depends on the CLI; the starter's template depends on all of them.
+const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/dms-mcp', 'packages/create-dms-app'];
 // Never in a tarball: settings, databases, runtime files.
 const FORBIDDEN = [/(^|\/)\.env(\.|$)(?!example)/, /\.sqlite(-shm|-wal)?$/, /^package\/var\//, /^package\/logs\//, /\.config\.json$/];
 const ALLOWED = [/\.example\.config\.json$/, /\.env\.example$/];

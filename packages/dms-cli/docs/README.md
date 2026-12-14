@@ -59,7 +59,7 @@ Create a `.dmsrc` file in your project directory (searched up from cwd):
 | `host` | `--host` | `DMS_HOST` | API server URL (e.g., `http://localhost:4444`) |
 | `app` | `--app` | `DMS_APP` | App namespace (e.g., `avail-dms`) |
 | `type` | `--type` | `DMS_TYPE` | Site type identifier (e.g., `pattern-admin`) |
-| `authToken` | `--auth-token` | `DMS_AUTH_TOKEN` | Auth token (optional, for protected operations) |
+| `authToken` | `--auth-token` | `DMS_AUTH_TOKEN` | Auth token (optional, for protected operations); else the `dms login` session |
 | `pagePublishHook` | — | `DMS_PAGE_PUBLISH_HOOK` | Optional. A host app's module that `page publish` runs after publishing (a `.dmsrc` path is relative to that file, an env path to the cwd). Its default export gets `{ falcor, config, pattern, page, helpers }`, and the object it returns is added to the output. E.g. dms-template's `src/plugins/qa/cli/onPagePublish.js`. |
 | `commands` | — | — | Optional, `.dmsrc` only. A host app's own command modules, each path relative to the `.dmsrc` (see [App commands](#app-commands)). E.g. dms-template's `src/plugins/qa/cli/commands.js`, which adds `dms qa`. |
 | `via` | — | — | Optional. How writes are marked in a dataset's change history: `cli` (the default) or `agent`. Sent as the `X-DMS-Via` header. App commands set it, e.g. `dms qa … --via agent`. |
@@ -81,6 +81,19 @@ The `host` field is required for all commands. The `app` and `type` fields are r
 ```
 
 ## Commands
+
+### Sign-in
+
+```bash
+dms login      # prints an address and a code; approve them in the browser, signed in to the site
+dms whoami     # who the CLI acts as (checked with the server)
+dms logout     # forget the stored sign-in; --everywhere also ends every session of the user
+```
+
+`dms login` never asks for a password: the server's browser-approval sign-in (`/device/*`) hands it an
+ordinary session token, kept in `.dms/agent-session.json` in the app folder (mode 0600; `DMS_MCP_SESSION`
+names another file). When no `--auth-token` / `DMS_AUTH_TOKEN` is given, every command uses that token if
+it was made for the same host and app. The MCP server (`@availabs/dms-mcp`) shares the file.
 
 ### Site
 

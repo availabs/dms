@@ -18,6 +18,7 @@ const AuthSignup = lazyComponent('auth/AuthSignup', () => import("./pages/authSi
 const AuthResetPassword = lazyComponent('auth/AuthResetPassword', () => import("./pages/authResetPassword"));
 const AuthForgotPassword = lazyComponent('auth/AuthForgotPassword', () => import("./pages/authForgotPassword"));
 const AuthVerifyEmail = lazyComponent('auth/AuthVerifyEmail', () => import("./pages/authVerifyEmail"));
+const AuthDevice = lazyComponent('auth/AuthDevice', () => import("./pages/authDevice"));
 // The Access pages (access/*.jsx; planning/tasks/current/access-pages-build-from-v6-designs.md)
 const AccessShell = lazyComponent('auth/AccessShell', () => import("./access/AccessShell"));
 const Overview = lazyComponent('auth/AccessOverview', () => import("./access/overview"));
@@ -181,6 +182,11 @@ const authConfig = ({
               // the new tenant's welcome email links here (pages/authVerifyEmail.jsx)
               type: props => <AuthVerifyEmail {...props} />,
               path: "verify-email",
+          },
+          {
+              // a program (the dms MCP server, `dms login`) asks to act as the signed-in user (pages/authDevice.jsx)
+              type: props => <AuthDevice {...props} />,
+              path: "device",
           },
         ]
       }

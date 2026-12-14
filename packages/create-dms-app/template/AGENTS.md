@@ -160,7 +160,9 @@ npx dms --help
 ```
 
 Without a sign-in it sees what a signed-out visitor sees: rows it may not read come back as `no-access`
-placeholders. To act as a user, sign in and pass the token:
+placeholders. To act as a user, `npx dms login` prints an address and a code for the user to approve in the
+browser, then keeps the token in `.dms/agent-session.json` (`npx dms whoami`, `npx dms logout`). A script
+that already has a password can sign in and pass the token instead:
 
 ```bash
 export DMS_AUTH_TOKEN=$(curl -s -X POST "$DMS_HOST/login" -H 'content-type: application/json' \
@@ -169,6 +171,23 @@ export DMS_AUTH_TOKEN=$(curl -s -X POST "$DMS_HOST/login" -H 'content-type: appl
 ```
 
 The same token works for a direct request to the server, in the `Authorization` header.
+
+## The dms MCP server
+
+`.mcp.json` configures `dms-mcp` (the `@availabs/dms-mcp` package) for an MCP client started in this folder.
+It reads the DMS guides (`docs_list`, `docs_read`), the site (`site_tree`, `pattern_list`), and the files and
+data of static apps (`static_app_*`, `rows_list`, `rows_get`). Start the app first (`npm run dev`); the server
+uses `http://127.0.0.1:3001` unless `DMS_HOST` (or `PORT` in `.env`) says otherwise.
+
+- To act as a user, call `dms_login` and show the user the address and code it returns. They approve in the
+  browser, signed in to the site. You never ask for or send a password.
+- `dms_login_status` says when it is approved. The token is kept in `.dms/agent-session.json`, and `npx dms`
+  uses it too.
+- Writes are judged by the server like the user's own and marked `agent` in change history. A refusal names
+  the missing permission: ask the user for the grant rather than working around it.
+- A **static app** (plain HTML and JavaScript, no React, no build) is the quickest kind of app to make this way.
+  Read `docs_read dms/docs/static-apps.md` first (manifest, bridge, record rules, a full example), create it
+  with `static_app_create`, write its files, and run `static_app_check` before saying it works.
 
 ## Other users
 

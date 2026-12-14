@@ -11,8 +11,8 @@ const config = require('../src/db/config');
 const LOCAL = new Set(['localhost', '127.0.0.1', '::1', '']);
 const original = config.loadConfig;
 
-config.loadConfig = function loadConfig(envName) {
-  const c = original(envName);
+config.loadConfig = function loadConfig(envName, ...rest) {
+  const c = original(envName, ...rest);   // pass options (`{ dirs }`) through
   const roles = [].concat(c.role || []);
   if (c.type === 'postgres' && roles.includes('dms') && !LOCAL.has(String(c.host || '')) && process.env.DMS_TEST_ALLOW_REMOTE !== '1') {
     throw new Error(`tests refuse DMS config "${envName}": it points at ${c.host}, not this machine. Use dms-sqlite-test or a local Postgres (DMS_TEST_ALLOW_REMOTE=1 to override)`);

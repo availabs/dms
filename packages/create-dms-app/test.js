@@ -11,7 +11,7 @@ try {
   const { app, files } = createApp(target);
   assert.strictEqual(app, 'my_app');
   for (const f of ['.gitignore', '.env', 'package.json', 'index.html', 'vite.config.js', 'AGENTS.md', 'CLAUDE.md', 'README.md',
-    'src/App.jsx', 'src/main.jsx', 'src/entry-ssr.jsx', 'src/index.css', 'src/themes.js', 'src/plugins/index.js', 'src/plugins/notes/plugin.js', 'src/plugins/notes/notes.format.js']) {
+    'src/App.jsx', 'src/main.jsx', 'src/entry-ssr.jsx', 'src/index.css', 'src/themes.js', 'src/plugins/index.js', 'src/plugins/notes/plugin.js', 'src/plugins/notes/notes.format.js', '.mcp.json']) {
     assert.ok(files.includes(f) && fs.existsSync(path.join(target, f)), `missing ${f}`);
   }
   assert.ok(!fs.existsSync(path.join(target, 'gitignore')));
@@ -32,6 +32,9 @@ try {
   createApp(local, { packageSource: tarballs });
   const localPkg = JSON.parse(fs.readFileSync(path.join(local, 'package.json'), 'utf8'));
   assert.strictEqual(localPkg.dependencies['@availabs/dms-server'], 'file:' + path.join(tarballs, 'availabs-dms-server-0.1.0.tgz'));
+  assert.strictEqual(localPkg.dependencies['@availabs/dms-cli'], 'file:' + path.join(tarballs, 'availabs-dms-cli-0.1.0.tgz'));
+  assert.strictEqual(localPkg.devDependencies['@availabs/dms-mcp'], 'next'); // no tarball of it here
+  assert.ok(JSON.parse(fs.readFileSync(path.join(local, '.mcp.json'), 'utf8')).mcpServers.dms);
 
   assert.strictEqual(appName('Field Notes 2!'), 'field_notes_2');
   assert.strictEqual(packageName('Field Notes 2!'), 'field-notes-2');
