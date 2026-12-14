@@ -371,6 +371,9 @@ async function setupAndListen() {
   const { isDatatypeRegistered } = require('./dama/datatypes');
   const installedServer = pluginStore.registerInstalledServerPlugins(registerDatatype, { isRegistered: isDatatypeRegistered });
   if (installedServer.length) console.log(`[plugins] installed plugins with server code: ${installedServer.join(', ')}`);
+  // An app's own plugin folders (DMS_LOCAL_PLUGINS): registered from source, isolated ones still sandboxed.
+  const localServer = pluginStore.registerLocalPlugins(registerDatatype, { isRegistered: isDatatypeRegistered });
+  if (localServer.length) console.log(`[plugins] local plugins with server code: ${localServer.join(', ')}`);
 
   // Optional app-owned page-delete side effect — load via DMS_PAGE_DELETE_HOOK
   // if set. Same shape as DMS_EXTRA_DATATYPES above: an env var pointing at a

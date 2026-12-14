@@ -159,9 +159,13 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
   // the type the client names.
   const storedRows = async (app, ids, type) => {
     if (type && isSplitType(type)) {
-      // judged without its data, but with its server-stamped creator (a rule may ask for it)
-      const made = new Map((await controller.getSplitRowCreators(app, type, ids)).map(r => [String(r.id), r.created_by]));
-      return ids.map(id => ({ id, type, data: null, created_by: made.has(String(id)) ? made.get(String(id)) : null }));
+      // judged on its stored data and its server-stamped creator (a rule may ask for either:
+      // `user: '<field>'`, `creator: true`); a row not found is judged as before, with neither
+      const found = new Map((await controller.getSplitRowsForWrite(app, type, ids)).map(r => [String(r.id), r]));
+      return ids.map(id => {
+        const r = found.get(String(id));
+        return { id, type, data: r ? r.data : null, created_by: r ? r.created_by : null };
+      });
     }
     const rows = await controller.getRowsForWrite(ids, app);
     return ids.map(id => rows.find(r => String(r.id) === String(id)) || { id, type: '', data: null, missing: true });

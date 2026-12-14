@@ -111,3 +111,51 @@ describe('can: a kind with no rule', () => {
     expect(can({ user: bob, rule: undefined, op: 'edit' }).allow).toBe(true)
   })
 })
+
+describe('can: `user: <field>`, the player named on the row', () => {
+  const CHAR = {
+    owner: ['ancestor:pattern', 'self'],
+    ops: {
+      create: ['create-character'],
+      edit: { default: { anyOf: [{ perms: ['run-game'] }, { perms: ['create-character'], user: 'player_user_id' }] } },
+      delete: { anyOf: [{ perms: ['run-game'] }, { perms: ['create-character'], user: 'player_user_id' }] },
+    },
+  }
+  const players = { groups: { writers: ['create-character'], authenticated: ['create-character'] } }
+  const askC = (user, op, row) => can({ user, app: 'smoke', rule: CHAR, owners: { 'ancestor:pattern': players, site: SITE }, op, row }).allow
+  it('the named player edits; a handover moves the right', () => {
+    expect(askC(ann, 'edit', { id: 20, created_by: 1, player_user_id: 1 })).toBe(true)
+    expect(askC(bob, 'edit', { id: 20, created_by: 1, player_user_id: 1 })).toBe(false)
+    expect(askC(ann, 'edit', { id: 20, created_by: 1, player_user_id: 2 })).toBe(false)   // handed to bob
+    expect(askC(bob, 'delete', { id: 20, created_by: 1, player_user_id: '2' })).toBe(true)
+  })
+})
+
+describe('can: a dataset (`:data`) row under a variant of the `data` rule', () => {
+  const GM = ['update-source'], PLAY = ['edit-source-data']
+  const VARIANT = {
+    owner: ['ancestor:dmsenv', 'ancestor:source'],
+    appliesWhen: 'split',
+    noChange: PLAY,
+    ops: {
+      create: { anyOf: [{ perms: GM }, { perms: PLAY, user: 'player_user_id' }] },
+      delete: GM,
+      edit: { fieldsFrom: 'rule', byKey: { player_user_id: GM }, default: { anyOf: [{ perms: GM }, { perms: PLAY, user: 'player_user_id' }] } },
+    },
+  }
+  const owners = { 'ancestor:source': { groups: { writers: PLAY, gms: [...GM, ...PLAY] } }, 'ancestor:dmsenv': {} }
+  const gm = { id: 9, authed: true, groups: ['gms'] }
+  const ask = (user, op, row, keys = []) => can({ user, app: 'smoke', rule: VARIANT, owners, op, row, keys, split: true }).allow
+  it('judged as the server judges a split row', () => {
+    expect(ask(ann, 'edit', { id: 1, player_user_id: 1 })).toBe(true)
+    expect(ask(ann, 'edit', { id: 1, player_user_id: 2 })).toBe(false)
+    expect(ask(ann, 'edit', { id: 1, player_user_id: 1 }, ['player_user_id'])).toBe(false)
+    expect(ask(gm, 'edit', { id: 1, player_user_id: 1 }, ['player_user_id'])).toBe(true)
+    expect(ask(ann, 'create', { player_user_id: 1 })).toBe(true)
+    expect(ask(ann, 'create', { player_user_id: 2 })).toBe(false)
+    expect(ask(ann, 'delete', { id: 1, player_user_id: 1 })).toBe(false)
+  })
+  it('without `split` the rule does not apply (any signed-in user), as before', () => {
+    expect(can({ user: ann, app: 'smoke', rule: VARIANT, owners, op: 'edit', row: { id: 1, player_user_id: 2 } }).allow).toBe(true)
+  })
+})

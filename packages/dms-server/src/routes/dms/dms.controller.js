@@ -1409,15 +1409,16 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       );
     },
 
-    // Who created each of these split rows: `[{ id, created_by }]`, read from the type's own table
-    // (none when it does not exist yet). The write guard judges a split row without its data, but a
-    // rule may still ask for its creator (judge.js `creator: true`).
-    getSplitRowCreators: async (app, type, ids) => {
+    // These split rows as the write guard judges them: `[{ id, created_by, data }]`, read from the
+    // type's own table (none when it does not exist yet). A rule may ask for the row's creator
+    // (judge.js `creator: true`) or for a field of the stored row (`user: '<field>'`, the player named
+    // on it), and an edit is judged on the keys it changes against what is stored.
+    getSplitRowsForWrite: async (app, type, ids) => {
       if (!ids.length) return [];
       try {
         const resolved = await ensureForRead(app, type);
         const arrayResult = buildArrayComparison('id', ids, dbType);
-        return await dms_db.promise(`SELECT id, created_by FROM ${resolved.fullName} WHERE ${arrayResult.sql}`, arrayResult.values);
+        return await dms_db.promise(`SELECT id, created_by, data FROM ${resolved.fullName} WHERE ${arrayResult.sql}`, arrayResult.values);
       } catch (e) {
         if (/no such table|does not exist/i.test(e.message)) return [];
         throw e;

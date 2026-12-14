@@ -8,7 +8,7 @@
  *      listed, an API this server doesn't provide.
  *   2b. settings: the manifest's settings schema, an activation's config against it, and the permission list.
  *   3. definitionOf: a plugin module's register(host) gives the definition; the old shape passes through; another
- *      API is refused.
+ *      API is refused. The host's members (plugins/host.js, plugin-host-api.md).
  *   4. registerDatatype takes a plugin module: its workers register (now_playing, converted in P1, when its
  *      dependencies load).
  * No database.
@@ -107,6 +107,17 @@ const def = definitionOf('t_dt', { name: 't_dt', version: '1.0.0', api: '^1', re
 check('register(host) gives the definition', typeof def.routes === 'function');
 check('the host carries the API version and the plugin', seenHost.apiVersion === PLUGIN_API_VERSION && seenHost.plugin === 't_dt');
 check('the plugin is listed', listServerPlugins().some(p => p.name === 't_dt' && p.activation === 'opt-in'));
+// plugin-host-api.md: the host is the one door. Its members are there without loading anything yet (lazy), and
+// carry what data types used to require from src/ (db, metadata, lineage, tasks, storage, auth, dms).
+const fnsOf = (o) => Object.entries(o).filter(([, v]) => typeof v === 'function').map(([k]) => k).sort().join();
+check('host.db: get, ready, clickhouse, credentials, resolveTable', fnsOf(seenHost.db) === 'clickhouse,credentials,get,ready,resolveTable', fnsOf(seenHost.db));
+check('host.metadata: source and view writes, deletes, the authoritative view',
+  ['createDamaSource', 'createDamaView', 'ensureSchema', 'deleteDamaView', 'setAuthoritativeView'].every(k => typeof seenHost.metadata[k] === 'function'));
+check('host.auth: the same checks the core routes use',
+  ['requireUser', 'requireCan', 'holdsSourcePermission', 'authorizePublish', 'authorizeSourceWrite'].every(k => typeof seenHost.auth[k] === 'function'));
+check('host.tasks and host.lineage', typeof seenHost.tasks.queueTask === 'function' && typeof seenHost.lineage.parseDependencies === 'function');
+check('host.metadata.buildViewTableName reaches the real module', typeof seenHost.metadata.buildViewTableName(1, 2) === 'string');
+check('a plugin built for API 1.1 still loads on 1.2', satisfies(PLUGIN_API_VERSION, '^1.1'));
 let refused = '';
 try { definitionOf('t_api', { name: 't_api', version: '1.0.0', api: '^2.0', register: () => ({}) }); } catch (e) { refused = e.message; }
 check('another API is refused', /needs plugin API/.test(refused));

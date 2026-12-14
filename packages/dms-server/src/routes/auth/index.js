@@ -57,7 +57,8 @@ const ROW_KEYS = ['id', 'app', 'type'];
  * What an edit changes and what it writes. A key equal to the stored value is not a change and is
  * not written: `write` holds only the changed keys, each of which was judged. `replace` (sync/push
  * onto an existing row) treats a stored key the patch leaves out as removed, and writes the full new
- * data. Without the stored row (split rows) every key is a change and the patch is written as sent.
+ * data. Without the stored row (a split row that was not found) every key is a change and the patch is
+ * written as sent.
  */
 function planEdit(row, patch, { replace = false } = {}) {
   const p = parseJson(patch) || {};
@@ -209,7 +210,8 @@ async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read',
     // a public-read declaration does not open a row whose reach is limited: it is judged on its grants
     const d = judge(rule, { user, grants, holds: (ap, perms) => (ap == null ? false : holds(user, ap, perms)), isBlank, creator }, {
       op: Array.isArray(op) ? op : op, keys, patch: parseJson(patch) || {}, split: isSplitType(r.type),
-      row: op === 'create' ? parseJson(patch) || {} : r.data, maps, scope, publicRead: publicRead && !reach.limited,
+      // a create is judged on what is being created: the patch, or (the data routes) the new row's data
+      row: (op === 'create' ? parseJson(patch) || parseJson(r.data) : parseJson(r.data)) || {}, maps, scope, publicRead: publicRead && !reach.limited,
     });
     return mark(d.allow ? { ...d, write } : d);
   } catch (e) {
@@ -269,7 +271,8 @@ async function assertDataWrite(router, op, app, row, patch, { replace = false, s
   const user = (router && router.user) || null;
   const subdomain = (router && router.subdomain) || '';
   if (op === 'edit') patch = withStoredReach(row, patch);
-  if (skipNoChange && op === 'edit' && parseJson(row && row.data) && planEdit(row, patch, { replace }).keys.length === 0) return NO_CHANGE;
+  // a split (dataset) row is judged even when nothing changes: an empty edit still needs the verb
+  if (skipNoChange && op === 'edit' && !isSplitType((row && row.type) || '') && parseJson(row && row.data) && planEdit(row, patch, { replace }).keys.length === 0) return NO_CHANGE;
   const d = await authorize({ row, verb: op, patch, replace, user, app, subdomain, fresh: true });
   if (applyMode(d, { ...reportCtx({ row, app, verb: op, user }, { kind: getKind(row.type || '') }), mode })) {
     return d.write !== undefined ? d.write : patch;

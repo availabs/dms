@@ -76,6 +76,11 @@ const fonts = [
     type: 'style',
     id: 'dms-default-tokens',
     content: `
+      /* Tailwind's layer order, stated here too. This sheet can reach the page before the app's own CSS
+         (it does on a dev server); its "@layer components" below would then be the first layer the
+         page declares, so the lowest, and Tailwind's base reset (h1 { font-size: inherit }) would beat
+         every class in it, here and in any theme's stylesheet. */
+      @layer theme, base, components, utilities;
       :root {
         --t-paper:    #F6F5F0;
         --t-panel:    #FFFFFF;

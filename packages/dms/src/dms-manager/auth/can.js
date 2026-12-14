@@ -14,7 +14,9 @@
 //            asked of the rule's owner ('publish-page', 'update-source'), as the server takes either
 //   keys     for an edit, the fields that would change; omit to ask about editing the row in general
 //   row      the row asked about (its `authPermissions` are the `self` grants, its `created_by` says
-//            whether the user made it). Omit for a create or a permission name.
+//            whether the user made it). Omit for a permission name; for a create, the row being made.
+//   split    the row is a dataset (`:data`) row: a rule that `appliesWhen: 'split'` (the datasets `data`
+//            rule and its variants) is judged only then, as on the server
 //
 // An owner position that was not passed holds nothing, so a rule that needs it refuses: closed, as on
 // the server when an owner cannot be found. There is no "nothing granted, so allow" here: whether blank
@@ -37,7 +39,7 @@ function storedReach(raw, subdomain) {
   return { inherit: all.every(r => r.inherit), override: all.every(r => r.override) }
 }
 
-export function can({ user = null, app, rule, owners = {}, op = 'read', row = null, subdomain = '', keys = [], patch = {}, maps = null, scope = 'flat' } = {}) {
+export function can({ user = null, app, rule, owners = {}, op = 'read', row = null, subdomain = '', keys = [], patch = {}, maps = null, scope = 'flat', split = false } = {}) {
   // An edit asked about without saying which fields ("may this user edit this row?") is judged as a change
   // to a field no verb names, so the rule's `default` answers. With no keys at all the interpreter would
   // judge a save that changes nothing (`noChange`), which is a different and weaker question.
@@ -85,5 +87,5 @@ export function can({ user = null, app, rule, owners = {}, op = 'read', row = nu
   const creator = !!(user && user.id != null)
     && (op === 'create' || (row && row.created_by != null && String(row.created_by) === String(user.id)))
 
-  return judge(rule, judgeEnv(user, grants, { creator }), { op, keys, patch, row: row || {}, maps, scope })
+  return judge(rule, judgeEnv(user, grants, { creator }), { op, keys, patch, row: row || {}, maps, scope, split })
 }

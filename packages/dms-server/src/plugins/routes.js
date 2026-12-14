@@ -110,6 +110,8 @@ async function manageView({ dir, controller }) {
     const hasServer = (v) => Boolean(v && store.releaseIndex(name, v, d)?.entries?.server);
     return {
       name, current, running,
+      // an isolated plugin's process: state, crashes, cold start, pgEnvs it has a login on (null when not isolated)
+      isolation: require('./isolation/supervisor').get(name)?.status() || null,
       restartNeeded: hasServer(current) ? running !== current : Boolean(running),
       sourceUrl: recorded[name]?.source_url || '',
       installedAt: recorded[name]?.installed_at || '',
@@ -118,6 +120,10 @@ async function manageView({ dir, controller }) {
         return {
           version, api: index.api || '', activation: index.activation || 'opt-in',
           contributes: index.contributes || {}, permissions: store.releasePermissions(name, version, d),
+          // the same list in words, for the consent and the admin's list (isolation/manifest.js describePermission)
+          permissionLabels: store.releasePermissions(name, version, d).map(require('./isolation/manifest').describePermission),
+          // runs in its own process, OS sandbox and database login (plugin-isolation-level-2.md)
+          isolated: index.isolation === 'process',
           hasServer: hasServer(version), hasSettings: Boolean(index.settings),
         };
       }),
@@ -164,6 +170,18 @@ function registerAdminRoutes(app, { dir, controller, siteCan, requireUser, verif
     if (!(await installer(req, res))) return;
     try { res.json(await manageView({ dir, controller })); }
     catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // An isolated plugin given up on after repeated crashes (plugin-isolation-level-2.md, design C): an installer
+  // clears the count so the next request starts it again; `stop` ends its process now.
+  app.post('/_dms/plugins/:name/isolation/:action', async (req, res) => {
+    if (!(await installer(req, res))) return;
+    const sup = require('./isolation/supervisor').get(req.params.name);
+    if (!sup) return res.status(404).json({ error: `${req.params.name} is not running isolated on this server` });
+    if (req.params.action === 'reset') sup.reset();
+    else if (req.params.action === 'stop') await sup.stop();
+    else return res.status(400).json({ error: 'reset or stop' });
+    res.json(sup.status());
   });
 
   app.post('/_dms/plugins/:name/current', async (req, res) => {

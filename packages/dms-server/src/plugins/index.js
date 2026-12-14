@@ -18,7 +18,7 @@
 const path = require('path');
 
 // The plugin API this server provides: the same version as the client library's (packages/dms/src/plugins).
-const PLUGIN_API_VERSION = '1.1.0';
+const PLUGIN_API_VERSION = '1.2.0';  // 1.2: the server host's db/metadata/lineage/tasks/storage/auth/dms members
 const ACTIVATION = ['default-on', 'opt-in'];
 const NAME = /^[a-z][a-z0-9_]*$/;
 const VERSION = /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
@@ -175,6 +175,24 @@ function permissionList(permissions) {
 }
 
 /**
+ * What a release asks to be accepted: its `permissions`, plus how its server code runs. A server entry is either
+ * `isolation:process` or `server:in-process`, so an update that drops isolation asks again; an isolated one adds its
+ * workers, long routes and resource requests, so widening any of them asks again (security review finding 6).
+ */
+function releasePermissions(index) {
+  const out = permissionList(index?.permissions);
+  if (index?.entries?.server) {
+    if (index.isolation === 'process') {
+      out.push('isolation:process');
+      for (const w of index.server?.workers || []) out.push(`workers:${w}`);
+      for (const r of index.server?.longRoutes || []) out.push(`longRoutes:${r}`);
+      for (const [k, v] of Object.entries(index.resources || {})) out.push(`resources:${k}=${v}`);
+    } else out.push('server:in-process');
+  }
+  return [...new Set(out)].sort();
+}
+
+/**
  * Validates a plugin manifest: a package.json (with a `dms` key) or a release index.json. Returns a list of
  * problems, empty when valid.
  * @param {object} manifest
@@ -210,11 +228,13 @@ function validateManifest(manifest, { release = false } = {}) {
 
   const permissions = dms.permissions || {};
   for (const k of Object.keys(permissions)) {
-    if (!['schemas', 'egress', 'taskTypes', 'requires'].includes(k)) errors.push(`permissions.${k}: unknown permission`);
+    if (!['schemas', 'egress', 'taskTypes', 'requires', 'capabilities', 'sourcesRead', 'openRoutes', 'activeContent'].includes(k)) errors.push(`permissions.${k}: unknown permission`);
     else if (!stringArray(permissions[k]) && !(Array.isArray(permissions[k]) && !permissions[k].length)) errors.push(`permissions.${k}: a list of strings`);
   }
 
   if (dms.settings !== undefined) errors.push(...validateSettingsSchema(dms.settings));
+  // an isolated (T2) plugin: its capabilities and declared server shape (plugin-isolation-level-2.md, P1)
+  errors.push(...require('./isolation/manifest').validateIsolation(dms, { name }));
 
   if (release) {
     const files = manifest.files;
@@ -252,11 +272,8 @@ function definitionOf(name, mod) {
     throw new Error(`plugin "${pluginName}" needs plugin API ${api}; this server provides ${PLUGIN_API_VERSION}`);
   }
   if (!ACTIVATION.includes(activation)) throw new Error(`plugin "${pluginName}": activation must be ${ACTIVATION.join(' or ')}`);
-  const host = {
-    apiVersion: PLUGIN_API_VERSION,
-    plugin: pluginName,
-    log: (...m) => console.log(`[plugin ${pluginName}]`, ...m),
-  };
+  // The one door into the server (plugins/host.js, plugin-host-api.md): db, metadata, tasks, storage, auth.
+  const host = require('./host').createHost(pluginName, { apiVersion: PLUGIN_API_VERSION });
   const definition = mod.register(host);
   if (!definition || typeof definition !== 'object') throw new Error(`plugin "${pluginName}": register(host) returned no definition`);
   plugins.set(pluginName, { name: pluginName, version, api, activation, dataType: name });
@@ -265,7 +282,7 @@ function definitionOf(name, mod) {
 
 const listServerPlugins = () => [...plugins.values()];
 
-module.exports = {
+module.exports = { releasePermissions,
   PLUGIN_API_VERSION, satisfies, validateManifest, validateSettingsSchema, checkConfig, permissionList, definitionOf,
   listServerPlugins, safeRelative,
 };

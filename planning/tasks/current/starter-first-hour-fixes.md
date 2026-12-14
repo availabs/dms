@@ -310,7 +310,7 @@ Reproduce each; fix if small, otherwise file it and link it here.
 - [ ] `packages/dms-server` tests: launcher, formats, auth suites pass.
 - [ ] dms-template: one server-rendered site and the admin load with the changes (dev server only; no build
       into `dist/`).
-- [ ] A second fresh-agent run on an app made from the working tree's packed packages, same brief as 2026-12-10. Done when it finishes
+- [x] A second fresh-agent run on an app made from the working tree's packed packages, same brief as 2026-12-10. Done when it finishes
       without reading `node_modules` for anything in section D and reports none of sections A–C.
 
 ## Progress log
@@ -331,3 +331,33 @@ Reproduce each; fix if small, otherwise file it and link it here.
 - 2026-12-11 — section B built (see B). Release smoke test passes with the new checks. Library vitest run:
   1105 passed, 20 failed, none in files this task touched (admin permissions, radio theme, avl-map, sync,
   settings registry, user menus, section-group collapse); not traced.
+
+## Second fresh-agent run (2026-12-11)
+
+An agent given only an app made from the working tree's packed packages and its `AGENTS.md` built a "Reading
+list" pattern with rules, proved them with a second user, changed a rule afterwards, built, and used the CLI.
+**All seven steps done.** It opened `node_modules` for one question only (how to sign the CLI in). The
+refusal statuses and messages matched the guide. These are the agent's observations unless marked.
+
+Fixed the same day:
+- [x] Editing a plugin file under `npm run dev` broke server rendering until restart ("plugin … is already
+      registered"). On a dev server a reloaded copy of a plugin now replaces the earlier one
+      (`src/plugins/index.js`; test in `tests/pluginHost.test.js`). Not yet re-run on a live dev server.
+- [x] Guide: signing the CLI in (`DMS_AUTH_TOKEN` from `POST /login`), where the CLI and its docs live,
+      `DMS_TYPE` from `.env`, how a row type is named, that the server does not check values against a
+      format's attributes, the `UI` list, that a saved grant can take a minute, and a recipe for "reading
+      needs a sign-in". The sign-in command is written from the route's shape and still has to be run.
+
+Reported, not looked at:
+- [ ] `npm run formats` (dry run) lists format names with no diff of rules, and the first apply writes all 23.
+- [ ] Adding the first group on a pattern's Access tab also adds the acting admin with `*`.
+- [ ] The Access tab: an unlabelled chevron opens the permission list; "Normal / Only people named here" and
+      "Use access from above" are unexplained; the "+ group" menu is clipped at 1280px wide.
+- [ ] The admin's pattern table links a base URL as `https://` on an http-only server.
+- [ ] React console error on a pattern's admin page: unknown `customTheme` prop on a DOM element.
+- [ ] Hydration attribute mismatch on `/list` and on a plugin's page when signed in.
+- [ ] Write responses carry `created_at: null, updated_at: null` for a row just written.
+- [ ] `POST /auth/login` answers 200 with the app shell.
+- [ ] Killing `npm run dev` left the server's node process listening.
+- [ ] `/favicon.ico` 404; two "imported but never used" notices in the build.
+

@@ -137,8 +137,7 @@ const STRUCTURAL = ['read', 'create', 'edit', 'delete'];
 
 const one = (c, defaultOwner) =>
   c.blank !== undefined ? { blank: c.blank === true ? defaultOwner : c.blank }
-    : c.creator === true ? { owner: c.owner || defaultOwner, perms: list(c.perms), creator: true }
-    : { owner: c.owner || defaultOwner, perms: list(c.perms) };
+    : { owner: c.owner || defaultOwner, perms: list(c.perms), ...(c.creator === true ? { creator: true } : {}), ...(typeof c.user === 'string' ? { user: c.user } : {}) };
 const req = (clause, defaultOwner) =>
   Array.isArray(clause) || typeof clause === 'string'
     ? [{ owner: defaultOwner, perms: list(clause) }]
@@ -151,7 +150,16 @@ const key = (owner) => (Array.isArray(owner) ? owner.join('+') : owner);
 const satisfied = (env, r) =>
   r.anyOf ? r.anyOf.some(alt => satisfied(env, alt))
     : r.blank !== undefined ? env.isBlank(env.grants[key(r.blank)])
-    : env.holds(env.grants[key(r.owner)], r.perms) && (r.creator !== true || env.creator === true);
+    : env.holds(env.grants[key(r.owner)], r.perms) && (r.creator !== true || env.creator === true)
+      && (r.user === undefined || (typeof env.userIn === 'function' && env.userIn(r.user) === true));
+
+// `{ perms, user: '<field>' }`: the row's field (an id, or a list of ids) holds the caller's user id. Judged on
+// the stored row, or on a create on what is being created. ("the player named on the row", not its creator)
+function userIn(user, row, field) {
+  if (!user || user.id == null || !row || typeof row !== 'object') return false;
+  const v = row[field];
+  return [].concat(v == null ? [] : v).some(x => x != null && String(x) === String(user.id));
+}
 
 function blankSwap(rule, env, row) {
   const c = rule.ifOwnerBlank;
@@ -202,8 +210,11 @@ function judge(rule, env, { op, keys = [], patch = {}, split = false, row = {}, 
   const own = env.grants[key(rule.owner)];
   if (op === 'read' && rule.ops.read === undefined) return allow('read: open');
 
+  env = { ...env, userIn: (field) => userIn(env.user, row, field) };
   const swap = blankSwap(rule, env, row);
-  const check = (r) => (swap && !r.anyOf && key(r.owner) === key(rule.owner) ? satisfied(env, r.creator ? { ...swap, creator: true } : swap) : satisfied(env, r));
+  const check = (r) => (swap && !r.anyOf && key(r.owner) === key(rule.owner)
+    ? satisfied(env, { ...swap, ...(r.creator ? { creator: true } : {}), ...(r.user !== undefined ? { user: r.user } : {}) })
+    : satisfied(env, r));
 
   if (op === 'edit' && keys.length === 0 && rule.noChange) {
     if (check({ owner: rule.owner, perms: list(rule.noChange) })) return allow('no change');
@@ -228,8 +239,9 @@ function judge(rule, env, { op, keys = [], patch = {}, split = false, row = {}, 
       const blank = !swap && !r.anyOf && key(r.owner) === key(rule.owner) && own != null && env.isBlank(own);
       // a requirement the caller holds the verb for but did not create the row: say so
       const byCreator = env.creator !== true && (r.anyOf ? r.anyOf.some(a => a.creator === true) : r.creator === true);
+      const byUser = (r.anyOf ? r.anyOf.find(a => a.user !== undefined && !env.userIn(a.user)) : r.user !== undefined && !env.userIn(r.user) ? r : null);
       return blank ? deny(`missing ${p.join(' or ')}; blank row (no grants: edits need an explicit grant)`, { blank: true })
-                   : deny(`missing ${p.join(' or ')}${byCreator ? ' as the row\'s creator' : ''}`);
+                   : deny(`missing ${p.join(' or ')}${byCreator ? ' as the row\'s creator' : byUser ? ` as the row's ${byUser.user}` : ''}`);
     }
   }
   return allow('granted');

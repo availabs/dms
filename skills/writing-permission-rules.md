@@ -34,6 +34,9 @@ So "signed-in users may post" is the rule `create: ['create-note']` plus a grant
 - `ops.read`, `ops.create`, `ops.delete`: what the operation needs, in one of these forms:
   - `['create-note']`: holds this permission (several names: any one of them).
   - `{ perms: ['create-note'], creator: true }`: holds it and created this row.
+  - `{ perms: ['create-note'], user: 'player_user_id' }`: holds it and the row's `player_user_id` field holds
+    their user id (or a list containing it). Use it when a row's owner can change hands: whoever writes the
+    field moves the right, so make that field editable only by someone like a GM (a `byKey` entry).
   - `{ blank: true }`: nobody has been granted anything on the owner yet.
   - `{ anyOf: [ ... ] }`: any one of the forms above.
 - `ops.edit` is `{ default: <one of the forms above> }`.
@@ -43,6 +46,12 @@ So "signed-in users may post" is the rule `create: ['create-note']` plus a grant
 One consequence of `{ blank: true }` on `read`: rows are public until the first grant is made. After that,
 reading needs the view permission, so granting only `create-note` hides every note from that group, their
 own included. Grant `view-note` with it.
+
+A saved grant, like a registered rule, can take up to a minute to reach a running server. Wait before
+deciding it did not work.
+
+To make reading need a sign-in: set `read: ['view-note']` in the rule, register the formats, and grant
+`view-note` to `authenticated` on the pattern's Access tab. Without the grant nobody but an admin reads.
 
 ## Asking in a component
 

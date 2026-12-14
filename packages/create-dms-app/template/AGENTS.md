@@ -41,7 +41,21 @@ database and page rendering). Both are in `node_modules`, with their source.
   first `--apply`, a pattern keeps the rules it had when it was added in the admin.
 - Get UI components from `ThemeContext` (`const { UI } = useContext(ThemeContext)`), not by importing files
   from the library. Read and write rows through the `dataItems`, `apiLoad` and `apiUpdate` props.
-- Rows of a pattern named `notes` have the type `notes|note`.
+- Rows have the type `<pattern>|<row kind>`, where `<pattern>` is the pattern's name in lowercase with
+  underscores: a pattern named "Reading list" with the row kind `book` stores `reading_list|book`.
+- A format's `attributes` describe the fields for the editor and the admin. The server stores what it is sent
+  and does not check a value against them (`required`, a list of options): check in the component.
+- `UI` has `Button`, `Input`, `Textarea`, `Select`, `Dialog`, `Table`, `Tabs` and more; the list is
+  `node_modules/@availabs/dms/src/ui/index.js`.
+- While `npm run dev` runs, an edit to a plugin file is picked up without a restart.
+- A route's address parameters arrive as the `params` prop (`path: 'sheet/:id'` gives `params.id`).
+  `useParams()` from `react-router` returns nothing inside a route component. `Link` works as usual.
+- A pattern with a second row kind: write a second format file, list both in the definition's `formats`,
+  bind it in `siteConfig.jsx` with `initializePatternFormat(secondFormat, app, getInstance(type) || type)`,
+  and hand it to components through a React context. Load its rows with
+  `apiLoad({ format, children: [{ type: () => {}, action: 'list', path: '/' }] })` and write them with
+  `apiUpdate({ data, config: { format } })`.
+- Rows carry `created_by` (the user's id). A signed-in `user` prop has `id`, `email` and `authed`.
 
 ## Permissions
 
@@ -68,6 +82,9 @@ So "signed-in users may post" is the rule `create: ['create-note']` plus a grant
 - `ops.read`, `ops.create`, `ops.delete`: what the operation needs, in one of these forms:
   - `['create-note']`: holds this permission (several names: any one of them).
   - `{ perms: ['create-note'], creator: true }`: holds it and created this row.
+  - `{ perms: ['create-note'], user: 'player_user_id' }`: holds it and the row's `player_user_id` field holds
+    their user id (or a list containing it). Use it when a row's owner can change hands: whoever writes the
+    field moves the right, so make that field editable only by someone like a GM (a `byKey` entry).
   - `{ blank: true }`: nobody has been granted anything on the owner yet.
   - `{ anyOf: [ ... ] }`: any one of the forms above.
 - `ops.edit` is `{ default: <one of the forms above> }`.
@@ -77,6 +94,12 @@ So "signed-in users may post" is the rule `create: ['create-note']` plus a grant
 One consequence of `{ blank: true }` on `read`: rows are public until the first grant is made. After that,
 reading needs the view permission, so granting only `create-note` hides every note from that group, their
 own included. Grant `view-note` with it.
+
+A saved grant, like a registered rule, can take up to a minute to reach a running server. Wait before
+deciding it did not work.
+
+To make reading need a sign-in: set `read: ['view-note']` in the rule, run `npm run formats -- --apply`, and
+grant `view-note` to `authenticated` on the pattern's Access tab. Without the grant nobody but an admin reads.
 
 ### Asking in a component
 
@@ -125,17 +148,27 @@ await apiUpdate({ data: { id: note.id }, requestType: 'delete' })
 
 ## Reading and changing the site's data
 
-`npx dms` is the command-line tool for the site's content (it comes with `@availabs/dms`). Start the app
+`npx dms` is the command-line tool for the site's content (the `@availabs/dms-cli` package, installed with
+`@availabs/dms`; its docs are in `node_modules/@availabs/dms-cli/docs/`). Start the app
 first, then point the tool at it:
 
 ```bash
-export DMS_HOST=http://127.0.0.1:<port> DMS_APP=<VITE_DMS_APP from .env> DMS_TYPE=site
+export DMS_HOST=http://127.0.0.1:<port> DMS_APP=<VITE_DMS_APP from .env> DMS_TYPE=<VITE_DMS_TYPE from .env>
 npx dms site tree               # the site and its patterns
 npx dms raw list "notes|note"   # rows of one type
 npx dms --help
 ```
 
-Without a sign-in it sees what a signed-out visitor sees.
+Without a sign-in it sees what a signed-out visitor sees: rows it may not read come back as `no-access`
+placeholders. To act as a user, sign in and pass the token:
+
+```bash
+export DMS_AUTH_TOKEN=$(curl -s -X POST "$DMS_HOST/login" -H 'content-type: application/json' \
+  -d "{\"email\":\"you@example.com\",\"password\":\"your-password\",\"project\":\"$DMS_APP\"}" \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).user.token')
+```
+
+The same token works for a direct request to the server, in the `Authorization` header.
 
 ## Other users
 

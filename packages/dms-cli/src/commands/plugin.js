@@ -82,7 +82,7 @@ export function checkPackage(dir) {
 /** The release index of a plugin package folder. */
 export function buildIndex(dir) {
   const pkg = readPackage(dir);
-  const { api, activation, contributes, entries, permissions, settings } = pkg.dms || {};
+  const { api, activation, contributes, entries, permissions, settings, isolation, server, resources } = pkg.dms || {};
   const files = packageFiles(dir, pkg).map((rel) => {
     const buf = readFileSync(path.join(dir, rel));
     return { path: rel, size: buf.length, sha512: createHash('sha512').update(buf).digest('hex') };
@@ -97,6 +97,10 @@ export function buildIndex(dir) {
     entries: Object.fromEntries(Object.entries(entries || {}).map(([k, v]) => [k, norm(v)])),
     permissions: permissions || {},
     ...(settings ? { settings } : {}),
+    // an isolated (T2) plugin: run in its own process; what its server entry registers; what it may use
+    ...(isolation ? { isolation } : {}),
+    ...(server ? { server } : {}),
+    ...(resources ? { resources } : {}),
     files,
   };
   return index;

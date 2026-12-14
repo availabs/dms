@@ -148,6 +148,11 @@
 
 ## dms-server
 
+- [x] [Plugin host API: data types reach the server through `host`, not deep requires ("option 2")](./tasks/completed/plugin-host-api.md) — done 2026-12-13, `plat_tenant_hub`. `register(host)` gets db / metadata / lineage / tasks / storage / auth / dms (plugin API 1.2); 37 data-type files and the chat server entry converted; next: 2b (metadata writes through the host) and a Level 2 pilot.
+- [x] [Plugin host 2b: DAMA metadata writes go through `host.metadata`](./tasks/completed/plugin-host-2b.md) — done 2026-12-13, `plat_tenant_hub`. Every raw write to the sources/views tables in the data types and wcdb now calls `host.metadata` (update/merge for views and sources); wcdb's `music.*` tables registered as private DAMA sources.
+- [x] [Plugin isolation, Level 2: third-party server plugins in their own process, OS user and Postgres role](./tasks/completed/plugin-isolation-level-2.md) — done 2026-12-14, `plat_tenant_hub`. T2 plugins run in a bubblewrap sandbox with systemd limits and their own Postgres login, behind a hardened proxy; security-reviewed and fixed.
+- [ ] [Plugin isolation follow-ups (optional)](./tasks/current/plugin-isolation-follow-ups.md) — filed 2026-12-14, `plat_tenant_hub`. Pin declared reads to ids, run the accepted version, storage quota, OS user per plugin, egress filtering, ClickHouse, Docker/macOS/hub-flow checks.
+- [ ] [Stage 4 platform gaps: what an agent-built app needs to run with no server code of its own](./tasks/current/stage4-app-platform-gaps.md) — filed 2026-12-14, `plat_agent_built_apps`. `DMS_LOCAL_PLUGINS`, the `user:` rule clause and the SQLite sync id fix built; gaps from the aerth port logged here.
 - [ ] [Auth: the all-sites pages behind a verb, and what a new site is given](./tasks/current/auth-all-sites-verbs-and-site-defaults.md) — filed 2026-12-11, `plat_tenant_hub`. The all-sites Access pages and the platform routes are gated on membership of a group named `AVAIL`. Replace that with one verb, `all-sites`, on any site (no hub check, owner 2026-12-11) that only a named grant gives and only a holder can hand on; delete the group name from code; state a new site's groups and grants in one server function.
 - [ ] [Auth: forgot password mails a code and changes nothing until it is used](./tasks/current/auth-password-reset-by-code.md) — filed and **built** 2026-12-10, `shared_server_security`. `/password/reset` replaced any email's password with no sign-in; it now mails a code and `/password/reset/confirm` changes it. Needs a browser check, and the server and sites deployed together.
 - [ ] [Auth: verbs for creating a user with a password and setting a user's password](./tasks/current/auth-create-user-and-set-password-verbs.md) — filed 2026-12-10, `plat_agent_built_apps`. Two site verbs (`create-user`, `set-user-password`), two new routes, and `dms-server user add` / `user password` on the server's own machine; blocks testing rules as a second user in a starter app
@@ -957,6 +962,7 @@
 
 ### patterns/admin
 
+- [ ] [A theme's design system, viewable in the admin](./tasks/current/design-system-in-the-admin.md)
 
 
 - [x] Tenant table on the platform admin list page doesn't scroll: rows past the viewport are cut off behind the page. Reported 2026-09-29, **fixed 2026-09-29, uncommitted**.

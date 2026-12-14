@@ -302,11 +302,17 @@ isolation, a scrubbed environment), but that is not a security boundary.
 Later tiers, recorded so the plugin API is designed to allow them (its transport can become RPC without changing
 plugins):
 
+> **2026-12-13 (owner): superseded by [plugin-isolation-level-2.md](../completed/plugin-isolation-level-2.md).** Tiers are now
+> T0 native (us, in-process), T1 light (capability API only, later), T2 heavy (own process, OS user and Postgres
+> login; raw SQL only as a declared capability) and T3 container (optional). Isolation is by trust, not by data
+> type: AVAIL data types stay T0. Prior art: `research/plugin-isolation-prior-art.md`.
+
 | Tier | Who | Server code | DB | UI |
 |---|---|---|---|---|
-| v1, trusted | us (signed by our CI) | in-process; workers in their own processes | shared, through the plugin API | same origin, SSR |
-| isolated (later) | vetted partners | a process per plugin behind RPC, **own Postgres login role**, egress allow-list | own role, schema grants, statement timeout | same origin after review, else iframe |
-| untrusted (only if needed) | an open registry | WASM or a container, no raw SQL | host-mediated queries only | cross-origin iframe or worker + remote-dom; no SSR |
+| T0 native | us (signed by our CI) | in-process; workers in their own processes | shared, through `host` | same origin, SSR |
+| T1 light (later) | simple third-party plugins | capability API only; possibly one shared isolate runner | structured source API, no SQL | sandboxed |
+| T2 heavy | vetted third parties | own process, own OS user, on demand, behind the server's proxy | own login, server-owned tables, grants from the catalog; raw SQL only if declared | same origin after review, else iframe |
+| T3 container (optional) | operators who want it | container or VM | as T2 | as T2 |
 
 ### 6. Distribution: GitHub first (D8)
 
@@ -318,6 +324,13 @@ plugins):
    and npm-compatible hosting if needed (the release layout already matches npm).
 
 ## Phases
+
+> **2026-12-13 (owner):** the server half of the versioned plugin API is built:
+> [plugin-host-api.md](../completed/plugin-host-api.md) ("option 2"). Decided with it: trusted publishers get the same
+> `host` and later run in their own process with their own Postgres role (Level 2); data types keep their data as
+> DAMA sources, not hidden tables, which replaces this design's `"permissions": { "schemas": [...] }`; app plugins
+> without SQL (aerth) get row-level `host.data` later. 2b is done ([plugin-host-2b.md](../completed/plugin-host-2b.md)); Level 2 is planned in
+> [plugin-isolation-level-2.md](../completed/plugin-isolation-level-2.md).
 
 - **P0 (hazards first):** check `DMS_AUTH_MODE` on production (recorded as `log`: refused writes go through);
   the staging container sharing `host_id`; the core's special case for the routing plugin (`trsp-memory`,
@@ -335,7 +348,7 @@ plugins):
   `publish`); client + SSR loading from `var/plugins`; the installer (signature, digests, version folder);
   rolling restart for server parts; the admin view (hub Tenants tab) for installs and per-tenant activation.
 - **P3 (GitHub list):** `plugins.json` and `dms plugin search`.
-- **Later:** workers in a process per plugin; the isolated and untrusted tiers; TUF and hosted registry when
+- **Later:** the T2 tier ([plugin-isolation-level-2.md](../completed/plugin-isolation-level-2.md)) and T1; TUF and hosted registry when
   outside publishers come.
 
 ## P0 (hazards) findings (2026-11-23, read-only investigation; nothing changed on any server)

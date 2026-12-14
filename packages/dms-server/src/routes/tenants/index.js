@@ -66,7 +66,7 @@ async function staff(req, res) {
   return user;
 }
 
-const fail = (res, e) => res.status(e.status || 500).json({ error: e.message, ...(e.newPermissions ? { newPermissions: e.newPermissions } : {}) });
+const fail = (res, e) => res.status(e.status || 500).json({ error: e.message, ...(e.newPermissions ? { newPermissions: e.newPermissions, newPermissionLabels: e.newPermissions.map(require('../../plugins/isolation/manifest').describePermission) } : {}) });
 
 let running = null;
 

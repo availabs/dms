@@ -111,6 +111,29 @@ function registerInstalledServerPlugins(registerDatatype, { dir = pluginsDir(), 
     try {
       // A server entry may name the data type its routes mount under (`dataType`, e.g. a plugin `wcdb` keeping the
       // `/dama-admin/:pgEnv/now_playing/…` URLs its webhooks already call); the plugin's own name otherwise.
+      const index = releaseIndex(name, current, dir);
+      const isolated = index?.isolation === 'process';
+      // the operator's switches (plugin-isolation-level-2.md, design B): refuse isolated plugins, or refuse any
+      // installed plugin that would run inside the server process
+      if (isolated && process.env.DMS_PLUGIN_ISOLATED === 'refuse') {
+        console.warn(`[plugins] ${name} ${current}: runs isolated, and DMS_PLUGIN_ISOLATED=refuse; its server part is not loaded`);
+        continue;
+      }
+      if (!isolated && process.env.DMS_PLUGIN_REQUIRE_ISOLATION === '1') {
+        console.warn(`[plugins] ${name} ${current}: would run inside the server, and DMS_PLUGIN_REQUIRE_ISOLATION=1; its server part is not loaded`);
+        continue;
+      }
+      if (isolated) {
+        // never required here: the manifest says what it registers, its code runs in its own sandboxed process
+        const dataType = index.server?.dataType || name;
+        if (isRegistered(dataType)) continue;
+        require('./isolation/register').registerIsolatedPlugin(registerDatatype, {
+          index, releaseDir: path.join(dir, name, current), entry, apiVersion: require('./index').PLUGIN_API_VERSION,
+        });
+        loadedServer.set(name, current);
+        done.push(name);
+        continue;
+      }
       const mod = require(entry);
       const dataType = typeof mod?.dataType === 'string' && NAME.test(mod.dataType) ? mod.dataType : name;
       if (isRegistered(dataType)) continue;
@@ -141,7 +164,7 @@ function registerInstalledServerPlugins(registerDatatype, { dir = pluginsDir(), 
  *     this check is taken to have accepted its stored version's permissions.
  */
 function activationWriteCheck({ dir } = {}) {
-  const { checkConfig, permissionList } = require('./index');
+  const { checkConfig, releasePermissions } = require('./index');
   const refuse = (message, status = 400, extra = {}) => Object.assign(new Error(message), { status, ...extra });
   return {
     keys: ['plugin', 'version', 'config', 'permissions'],
@@ -161,15 +184,21 @@ function activationWriteCheck({ dir } = {}) {
       const problems = checkConfig(index.settings, merged.config);
       if (problems.length) throw refuse(`plugin ${name} ${version}: ${problems.join('; ')}`);
 
-      const needed = permissionList(index.permissions);
+      const needed = releasePermissions(index);
       if ('permissions' in data && !(Array.isArray(data.permissions) && data.permissions.every(p => typeof p === 'string'))) {
         throw refuse('plugin_activation: `permissions` is the list of permissions accepted');
       }
       if (op !== 'create') {
         const storedVersion = typeof stored?.version === 'string' ? stored.version.trim() : '';
-        const accepted = Array.isArray(data.permissions) ? data.permissions
+        let accepted = Array.isArray(data.permissions) ? data.permissions
           : Array.isArray(stored?.permissions) ? stored.permissions
-          : permissionList(storedVersion && releaseIndex(name, storedVersion, d)?.permissions);
+          : (storedVersion ? releasePermissions(releaseIndex(name, storedVersion, d)) : []);
+        // activations stored before server code's mode was listed (2026-12-14): a site whose stored version already
+        // ran in-process has accepted that; only a switch from isolated to in-process asks again
+        const storedIndex = storedVersion ? releaseIndex(name, storedVersion, d) : null;
+        if (storedIndex?.entries?.server && storedIndex.isolation !== 'process' && !accepted.includes('isolation:process')) {
+          accepted = [...accepted, 'server:in-process'];
+        }
         const newPermissions = needed.filter(p => !accepted.includes(p));
         if (newPermissions.length) {
           throw refuse(`plugin ${name} ${version} asks for permissions this site has not accepted: ${newPermissions.join(', ')}. ` +
@@ -187,12 +216,63 @@ function activationWriteCheck({ dir } = {}) {
 
 /** A release's permissions as "kind:value" strings, or [] (not installed). */
 function releasePermissions(name, version, dir = pluginsDir()) {
-  return require('./index').permissionList(releaseIndex(name, version, dir)?.permissions);
+  return require('./index').releasePermissions(releaseIndex(name, version, dir));
+}
+
+/**
+ * Plugins an app keeps in its own folders (`DMS_LOCAL_PLUGINS=./plugins/a,./plugins/b`, resolved against the working
+ * directory): each folder is a plugin package (a `package.json` with a `dms` manifest), its server part registered
+ * at start straight from the folder, the way `dms plugin pack` would describe it. Task:
+ * src/dms/planning/tasks/current/stage4-app-platform-gaps.md.
+ *   - It's the developer's own code, so there is no install, activation or consent step.
+ *   - The manifest is still validated, and an isolated one (`"isolation": "process"`) still runs in its own
+ *     sandboxed process, through the same supervisor and proxy as an installed one.
+ *   - A data type already registered under the plugin's name (compiled in) wins.
+ * Returns the names registered.
+ */
+function registerLocalPlugins(registerDatatype, { dirs = process.env.DMS_LOCAL_PLUGINS, isRegistered = () => false } = {}) {
+  const { validateManifest, PLUGIN_API_VERSION } = require('./index');
+  const done = [];
+  for (const raw of String(dirs || '').split(',').map(s => s.trim()).filter(Boolean)) {
+    const dir = path.resolve(raw);
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+      const errors = validateManifest(pkg);
+      if (errors.length) throw new Error(errors.join('; '));
+      const { dms } = pkg;
+      const name = dms.name || String(pkg.name).replace(/^@[^/]+\//, '').replace(/^dms-plugin-/, '').replace(/-/g, '_');
+      const norm = (p) => (typeof p === 'string' ? p.replace(/^\.\//, '') : p);
+      const index = {
+        name, version: pkg.version, api: dms.api, contributes: dms.contributes || {},
+        entries: Object.fromEntries(Object.entries(dms.entries || {}).map(([k, v]) => [k, norm(v)])),
+        permissions: dms.permissions || {},
+        ...(dms.isolation ? { isolation: dms.isolation } : {}),
+        ...(dms.server ? { server: dms.server } : {}),
+        ...(dms.resources ? { resources: dms.resources } : {}),
+      };
+      if (!index.entries.server) { console.warn(`[plugins] local ${name}: no server entry, nothing to register`); continue; }
+      const entry = path.join(dir, index.entries.server);
+      if (index.isolation === 'process') {
+        if (isRegistered(name)) continue;
+        require('./isolation/register').registerIsolatedPlugin(registerDatatype, { index, releaseDir: dir, entry, apiVersion: PLUGIN_API_VERSION });
+      } else {
+        const mod = require(entry);
+        const dataType = typeof mod?.dataType === 'string' && NAME.test(mod.dataType) ? mod.dataType : name;
+        if (isRegistered(dataType)) continue;
+        registerDatatype(dataType, mod, { authMode: 'enforce' });
+      }
+      loadedServer.set(name, `local:${index.version}`);
+      done.push(name);
+    } catch (e) {
+      console.error(`[plugins] DMS_LOCAL_PLUGINS ${raw}: not registered: ${e.message}`);
+    }
+  }
+  return done;
 }
 
 module.exports = {
   pluginsDir, releaseIndex, releaseFile, entryPath, ssrEntryUrl, currentVersion, setCurrentVersion, listInstalled,
-  registerInstalledServerPlugins, activationWriteCheck, releasePermissions,
+  registerInstalledServerPlugins, registerLocalPlugins, activationWriteCheck, releasePermissions,
   /** The version of `name` whose server code this process runs (registered at start), or null. */
   runningServerVersion: (name) => loadedServer.get(name) || null,
 };
