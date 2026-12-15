@@ -359,7 +359,8 @@ const parseBuckets = (v) => {
 /** One aggregate entry → values in columnsOf order (after the time/host/pid columns the caller supplies). */
 function entryValues(def, e) {
     const vals = [...e.k];
-    for (const m of def.measures) vals.push(e.m[m.name]);
+    // An int measure fed a fraction would fail the whole Postgres insert (BIGINT), losing the minute: round it.
+    for (const m of def.measures) vals.push(m.type === 'int' && e.m[m.name] !== null ? Math.round(e.m[m.name]) : e.m[m.name]);
     for (const h of def.histograms) {
         const hist = e.h[h];
         if (hist && hist.count) vals.push(hist.b, hist.sum, hist.count, hist.min, hist.max);

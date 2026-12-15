@@ -164,6 +164,17 @@ async function main(db) {
         assert.strictEqual((await rows(EVENTS, `WHERE app = 'anon'`))[0].user_id, null);
     });
 
+    await t('an int measure fed a fraction is rounded, not a failed flush (Postgres BIGINT)', async () => {
+        T._reset({ db, now: clock, env: env() });
+        now = START + 50 * MIN;
+        T.count(HTTP, { app: 'frac', route: '/f' }, { requests: 2.6 });
+        T.count(HTTP, { app: 'frac', route: '/f' }, { requests: 0.2 });
+        await T.flushNow();
+        const r = await rows(HTTP, `WHERE app = 'frac'`);
+        assert.deepStrictEqual(r.map(x => +x.requests), [3]);
+        assert.strictEqual(T.status().lastFlush.error, null);
+    });
+
     await t('user ids off: the session id stays, the session-to-user link is not stored, declared identifying columns blank', async () => {
         const visits = `visits_${SUFFIX}`, ident = `identify_${SUFFIX}`;
         T.defineTable(visits, { kind: 'append', columns: ['app', 'session_id', { name: 'user_id', type: 'int' }, { name: 'login', identifying: true }, 'name'] });

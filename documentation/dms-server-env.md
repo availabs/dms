@@ -105,6 +105,8 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_TELEMETRY_MAX_KEYS` | `10000` | Distinct keys per table per minute; more fold into one `__overflow__` key and count as dropped. |
 | `DMS_TELEMETRY_MAX_APPEND` | `5000` | Appended rows (events, error samples) per table per minute; more are dropped and counted. |
 | `DMS_TELEMETRY_FLUSH_MS` | `60000` | How often closed minutes are written. Tests shorten it. |
+| `DMS_TELEMETRY_HTTP` | `on` | `off` stops timing requests (`http_metrics`, `telemetry/http.js`). |
+| `DMS_TELEMETRY_PROCESS` | `on` | `off` stops the 10-second process sampler (`process_metrics`, `pool_metrics`, `telemetry/process.js`). |
 
 ## Sync
 

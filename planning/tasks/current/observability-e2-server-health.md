@@ -1,6 +1,6 @@
 # Observability E2: server health, request rate, errors and latency per route, and process saturation
 
-**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** next · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** built · **Release:** review — owner review and commit; deploy dms-server; the real-data `perf/` run (needs a garage backup restored locally) · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 **Project:** DMS library (dms-server) · **Topic:** dms-server · **Started:** 2026-12-15
 
@@ -149,36 +149,69 @@ read.saturation(db, { from, to })   // → per process: cpu %, rss, heap, loop p
 
 Every `/graph` request `console.log`s a line (`src/index.js`). E2 measures its cost on the real-data rig, with telemetry on and the line on or off, and records it here. E3 decides whether to keep, sample or drop it, since that's an inefficiency finding and the first one this data shows.
 
+## Implementation (2026-12-15)
+
+Built and tested: 13 checks pass on SQLite (`npm run test:telemetry-http`, now in `npm test`) and on Postgres
+(`npm run test:pg:telemetry-http`, a fresh Docker container); E1's suite still passes on both (19, with one new
+check); `test-transaction-guard`, `test-schema-drift` and `test-sites` pass.
+
+**Live check.** A scratch dms-server (scratchpad copy, SQLite `cli-test` config only, port 3457): `/` → `api /`,
+the status route's 401 → `refused`, `/graph` → `/graph:get` (a 500 for an empty request: `errors`), two random paths
+→ one `[unmatched]` row with 2 requests, `/sync/delta` → `sync`; `process_metrics` with 6 samples a minute;
+`writer_stats` at most 1.6 ms busy, no failed flush; SIGTERM still flushes.
+
+**Found on the way:**
+1. **An `int` measure fed a fraction failed the whole Postgres flush.** `cpu_user_ms` was declared `int`; CPU deltas
+   are fractional; Postgres refused the `BIGINT` and the minute was dropped (SQLite stored it silently). Fixed at
+   both levels: the CPU measures are `real`, and the writer now rounds every `int` measure when it builds rows, so a
+   wrong declaration can't lose a minute. Regression test in `test-telemetry.js`.
+2. **Event-loop delay read ~11 ms on an idle server**: `monitorEventLoopDelay` includes its own 10 ms timer interval.
+   The sampler subtracts it, so the §6 thresholds mean delay beyond normal.
+
+**Deviations from the plan above:**
+1. A request the client abandons is keyed with status class `aborted` (as well as the `aborted` measure), so its
+   duration doesn't mix with answered requests'.
+2. The sampler is started by `src/index.js`, not `activate()` (circular require). Added measure `heap_limit_mb`, so
+   `heap_pct` can be read (§6 "heap used / heap limit").
+3. Hosted sites mark the request inside `sites/index.js`, only when a site matches: a global mark before that
+   middleware would have labelled every later request `site`. SSR uses `mark('ssr')` before `mountSSR`, since every
+   request still unanswered there is SSR's; its assets (a file extension) key as `static [static js]`.
+4. `app` also comes from a matched route's `:app` parameter (the admin routes name it there).
+5. Reads: `by` also takes `kind`, `status` and `all`. Saturation's `cpu_pct` is CPU time over sampled time, per process.
+
+**Left:** the real-data `perf/` run (SPA and SSR, telemetry on vs off, plus the multi-tenant run and the `[graph]`
+line's cost) needs a recent garage backup restored into a local Postgres; nothing is restored locally yet.
+
 ## Files Requiring Changes
 
-- [ ] `packages/dms-server/src/telemetry/http.js`: new; middleware, route-template rules, host-to-app cache, the table
-- [ ] `packages/dms-server/src/telemetry/process.js`: new; sampler, the two tables
-- [ ] `packages/dms-server/src/telemetry/read.js`: new; `golden`, `saturation`
-- [ ] `packages/dms-server/src/telemetry/routes.js`: `GET /dms-admin/_telemetry/health`
-- [ ] `packages/dms-server/src/telemetry/index.js`: `activate()` starts the sampler
-- [ ] `packages/dms-server/src/index.js`: mount the middleware first; `req.telemetryRoute` on the collector, sites and SSR mounts (or in their modules)
-- [ ] `packages/dms-server/src/sites/index.js`, `routes/analytics/index.js`, the SSR mount in `src/index.js`: set `req.telemetryRoute`
-- [ ] `packages/dms-server/src/db/index.js`: `listPools()`
-- [ ] `packages/dms-server/src/routes/sync/ws.js`: `stats()` accessor
-- [ ] `packages/dms-server/tests/test-telemetry-http.js` (+ `-pg`), `tests/bench-telemetry-http.js`; `package.json` scripts; `test-telemetry-http.js` in the `test` chain
-- [ ] `documentation/telemetry.md` (the HTTP and process tables, the read API), `documentation/extension-points.md` (`req.telemetryRoute`), `documentation/dms-server-env.md` (`DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`: per-feature off switches)
-- [ ] `tests/CLAUDE.md`: rows for the new tests
+- [x] `packages/dms-server/src/telemetry/http.js`: new; middleware, route-template rules, host-to-app cache, the table
+- [x] `packages/dms-server/src/telemetry/process.js`: new; sampler, the two tables
+- [x] `packages/dms-server/src/telemetry/read.js`: new; `golden`, `saturation`
+- [x] `packages/dms-server/src/telemetry/routes.js`: `GET /dms-admin/_telemetry/health`
+- [x] ~~`telemetry/index.js`: `activate()` starts the sampler~~ → `src/index.js` starts it beside the jobs (index.js requiring process.js would be circular); `index.js` now rounds `int` measures (deviation 3)
+- [x] `packages/dms-server/src/index.js`: the middleware first; `mark('ssr')` before the SSR mount; the sampler started
+- [x] `packages/dms-server/src/sites/index.js`: sets `req.telemetryRoute` when a site matches. The collector needed nothing: it is a matched route (`/_dms/visits`, kind `api`)
+- [x] `packages/dms-server/src/db/index.js`: `listPools()`
+- [x] `packages/dms-server/src/routes/sync/ws.js`: `stats()` accessor
+- [x] `packages/dms-server/tests/test-telemetry-http.js` (+ `-pg`), `tests/bench-telemetry-http.js`; `package.json` scripts; `test-telemetry-http.js` in the `test` chain
+- [x] `documentation/telemetry.md` (the HTTP and process tables, the read API), `documentation/extension-points.md` (`req.telemetryRoute`), `documentation/dms-server-env.md` (`DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`: per-feature off switches)
+- [x] `tests/CLAUDE.md`: rows for the new tests
 
 ## Testing Checklist
 
 Unit and integration (an Express app over HTTP, fake clock, SQLite + Postgres):
-- [ ] A matched route is keyed by its template (`/dms-admin/:app/access-log`, never `/dms-admin/siteA/access-log`); a router's mount path is included
-- [ ] `/graph` keyed by Falcor method; static by extension class; SSR as `[ssr]`; the collector; 200 random paths make one `[unmatched]` key
-- [ ] Status classes; `errors` = 5xx, `refused` = 401/403, `timeouts` = 408 (the timeout middleware's own answer); a client abort counts `aborted` once, never twice with `finish`
-- [ ] Duration histogram: a route that sleeps 120 ms lands in (100, 250]
-- [ ] App: `X-DMS-App` wins; a page request by Host is attributed after the host cache fills; a hub tenant's requests never land under another app
-- [ ] Sampler: CPU, memory, loop delay (a 200 ms busy loop shows in `loop_max_ms`), GC count after `global.gc()` (`--expose-gc`), pools (a held connection shows in `waiting`), ws stats
-- [ ] `DMS_TELEMETRY_HTTP=off` / `DMS_TELEMETRY_PROCESS=off` / `DMS_TELEMETRY=off` each stop their part
-- [ ] Read API: rate, error rate and p95 on known rows match hand-computed values; hourly rows used beyond 30 days; per-app filter; 401/403/200
-- [ ] `change_log` unchanged after a burst of requests and a flush
+- [x] A matched route is keyed by its template (`/dms-admin/:app/access-log`, never `/dms-admin/siteA/access-log`); a router's mount path is included
+- [x] `/graph` keyed by Falcor method; static by extension class; SSR as `[ssr]`; the collector; 200 random paths make one `[unmatched]` key
+- [x] Status classes; `errors` = 5xx, `refused` = 401/403, `timeouts` = 408 (the timeout middleware's own answer); a client abort counts `aborted` once, never twice with `finish`
+- [x] Duration histogram: a route that sleeps 120 ms lands in (100, 250]
+- [x] App: `X-DMS-App` wins; a page request by Host is attributed after the host cache fills; a hub tenant's requests never land under another app
+- [x] Sampler: CPU, memory, loop delay (a 200 ms busy loop shows in `loop_max_ms`), GC count after `global.gc()` (`--expose-gc`), pools (a held connection shows in `waiting`), ws stats
+- [x] `DMS_TELEMETRY_HTTP=off` / `DMS_TELEMETRY_PROCESS=off` / `DMS_TELEMETRY=off` each stop their part
+- [x] Read API: rate, error rate and p95 on known rows match hand-computed values; hourly rows used beyond 30 days; per-app filter; 401/403/200
+- [x] `change_log` unchanged after a burst of requests and a flush
 
 Budget (D4), on the realistic rig (E1 §8, a site restored from garage's backup, never production):
-- [ ] Micro-benchmark: the middleware adds ≤ 0.1 ms p99 per request (expected a few µs), measured on a local Express app with and without it
+- [x] Micro-benchmark: the middleware adds ≤ 0.1 ms p99 per request → **2.7 µs** p99 (p50 1.6 µs), 2,000 live keys, three runs. End to end on a local Express app the difference is inside run-to-run noise (p50 47–48 µs without, 48–50 µs with)
 - [ ] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off: no difference beyond run-to-run noise (carried from E1); results recorded here as the baseline
 - [ ] Multi-tenant: a hub tenant's run is attributed to its app only (carried from E1)
 - [ ] The `[graph]` line's cost measured and recorded (§7)

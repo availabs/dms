@@ -112,11 +112,55 @@ Telemetry **data** stays out of every backup and seed; the schema stays, so a re
 - the nightly production dump: `pg_dump … --exclude-table-data='telemetry.*'` (garage's backup job);
 - preview stacks: `deploy/stacks.mjs` skips `TABLE DATA telemetry …` when seeding.
 
+## Server health (E2)
+
+What the server records about itself, all through the writer above
+(`planning/tasks/current/observability-e2-server-health.md`).
+
+**`http_metrics`** (`telemetry/http.js`): every request, by `app`, `kind`, `method`, `route`, `status_class`, with
+`requests`, `errors` (5xx), `refused` (401/403), `timeouts` (408), `aborted`, `bytes_out` (Content-Length when
+set) and a `duration` histogram (start of the request → response finished). The middleware is mounted first in
+`src/index.js`. A request the client abandons is counted once, with status class `aborted`.
+
+| `kind` | `route` |
+|---|---|
+| `api` | the matched Express route's template, mount path included: `/dms-admin/:app/access-log` |
+| `sync` | the same, for `/sync/…` |
+| `graph` | `/graph:get`, `/graph:set`, `/graph:call` (`/graph:unknown` when Falcor parsed nothing) |
+| `site` | a hosted site (`sites/index.js`): `[site page]`, or `[static js]` / `css` / `image` / `font` / … |
+| `ssr` / `static` | server-rendered pages: `[ssr]`; their assets by class, as `static` |
+| `unmatched` | `[unmatched]`: every path nothing answered, scanners included |
+
+A middleware that answers without an Express route sets `req.telemetryRoute = { kind, route }`
+(`documentation/extension-points.md`). `app` is the request's `dms_app` / `X-DMS-App`, a matched route's `:app`, or
+the Host's app (a cache filled off the request path, so a host's first request may show `''`).
+
+**`process_metrics`** (`telemetry/process.js`, every 10 s, one row per process per minute): CPU ms (user, system),
+RSS / heap used / heap total / heap limit / external MB, event-loop delay p99 and max (ms beyond the monitor's
+10 ms interval, so idle ≈ 0), GC count / major / ms, active handles, WebSocket clients, sync rooms, broadcasts.
+**`pool_metrics`**: each open Postgres pool by config name: total, least idle, most waiting, and how many samples
+had anyone waiting.
+
+**Reading them** (`telemetry/read.js`): `golden(db, { from, to, app?, kind?, route?, by })` → requests,
+`rate_per_min`, `errors`, `error_rate`, `refused`, `timeouts`, `aborted`, `p50` / `p95` / `p99` / `max` per route,
+app, kind, status, minute or hour; `saturation(db, { from, to, by? })` → per process `cpu_pct`, `heap_pct`,
+`loop_p99_ms`, `gc_ms_per_min`, … and per pool `waiting_pct`. Windows over 48 hours (or older than 30 days) read the
+hourly rollup plus the minutes it hasn't reached. Over HTTP: `GET /dms-admin/_telemetry/health?minutes=60&by=route`
+(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series), AVAIL only.
+
+Measured cost (`npm run bench:telemetry-http`): about 2.7 µs added per request at p99 with 2,000 live keys
+(budget 100 µs).
+
 ## Settings
 
 `DMS_TELEMETRY`, `DMS_TELEMETRY_USER_IDS`, `DMS_TELEMETRY_MAX_KEYS`, `DMS_TELEMETRY_MAX_APPEND`,
-`DMS_TELEMETRY_FLUSH_MS`: `documentation/dms-server-env.md`.
+`DMS_TELEMETRY_FLUSH_MS`, `DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`: `documentation/dms-server-env.md`.
+
+**An `int` measure is rounded when written**: Postgres stores it as `BIGINT`, and one fraction would fail the whole
+minute's insert. Declare `{ type: 'real' }` for anything fractional (ms, MB).
 
 ## Tests
 
 `npm run test:telemetry` (SQLite, in `npm test`), `npm run test:pg:telemetry` (Docker), `npm run bench:telemetry`.
+Server health: `npm run test:telemetry-http` (in `npm test`), `npm run test:pg:telemetry-http`,
+`npm run bench:telemetry-http`.

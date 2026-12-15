@@ -261,6 +261,7 @@ function createSitesMiddleware({ sitesDir, reloadIntervalMs = 1000, aliasOf = nu
     const stand = aliasOf ? aliasOf(host) : null;
     const match = resolveSite(host) || (stand ? resolveSite(normalizeHost(stand)) : null);
     if (!match) return next();
+    req.telemetryRoute = { kind: 'site', route: null };   // telemetry/http.js: keyed by file class, never the path
 
     res.set(SECURITY_HEADERS);
     const pathname = req.path;

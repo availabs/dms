@@ -35,6 +35,10 @@ if (HEAP_SNAPSHOT_THRESHOLD_MB > 0) {
 }
 
 const app = express();
+// Telemetry: every request timed, first in line so static files, SSR and the 404 count too (src/telemetry/http.js,
+// plat_observability E2). Synchronous and O(1); DMS_TELEMETRY_HTTP=off stops it.
+const telemetryHttp = require('./telemetry/http');
+app.use(telemetryHttp.middleware());
 app.use(compression())
 
 // Site hosting: a request for a site's host gets that site's built client files
@@ -191,6 +195,7 @@ registerAccessLogRoutes(app, { authDbEnv });
 require('./telemetry/routes').registerTelemetryRoutes(app, { authDbEnv });
 require('./telemetry').activate();
 require('./telemetry/jobs').start();
+require('./telemetry/process').start();     // the 10 s saturation sampler (E2); DMS_TELEMETRY_PROCESS=off stops it
 
 // Format declarations — what scripts/register-formats.js registered for a site, read-only (routes/auth/formats.js)
 require('./routes/auth/formats').registerFormatRoutes(app);
@@ -511,6 +516,8 @@ async function setupAndListen() {
       ssrSetup = require('url').pathToFileURL(fromApp.resolve('@availabs/dms/src/render/ssr2/express/setup.mjs')).href;
     }
     const { mountSSR } = await import(ssrSetup);
+    // Everything still unanswered from here on is server-rendered (or its static assets): telemetry's kind `ssr`
+    app.use(telemetryHttp.mark('ssr'));
     const pgEnvStr = process.env.DMS_PG_ENVS || process.env.VITE_DMS_PG_ENVS || '';
     const pgEnvs = pgEnvStr.split(',').filter(Boolean);
 

@@ -518,8 +518,21 @@ function getPostgresCredentials(pgEnv) {
   return loadConfig(pgEnv);
 }
 
+/** Open Postgres pools, for the telemetry sampler (telemetry/process.js): [{ name, total, idle, waiting }]. */
+function listPools() {
+  const out = [];
+  for (const [name, db] of Object.entries(databases)) {
+    const pool = db && db.type === 'postgres' && db.pool;
+    if (pool && typeof pool.totalCount === 'number') {
+      out.push({ name, total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount });
+    }
+  }
+  return out;
+}
+
 module.exports = {
   getDb,
+  listPools,
   getChDb,
   awaitReady,
   getClient,

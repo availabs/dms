@@ -677,8 +677,22 @@ function getWSS() {
   return wss;
 }
 
+// For the telemetry sampler (telemetry/process.js): current counts, and broadcasts since the last call.
+let _lastBroadcast = { count: 0, bytes: 0 };
+function stats() {
+  const out = {
+    clients: wss ? wss.clients.size : 0,
+    rooms: rooms.size,
+    broadcasts: _stats.broadcastCount - _lastBroadcast.count,
+    broadcastKB: (_stats.broadcastMsgBytes - _lastBroadcast.bytes) / 1024,
+  };
+  _lastBroadcast = { count: _stats.broadcastCount, bytes: _stats.broadcastMsgBytes };
+  return out;
+}
+
 module.exports = {
   initWebSocket,
+  stats,
   notifyChange,
   getWSS,
   // Exposed for testing
