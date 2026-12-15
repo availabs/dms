@@ -10,6 +10,7 @@
  *   dms db   the tenant app's schema `dms_<app>` (site, patterns, pages, datasets, split data tables,
  *            formats); its rows in the shared `dms.change_log`, `dms.page_visits`, `dms.formats` and
  *            `dms.data_items` (legacy remnants)
+ *            and its rows in the `telemetry` schema (not backed up: metrics and events, not records)
  *   auth db  the project `<app>`; the groups linked to it and to no other project, plus `<app> Admin` /
  *            `<app> Public` by name (initSetup re-uses a group that exists: a stale one would hand the
  *            old members to a new tenant of the same name) with their memberships; the project's
@@ -255,6 +256,8 @@ async function deleteDmsData(plan) {
     if (present.has('page_visits')) await tx.query('DELETE FROM dms.page_visits WHERE app = $1', [plan.app]);
     if (present.has('formats')) await tx.query('DELETE FROM dms.formats WHERE app = $1', [plan.app]);
     if (present.has('data_items')) await tx.query('DELETE FROM dms.data_items WHERE app = $1', [plan.app]);
+    // Telemetry isn't an audit record, and its events name users: it goes with the tenant, unbacked (src/telemetry).
+    await require('../../telemetry').purgeApp(tx, plan.app);
     await tx.query(`DROP SCHEMA IF EXISTS ${plan.schemaSql} CASCADE`);
   });
 }

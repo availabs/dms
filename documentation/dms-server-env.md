@@ -94,6 +94,18 @@ no flag: the rules interpreter (`judge.js`) is the only judge.
 | `DMS_ACCESS_LOG` | `on` | `off` stops recording refusals (`src/access-log`). |
 | `DMS_ACCESS_LOG_DAYS` | `90` | Rows not seen for this many days are deleted (checked at most once a day). |
 
+## Telemetry
+
+The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiative `plat_observability`).
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DMS_TELEMETRY` | `on` | `off` stops recording and writing telemetry, and its jobs (rollup, retention). |
+| `DMS_TELEMETRY_USER_IDS` | `on` | `off` blanks every identifying column (`user_id`, `user_email`, declared ones) before a row is held, and stores nothing in a session-to-user link table (`links: true`). Anonymous session ids are kept. |
+| `DMS_TELEMETRY_MAX_KEYS` | `10000` | Distinct keys per table per minute; more fold into one `__overflow__` key and count as dropped. |
+| `DMS_TELEMETRY_MAX_APPEND` | `5000` | Appended rows (events, error samples) per table per minute; more are dropped and counted. |
+| `DMS_TELEMETRY_FLUSH_MS` | `60000` | How often closed minutes are written. Tests shorten it. |
+
 ## Sync
 
 | Variable | Default | What it does |

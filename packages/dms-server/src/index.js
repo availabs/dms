@@ -186,6 +186,12 @@ app.use(createJwtMiddleware(authDbEnv));
 const { registerAccessLogRoutes } = require('./access-log');
 registerAccessLogRoutes(app, { authDbEnv });
 
+// Telemetry — the observability writer (src/telemetry; plat_observability E1): counted in memory, written once a
+// minute into the `telemetry` schema. GET /dms-admin/_telemetry/status is AVAIL only. DMS_TELEMETRY=off stops it.
+require('./telemetry/routes').registerTelemetryRoutes(app, { authDbEnv });
+require('./telemetry').activate();
+require('./telemetry/jobs').start();
+
 // Format declarations — what scripts/register-formats.js registered for a site, read-only (routes/auth/formats.js)
 require('./routes/auth/formats').registerFormatRoutes(app);
 
@@ -579,6 +585,17 @@ async function setupAndListen() {
     }
     console.log('');
   });
+
+  // A deploy's restart sends SIGTERM: write what telemetry and the access log hold in memory first (3 s cap),
+  // so the last minute isn't lost. A second signal takes the default action (exit at once).
+  const flushAndExit = (signal) => {
+    console.log(`[shutdown] ${signal}: flushing telemetry and access log`);
+    const cap = new Promise(r => setTimeout(r, 3000));
+    Promise.race([Promise.allSettled([require('./telemetry').flushNow(3000), require('./access-log').flush()]), cap])
+      .finally(() => process.exit(0));
+  };
+  process.once('SIGTERM', () => flushAndExit('SIGTERM'));
+  process.once('SIGINT', () => flushAndExit('SIGINT'));
 
   // WebSocket for sync — attach after server is listening
   const { initWebSocket, notifyChange } = require('./routes/sync/ws');

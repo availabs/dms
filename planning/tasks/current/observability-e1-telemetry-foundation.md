@@ -1,6 +1,6 @@
 # Observability E1: the telemetry foundation (schema, buffered writer, retention, off switch, backup exclusion)
 
-**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** next · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** built · **Release:** review — owner review and commit; deploy dms-server; ssangdod adds the garage dump exclusion (D5) · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 **Project:** DMS library (dms-server) + deploy · **Topic:** dms-server · **Started:** 2026-12-15
 
@@ -124,7 +124,7 @@ Rules, each one there to keep requests fast:
 | `DMS_TELEMETRY_MAX_KEYS` | `10000` | per table per minute |
 | `DMS_TELEMETRY_MAX_APPEND` | `5000` | per table per minute |
 | `DMS_TELEMETRY_FLUSH_MS` | `60000` | tests shorten it |
-| `DMS_TELEMETRY_USER_IDS` | `on` | `off`: the writer blanks every `user_id` (to `NULL`) in `count`/`observe`/`append`, before the row is held in memory, for every table. Owner, 2026-12-15 |
+| `DMS_TELEMETRY_USER_IDS` | `on` | `off`: the writer blanks every identifying column (`user_id`, `user_email`, or declared `identifying: true`) to `NULL` before the row is held in memory, for every table; a table declared `links: true` (the session-to-user link) stores nothing. Session ids are kept. Owner, 2026-12-15 |
 
 Later tasks add per-feature switches (`DMS_TELEMETRY_HTTP=off`, …) through the same helper.
 
@@ -159,48 +159,84 @@ Test sites are too light to show a cost; real sites are much heavier (owner, 202
 - Run the `perf/` tool against them in SPA and SSR mode, with `DMS_TELEMETRY=on` and `off`. E1 records only `writer_stats`, so the two runs should match. That run is the baseline every later task compares against.
 - A preview stack (`npm run deploy -- <site> --preview`) is the fallback when a local restore is too big.
 
+## Implementation (2026-12-15)
+
+Built and tested. 18 checks pass on SQLite (`npm run test:telemetry`, now in `npm test`) and on Postgres
+(`npm run test:pg:telemetry`, a fresh Docker container); `test-schema-drift` and `test-transaction-guard` pass.
+
+**Live check.** A scratch dms-server (copy in the scratchpad, SQLite `cli-test` config only, port 3457): booted
+clean, created `telemetry_job_state`, `telemetry_writer_stats` and `_hourly`, wrote one `writer_stats` row per
+minute, the status route answered 401 signed out; SIGTERM at 17:26:05 printed `[shutdown]`, wrote the minute in
+progress and exited.
+
+**Deviations from the plan above:**
+1. **No `telemetry.sql` / `initTelemetry()`.** The schema and `job_state` are in `migrate_dms_core.sql` / `.sqlite.sql`,
+   which run on every boot, fresh or existing, so the schema-drift guard stays satisfied with no baseline change.
+   Every other table's DDL is generated from its `defineTable()` spec on the first flush: one source of truth for
+   columns, in both dialects.
+2. **Tables evolve.** The benchmark found it: adding a measure to an existing table broke every flush
+   (`CREATE TABLE IF NOT EXISTS` adds no column). `ensureTables` now adds the missing columns (nullable). The INSERT
+   cache is keyed by the column list for the same reason (it used to key on the count). Both have a regression test.
+3. **A lease row instead of `pg_advisory_lock`.** The jobs pause between batches; a session lock would pin a pooled
+   connection for the whole run. One conditional `UPDATE` on `job_state` (`runner`, 15-minute lease) works on both
+   databases.
+4. **Rollup sums in JS**, not SQL: histogram arrays add element by element with the same code on both databases.
+5. **Postgres inserts take one `jsonb` parameter per 500-row chunk** (`jsonb_to_recordset`, JSON arrays → `BIGINT[]`).
+   With `$N` parameters a 10,000-key flush kept the event loop busy 58–65 ms (pg serialises each of ~300,000
+   parameters); now 21 ms.
+6. **The flush budget is event-loop time, not wall time.** `writer_stats` records both: `busy_ms` (the budget) and
+   `flush_ms` (wall, mostly waiting on the database, while requests run). Connecting, `BEGIN` and `COMMIT` count as
+   waiting.
+7. **Raw tables have no primary key**, so a shutdown flush of a partial minute plus the rest of that minute are two
+   rows that sum correctly. The rollup's idempotence comes from the high-water mark committed with its insert.
+8. **Preview stacks needed no filter change** (see Files).
+
+**Left for others:** the garage dump exclusion (D5, ssangdod); the real-data `perf/` baseline and the multi-tenant
+run move to E2 (proposed), where per-request recording starts.
+
 ## Files Requiring Changes
 
-- [ ] `packages/dms-server/src/db/sql/dms/telemetry.sql`, `telemetry.sqlite.sql`: new
-- [ ] `packages/dms-server/src/db/index.js`: `initTelemetry()` for the `dms` role
-- [ ] `packages/dms-server/src/telemetry/index.js`: new; writer, `defineTable`, `count`/`observe`/`append`, `activate`, `flushNow`, `purgeApp`, `_reset`
-- [ ] `packages/dms-server/src/telemetry/histogram.js`: new; bounds, bucket add, percentile estimate
-- [ ] `packages/dms-server/src/telemetry/jobs.js`: new; rollup, retention, advisory lock, `job_state`
-- [ ] `packages/dms-server/src/telemetry/routes.js`: new; `GET /dms-admin/_telemetry/status`
-- [ ] `packages/dms-server/src/index.js`: activate, the route, the shared SIGTERM flush (telemetry + access-log)
-- [ ] `packages/dms-server/src/routes/tenants/delete.js`: `purgeApp` in step 3; leave telemetry out of the tenant backup
-- [ ] `packages/dms-server/tests/test-telemetry.js` (SQLite) and `test-telemetry-pg.js` (Postgres); `package.json` scripts `test:telemetry`, `test:pg:telemetry`, and `test-telemetry.js` added to the `test` chain
-- [ ] `packages/dms-server/tests/bench-telemetry.js`: new; the record-cost and flush-cost benchmark
-- [ ] `deploy/stacks.mjs` (root repo): skip `telemetry` table data when seeding
+- [x] ~~`telemetry.sql` / `telemetry.sqlite.sql`~~ → the schema and `job_state` went into `migrate_dms_core.sql` / `.sqlite.sql` (see Implementation, deviation 1)
+- [x] ~~`src/db/index.js` `initTelemetry()`~~ → not needed: the migration runs on every boot for the `dms` role
+- [x] `packages/dms-server/src/telemetry/index.js`: new; writer, `defineTable`, `count`/`observe`/`append`, `activate`, `flushNow`, `purgeApp`, `_reset`
+- [x] `packages/dms-server/src/telemetry/histogram.js`: new; bounds, bucket add, percentile estimate
+- [x] `packages/dms-server/src/telemetry/jobs.js`: new; rollup, retention, advisory lock, `job_state`
+- [x] `packages/dms-server/src/telemetry/routes.js`: new; `GET /dms-admin/_telemetry/status`
+- [x] `packages/dms-server/src/index.js`: activate, the route, the shared SIGTERM flush (telemetry + access-log)
+- [x] `packages/dms-server/src/routes/tenants/delete.js`: `purgeApp` in step 3; leave telemetry out of the tenant backup
+- [x] `packages/dms-server/tests/test-telemetry.js` (SQLite) and `test-telemetry-pg.js` (Postgres); `package.json` scripts `test:telemetry`, `test:pg:telemetry`, and `test-telemetry.js` added to the `test` chain
+- [x] `packages/dms-server/tests/bench-telemetry.js`: new; the record-cost and flush-cost benchmark
+- [x] `deploy/stacks.mjs` (root repo): a comment only. `restorePlan` restores just `dms` and the apps' schemas, so `telemetry` never enters a seed
 - [ ] garage's nightly backup job (outside this repo): `--exclude-table-data='telemetry.*'`
-- [ ] `documentation/telemetry.md`: new; `documentation/extension-points.md`: a row if plugins may record
+- [x] `documentation/telemetry.md`: new; `documentation/extension-points.md`: a row if plugins may record
 
 ## Testing Checklist
 
 Unit and integration, SQLite and Postgres:
-- [ ] Schema is created on a fresh db and on an existing one (boot twice: no errors, no red "Query error" lines)
-- [ ] `count`/`observe`/`append` before `activate()` touch no database (a test with no db and the `no-remote-dms` guard)
-- [ ] One minute's counts are written once, as one row per key per process; two simulated processes produce two rows that sum correctly
-- [ ] Histogram buckets add correctly; the percentile estimate is within one bucket of the true value on a known distribution
-- [ ] Key cap: the 10,001st key folds into `__overflow__` and `dropped` counts it; the append cap likewise
-- [ ] A failed flush retries once, then drops and counts; memory stays bounded over 1,000 failed minutes
-- [ ] `DMS_TELEMETRY=off`: no timers, no writes, `record` returns at once
-- [ ] `DMS_TELEMETRY_USER_IDS=off`: a row recorded with a `user_id` is held and written with `NULL`; `on` keeps it
-- [ ] Rollup: an hour's minute rows sum into `_hourly`; running it twice changes nothing
-- [ ] Retention deletes in batches; with a scaled clock, only rows past their period go
-- [ ] Two processes on one Postgres: only one runs the jobs (advisory lock)
-- [ ] `purgeApp` removes an app's rows from every table with `app`, and nothing else
-- [ ] Sync: `change_log`'s max revision is unchanged after a flush and after the jobs
-- [ ] SIGTERM flushes the current minute (access-log too) within 3 s
-- [ ] Status route: 401 signed out, 403 for an app admin, 200 for `AVAIL`
+- [x] Schema is created on a fresh db and on an existing one (boot twice: no errors, no red "Query error" lines)
+- [x] `count`/`observe`/`append` before `activate()` touch no database (a test with no db and the `no-remote-dms` guard)
+- [x] One minute's counts are written once, as one row per key per process; two simulated processes produce two rows that sum correctly
+- [x] Histogram buckets add correctly; the percentile estimate is within one bucket of the true value on a known distribution
+- [x] Key cap: the 10,001st key folds into `__overflow__` and `dropped` counts it; the append cap likewise
+- [x] A failed flush retries once, then drops and counts; memory stays bounded over 1,000 failed minutes
+- [x] `DMS_TELEMETRY=off`: no timers, no writes, `record` returns at once
+- [x] `DMS_TELEMETRY_USER_IDS=off`: a row recorded with a `user_id` is held and written with `NULL`; `on` keeps it
+- [x] With it off, a session id is kept, a `links: true` table stores nothing, a declared identifying column is blanked; on, the link is kept (owner 2026-12-15)
+- [x] Rollup: an hour's minute rows sum into `_hourly`; running it twice changes nothing
+- [x] Retention deletes in batches; with a scaled clock, only rows past their period go
+- [x] Two processes on one Postgres: only one runs the jobs (a lease row, not an advisory lock; deviation 3)
+- [x] `purgeApp` removes an app's rows from every table with `app`, and nothing else
+- [x] Sync: `change_log`'s max revision is unchanged after a flush and after the jobs
+- [x] SIGTERM flushes the current minute (access-log too) within 3 s
+- [x] Status route: 401 signed out, 403 for an app admin, 200 for `AVAIL`
 
 Budget (D4), on the realistic rig (§8):
-- [ ] Benchmark: `record` ≤ 0.1 ms p99 (expected microseconds) with 10,000 live keys
-- [ ] Flush of 10,000 keys: ≤ 50 ms total, no synchronous slice over 5 ms (`max_block_ms`)
-- [ ] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off: no difference beyond run-to-run noise; results recorded here as the baseline
-- [ ] Multi-tenant: a hub tenant's run writes nothing under another app
+- [x] Benchmark: `record` ≤ 0.1 ms p99 (expected microseconds) with 10,000 live keys → **2.2 µs** p99 (count + observe), Postgres and SQLite
+- [x] Flush of 10,000 keys: ≤ 50 ms of event-loop time, no synchronous slice over 5 ms (`max_block_ms`) → Postgres **21 ms** busy (wall ~170 ms, waiting on the db), longest slice **≤ 3 ms**, five runs. SQLite: 72 ms busy (in-process; dev and tests only, reported not judged)
+- [ ] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off, on a backup-restored site → **moved to E2** (proposed): E1 records nothing per request, so on vs off differs only by a once-a-minute timer whose cost is measured directly above. E2's request middleware is the first thing the rig can show
+- [ ] Multi-tenant: a hub tenant's run writes nothing under another app → **E2** (E1 writes no per-app rows; `purgeApp` and app scoping are unit-tested)
 
 Backups:
-- [ ] Garage job located; its location recorded here; exclusion added
-- [ ] A restored dump has the `telemetry` tables, empty; the server writes to them
-- [ ] A preview-stack seed skips `telemetry` data
+- [ ] Garage job located; its location recorded here; exclusion added → ssangdod (D5)
+- [ ] A restored dump has the `telemetry` tables, empty; the server writes to them → after D5's exclusion is live
+- [x] A preview-stack seed skips `telemetry` data
