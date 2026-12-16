@@ -56,9 +56,11 @@ const { createSitesMiddleware } = require('./sites');
 // keep the in-browser compiler.
 const siteCss = require('./css/siteCss');
 const appRoot = require('path').resolve(__dirname, '../../../../..');
+// The build is the app's: DMS_APP_ROOT (the launcher sets it in an app folder that installed this server from npm),
+// else the repo layout (dms-template), as the server render finds it below.
 const cssManifest = () => process.env.DMS_CSS_MANIFEST
   || (process.env.NODE_ENV === 'production'
-    ? require('path').join(require('path').resolve(appRoot, process.env.DMS_DIST_DIR || 'dist'), 'client', '.dms', 'css-candidates.json')
+    ? require('path').join(require('path').resolve(process.env.DMS_APP_ROOT ? require('path').resolve(process.env.DMS_APP_ROOT) : appRoot, process.env.DMS_DIST_DIR || 'dist'), 'client', '.dms', 'css-candidates.json')
     : null);
 const siteType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE;
 siteCss.registerRoutes(app, { defaultManifest: cssManifest });
@@ -73,6 +75,11 @@ require('./routes/analytics').registerAnalyticsCollector(app, { sitesDir: `${app
 require('./routes/dms/write-checks').registerWriteCheck('plugin_activation', pluginStore.activationWriteCheck());
 // a site row created with no grants gets a new site's defaults (routes/auth/siteDefaults.js)
 require('./routes/dms/write-checks').registerWriteCheck('site', require('./routes/auth/siteDefaults').siteWriteCheck());
+
+// The remote MCP server and its OAuth sign-in (src/mcp; agent-themes-from-chat.md P5), when @availabs/dms-mcp is
+// installed: before the hosted sites, so a site's own address serves /mcp and its own consent page. Its routes
+// parse their own bodies and set their own CORS. The auth database and port are read at request time.
+require('./mcp').mountMcp(app, { getDb: () => getDb(authDbEnv), port: () => PORT });
 
 app.use(createSitesMiddleware({
   sitesDir: `${appRoot}-sites`,
@@ -202,6 +209,9 @@ require('./routes/domains').registerDomainRoutes(app);
 // Their files are served by a listener of their own on DMS_APP_CONTENT_PORT, another origin (src/app_content).
 require('./app_content').mount(app);
 
+// Which site a host shows, and the hub's sign-up page: GET /_dms/site (routes/hostSite.js; dms login / publish)
+require('./routes/hostSite').registerHostSiteRoutes(app);
+
 // Deleting a tenant of the hub, with a backup first (routes/tenants; tenant-subdomain-uniqueness.md)
 require('./routes/tenants').registerTenantRoutes(app);
 
@@ -211,6 +221,19 @@ pluginRoutes.registerAdminRoutes(app, {
   siteCan: require('./routes/auth').siteCan,
   requireUser: require('./routes/auth/requestUser').requireUser,
 });
+
+// Theme drafts built into plugin releases by this server (plugins/themeRoutes.js; agent-themes-from-chat.md P3):
+// manage-themes on the site row, judged whatever DMS_AUTH_MODE says; and the check on every `theme_draft` write
+require('./plugins/themeRoutes').registerThemeRoutes(app);
+require('./plugins/themeRoutes').registerDraftWriteCheck();
+
+// Files into a static app or a theme draft from outside an agent (file_intake; agent-design-systems-full-method.md
+// P7): upload links for the signed-in person, and an https import guarded against this server's own network
+require('./file_intake').registerFileIntakeRoutes(app);
+
+// Screenshots of the site's own pages and its static apps, for an agent to look at what it made (screenshot;
+// agent-design-systems-full-method.md P8): headless Chromium when playwright-core is installed, only this site's origins
+require('./screenshot').registerScreenshotRoutes(app, { port: () => PORT });
 
 // A site's icon, app name and colours; its manifest, icons and service worker by Host (routes/appSettings;
 // site-app-settings-pwa.md)

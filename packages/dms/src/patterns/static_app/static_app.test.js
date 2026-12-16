@@ -154,9 +154,18 @@ describe('bridge: answering', () => {
 
 describe('the pattern type', () => {
   const def = getPatternType('static_app')
-  it('is registered with both row kinds\' rules', () => {
-    expect(Object.keys(def.authRules).sort()).toEqual(['file', 'record'])
+  it('is registered with its row kinds\' rules', () => {
+    expect(Object.keys(def.authRules).sort()).toEqual(['blob', 'file', 'record', 'release'])
     expect(def.admin.addable).toBe(true)
+  })
+  it('blobs: immutable through the row API; releases: written by the server only', () => {
+    expect(def.authRules.blob.serverOnly).toEqual(['edit', 'delete'])
+    expect(def.authRules.release.serverOnly).toBe(true)
+  })
+  it('the pattern row\'s live_release is claimed for edit-app, beside edit-pattern\'s *', () => {
+    const self = def.authVocabulary.self
+    expect(self.find(v => v.value === 'edit-app')).toMatchObject({ fields: ['live_release'] })
+    expect(self.find(v => v.value === 'edit-pattern').fields).toEqual(['*'])
   })
   it('a new pattern starts with public view-app and authenticated use-app', () => {
     const row = stampPatternRow({ pattern_type: 'static_app', name: 'App' })

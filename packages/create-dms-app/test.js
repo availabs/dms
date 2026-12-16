@@ -33,7 +33,7 @@ try {
   const localPkg = JSON.parse(fs.readFileSync(path.join(local, 'package.json'), 'utf8'));
   assert.strictEqual(localPkg.dependencies['@availabs/dms-server'], 'file:' + path.join(tarballs, 'availabs-dms-server-0.1.0.tgz'));
   assert.strictEqual(localPkg.dependencies['@availabs/dms-cli'], 'file:' + path.join(tarballs, 'availabs-dms-cli-0.1.0.tgz'));
-  assert.strictEqual(localPkg.devDependencies['@availabs/dms-mcp'], 'next'); // no tarball of it here
+  assert.strictEqual(localPkg.dependencies['@availabs/dms-mcp'], 'next'); // no tarball of it here
   assert.ok(JSON.parse(fs.readFileSync(path.join(local, '.mcp.json'), 'utf8')).mcpServers.dms);
 
   assert.strictEqual(appName('Field Notes 2!'), 'field_notes_2');

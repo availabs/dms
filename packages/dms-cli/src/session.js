@@ -5,7 +5,7 @@
  *
  * The file is `.dms/agent-session.json` in the app folder (the nearest folder above the working folder
  * that has a `.dms/` folder, else one with a `package.json`, else the working folder), mode 0600, or the
- * path in `DMS_MCP_SESSION`. It holds { host, app, email, user_id, project, token, created_at }.
+ * path in `DMS_MCP_SESSION`. It holds { host, app, type?, email, user_id, project, token, created_at }.
  *
  * Nothing here writes to stdout: the MCP server speaks its protocol there.
  * Task: dms planning/tasks/current/dms-mcp-server.md.
@@ -119,7 +119,7 @@ export async function pollDeviceLogin({ host, device_code }) {
  * Poll until the person answers or the codes expire; on approval the session is written.
  * @returns {Promise<{ state, session?, path? }>}
  */
-export async function waitForDeviceLogin({ host, app, start, onTick, path = sessionPath() }) {
+export async function waitForDeviceLogin({ host, app, type, start, onTick, path = sessionPath() }) {
   let interval = start.interval || 5;
   const until = (start.started_at || Date.now()) + (start.expires_in || 600) * 1000;
   while (Date.now() < until) {
@@ -127,17 +127,18 @@ export async function waitForDeviceLogin({ host, app, start, onTick, path = sess
     const res = await pollDeviceLogin({ host, device_code: start.device_code });
     if (res.state === 'slow_down') { interval = res.interval || interval + 5; continue; }
     if (res.state === 'pending') { onTick?.(res); continue; }
-    if (res.state === 'approved') return { state: 'approved', ...saveApproved({ host, app, res, path }) };
+    if (res.state === 'approved') return { state: 'approved', ...saveApproved({ host, app, type, res, path }) };
     return { state: res.state };
   }
   return { state: 'expired' };
 }
 
 /** Write the session for an approved poll answer. */
-export function saveApproved({ host, app, res, path = sessionPath() }) {
+export function saveApproved({ host, app, type, res, path = sessionPath() }) {
   const session = {
     host: String(host).replace(/\/+$/, ''),
     app,
+    ...(type ? { type } : {}),
     project: res.user?.project || app,
     email: res.user?.email,
     user_id: res.user?.id,

@@ -2,6 +2,7 @@
 
 ## ui
 
+- [v6-glyphs-for-the-map-editor.md](./tasks/completed/v6-glyphs-for-the-map-editor.md) - The v6 glyphs the map editor build needed, added to `ui/icons`, and the grants helpers exported on the public index. Additive; closed with `plat_mapeditor_v6` (2026-12-16)
 - [card-cards-min-width-and-datasets-search-param.md](./tasks/completed/card-cards-min-width-and-datasets-search-param.md) - Card `cardsMinWidth` (responsive multi-card grids: tiles reflow 4-up to 1-up by width) and the datasets list reads `?search=`, for the NYDOS Gateway home page. Committed and live on opdgig; closed with `plat_nydos_gateway` (2026-12-02)
 - [card-format-functions-registry-and-filter-labels.md](./tasks/completed/card-format-functions-registry-and-filter-labels.md) - Card `formatFn` becomes an extendable registry: `theme.formatFunctions` (mirroring `theme.columnTypes`), the per-column Format control served from it, the column's `formatFn` applied to `filter_control`/multiselect option labels (values stay raw), and a `preserveSpaces` opt-out so a label formatter keeps its spaces. Programmatic registry test 12/12; live verification pending a frontend rebuild (2026-10-20)
 - [tessera-component-theme-port.md](./tasks/completed/tessera-component-theme-port.md) - Port tessera_v6 into the library's own default component themes: Phase A (shared UI component themes, incl. table, nestable / draggableNav), Phase B (page / datasets / auth pattern themes, via the datasets + page and admin ports), insulation of project themes, dark-mode wiring. Page / site templates not applicable (data); MNY manage-page reskin superseded by getAdminTheme; `map` deferred. Closing fix: Button theme-editor settings (wrong labels, Add Style typo, edits went to the wrong style) (2026-10-15)
@@ -87,6 +88,7 @@
 
 ## dms-server
 
+- [publish-to-the-hub.md](./tasks/completed/publish-to-the-hub.md) - Publishing to the hub: server sign-up, static app releases and rollback, per-app content origins, `dms publish`, MCP publish tools (2026-12-14)
 - [plugin-host-api.md](./tasks/completed/plugin-host-api.md) - Plugin host API ("option 2"): server plugins get one `host` (db incl. ClickHouse and credentials, metadata, lineage, tasks, storage, auth, dms controller; plugin API 1.2), and every app data type uses it instead of requiring dms-server internals (2026-12-13)
 - [plugin-host-2b.md](./tasks/completed/plugin-host-2b.md) - Plugin host 2b: DAMA metadata writes through `host.metadata` (updateDamaView, mergeDamaViewMetadata, updateDamaSource, mergeDamaSourceMetadata); about 60 raw writes in the data types and wcdb converted; wcdb's music tables as DAMA sources (2026-12-13)
 - [plugin-isolation-level-2.md](./tasks/completed/plugin-isolation-level-2.md) - Plugin isolation Level 2: third-party (T2) server plugins in their own sandboxed process with their own Postgres login, hardened proxy, manifest consent; security-reviewed (2026-12-14)

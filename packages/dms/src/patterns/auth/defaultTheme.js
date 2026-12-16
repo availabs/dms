@@ -38,6 +38,10 @@ const theme = {
         // way back to sign in under it.
         formStatus: 't-proseSM text-[var(--t-ink)] rounded-md border border-[var(--t-rule)] bg-[var(--t-well)] px-3 py-2 mb-3',
         formLink: 'block mt-4 text-center t-proseSM text-[var(--t-cobalt)] hover:text-[var(--t-cobalt-deep)]',
+        // Upload files (pages/authUpload.jsx): what arrived, one line a file
+        uploadList: 'flex flex-col gap-1',
+        uploadItem: 't-proseXS text-[var(--t-graphite)] truncate',
+        uploadItemFailed: 't-proseXS text-[var(--t-brick)]',
         sectionGroup: {
             default: {
                 // wrapper1/wrapper2/wrapper3/sideNavContainer* are dead weight

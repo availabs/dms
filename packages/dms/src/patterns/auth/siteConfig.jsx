@@ -19,6 +19,7 @@ const AuthResetPassword = lazyComponent('auth/AuthResetPassword', () => import("
 const AuthForgotPassword = lazyComponent('auth/AuthForgotPassword', () => import("./pages/authForgotPassword"));
 const AuthVerifyEmail = lazyComponent('auth/AuthVerifyEmail', () => import("./pages/authVerifyEmail"));
 const AuthDevice = lazyComponent('auth/AuthDevice', () => import("./pages/authDevice"));
+const AuthUpload = lazyComponent('auth/AuthUpload', () => import("./pages/authUpload"));
 // The Access pages (access/*.jsx; planning/tasks/current/access-pages-build-from-v6-designs.md)
 const AccessShell = lazyComponent('auth/AccessShell', () => import("./access/AccessShell"));
 const Overview = lazyComponent('auth/AccessOverview', () => import("./access/overview"));
@@ -113,6 +114,7 @@ const authConfig = ({
   adminPath,
     pattern,
   themes = {},
+  API_HOST = '',
   ssrCollect,
 }) => {
 
@@ -187,6 +189,12 @@ const authConfig = ({
               // a program (the dms MCP server, `dms login`) asks to act as the signed-in user (pages/authDevice.jsx)
               type: props => <AuthDevice {...props} />,
               path: "device",
+          },
+          {
+              // an agent's upload link: the signed-in person drops files into a static app or theme draft
+              // (pages/authUpload.jsx; dms-server src/file_intake)
+              type: props => <AuthUpload {...props} API_HOST={API_HOST} />,
+              path: "upload",
           },
         ]
       }

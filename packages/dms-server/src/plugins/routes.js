@@ -34,7 +34,12 @@ const { installRelease } = require('./installer');
 
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.cjs': 'text/javascript', '.json': 'application/json',
   '.css': 'text/css', '.txt': 'text/plain', '.map': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+  '.woff2': 'font/woff2', '.wasm': 'application/wasm',
+  // the fonts and images a theme draft's release may hold (themeRelease.js)
+  '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif' };
+
+const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
 
 const hubApp = () => process.env.DMS_APP || process.env.VITE_DMS_APP || '';
 const hubType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE || '';
@@ -64,6 +69,9 @@ function registerFileRoutes(app, { dir } = {}) {
     res.setHeader('Content-Type', TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // an SVG opened on its own is a document on this origin: it runs nothing and loads nothing from elsewhere
+    // (a theme draft's SVG is also checked to be a plain drawing before it is stored: themeRelease.js)
+    if (path.extname(p).toLowerCase() === '.svg') res.setHeader('Content-Security-Policy', SVG_CSP);
     fs.createReadStream(p).on('error', next).pipe(res);
   });
 }
@@ -245,4 +253,4 @@ function registerAdminRoutes(app, { dir, controller, siteCan, requireUser, verif
   });
 }
 
-module.exports = { registerFileRoutes, registerAdminRoutes, pluginRowType, manageView };
+module.exports = { registerFileRoutes, registerAdminRoutes, pluginRowType, manageView, recordInstall };

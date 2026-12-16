@@ -21,6 +21,13 @@ Use one for a small tool or a game. For content an author should edit, use the p
 3. **Check it.**
    - With the MCP server, run `static_app_check`.
    - `static_app_url` tells you where to open it.
+4. **Publish it** (optional; see [Publishing](#publishing-releases-and-rollback)). Until an app is published, its
+   working files are what visitors get. Once it is, visitors get the published version and your edits stay
+   private until you publish again.
+   - With the CLI, `dms publish <folder>` does steps 1, 2 and 4 at once: it creates the app if it is missing,
+     pushes the folder and publishes.
+   - With the MCP server, use `static_app_publish`.
+   - On a hub, from sign-up to a published app: [publishing.md](./publishing.md).
 
 ## The files
 
@@ -40,8 +47,13 @@ app.js, style.css, images ...
   - Reference them by relative path (`app.js`, `img/logo.png`).
   - Paths are relative, use `/`, and have no `..`.
   - Each file is at most 10 MB.
+- **Getting files in** without a disk (logos, photos, fonts): `upload_link` gives the user a page to drop
+  files into the app, `file_import` fetches an https file or a Google Font into it, and `file_copy` copies files
+  between the app and a theme draft. Fonts and images only; see [files-in.md](./files-in.md).
 - **What the page may load:**
   - Only your origin: no CDNs.
+  - For Tailwind classes, load `<script src="/_app/_dms/tailwind.js"></script>`, Tailwind's in-browser
+    compiler served beside the bridge. A design system is written this way: [design-systems.md](./design-systems.md).
   - No `fetch` to the DMS server; all data goes through `dms`.
   - Inline scripts and styles are allowed.
 
@@ -92,6 +104,75 @@ To show a control only to its owner, compare `String(row.created_by) === String(
 `me` is `null` and `list()` returns `[]`.
 
 An admin can change these grants on the app's Access page in the admin.
+
+## Publishing, releases and rollback
+
+The files you push are the app's **working files**. Publishing freezes them into a numbered, immutable
+**release** and makes it the one visitors get:
+
+- **Never published:** visitors get the working files, as soon as they are written (handy while you build).
+- **Published:** visitors get the live release. Pushing more files changes only the working files; publish
+  again to make version 2. Rolling back makes an older version live again; nothing is deleted.
+- **Preview:** an editor opens the app's page with `?preview=working` (e.g. `/reading?preview=working`) to see
+  the working files. The frame gets a signed link that lasts an hour. Keep paths **relative** in your files:
+  an absolute `/_app/<app>/<instance>/x.js` always loads the live version.
+- Each file's bytes are stored once (by SHA-256), so a release that changes one file stores one new file.
+
+| | CLI | MCP |
+|---|---|---|
+| Publish the working files | `dms publish [folder]` (pushes the folder first, with removals) | `static_app_publish { name, note? }` |
+| List versions | `dms releases [--name <app>]` | `static_app_releases { name }` |
+| Roll back | `dms rollback [version] [--name <app>]` | `static_app_rollback { name, version? }` |
+| Preview the working files | `dms preview [--name <app>]` | `static_app_preview { name }` |
+
+`dms publish` stops before publishing if any file can't be pushed, so visitors never get a half-updated app.
+
+Publishing, the releases list, rollback and preview need **`edit-app`** on the app, the verb that already lets
+you change its files. On a hub, an account whose email isn't confirmed yet can't publish (when the hub sends
+mail).
+
+### The endpoints (JSON, on the DMS server, signed in with your token)
+
+| Call | Body | Answer |
+|---|---|---|
+| `POST /_dms/apps/<app>/static/<instance>/publish` | `{ "note"?: text }` | `{ version, release_id, files, new_blobs, url }` |
+| `GET /_dms/apps/<app>/static/<instance>/releases` | | `{ live: { version, release_id } \| null, releases: [{ version, release_id, created_at, created_by, note, files }] }`, newest first |
+| `POST /_dms/apps/<app>/static/<instance>/rollback` | `{ "version"?: n }` | `{ version, release_id, previous, url }`; no version: the release before the live one |
+| `POST /_dms/apps/<app>/static/<instance>/preview` | | `{ url, expires_at }` |
+| `GET /_dms/apps/<app>/static/<instance>/live` | | `{ origin, published, version, release_id, manifest }` (open to whoever may open the app) |
+
+`<instance>` is the app's instance name (the `hello` of `site|hello:pattern`). Errors are
+`{ error }` with 400 (a bad name or value), 401 (not signed in), 403 (no `edit-app`; `code: "email_unverified"`
+when the email must be confirmed first), 404 (no such app or version) or 409 (nothing to publish, nothing to roll
+back to). `url` is the live address on the content origin.
+
+### What is stored
+
+| Row | Data |
+|---|---|
+| `{instance}\|blob` | `{ sha256, content, encoding, mime, size }`: one file's bytes. Never changed or deleted through the row API. |
+| `{instance}\|release` | `{ version, files: { path: blob_id }, mimes?, created_at, created_by, note }`. Written only by the server. |
+| the pattern row | `live_release`: the live release's row id. Changing it needs `edit-app` (not just `edit-pattern`). |
+
+### Caching
+
+- A version has its own address, `/_app_v/<version>/<app>/<instance>/…`, cached for good. The app page frames
+  the live version there.
+- `/_app/<app>/<instance>/…` is the live version, revalidated on each load.
+- Working files and previews are never cached.
+
+## Its own origin
+
+When the server's `DMS_APP_CONTENT_ORIGIN` is a template such as `https://{app}--{instance}.usercontent.example.org`,
+**each app has its own origin**: apps can't read each other's `localStorage`, cookies or caches. A local
+multi-tenant server does this by itself, at `http://<app>--<instance>.localhost:<content port>` (browsers send
+`*.localhost` to your own machine, no DNS needed).
+
+- In a host name, `_` is written `-u` and `-` is written `-h`: the app `my_site`'s `notes` is
+  `my-usite--notes.…`.
+- A name with capital letters, or one too long for a host label (63 characters for app, separator and instance
+  together), has no origin of its own, and the page says the server can't show it.
+- On an app's own origin only that app's files are served; another app's path there is 404.
 
 ## A complete example
 
@@ -186,6 +267,6 @@ li span { flex: 1; }
 - **User text** goes in with `textContent`, never `innerHTML`.
 - **Private apps:** an app must stay viewable by `public` to load. Its files are served to a signed-out
   reader; the records are still protected.
-- **Shared storage:** all apps on one server share their origin, and so share `localStorage`. Keep no secrets
-  there.
+- **Shared storage:** unless the server gives each app its own origin ([Its own origin](#its-own-origin)), all
+  apps on one server share their origin, and so share `localStorage`. Keep no secrets there.
 - **Rendering:** the site's server render shows only a placeholder for the app; it runs in the browser.

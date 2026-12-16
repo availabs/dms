@@ -1,7 +1,7 @@
 {
   "name": "@availabs/dms-mcp",
   "version": "0.1.0-next.0",
-  "description": "MCP server (stdio) that lets an agent work on a DMS app as a signed-in user: guides, site reads, static_app files",
+  "description": "MCP server (stdio, or over HTTP from dms-server) that lets an agent work on a DMS app as a signed-in user: guides, site reads, static_app files, themes, pages",
   "files": [
     "bin",
     "src",
@@ -14,7 +14,8 @@
     "dms-mcp": "./bin/dms-mcp.js"
   },
   "scripts": {
-    "start": "node bin/dms-mcp.js"
+    "start": "node bin/dms-mcp.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@availabs/dms-cli": ">=0.1.0-next.0",

@@ -179,6 +179,10 @@ It reads the DMS guides (`docs_list`, `docs_read`), the site (`site_tree`, `patt
 data of static apps (`static_app_*`, `rows_list`, `rows_get`). Start the app first (`npm run dev`); the server
 uses `http://127.0.0.1:3001` unless `DMS_HOST` (or `PORT` in `.env`) says otherwise.
 
+The running server also serves the same tools at `<this server>/mcp`, for a chat app in a browser (Claude.ai,
+ChatGPT): the user adds that address as a connector and signs in on the site's consent page
+(`@availabs/dms-mcp` README, "Remote: chat apps").
+
 - To act as a user, call `dms_login` and show the user the address and code it returns. They approve in the
   browser, signed in to the site. You never ask for or send a password.
 - `dms_login_status` says when it is approved. The token is kept in `.dms/agent-session.json`, and `npx dms`
@@ -188,6 +192,21 @@ uses `http://127.0.0.1:3001` unless `DMS_HOST` (or `PORT` in `.env`) says otherw
 - A **static app** (plain HTML and JavaScript, no React, no build) is the quickest kind of app to make this way.
   Read `docs_read dms/docs/static-apps.md` first (manifest, bridge, record rules, a full example), create it
   with `static_app_create`, write its files, and run `static_app_check` before saying it works.
+
+## Publishing a static app
+
+Until a static app is first published, visitors see its files as they are written. After that, writes change
+only its working files, and visitors keep the published version until the next publish.
+
+- `npx dms publish <folder>` creates the app if it is missing, pushes the folder (removing files the folder no
+  longer has) and publishes a new numbered version. If any file can't be pushed, nothing is published.
+- `npx dms releases`, `npx dms rollback [version]`, `npx dms preview` list the versions, make an older one live
+  again and give a one-hour link to unpublished changes. The MCP tools are `static_app_publish`,
+  `static_app_releases`, `static_app_rollback` and `static_app_preview`.
+- Ask the user before publishing or rolling back: visitors see the result at once.
+- To publish to a hub (a server where anyone can sign up for a site), the user signs up in the browser
+  (`npx dms signup --hub <url>` or `hub_signup_link` gives the page; never fill it in for them), then signs in
+  with `npx dms login --host https://<their site>.<hub>`. Guide: `docs_read dms/docs/publishing.md`.
 
 ## Other users
 

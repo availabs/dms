@@ -232,6 +232,25 @@ async function main() {
   const off = await waitHashChange(siteCss, site, on.hash);
   check('turned off: they are gone again', !off.css.includes(sel('bg-[var(--plugin-bg)]')) && !(off.plugins || []).length);
 
+  console.log('\n8. a theme published from a draft (plugins/themeRelease.js; agent-themes-from-chat.md P3)');
+  {
+    const release = require('../src/plugins/themeRelease');
+    const draft = (bg) => ({ name: 'drafted_theme', theme: { layout: { wrapper: `${bg} min-h-[41vh]` }, button: { styles: [{ name: 'default', button: 'px-[17px] rounded-[7px]' }] } } });
+    const v1 = release.publishDraft({ draft: draft('bg-[#0b3d5c]'), draftId: 1, app: TEST_APP, user: USER, dir: process.env.DMS_PLUGINS_DIR });
+    const v2 = release.publishDraft({ draft: draft('bg-[#5c0b3d]'), draftId: 1, app: TEST_APP, user: USER, dir: process.env.DMS_PLUGINS_DIR });
+    check('two versions built', v1.version === '1.0.0' && v2.version === '1.1.0', JSON.stringify([v1.version, v2.version]));
+    const store = require('../src/plugins/store');
+    store.setCurrentVersion('drafted_theme', '1.1.0', process.env.DMS_PLUGINS_DIR);
+    const before8 = await waitComplete(siteCss, site);
+    const [act8] = await controller.createData([TEST_APP, `${SITE_TYPE}|drafted_theme:plugin_activation`, { plugin: 'drafted_theme', enabled: true, version: '1.0.0' }], USER, null);
+    const on8 = await waitHashChange(siteCss, site, before8.hash);
+    check('switched to 1.0.0: its classes.txt is in the sheet', on8.css.includes(sel('bg-[#0b3d5c]')) && on8.css.includes(sel('min-h-[41vh]')) && on8.css.includes(sel('px-[17px]')));
+    check('the version the site is on, not the current one', !on8.css.includes(sel('bg-[#5c0b3d]')) && (on8.plugins || []).includes('drafted_theme 1.0.0'));
+    await controller.setDataById(act8.id, { version: '1.1.0' }, USER, TEST_APP, `${SITE_TYPE}|drafted_theme:plugin_activation`);
+    const v2on = await waitHashChange(siteCss, site, on8.hash);
+    check('switched to 1.1.0: its classes replace them', v2on.css.includes(sel('bg-[#5c0b3d]')) && !v2on.css.includes(sel('bg-[#0b3d5c]')));
+  }
+
   fs.rmSync(CSS_DIR, { recursive: true, force: true });
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

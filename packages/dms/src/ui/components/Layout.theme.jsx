@@ -27,7 +27,7 @@ export const layoutSettings = (theme) => {
       searchable: false,
       options: [
         { label: 'default', value: "" },
-        ...(theme?.topNav?.styles || [{}])
+        ...(theme?.topnav?.styles || [{}])
           .map((k, i) => ({ label: k?.name || i, value: i })),
       ],
       path: `layout.options.topNav.activeStyle`,

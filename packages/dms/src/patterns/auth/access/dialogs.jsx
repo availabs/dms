@@ -114,11 +114,14 @@ export function ResetPasswordDialog({ person, onClose }) {
     const { AUTH_HOST, PROJECT_NAME } = React.useContext(AuthContext)
     const { emailTheme = {}, may = {} } = useAccess()
     const [status, setStatus] = React.useState('')
-    React.useEffect(() => { setStatus('') }, [person?.email])
+    // Read the email once, null-safe: the dialog is rendered closed with person = null, and the React
+    // Compiler memoizes the handlers below on whatever they read, so `person.email` there crashed the page.
+    const email = person?.email
+    React.useEffect(() => { setStatus('') }, [email])
     const send = async () => {
         setStatus('Sending…')
         const res = await callAuthServer(`${AUTH_HOST}/password/reset`, {
-            project_name: PROJECT_NAME, email: person.email,
+            project_name: PROJECT_NAME, email,
             emailTheme: { ...emailTheme, logoTitle: emailTheme.logoTitle || PROJECT_NAME, siteOrigin: window.location.origin },
         }).catch(() => ({ error: 'Cannot contact the authentication server.' }))
         if (res.error) setStatus(res.error)
@@ -147,17 +150,19 @@ export function SetPasswordDialog({ person, onClose, path = '/user/password/set'
     const [again, setAgain] = React.useState('')
     const [status, setStatus] = React.useState('')
     const [done, setDone] = React.useState('')
-    React.useEffect(() => { setPassword(''); setAgain(''); setStatus(''); setDone('') }, [person?.email])
+    // Null-safe for the same reason as in ResetPasswordDialog.
+    const email = person?.email
+    React.useEffect(() => { setPassword(''); setAgain(''); setStatus(''); setDone('') }, [email])
     const mismatch = again !== '' && password !== again
     const save = async () => {
         setStatus('Saving…')
         const res = await callAuthServer(`${AUTH_HOST}${path}`, {
-            token: user.token, project: PROJECT_NAME, userEmail: person.email, password,
+            token: user.token, project: PROJECT_NAME, userEmail: email, password,
             emailTheme: { ...emailTheme, logoTitle: emailTheme.logoTitle || PROJECT_NAME, siteOrigin: window.location.origin },
         }).catch(() => ({ error: 'Cannot contact the authentication server.' }))
         if (res.error) { setStatus(res.error); return }
         setStatus('')
-        setDone(`Password set for ${person.email}. They are signed out everywhere. It was not emailed: tell them yourself.${res.emailSent ? ' They were emailed a notice that you changed it.' : ''}`)
+        setDone(`Password set for ${email}. They are signed out everywhere. It was not emailed: tell them yourself.${res.emailSent ? ' They were emailed a notice that you changed it.' : ''}`)
     }
     return (
         <Dialog title="Set password" open={!!person} onClose={onClose}>

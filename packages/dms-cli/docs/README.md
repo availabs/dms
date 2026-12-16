@@ -95,6 +95,28 @@ ordinary session token, kept in `.dms/agent-session.json` in the app folder (mod
 names another file). When no `--auth-token` / `DMS_AUTH_TOKEN` is given, every command uses that token if
 it was made for the same host and app. The MCP server (`@availabs/dms-mcp`) shares the file.
 
+With no `--app`, `dms login` asks the server which site the host shows (`GET /_dms/site`): on a hub,
+`dms login --host https://<you>.<hub>` signs in to your own site. After that, `whoami`, `app`, `publish`,
+`releases`, `rollback` and `preview` on that host take the app from the stored sign-in.
+
+### Publishing a static app
+
+```bash
+dms signup [--hub <url>]                 # the hub's sign-up page (fill it in yourself; the CLI makes no accounts)
+dms publish [dir] [--name <app>] [--base-url /path] [--note "text"]
+dms releases [--name <app>]              # versions, newest first, and which one is live
+dms rollback [version] [--name <app>]    # make an older version live again (none: the one before the live one)
+dms preview [--name <app>]               # a link to the working files, good for an hour
+dms app push|pull|ls <dir> --pattern <name>   # the working files only (no release)
+```
+
+`dms publish` reads the folder's `dms-app.json` (its `name`, as a slug, is the app unless `--name` says
+otherwise), creates the app if the site has none by that name, pushes the folder to the app's working files
+(files the folder no longer has are removed), then publishes them as a new version and prints its number and
+address. If a file can't be pushed, nothing is published. On a hub whose account email isn't confirmed yet,
+publishing is held until it is. Without `--name`, `releases`, `rollback` and `preview` use `./dms-app.json`'s
+name, or the site's only app. Guide: `@availabs/dms/docs/publishing.md`.
+
 ### Site
 
 ```bash
@@ -158,7 +180,8 @@ dms page update <id-or-slug> --data '{"title": "New Title"}'
 dms page update <id-or-slug> --data ./page-data.json
 dms page update <id-or-slug> --data -    # read from stdin
 
-# Publish / unpublish
+# Publish / unpublish. Publish copies each draft section into a new row, as the editor's Publish does:
+# the copy loses `is_draft` and names the page as its parent (`parent_id`)
 dms page publish <id-or-slug>
 dms page unpublish <id-or-slug>
 

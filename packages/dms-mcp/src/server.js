@@ -15,39 +15,59 @@ import { currentConfig } from './config.js';
 import { listDocs, readDoc } from './docs.js';
 import {
   siteAndPatterns, describePattern, findStaticApp, listFiles, readFile, writeFile, deleteFile, pushDir,
-  appUrls, checkApp, listRecords, getRecord, createStaticApp,
+  appUrls, checkApp, listRecords, getRecord, createStaticApp, releaseCall, hostSite,
 } from './site.js';
+import { getInstance } from '@availabs/dms/src/utils/type-utils.js';
+import { createDesignSystem } from './site.js';
+import { checkDesign } from './design_check.js';
+import { writeDraft, readDraft, checkDraft, previewDraft, publishDraft, useTheme } from './themes.js';
+import { uploadLink, importFile, copyFiles } from './files.js';
+import { pageScreenshot } from './screenshot.js';
+import {
+  createPagePattern, sectionTypes, createPage, readPage, addSection, updateSection, removeSection, publishPage, pageUrl,
+} from './pages.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const ok = (value) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }] });
-const failed = (e) => ({ isError: true, content: [{ type: 'text', text: refusalText(e) }] });
+const failed = (e, remote) => ({ isError: true, content: [{ type: 'text', text: refusalText(e, remote) }] });
 
 // The server's refusals arrive as "Falcor request failed (403): {json}": say them plainly.
-function refusalText(e) {
+function refusalText(e, remote = false) {
   const msg = e?.message || String(e);
   const m = /Falcor request failed \((\d+)\): ([\s\S]*)$/.exec(msg);
   if (!m) return msg;
   let detail = m[2];
   try { const j = JSON.parse(detail); detail = j.error || j.message || detail; } catch { /* text */ }
-  if (m[1] === '401') return `Not signed in: ${detail}. Use dms_login.`;
+  if (m[1] === '401') return `Not signed in: ${detail}. ${remote ? 'Reconnect the DMS connector to sign in again.' : 'Use dms_login.'}`;
   if (m[1] === '403') return `Refused by the server: ${detail}`;
   return `The server answered ${m[1]}: ${detail}`;
 }
 
-const tool = (fn) => async (args) => {
-  try { return ok(await fn(args || {}, currentConfig())); } catch (e) { return failed(e); }
-};
-
-/** @returns {McpServer} */
-export function createDmsMcpServer() {
+/**
+ * @param {object} [options]
+ * @param {() => object} [options.getConfig] the config for one tool call (default: ./config.js, for stdio)
+ * @param {boolean} [options.remote] served over HTTP by dms-server (./http.js): the connector signs the user
+ *   in with OAuth, so the stdio sign-in tools (dms_login, dms_login_status, dms_logout) are not offered, nor
+ *   any tool that reads or writes a local folder (static_app_push_dir): there it would be the server's disk.
+ *   Register such a tool with `local.registerTool`. In remote mode `config.host` is the API on the server's
+ *   own machine; a URL shown to the user is built on `config.publicHost || config.host`.
+ * @returns {McpServer}
+ */
+export function createDmsMcpServer({ getConfig = currentConfig, remote = false } = {}) {
   const server = new McpServer({ name: 'dms', version });
+  // every tool below is wrapped in this: the call's config, and the server's refusals said plainly
+  const tool = (fn) => async (args) => {
+    try { return ok(await fn(args || {}, await getConfig())); } catch (e) { return failed(e, remote); }
+  };
+  // the stdio-only tools register here: a no-op when remote
+  const local = remote ? { registerTool() {} } : server;
   // the sign-in this process started, until it is answered
   let pending = null;
 
   // ---- sign-in ------------------------------------------------------------------------------------------
 
-  server.registerTool('dms_login', {
+  local.registerTool('dms_login', {
     title: 'Sign in by browser approval',
     description: 'Start a sign-in to the DMS site. Returns a URL and a code: show both to the user, who opens the URL '
       + 'in a browser where they are signed in to the site and approves. You never see or send a password. '
@@ -76,7 +96,7 @@ export function createDmsMcpServer() {
     };
   }));
 
-  server.registerTool('dms_login_status', {
+  local.registerTool('dms_login_status', {
     title: 'Sign-in status',
     description: 'Whether the sign-in started by dms_login was approved, denied or expired. Pass wait_seconds to wait for an answer.',
     inputSchema: { wait_seconds: z.number().int().min(0).max(120).optional() },
@@ -101,7 +121,7 @@ export function createDmsMcpServer() {
     description: 'The signed-in user (checked with the server), the site and app the tools work on.',
     inputSchema: {},
   }, tool(async (_args, config) => {
-    const where = { host: config.host, app: config.app, site_type: config.type };
+    const where = { host: config.publicHost || config.host, app: config.app, site_type: config.type };
     if (!config.authToken) return { signed_in: false, ...where };
     try {
       return { signed_in: true, ...where, ...(await whoami({ host: config.host, token: config.authToken, project: config.app })) };
@@ -110,7 +130,7 @@ export function createDmsMcpServer() {
     }
   }));
 
-  server.registerTool('dms_logout', {
+  local.registerTool('dms_logout', {
     title: 'Sign out',
     description: 'Forget the stored sign-in. everywhere: also end every session of this user on every device, '
       + 'their browser included (ask the user first).',
@@ -140,7 +160,7 @@ export function createDmsMcpServer() {
   }, tool(async (_args, config) => {
     const { site, patterns } = await siteAndPatterns(config);
     return {
-      host: config.host, app: config.app,
+      host: config.publicHost || config.host, app: config.app,
       site: { id: +site.id, type: site.type, name: site.data.site_name || site.data.name },
       patterns: patterns.map(describePattern),
     };
@@ -179,23 +199,28 @@ export function createDmsMcpServer() {
     inputSchema: { app: appArg, path: z.string() },
   }, tool(async ({ app, path }, config) => readFile(config, await findStaticApp(config, app), path)));
 
+  // what a write changes, once an app has been published (releases: publish-to-the-hub.md D4)
+  const workingCopy = ' Writes go to the app\'s working files. Until the app is first published, visitors see the working '
+    + 'files as they are written; once it has been published, visitors see the last published version and your '
+    + 'changes stay private until static_app_publish.';
+
   server.registerTool('static_app_write_file', {
     title: 'Write an app file',
-    description: 'Create or replace one file of a static app. encoding: utf8 (default) or base64 for binary files. '
+    description: 'Create or replace one file of a static app. encoding: utf8 (default) or base64 for binary files.' + workingCopy + ' '
       + 'An app needs dms-app.json (name, entry, kinds) and an entry HTML that loads /_app/_dms/bridge.js. How to write one (manifest, bridge, record rules, a full example): docs_read dms/docs/static-apps.md.',
     inputSchema: { app: appArg, path: z.string(), content: z.string(), encoding: z.enum(['utf8', 'base64']).optional() },
   }, tool(async ({ app, path, content, encoding }, config) => writeFile(config, await findStaticApp(config, app), path, content, encoding)));
 
   server.registerTool('static_app_delete_file', {
     title: 'Delete an app file',
-    description: 'Delete one file of a static app.',
+    description: 'Delete one file of a static app.' + workingCopy,
     inputSchema: { app: appArg, path: z.string() },
   }, tool(async ({ app, path }, config) => deleteFile(config, await findStaticApp(config, app), path)));
 
-  server.registerTool('static_app_push_dir', {
+  local.registerTool('static_app_push_dir', { // reads a local folder: never over HTTP, where it would be the server's disk
     title: 'Push a folder to an app',
     description: 'Make a static app\'s files match a local folder: adds new files, changes changed ones and removes '
-      + 'files the folder no longer has (keep_missing: true to keep them). Dotfiles and node_modules are skipped.',
+      + 'files the folder no longer has (keep_missing: true to keep them). Dotfiles and node_modules are skipped.' + workingCopy,
     inputSchema: { app: appArg, dir: z.string(), keep_missing: z.boolean().optional(), dry_run: z.boolean().optional() },
   }, tool(async ({ app, dir, keep_missing, dry_run }, config) =>
     pushDir(config, await findStaticApp(config, app), dir, { keepMissing: !!keep_missing, dryRun: !!dry_run })));
@@ -210,9 +235,390 @@ export function createDmsMcpServer() {
     title: 'Check an app',
     description: 'Check a static app before calling it done: the manifest, the entry file and the bridge, files the '
       + 'HTML references, record kinds used but not declared, and that the entry is served from the content origin. '
-      + 'Returns ok, problems (must fix) and warnings. It doesn\'t run the app\'s scripts.',
+      + 'Returns ok, problems (must fix) and warnings. It doesn\'t run the app\'s scripts. It checks the working files; '
+      + 'once the app has been published, visitors see the last published version until static_app_publish.',
     inputSchema: { app: appArg },
   }, tool(async ({ app }, config) => checkApp(config, await findStaticApp(config, app))));
+
+
+  // ---- publishing (releases: publish-to-the-hub.md P5; endpoints in dms/docs/static-apps.md) ---------------------
+
+  const nameArg = z.string().optional().describe('The static app (pattern name, slug or id); optional when the site has one');
+  const publishGuide = ' How publishing works: docs_read dms/docs/publishing.md.';
+  // the app and its instance; a refusal said plainly (the email hold has its own words)
+  const releaseOf = async (config, name, op, body) => {
+    const pattern = await findStaticApp(config, name);
+    const instance = getInstance(pattern.type);
+    try {
+      return { pattern, instance, result: await releaseCall(config, instance, op, body) };
+    } catch (e) {
+      if (e.code === 'email_unverified') {
+        throw new Error('Publishing is on hold until the account\'s email address is confirmed. Tell the user to open the '
+          + 'link in the email the hub sent when they signed up (and check spam), then try again. The working files are kept.');
+      }
+      throw e;
+    }
+  };
+  const pageUrlOf = (config, pattern) => {
+    const base = pattern.data.base_url ? `/${String(pattern.data.base_url).replace(/^\/+/, '')}` : `/${getInstance(pattern.type)}`;
+    return `${config.publicHost || config.host}${base}`;
+  };
+
+  server.registerTool('static_app_publish', {
+    title: 'Publish an app',
+    description: 'Publish a static app\'s working files as a new numbered version and make it the one visitors see, '
+      + 'signed out too. Versions never change; static_app_rollback makes an older one live again. Run static_app_check '
+      + 'first, and ask the user before publishing. note: a short description kept with the version. Needs edit-app on '
+      + 'the app. On a hub, an account whose email isn\'t confirmed yet is held.' + publishGuide,
+    inputSchema: { name: nameArg, note: z.string().max(500).optional() },
+  }, tool(async ({ name, note }, config) => {
+    const { pattern, instance, result } = await releaseOf(config, name, 'publish', note ? { note } : {});
+    return { instance, ...result, page_url: pageUrlOf(config, pattern) };
+  }));
+
+  server.registerTool('static_app_releases', {
+    title: 'An app\'s versions',
+    description: 'A static app\'s published versions, newest first (version, note, who, when, file count), and which '
+      + 'one is live (null: never published, so visitors see the working files).',
+    inputSchema: { name: nameArg },
+  }, tool(async ({ name }, config) => {
+    const { instance, result } = await releaseOf(config, name, 'releases');
+    return { instance, ...result };
+  }));
+
+  server.registerTool('static_app_rollback', {
+    title: 'Roll an app back',
+    description: 'Make an older published version of a static app live again (version omitted: the one before the live '
+      + 'one). Nothing is deleted; the working files are unchanged. Ask the user first.',
+    inputSchema: { name: nameArg, version: z.number().int().min(1).optional() },
+  }, tool(async ({ name, version }, config) => {
+    const { pattern, instance, result } = await releaseOf(config, name, 'rollback', version ? { version } : {});
+    return { instance, ...result, page_url: pageUrlOf(config, pattern) };
+  }));
+
+  server.registerTool('static_app_preview', {
+    title: 'Preview an app\'s working files',
+    description: 'A link to a static app\'s working files (changes not yet published), good for an hour. Whoever has the '
+      + 'link can open it until then: give it only to the user. The site page with ?preview=working shows the same to a '
+      + 'signed-in editor.',
+    inputSchema: { name: nameArg },
+  }, tool(async ({ name }, config) => {
+    const { pattern, instance, result } = await releaseOf(config, name, 'preview');
+    return { instance, ...result, page_preview_url: `${pageUrlOf(config, pattern)}?preview=working` };
+  }));
+
+  server.registerTool('hub_signup_link', {
+    title: 'Where to sign up',
+    description: 'The sign-up page of the hub this server belongs to, where a person makes an account and their own '
+      + 'site. Give the link to the user: they must open it and fill it in themselves. An agent never creates '
+      + 'accounts or types passwords.' + publishGuide,
+    inputSchema: {},
+  }, tool(async (_args, config) => {
+    const site = await hostSite(config.host, { publicHost: config.publicHost });
+    if (!site) throw new Error(`${config.publicHost || config.host} didn't say where to sign up (an older server, or not a hub).`);
+    if (!site.signup_url) return { signup_url: null, note: 'This server takes no sign-ups (it isn\'t a hub). The site\'s admin adds accounts.' };
+    return {
+      signup_url: site.signup_url,
+      tell_the_user: `Open ${site.signup_url} and fill in the form yourself: it makes your account and your site. `
+        + 'Then connect to your site\'s address (or run dms login --host <that address>) and I can publish to it.',
+    };
+  }));
+
+  // ---- design systems -----------------------------------------------------------------------------------
+
+  const directionShape = z.union([
+    z.string().describe('Markdown with the headings ## Central idea, ## Signature details, ## Type and color, ## References, ## What it is not'),
+    z.object({
+      central_idea: z.string().describe('The one sentence the whole brand hangs on'),
+      signature_details: z.array(z.union([z.string(), z.object({
+        name: z.string(), slug: z.string().optional().describe('Its marker name: lowercase and underscores, e.g. "torn_edge"'),
+        what: z.string().describe('What it is and how it carries the idea'), where: z.string().optional(), theme: z.string().optional().describe('How the theme carries it: classes, tokens, a font, an image'),
+      })])).describe('Three to five'),
+      type_and_color: z.string().optional(), type: z.string().optional(), color: z.string().optional(),
+      references: z.array(z.string()).describe('Two or three sites, styles or objects, and what to take from each'),
+      not: z.array(z.string()).describe('What the brand is not'),
+    }),
+  ]);
+
+  server.registerTool('design_create', {
+    title: 'Start a design system',
+    description: 'Add a static app holding a design system: DIRECTION.md (from `direction`, required) and a full '
+      + 'wireframe starter laid out as the lab\'s method: index.html (overview), README.md, tokens.js (one @theme block), '
+      + '_shared.css, ds-nav.js (the one navigation), design-system/theme.html, layouts.html, grid.html, components.html '
+      + '(every UI primitive, each marked data-primitive="<Name>"), patterns.html, and pages/home.html. Every page is shaped '
+      + 'as a DMS page (Layout, LayoutGroups, sections on the column grid) but drawn as a grey wireframe with neutral copy: '
+      + 'a skeleton to redesign from the direction, not a look to recolor. Before calling it, write the direction (the central '
+      + 'idea in one sentence, three to five signature details, type and color intent, two or three references, what the brand '
+      + 'is not), show it to the user and wait for their reply: docs_read dms/docs/design-system/direction.md. It refuses '
+      + 'without one. Then change files with static_app_write_file, mark each signature detail where it shows '
+      + '(data-signature="<slug>"), look at each page with page_screenshot and fix what is wrong, get fonts and the logo in with '
+      + 'file_import or upload_link, and run design_check before calling it done. Needs the rights to change the site\'s '
+      + 'pattern list. How to write one: docs_read dms/docs/design-systems.md.',
+    inputSchema: {
+      name: z.string().describe('The brand or design system name, e.g. "Harbor"'),
+      base_url: z.string().optional().describe('Its address on the site, e.g. /design'),
+      direction: directionShape.optional().describe('Required: the direction the user agreed to (markdown or fields)'),
+    },
+  }, tool(async ({ name, base_url, direction }, config) => createDesignSystem(config, { name, base_url, direction })));
+
+  server.registerTool('design_check', {
+    title: 'Check a design system',
+    description: 'Check a design system\'s files against the done criteria a script can judge: every contract file '
+      + 'exists; every page loads tokens.js, /_app/_dms/tailwind.js, ds-nav.js in that order; every link resolves; '
+      + 'ds-nav.js lists every page once, so exactly one link is active on each; classes use tokens (no bg-[#...], '
+      + 'text-[13px] or hex colors); every UI primitive appears in components.html (data-primitive markers); TopNav '
+      + 'and SideNav show an active level-2 item and their indicator; layouts.html has the variants and both tables; '
+      + 'pages/ sections sit on the grid grid.html documents; no page left as the scaffold or the wireframe (data-wireframe, '
+      + 'the grey tokens); DIRECTION.md is complete, each signature detail shows on a page (data-signature) and the README '
+      + 'cites it. Returns pass or fail per criterion, each failure with the file and the fix, plus one advisory criterion, '
+      + 'looked_at: which pages were not screenshotted (page_screenshot, both widths) since their last change. It doesn\'t '
+      + 'judge how the design looks: screenshot every page and review it with the user too.',
+    inputSchema: { app: appArg },
+  }, tool(async ({ app }, config) => checkDesign(config, await findStaticApp(config, app))));
+
+  server.registerTool('page_screenshot', {
+    title: 'Look at a page',
+    description: 'Render a page in a browser on the server and return what it looks like, as images: at desktop width '
+      + '(1280 px) and on a phone (390 px) by default. path: a page of the site ("/home", "/bakery/about"); or app (a static '
+      + 'app, e.g. the design system) with file ("design-system/components.html"; default its entry). A static app shows '
+      + 'its working files (what you just wrote) when you may edit it; source "live" shows what visitors see. Signed out by '
+      + 'default (what a visitor sees); as_user: true renders a site page as you. full_page: the whole page, cut at a few '
+      + 'thousand px (tall pages come back small: look at the top with the default window, and lower parts with y). Use '
+      + 'it after building each design page and the live page: list what is wrong against DIRECTION.md, fix it, and '
+      + 'screenshot again (docs_read dms/docs/design-system/looking.md). Only this site\'s own pages; a few per minute.',
+    inputSchema: {
+      path: z.string().optional().describe('A page of the site, e.g. "/home"'),
+      app: z.string().optional().describe('A static app (name, slug or id) instead of path'),
+      file: z.string().optional().describe('With app: the file, e.g. "pages/home.html"'),
+      source: z.enum(['working', 'live']).optional(),
+      width: z.enum(['desktop', 'mobile', 'both']).optional().describe('Default both'),
+      full_page: z.boolean().optional(),
+      y: z.number().int().min(0).optional().describe('Without full_page: px from the top of the page to start the window at'),
+      as_user: z.boolean().optional().describe('A site page rendered signed in as you'),
+    },
+  }, async (args, extra) => {
+    try {
+      const { summary, images } = await pageScreenshot(await getConfig(), args || {});
+      return { content: [{ type: 'text', text: JSON.stringify(summary, null, 2) }, ...images.map((i) => ({ type: 'image', data: i.data, mimeType: i.mimeType }))] };
+    } catch (e) { return failed(e, remote); }
+  });
+
+  // ---- themes (agent-themes-from-chat.md, P4) -------------------------------------------------------------
+
+  const themeName = z.string().describe('The theme\'s name: lowercase letters, digits and underscores, e.g. "harbor"');
+  const themeGuide = ' How to write a theme (shape, class strings, fonts, the publish steps): docs_read dms/docs/themes.md.';
+
+  server.registerTool('theme_draft_write', {
+    title: 'Write a theme draft',
+    description: 'Create or change a theme draft on the site: the theme object (Tailwind class strings by component, '
+      + 'e.g. layout, topnav, sidenav, button, fonts: the library\'s key names, spelled exactly) and the fonts and images it uses. theme replaces the whole theme; files adds '
+      + 'files ("fonts/brand.woff2": "<base64>") or removes them (null). The theme names a file as "./fonts/brand.woff2"; '
+      + 'file_copy brings the design system\'s fonts and logo across (an SVG only as a plain drawing). '
+      + 'A draft the server can\'t accept is refused with the reason. Returns what still blocks publishing (publish_blockers) '
+      + 'and warnings. Needs Manage Themes on the site.' + themeGuide,
+    inputSchema: {
+      name: themeName,
+      theme: z.any().optional().describe('The theme object (or its JSON text)'),
+      files: z.record(z.string(), z.string().nullable()).optional().describe('"<path>": base64 bytes, or null to remove'),
+    },
+  }, tool(async ({ name, theme, files }, config) => writeDraft(config, { name, theme, files })));
+
+  server.registerTool('theme_draft_read', {
+    title: 'Read a theme draft',
+    description: 'One theme draft: its theme and its files (path and size). Without a name, the site\'s drafts.',
+    inputSchema: { name: themeName.optional() },
+  }, tool(async ({ name }, config) => readDraft(config, { name })));
+
+  server.registerTool('theme_check', {
+    title: 'Check a theme draft',
+    description: 'Check a draft before publishing: problems (must fix), warnings, the version a publish would make, '
+      + 'the versions already published and how many classes the per-site CSS will get. With a design system (design, '
+      + 'or the site\'s only static app with design-system/components.html), it also warns about each theme key the '
+      + 'design covers but the theme leaves at the library default (layout, layoutGroup, topnav, sidenav, '
+      + 'pages.sectionArray, the primitives in components.html), naming each key.',
+    inputSchema: { name: themeName, design: z.string().optional().describe('The design system\'s static app (name, slug or id)') },
+  }, tool(async ({ name, design }, config) => checkDraft(config, { name, design })));
+
+  server.registerTool('theme_preview', {
+    title: 'Preview a theme draft',
+    description: 'A link to a page of the site with the draft applied, for the signed-in user only. Give it to the user. '
+      + 'pattern: the page pattern to show it on (optional when the site has one); page: a page address within it.',
+    inputSchema: { name: themeName, pattern: z.string().optional(), page: z.string().optional() },
+  }, tool(async ({ name, pattern, page }, config) => previewDraft(config, { name, pattern, page })));
+
+  server.registerTool('theme_publish', {
+    title: 'Publish a theme',
+    description: 'Publish a draft as a new version of its theme (a plugin release the server builds: data only, no code). '
+      + 'Versions never change; sites already on the theme keep their version until site_use_theme switches them. '
+      + 'version: optional x.y.z, else the next one. With a design system on the site (design, or the only one), it '
+      + 'refuses while the theme leaves a key the design shows at the library default (theme_check lists them): write '
+      + 'them, or name in keep_default the ones whose default you checked and that suit the brand. Needs manage-themes on the site.',
+    inputSchema: {
+      name: themeName,
+      version: z.string().optional(),
+      design: z.string().optional().describe('The design system\'s static app (name, slug or id)'),
+      keep_default: z.array(z.string()).optional().describe('Theme keys left at the library default on purpose, e.g. ["map"]'),
+    },
+  }, tool(async (args, config) => publishDraft(config, args)));
+
+  server.registerTool('site_use_theme', {
+    title: 'Use a published theme',
+    description: 'Switch the site to a published version of a theme (latest when no version) and select it on a page '
+      + 'pattern. Visitors then see it, signed out too. Needs activate-plugins on the site and edit-pattern on the pattern.',
+    inputSchema: { name: themeName, version: z.string().optional(), pattern: z.string().optional() },
+  }, tool(async ({ name, version, pattern }, config) => useTheme(config, { name, version, pattern })));
+
+  // ---- files in: uploads, imports, copies (agent-design-systems-full-method.md, P7) ------------------------
+
+  const intoArg = z.object({
+    app: z.string().optional().describe('A static app (name, slug or id), e.g. the design system'),
+    theme_draft: z.string().optional().describe('A theme draft\'s name'),
+  }).describe('Where the files go: { app } or { theme_draft }');
+  const filesGuide = ' Which route to use when: docs_read dms/docs/files-in.md.';
+
+  server.registerTool('upload_link', {
+    title: 'Ask the user for files',
+    description: 'You can\'t read the user\'s files or take an attachment into a tool; this gets them in. Returns a '
+      + 'short-lived link to an upload page on the site: give it to the user, who opens it signed in to the site (as '
+      + 'the account you work as) and drops logos, photos or font files. They are stored in the static app or theme '
+      + 'draft named by into (images in images/, fonts in fonts/, unless folder says where). Only fonts (woff2, woff, '
+      + 'ttf, otf) and images (png, jpg, webp, gif, svg, ico); an SVG only as a plain drawing (no script, nothing '
+      + 'loaded from elsewhere). A theme draft must exist first (theme_draft_write). When the user says they are done, '
+      + 'static_app_list_files or theme_draft_read shows what arrived. Needs the right to change the target.' + filesGuide,
+    inputSchema: {
+      into: intoArg,
+      note: z.string().optional().describe('One line the page shows the user, e.g. "Your logo (SVG or PNG)"'),
+      folder: z.string().optional().describe('Put the files in this folder instead, e.g. "brand"'),
+    },
+  }, tool(async ({ into, note, folder }, config) => uploadLink(config, { into, note, folder })));
+
+  server.registerTool('file_import', {
+    title: 'Fetch a file from the web',
+    description: 'The server fetches an https file into a static app or theme draft: a font file, an image the user '
+      + 'linked, or a font stylesheet. A Google Fonts CSS URL (https://fonts.googleapis.com/css2?family=Fraunces:wght@400;700&display=swap), '
+      + 'or a Fontsource or Bunny stylesheet, is read for its @font-face rules: its latin woff2 files are stored under fonts/ '
+      + 'and the answer gives font_face_css (a static app: paste it into _shared.css) or theme_fonts (a theme draft: '
+      + 'put it in the theme\'s fonts list). Use this rather than linking fonts from another site: design-system pages '
+      + 'can load only their own files. Only public https addresses; fonts and images only (svg only as a plain '
+      + 'drawing); size-capped. path: where to store a single file (its extension follows the bytes), or a folder ending in "/".' + filesGuide,
+    inputSchema: {
+      url: z.string().describe('An https:// address'),
+      into: intoArg,
+      path: z.string().optional().describe('e.g. "images/logo.png", or a folder "brand/"'),
+    },
+  }, tool(async ({ url, into, path }, config) => importFile(config, { url, into, path })));
+
+  server.registerTool('file_copy', {
+    title: 'Copy files between a design system and a theme',
+    description: 'Copy fonts and images between a static app (the design system) and a theme draft, either way, so a '
+      + 'font or logo stored once serves both. paths: files or folders ("fonts/"); none copies every font and image. '
+      + 'Files keep their paths; a theme names one as "./<path>" (e.g. logo.img: "./images/logo.svg").' + filesGuide,
+    inputSchema: {
+      from: intoArg,
+      to: intoArg,
+      paths: z.array(z.string()).optional(),
+    },
+  }, tool(async ({ from, to, paths }, config) => copyFiles(config, { from, to, paths })));
+
+  // ---- pages (agent-themes-from-chat.md, P4b) -------------------------------------------------------------
+
+  const pagesGuide = ' How to build a page (a landing page step by step, drafts and publishing): docs_read dms/docs/pages.md.';
+  const patternArg = z.string().optional().describe('The pages pattern (name, slug or id); optional when the site has one');
+  const pageArg = z.union([z.string(), z.number()]).describe('The page: its id, or its url_slug within the pattern');
+
+  server.registerTool('pattern_create', {
+    title: 'Add a pages pattern',
+    description: 'Add a pages pattern to the site, as the admin\'s Add pattern does: a set of pages at an address '
+      + '(base_url) that authors edit in the page editor. theme: a theme published from this site (switched on and '
+      + 'selected, as site_use_theme does) or another theme\'s name. Needs the rights to change the site\'s pattern list '
+      + '(a site admin).' + pagesGuide,
+    inputSchema: {
+      name: z.string().describe('The pattern\'s name, e.g. "Harbor site"'),
+      base_url: z.string().optional().describe('Its address on the site, e.g. / or /about. Default: /<name as a slug>'),
+      theme: z.string().optional().describe('The theme to use, e.g. "harbor"'),
+    },
+  }, tool(async ({ name, base_url, theme }, config) => createPagePattern(config, { name, base_url, theme })));
+
+  server.registerTool('section_types', {
+    title: 'Section types for pages',
+    description: 'The section types an agent can add to a page, and the shape of each one\'s content. With pattern, '
+      + 'also the rich-text styles its theme offers.' + pagesGuide,
+    inputSchema: { pattern: patternArg },
+  }, tool(async ({ pattern }, config) => sectionTypes(config, { pattern })));
+
+  server.registerTool('page_create', {
+    title: 'Add a page',
+    description: 'Add a page to a pages pattern, as a draft: only editors see it until page_publish. The pattern\'s '
+      + 'first page is its home page (shown at the pattern\'s address). Returns its id, url_slug and addresses. '
+      + 'Needs Create Page on the pattern.' + pagesGuide,
+    inputSchema: {
+      pattern: patternArg,
+      title: z.string(),
+      slug: z.string().optional().describe('Its url_slug; default: from the title (welcome_home)'),
+      index: z.number().int().min(0).optional().describe('Its place among its siblings; 0 is the home page'),
+      parent: z.union([z.string(), z.number()]).optional().describe('A page to put it under (id or url_slug)'),
+    },
+  }, tool(async (args, config) => createPage(config, args)));
+
+  server.registerTool('page_read', {
+    title: 'Read a page',
+    description: 'A page: title, address, draft or published, and its draft sections in order (id, type, style, '
+      + 'and rich text as Markdown).',
+    inputSchema: { page: pageArg, pattern: patternArg },
+  }, tool(async ({ page, pattern }, config) => readPage(config, { page, pattern })));
+
+  const sectionChrome = {
+    size: z.string().optional().describe('The columns it spans: a size from section_types { pattern } (e.g. "4" of 12). Default: the theme\'s defaultSize'),
+    bg: z.string().optional().describe('Its card fill: a background from section_types { pattern } (e.g. "tint")'),
+    border: z.union([z.boolean(), z.array(z.enum(['top', 'right', 'bottom', 'left']))]).optional().describe('true, or the sides'),
+    radius: z.boolean().optional().describe('true to round its card'),
+  };
+
+  server.registerTool('section_add', {
+    title: 'Add a section',
+    description: 'Add a section to a page\'s draft. type: rich_text (section_types lists the types). content: '
+      + 'Markdown, stored as the page editor\'s rich text, so authors can edit it there. style: a rich-text style of '
+      + 'the theme (section_types { pattern }). size: the columns it spans on the theme\'s grid, so sections sit side '
+      + 'by side (three of a third make a row); bg, border, radius: its card, as the editor\'s section menu sets them. '
+      + 'position: 0-based place among the draft\'s sections; default last. '
+      + 'Needs Edit Page on the page.' + pagesGuide,
+    inputSchema: {
+      page: pageArg,
+      pattern: patternArg,
+      type: z.string().optional().describe('rich_text (default)'),
+      content: z.any().describe('Markdown text'),
+      style: z.string().optional(),
+      position: z.number().int().min(0).optional(),
+      ...sectionChrome,
+    },
+  }, tool(async (args, config) => addSection(config, args)));
+
+  server.registerTool('section_update', {
+    title: 'Change a section',
+    description: 'Replace a draft section\'s content (Markdown), its style, its size on the grid or its card (bg, '
+      + 'border, radius). Only sections on a page\'s draft; publish to show the change.',
+    inputSchema: { section: z.union([z.number().int(), z.string()]), content: z.any().optional(), style: z.string().optional(), ...sectionChrome },
+  }, tool(async (args, config) => updateSection(config, args)));
+
+  server.registerTool('section_remove', {
+    title: 'Remove a section',
+    description: 'Take a section off a page\'s draft and delete it. Publish to take it off the published page.',
+    inputSchema: { section: z.union([z.number().int(), z.string()]) },
+  }, tool(async ({ section }, config) => removeSection(config, { section })));
+
+  server.registerTool('page_publish', {
+    title: 'Publish a page',
+    description: 'Publish a page\'s draft, as the page editor\'s Publish does: visitors then see it, signed out too '
+      + 'when the pattern lets the public view pages. Ask the user before publishing. Needs Publish Page.',
+    inputSchema: { page: pageArg, pattern: patternArg },
+  }, tool(async ({ page, pattern }, config) => publishPage(config, { page, pattern })));
+
+  server.registerTool('page_url', {
+    title: 'Where a page is',
+    description: 'A page\'s address for visitors (url; home_url too for a home page) and in the page editor (edit_url), '
+      + 'and whether it is a draft.',
+    inputSchema: { page: pageArg, pattern: patternArg },
+  }, tool(async ({ page, pattern }, config) => pageUrl(config, { page, pattern })));
 
   // ---- app data -----------------------------------------------------------------------------------------
 

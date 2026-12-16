@@ -1,13 +1,13 @@
 # Library additions the map editor v6 build needs: v6 glyphs, and the grants helpers on the public index
 
-**Initiatives:** [plat_mapeditor_v6](../../../../../planning/initiatives/plat_mapeditor_v6.md) · **Status:** built · **Release:** commit — the dms submodule (additive: `ui/icons`, `index.js` exports) · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [plat_mapeditor_v6](../../../../../planning/initiatives/plat_mapeditor_v6.md) · **Status:** done · **Created by:** amuro@albany.edu · **Edited by:** —
 
 **Project:** DMS library · **Topic:** ui/icons · **Started:** 2026-12-02
 
 ## Objective
 
 The map editor's v6 redesign is the plugin `src/plugins/mapeditor` in dms-template. Its parent task is
-`planning/shared/tasks/current/mapeditor-editor-themeable-and-v6-default-theme.md`.
+`planning/shared/tasks/completed/mapeditor-editor-themeable-and-v6-default-theme.md`.
 
 - **What the redesign does with icons:** it draws every glyph with `UI.Icon` and a v6 registry name.
 - **How `UI.Icon` resolves a name:** `theme.Icons[name]`, then the library's own icon set (`ui/icons`), then the
@@ -45,6 +45,8 @@ The map editor's v6 redesign is the plugin `src/plugins/mapeditor` in dms-templa
 - [x] The library still builds; nothing that already used one of these names via a theme changes.
 
 ## Progress log
+
+- 2026-12-16 · Done at the initiative's close (owner): `built` converted to `done` under the 2026-12-11 rule; the Release field retired with it.
 
 - 2026-12-02 · Built and verified: the nine glyphs draw on mny (live); `vite build` passes; the map editor uses the exports.
 

@@ -9,7 +9,7 @@ import { parseIfJSON } from '../../patterns/page/pages/_utils';
 import { loadServerCapabilities } from '../../api/index.js';
 import { getInstance } from '../../utils/type-utils';
 import { updateAttributes, updateRegisteredFormats } from "../../dms-manager/_utils";
-import { pattern2routes, getTenantSubdomain, resolveThemes } from './utils'
+import { pattern2routes, getTenantSubdomain, resolveThemes, themePreviewOf } from './utils'
 import { setRootDomain, getRootDomain, setDomainAliases, isAliasCandidate, resolveHost } from '../../utils/hostResolver'
 import { applyPrimaryDomainRedirect } from '../../utils/primaryDomain'
 import { persistSiteSnapshot } from './utils/snapshot.js'
@@ -251,7 +251,8 @@ export function DmsSite (config) {
                 const isRedundantSnapshotRefetch = siteDataJson != null
                     && appliedSiteDataRef.current != null
                     && appliedSiteDataRef.current === siteDataJson;
-                if (!isRedundantSSRRefetch && !isRedundantSnapshotRefetch) {
+                // a theme preview (?theme_preview=<draft id>) is applied by this load only: always take its routes
+                if (themePreviewOf() || (!isRedundantSSRRefetch && !isRedundantSnapshotRefetch)) {
                     setDynamicRoutes(routes);
                     appliedSiteDataRef.current = siteDataJson;
                 }

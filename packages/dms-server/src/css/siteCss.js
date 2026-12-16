@@ -4,8 +4,8 @@
  * Task: src/dms/planning/tasks/current/server-compiled-site-css.md (P1–P3).
  *
  * A site's sheet is compiled from:
- *   - the app build's candidate manifest (`<client>/.dms/css-candidates.json`, written by the template's
- *     vite-plugins/dmsCssCandidates.js): the input CSS (the app's src/index.css), the core candidates (library,
+ *   - the app build's candidate manifest (`<client>/.dms/css-candidates.json`, written by the `dms()` Vite preset,
+ *     @availabs/dms/vite-css.js): the input CSS (the app's src/index.css), the core candidates (library,
  *     app patterns), and per code theme its candidates and `@theme` blocks;
  *   - the themes the site's patterns select (`theme.selectedTheme`); a `:theme` row of that name replaces the
  *     code theme, as it does at render time;
@@ -373,7 +373,7 @@ const fallbackHtml = (version) =>
 /** What a page head needs from a sheet: its URL, and the in-browser compiler too while the sheet is partial. */
 const headInfo = (sheet) => sheet ? { href: sheet.href, partial: !!sheet.partial, fallbackHtml: sheet.partial ? fallbackHtml(sheet.tailwind) : '' } : null;
 
-/** Points the build's `<link data-dms-site-css>` (vite-plugins/dmsCssCandidates.js) at the site's sheet. */
+/** Points the build's `<link data-dms-site-css>` (@availabs/dms/vite-css.js) at the site's sheet. */
 function applyToHtml(html, info) {
   if (!info) return html;
   return html.replace(/<link\b[^>]*\bdata-dms-site-css\b[^>]*>/, () => `<link rel="stylesheet" data-dms-site-css href="${info.href}">${info.fallbackHtml}`);

@@ -1,9 +1,13 @@
 # @availabs/dms-mcp
 
-An MCP server (stdio) that lets an agent work on a DMS app as a signed-in user: it reads the guides the
-DMS packages ship, reads the site, and writes the files and reads the data of `static_app` patterns. Every
+An MCP server that lets an agent work on a DMS app as a signed-in user: it reads the guides the
+DMS packages ship, reads the site, writes the files and reads the data of `static_app` patterns, publishes themes
+and builds pages in pages patterns. Every
 write is an ordinary row write, judged by the server like the user's own, and marked `agent` in change
 history.
+
+Two ways to reach it: over stdio, run from the app folder by a local agent (below), or over HTTP at
+`<server>/mcp`, served by dms-server itself for chat apps in a browser ("Remote: chat apps", below).
 
 ## Configure
 
@@ -38,18 +42,79 @@ is an ordinary session token: it lasts like a browser sign-in, and "Sign out of 
 `dms login` in the CLI uses the same flow and file, and the CLI uses that token when `DMS_AUTH_TOKEN` is
 not set.
 
+## Remote: chat apps (Claude.ai, ChatGPT, any MCP client)
+
+dms-server serves the same tools at `/mcp` over Streamable HTTP when this package is installed beside it
+(an app made with `create-dms-app` has it). Nothing runs on the user's machine and nothing is written to its
+disk. The connector signs the user in with OAuth 2.1: the chat app registers itself, sends the user to the
+site's consent page (the auth pattern's `/auth/device` page: "*app* wants to work on *site* as *you*"), and
+gets an ordinary session token for that site, good for an hour and renewed with a refresh token for 30
+days. "Sign out of all devices" on the site ends both.
+
+The connector URL:
+
+| URL | Site |
+|---|---|
+| `https://<server>/mcp` | the site the address shows: on a hub, a tenant's address (`https://<you>.<hub>/mcp`) is that tenant's site; elsewhere the server's own (`DMS_APP`, `DMS_TYPE`; the starter's) |
+| `https://<server>/mcp/<app>` or `/mcp/<app>/<type>` | another site on the same server |
+
+The server must be reachable from the chat app's servers over https. Behind a proxy that does not pass the
+original host, set `DMS_PUBLIC_URL` (the server's settings: `documentation/dms-server-env.md`, "Remote MCP").
+
+Not offered remotely: `dms_login`, `dms_login_status`, `dms_logout` (the connector signs in) and
+`static_app_push_dir` (it reads a local folder, which would be the server's).
+
+**Add it in Claude.ai** (untested in the app itself; checked with the MCP SDK's own client): Settings →
+Connectors → Add custom connector, paste the connector URL, then Connect. A browser tab opens the site's
+consent page; sign in there if asked and choose Approve.
+
+**Add it in ChatGPT** (untested in the app itself): turn on developer mode (Settings → Apps & Connectors →
+Advanced), then Create a connector with the connector URL and OAuth authentication, and approve on the
+site's consent page when ChatGPT opens it.
+
+What the server implements, for other clients: protected-resource metadata
+(`/.well-known/oauth-protected-resource/mcp[/<app>[/<type>]]`), authorization-server metadata
+(`/.well-known/oauth-authorization-server`), dynamic client registration (`POST /oauth/register`) and
+client ID metadata documents (an https `client_id`), the authorization code flow with PKCE (S256 only),
+`resource` indicators, refresh tokens (`POST /oauth/token`), revocation (`POST /oauth/revoke`), and a 401
+with `WWW-Authenticate: Bearer resource_metadata=…` on `/mcp`. Redirect URIs match exactly and must be
+https or loopback http. Tokens are taken from the `Authorization` header only.
+
 ## Tools
 
 | Tool | What |
 |---|---|
-| `dms_login`, `dms_login_status`, `dms_logout`, `dms_whoami` | the browser-approval sign-in |
+| `dms_login`, `dms_login_status`, `dms_logout`, `dms_whoami` | the browser-approval sign-in (only `dms_whoami` remotely) |
 | `docs_list`, `docs_read` | the guides in the installed `@availabs/*` packages and the app's `AGENTS.md` |
 | `site_tree`, `pattern_list` | the site and its patterns |
 | `static_app_create` | add a `static_app` pattern (needs a site admin's rights) |
 | `static_app_list_files`, `static_app_read_file`, `static_app_write_file`, `static_app_delete_file` | one file row |
-| `static_app_push_dir` | make an app's files match a local folder |
+| `static_app_push_dir` | make an app's files match a local folder (stdio only) |
 | `static_app_url` | where to open the app |
 | `static_app_check` | check an app before calling it done: manifest, entry, bridge, declared kinds, served |
+| `static_app_publish` | publish an app's working files as a new numbered version visitors see (needs Edit App; held on a hub until the account's email is confirmed) |
+| `static_app_releases`, `static_app_rollback` | an app's versions and which is live; make an older one live again |
+| `static_app_preview` | a link to an app's working files (unpublished changes), good for an hour |
+| `hub_signup_link` | the hub's sign-up page, for the person to fill in (an agent never creates accounts) |
+| `design_create` | start a design system from a direction the user agreed to: `DIRECTION.md` and a grey wireframe of every page and control to redesign (needs a site admin's rights; refuses without a direction) |
+| `design_check` | the design system's mechanical done criteria (files, scripts, navigation, tokens, primitives, grid, made for the brand, the direction's signature details), and which pages weren't looked at since they changed |
+| `page_screenshot` | look at a page: the server renders a site page or a static app's file in headless Chromium and returns images at 1280 and 390 px (only the site's own pages; needs `playwright-core` and a Chromium on the server) |
+| `upload_link` | a short-lived link to an upload page on the site, where the signed-in user drops logos, photos or font files into a static app or theme draft |
+| `file_import` | the server fetches an https file (or a Google Fonts / Fontsource / Bunny stylesheet's fonts) into a static app or theme draft; private addresses refused |
+| `file_copy` | copy fonts and images between a design system's static app and a theme draft, either way |
+| `theme_draft_write` | create or change a theme draft: the theme object and its font and image files (needs Manage Themes) |
+| `theme_draft_read` | one theme draft (theme, file list), or the site's drafts |
+| `theme_check` | what a publish would refuse, the version it would make, the versions published |
+| `theme_preview` | a link to a page showing the draft, for the signed-in user only |
+| `theme_publish` | publish the draft as a new, unchangeable version of its theme plugin, built by the server |
+| `site_use_theme` | switch the site to a published version and select the theme on a page pattern (needs Activate Plugins and Edit Pattern) |
+| `pattern_create` | add a pages pattern, as the admin's Add pattern does; `theme` switches on and selects a theme (needs a site admin's rights) |
+| `section_types` | the section types an agent can add (rich text) and their content; with `pattern`, the theme's rich-text styles |
+| `page_create` | add a page to a pages pattern, as a draft; the pattern's first page is its home page (needs Create Page) |
+| `page_read` | a page: its state, addresses and draft sections, rich text as Markdown |
+| `section_add`, `section_update`, `section_remove` | a rich-text section on a page's draft, written from Markdown as the page editor stores it (needs Edit Page) |
+| `page_publish` | publish a page's draft, as the editor's Publish does (needs Publish Page) |
+| `page_url` | a page's address for visitors and in the page editor |
 | `rows_list`, `rows_get` | an app's `record` rows, as the user may read them |
 
 A file is the row `{app instance}|file` with `data = { path, content, encoding, mime, size, sha256 }`;
@@ -72,4 +137,28 @@ the user's own session token for the same project.
 
 Read `docs_read dms/docs/static-apps.md` first: the manifest (`dms-app.json`), the bridge
 (`/_app/_dms/bridge.js`, `dms.rows(kind)`), who may change which records, and a complete example.
-Finish with `static_app_check`.
+Finish with `static_app_check`. Once an app has been published, writes change only its working files:
+`static_app_publish` makes them the version visitors see (`docs_read dms/docs/publishing.md`).
+
+## Writing a theme
+
+Read `docs_read dms/docs/themes.md` first: the theme object, fonts and images, what the server refuses, and the
+steps from draft to a published theme the site uses.
+
+## Building pages
+
+Read `docs_read dms/docs/pages.md`: a landing page from rich-text sections (hero, intro, features, call to action),
+the Markdown it takes, theme styles for rich text, and drafts and publishing. What an agent writes is what the
+page editor writes, so an author keeps editing the page there.
+
+## Writing a design system
+
+Read `docs_read dms/docs/design-systems.md`: the direction first (shown to the user before anything is made),
+`design_create`, the tokens a theme is made from, fonts as uploaded files, Tailwind from `/_app/_dms/tailwind.js`,
+looking at each page with `page_screenshot` and revising, and the review loop with the user.
+
+## Getting files in
+
+Read `docs_read dms/docs/files-in.md`: `upload_link` for the user's own files (a page on the site they open signed
+in), `file_import` for an https file or a Google Font (fetched by the server, private addresses refused),
+`file_copy` between the design system and a theme draft, and what SVG is allowed.

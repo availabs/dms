@@ -142,13 +142,60 @@ async function resolveDbThemes(siteData, names, { falcor, app } = {}) {
 export async function resolveThemes(themesConfig, siteData, opts = {}) {
     const names = collectThemeNames(siteData);
     // a loader also finds the themes plugins register (plugins/index.js), behind the app's own
+    // A plain map (the starter's src/themes.js) gets the plugin themes it doesn't have too: a theme published from a
+    // draft (dms-server plugins/themeRelease.js) is a plugin theme, and a starter app passes a map.
     const codeThemes = typeof themesConfig === 'function'
         ? await withPluginThemes(themesConfig)(names)
-        : (themesConfig || { default: {} });
+        : await withPluginThemes(async (wanted) => Object.fromEntries(wanted.filter(n => themesConfig?.[n]).map(n => [n, themesConfig[n]])))(names)
+            .then(found => ({ ...(themesConfig || { default: {} }), ...found }));
     const dbThemes = await resolveDbThemes(siteData, names, opts);
     // DB themes win on a name collision — same precedence pattern2routes has
     // always applied when it merged fully-expanded theme_refs.
-    return Object.keys(dbThemes).length ? { ...codeThemes, ...dbThemes } : codeThemes;
+    const resolved = Object.keys(dbThemes).length ? { ...codeThemes, ...dbThemes } : codeThemes;
+    const preview = await resolveThemePreview(siteData, opts);
+    return preview ? { ...resolved, [preview.name]: preview.theme } : resolved;
+}
+
+/**
+ * The theme preview asked for in the address, or null: `?theme_preview=<draft id>` (and optionally
+ * `&theme_preview_pattern=<pattern id>`). Browser only. agent-themes-from-chat.md, P4.
+ */
+export function themePreviewOf(search = typeof window !== 'undefined' ? window.location.search : '') {
+    let params;
+    try { params = new URLSearchParams(search || ''); } catch { return null; }
+    const draft = Number(params.get('theme_preview'));
+    if (!Number.isInteger(draft) || draft <= 0) return null;
+    const pattern = params.get('theme_preview_pattern');
+    return { draft, pattern: pattern ? String(pattern) : null };
+}
+
+/**
+ * A theme draft shown in place of the published theme (`{site}|theme_draft` rows, dms-server plugins/themeRelease.js):
+ * the draft is read as the signed-in user, so only a holder of `manage-themes` gets one (the row's read rule); anyone
+ * else gets the site as it is. The draft's theme replaces the theme of its own name for this page load, and the
+ * pattern named by `theme_preview_pattern` selects it. The draft's own files ("./<path>") aren't served until it is
+ * published, so its fonts and images don't show in a preview. Returns { name, theme } or null.
+ */
+async function resolveThemePreview(siteData, { falcor, app } = {}) {
+    const ask = themePreviewOf();
+    if (!ask || !falcor || !app) return null;
+    let data;
+    try {
+        const res = await falcor.get(['dms', 'data', app, 'byId', ask.draft, ['data']]);
+        data = parseIfJSON(get(res, ['json', 'dms', 'data', app, 'byId', ask.draft, 'data']));
+    } catch { return null; }
+    const theme = parseIfJSON(data?.theme);
+    if (!data?.name || !theme || typeof theme !== 'object') return null;
+    if (ask.pattern) {
+        for (const row of siteData || []) {
+            for (const p of row?.patterns || []) {
+                if (String(p?.id) !== ask.pattern) continue;
+                // the site data this load builds routes from, so the pattern selects the draft for this page load only
+                p.theme = { ...(parseIfJSON(p.theme) || {}), selectedTheme: data.name };
+            }
+        }
+    }
+    return { name: data.name, theme };
 }
 
 // A row whose pattern_type nothing registered (e.g. an app pattern the host

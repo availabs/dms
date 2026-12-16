@@ -1,6 +1,9 @@
 @import "tailwindcss";
 /* The library's own classes: Tailwind doesn't look inside node_modules unless told to. */
 @source "../node_modules/@availabs/dms/src";
+/* Classes your themes compose in JS, which no scanner can read: the build evaluates the themes and lists them here
+   (the dms() Vite preset). */
+@source "../.dms-build/theme-classes.txt";
 /* The theme toggle sets data-theme="dark" on <html>. */
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 

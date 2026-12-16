@@ -11,8 +11,13 @@ import crypto from 'crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, resolve, sep } from 'path';
 import { makeClient, fetchAll, fetchByIds, parseData } from '@availabs/dms-cli/src/utils/data.js';
-import { siteTypeFor } from '@availabs/dms-cli/src/utils/types.js';
-import { getInstance, nameToSlug } from '@availabs/dms/src/utils/type-utils.js';
+import { getInstance } from '@availabs/dms/src/utils/type-utils.js';
+// the site's patterns, adding an app and its releases: shared with the CLI (dms app / dms publish)
+import {
+  siteAndPatterns, findStaticApp as findStaticAppShared, createStaticApp, createdId, releaseCall, hostSite,
+} from '@availabs/dms-cli/src/utils/staticApp.js';
+
+export { siteAndPatterns, createStaticApp, releaseCall, hostSite };
 
 // The file rules (appFiles.js) when the installed @availabs/dms has them; the same rules otherwise.
 let appFiles;
@@ -56,19 +61,6 @@ async function allRows(falcor, appType, attrs = ROW_ATTRS) {
   return out.filter((r) => r && r.id !== 'no-access' && r.data != null);
 }
 
-/** The site row and its pattern rows. */
-export async function siteAndPatterns(config) {
-  const falcor = makeClient(config);
-  const { items } = await fetchAll(falcor, `${config.app}+${siteTypeFor(config.type)}`, ['id', 'type', 'data'], { limit: 1 });
-  if (!items.length) throw new Error(`No site ${config.app}+${siteTypeFor(config.type)} at ${config.host}.`);
-  const site = { ...items[0], data: parseData(items[0].data) };
-  const ids = (site.data.patterns || []).map((r) => (typeof r === 'object' ? r.id : r)).filter(Boolean);
-  const patterns = (await fetchByIds(falcor, config.app, ids, ['id', 'type', 'data']))
-    .map((p) => ({ ...p, data: parseData(p.data) }))
-    .filter((p) => p.type);
-  return { site, patterns };
-}
-
 export const describePattern = (p) => ({
   id: +p.id,
   name: p.data.name,
@@ -79,19 +71,7 @@ export const describePattern = (p) => ({
 });
 
 /** The static_app pattern named (by name, instance slug or id); the only one when none is named. */
-export async function findStaticApp(config, name) {
-  const { patterns } = await siteAndPatterns(config);
-  const apps = patterns.filter((p) => p.data.pattern_type === 'static_app');
-  if (!apps.length) throw new Error('This site has no static_app pattern. static_app_create adds one.');
-  if (name == null || name === '') {
-    if (apps.length === 1) return apps[0];
-    throw new Error(`Name the app: ${apps.map((p) => p.data.name).join(', ')}.`);
-  }
-  const want = String(name);
-  const match = apps.find((p) => String(p.id) === want || p.data.name === want || getInstance(p.type) === want || getInstance(p.type) === nameToSlug(want));
-  if (!match) throw new Error(`No static app "${want}". There are: ${apps.map((p) => p.data.name).join(', ')}.`);
-  return match;
-}
+export const findStaticApp = (config, name) => findStaticAppShared(config, name, { hint: 'static_app_create adds one.' });
 
 const fileType = (pattern) => `${getInstance(pattern.type)}|file`;
 const recordType = (pattern) => `${getInstance(pattern.type)}|record`;
@@ -131,12 +111,6 @@ async function fileData(path, content, encoding) {
     size: bytes.length,
     sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
   };
-}
-
-function createdId(result, app) {
-  const byId = result?.json?.dms?.data?.[app]?.byId || result?.json?.dms?.data?.byId || {};
-  const id = Object.keys(byId).find((k) => k !== '$__path');
-  return id ? +id : null;
 }
 
 /** Create or replace the file at `path`. */
@@ -213,16 +187,22 @@ export async function appUrls(config, pattern) {
     const text = m.encoding === 'base64' ? Buffer.from(m.content, 'base64').toString('utf8') : m.content;
     entry = JSON.parse(text).entry || entry;
   } catch { /* no manifest: index.html */ }
-  const out = { page_url: `${config.host}${base}`, entry };
+  // remote (http.js): host is the API on the server's own machine, publicHost the address the user reaches
+  const shown = config.publicHost || config.host;
+  const out = { page_url: `${shown}${base}`, entry };
   const contentPath = `/_app/${config.app}/${instance}/${entry}`;
   // the server says where its content origin is (dms-server src/app_content, GET /_app_content/origin)
   let origin = null;
   try {
-    const res = await fetch(`${config.host}/_app_content/origin`);
+    // the server builds the origin from the Host it is asked on: say the public one
+    const pub = config.publicHost ? new URL(config.publicHost) : null;
+    // with the app and instance: a server with per-app origins (DMS_APP_CONTENT_ORIGIN template) answers null without them
+    const q = `?app=${encodeURIComponent(config.app)}&instance=${encodeURIComponent(instance)}`;
+    const res = await fetch(`${config.host}/_app_content/origin${q}`, pub ? { headers: { 'X-Forwarded-Host': pub.host, 'X-Forwarded-Proto': pub.protocol.slice(0, -1) } } : {});
     if (res.ok) origin = (await res.json()).origin || null;
   } catch { /* an older server */ }
   if (!origin && config.appContentPort) {
-    const u = new URL(config.host);
+    const u = new URL(shown);
     u.port = String(config.appContentPort);
     origin = u.origin;
   }
@@ -315,47 +295,27 @@ export async function getRecord(config, pattern, id) {
 }
 
 /**
- * Add a static_app pattern to the site: its pattern row (stamped as the admin's Add pattern stamps one:
- * the type's vocabulary and rules derived from its formats, and the starting grants) and its ref on the
- * site row. Needs the rights to change the site's pattern list.
+ * A new design system: a static_app holding DIRECTION.md (from `direction`, required: refused before anything is made
+ * when it is missing or incomplete) and the wireframe starter (./design_starter/: every file of the contract, each page
+ * shaped as a DMS page, every primitive present, all in greys), and where to open it. Returns the paths written as
+ * `files` and the signature details design_check will look for. The guide is the client package's
+ * docs/design-systems.md; the direction step is docs/design-system/direction.md.
  */
-export async function createStaticApp(config, { name, base_url }) {
-  const slug = nameToSlug(name || '');
-  if (!slug) throw new Error('Give the app a name.');
-  const { site, patterns } = await siteAndPatterns(config);
-  if (patterns.some((p) => getInstance(p.type) === slug)) throw new Error(`The site already has a pattern "${slug}".`);
-  const siteInstance = getInstance(site.type) || site.type;
-
-  let row = { name, pattern_type: 'static_app', base_url: base_url || `/${slug}`, subdomain: '*' };
-  try {
-    const { deriveAuthVocabulary } = await import('@availabs/dms/src/patterns/deriveAuthVocabulary.js');
-    const { deriveAuthRules } = await import('@availabs/dms/src/patterns/deriveAuthRules.js');
-    const { PATTERN_ROW_DOMAIN } = await import('@availabs/dms/src/patterns/patternRow.domain.js');
-    // the definition's formats (static_app/index.js): the file format, whose registerFormats brings the record's
-    const { fileFormat } = await import('@availabs/dms/src/patterns/static_app/static_app.format.js');
-    const formats = [fileFormat];
-    row = {
-      ...row,
-      authVocabulary: deriveAuthVocabulary({ self: PATTERN_ROW_DOMAIN, formats }),
-      authRules: deriveAuthRules({ formats }),
-    };
-  } catch { /* an older @availabs/dms: the server's registered formats decide */ }
-  // the definition's defaultGrants (static_app/index.js, which can't be imported here: it loads JSX);
-  // the site's admins act through the site escape
-  row.authPermissions = { groups: { public: ['view-app'], authenticated: ['use-app'] }, users: {} };
-
-  const falcor = makeClient(config);
-  const patternType = `${siteInstance}|${slug}:pattern`;
-  const res = await falcor.call(['dms', 'data', 'create'], [config.app, patternType, row]);
-  const id = createdId(res, config.app);
-  if (!id) throw new Error('The server did not create the pattern.');
-  const refs = [...(site.data.patterns || []), { ref: `${config.app}+${patternType}`, id }];
-  try {
-    await falcor.call(['dms', 'data', 'edit'], [config.app, +site.id, { patterns: refs }]);
-  } catch (e) {
-    // not listed on the site: don't leave the pattern row behind
-    await falcor.call(['dms', 'data', 'delete'], [config.app, patternType, id]).catch(() => {});
-    throw e;
+export async function createDesignSystem(config, { name, base_url, direction }) {
+  const { starterFiles, directionMarkdown } = await import('./design_starter.js');
+  const dir = directionMarkdown(name, direction);
+  const created = await createStaticApp(config, { name, base_url });
+  const pattern = await findStaticApp(config, String(created.id));
+  const written = [];
+  for (const f of [{ path: 'DIRECTION.md', content: dir.md }, ...starterFiles(name)]) {
+    const r = await writeFile(config, pattern, f.path, f.content, 'utf8', null);
+    written.push(r.path);
   }
-  return { id, name, instance: slug, base_url: row.base_url, type: patternType };
+  return {
+    ...created, files: written, ...(await appUrls(config, pattern)),
+    signature_details: dir.details.map((d) => ({ name: d.name, marker: `data-signature="${d.slug}"` })),
+    next: 'The pages are a grey wireframe: redesign each from DIRECTION.md (not a recolor), mark where each signature detail '
+      + 'shows with its data-signature marker, look at every page with page_screenshot at both widths and fix what is wrong, '
+      + 'then run design_check.',
+  };
 }

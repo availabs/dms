@@ -312,7 +312,6 @@
 
 - [ ] [Lookup field, Card row reordering, and rows an owner creates](./tasks/current/lookup-field-row-reorder-owner-rows.md) — planned 2026-12-05 for the WCDB year-end lists, `dms_author_primitives`. A: `rowOwnership.create`/`delete` (server stamps the owner on create). B: a `lookup` column type over an outside JSON API described in the column settings, through a `/lookup` server proxy (host allowlist `DMS_LOOKUP_HOSTS`, cache, per-user limit). C: Card `display.reorderBy` (drag with touch + up/down, writes 1..n).
 
-- [ ] [Library additions the map editor v6 build needs](./tasks/current/v6-glyphs-for-the-map-editor.md) — filed and built 2026-12-02 (map editor v6 build, `plat_mapeditor_v6`). Nine additive v6 glyphs (ChevronUp, EyeOff, Folder, GripVertical, Info, Maximize, Pencil, Star, Zap) so non-tessera sites stop drawing the fallback shield; `isUserAuthed` / `mergeAuthPermissions` on the public index for per-map access.
 - [ ] [LexicalEdit: a `plugins` slot for caller-supplied Lexical plugins](./tasks/current/lexical-edit-plugins-slot.md) — built 2026-11-17 for chat's @-mention typeahead
 - [x] [The Lexical editor's text box has no accessible name](./tasks/current/lexical-editor-aria-label.md): BUILT 2026-11-09, an `ariaLabel` prop on `Editor` → `aria-label` on the content-editable; the chat composer passes its placeholder.
 - [x] [`PLAYGROUND_TRANSFORMERS` throws on import: `TWEET` listed but not defined](./tasks/current/markdown-transformers-tweet-reference.md): BUILT 2026-11-09, one commented line; found by the chat Slack importer, the module's first importer.
@@ -661,6 +660,9 @@
 
 - [ ] [`static_app` pattern: publish plain HTML/JS that uses DMS rows and auth from a sandbox](./tasks/current/static-app-pattern.md) — filed 2026-12-09 (initiative `plat_agent_built_apps`), **next**. A built-in pattern that serves an app's files from a separate origin in a sandboxed iframe; a `postMessage` bridge makes row requests as the signed-in user without the app holding the token; a manifest declares the app's row kinds and rules. Two owner decisions first: the content origin, and registering formats from a manifest. First app: sf2e-aerth.
 - [x] [`@availabs/dms-mcp`: an MCP server that lets an agent build and edit a DMS app as a signed-in user](./tasks/completed/dms-mcp-server.md) — filed 2026-12-14 (initiative `plat_agent_built_apps`), **done** 2026-12-14.
+- [ ] [Themes from a chat agent: remote MCP, design systems in `static_app`, themes published as plugins](./tasks/current/agent-themes-from-chat.md) — filed 2026-12-14 (initiative `plat_agent_built_apps`), **doing**. A chat agent in a browser, with no disk, writes a design system into a `static_app`, publishes a declarative theme plugin, and uses it on a pages pattern; needs `/mcp` with OAuth on dms-server.
+- [ ] [Agent design systems: the full method through the connector](./tasks/current/agent-design-systems-full-method.md) — filed 2026-12-15 (initiative `plat_agent_built_apps`): ship the lab design and theme methods as package docs, full `design_create` scaffold, `design_check`, theme check against the design, rerun the bakery brief.
+- [x] [Publishing to the hub: sign up, get a tenant, publish and roll back a static app from a terminal or an agent](./tasks/completed/publish-to-the-hub.md) — Stage 6 of the agent-built-apps plan: server sign-up endpoint, static app releases, per-app content origins, `dms publish`, MCP publish tools.
 
 ### patterns/registry
 

@@ -584,6 +584,13 @@ async function initSetup(db, { email, password, project }) {
     if (+(linkRows[0]?.count || 0) > 0) {
       throw new Error(`Project "${project}" is already initialized.`);
     }
+    // On a multi-tenant server (the hub) this sets up the hub's own project only. A new tenant's project is
+    // made by sign-up (POST /tenants/signup, routes/tenants/signup.js), which checks the name, the password
+    // and the limits and builds the tenant with it (publish-to-the-hub.md D3).
+    const hub = process.env.DMS_APP || process.env.VITE_DMS_APP || '';
+    if ((process.env.DMS_MULTI_TENANT || process.env.VITE_DMS_MULTI_TENANT) === '1' && hub && project !== hub) {
+      throw new Error('New sites on this server are made by signing up (POST /tenants/signup), not by /init/setup.');
+    }
 
     // Check if user already exists
     const { rows } = await q.getUserByEmail(tx, email);

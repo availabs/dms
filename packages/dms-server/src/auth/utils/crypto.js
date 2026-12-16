@@ -42,8 +42,9 @@ const passwordStamp = (passwordHash, sessionVersion = 0) => {
   return crypto.createHmac('sha256', JWT_SECRET).update(input).digest('base64url').slice(0, 22);
 };
 
-const createUserToken = (email, passwordHash, project = null, sessionVersion = 0) =>
-  signToken({ email: email.toLowerCase(), pw: passwordStamp(passwordHash, sessionVersion), project });
+// `expiresIn` (seconds or a jsonwebtoken string): the OAuth token endpoint (auth/oauth.js) signs shorter ones
+const createUserToken = (email, passwordHash, project = null, sessionVersion = 0, expiresIn = JWT_EXPIRY) =>
+  signToken({ email: email.toLowerCase(), pw: passwordStamp(passwordHash, sessionVersion), project }, expiresIn);
 
 /** Was this decoded login token issued against the user's current password and session version? */
 const tokenMatchesPassword = (decoded, passwordHash, sessionVersion = 0) => {

@@ -94,6 +94,18 @@ describe('declarations(): the formats table rows', () => {
     const emitted = JSON.parse(execFileSync(process.execPath, [script], { encoding: 'utf8', maxBuffer: 1 << 24 }));
     expect(emitted).toEqual(rows);
   }, 60_000);
+
+  test('the stamp outside the browser (scripts/format-entries.mjs, dms-mcp pattern_create) is the admin\'s', () => {
+    const script = fileURLToPath(new URL('../../scripts/format-entries.mjs', import.meta.url));
+    const stampOf = (row) => JSON.parse(execFileSync(process.execPath, [script, '--stamp', JSON.stringify(row)], { encoding: 'utf8', maxBuffer: 1 << 24 }));
+    for (const row of [
+      { pattern_type: 'page', name: 'Docs', base_url: '/docs' },
+      { pattern_type: 'page', name: 'Own', authPermissions: { groups: { public: [] }, users: {} } },
+      { pattern_type: 'static_app', name: 'App' },
+    ]) {
+      expect(stampOf(row)).toEqual(JSON.parse(JSON.stringify(stampPatternRow(row))));
+    }
+  }, 60_000);
 });
 
 describe('the stamp (one more release) and the server\'s built-in copy', () => {

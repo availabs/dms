@@ -187,6 +187,12 @@ writes them, dry run by default. No client writes that table — not a browser, 
 (`dms formats diff` only reads, to check a site). An app-registered type needs its format module
 passed as `--extra`, since the emitter cannot see the host app's registrations.
 
+The loading lives in `packages/dms/scripts/format-entries.mjs` (exported as
+`@availabs/dms/scripts/format-entries.mjs`): `builtInEntries()`, `extraEntries(files)`, and
+`stampPatternRow(row)`, the admin's stamp for a new built-in pattern row made outside the browser
+(dms-mcp's `pattern_create`). Its `BUILT_INS` repeat each type's `defaultGrants` from `patterns/index.js`;
+`declarations.test.js` checks its stamp equals the registry's.
+
 ## Ownership and grants: the three rules
 
 The auth layer (`dms-server/src/routes/auth`) is one walk over a row's parents and one judge over its

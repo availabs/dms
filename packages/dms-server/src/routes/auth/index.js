@@ -185,11 +185,15 @@ async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read',
   if (sealed) return mark(sealed);
   // A row kind only the server writes (its rule says `serverOnly`: a plugin's install record, written by the
   // installer, dms-plugin-system.md) is refused to every caller of the general write path, `<app> Admin`
-  // included, under every mode (report.js applyMode).
+  // included, under every mode (report.js applyMode). `serverOnly: ['edit', 'delete']` names the ops refused so
+  // (an immutable kind: a static app's blob rows, created through the row API, never changed there).
   if (op !== 'read') {
     let own = null;
     try { own = ruleFor(snap, r).rule; } catch { own = null; }
-    if (own && own.serverOnly) return { ...deny(`${r.kind}: written by the server only`), enforced: true };
+    const only = own && own.serverOnly;
+    if (only === true || (Array.isArray(only) && [].concat(op).some(o => only.includes(o)))) {
+      return { ...deny(only === true ? `${r.kind}: written by the server only` : `${r.kind}: can't ${[].concat(op).join(' or ')} (only the server may)`), enforced: true };
+    }
   }
   const explicit = explicitWrite(snap, r, op, row, patch, keys, user, subdomain);
   if (explicit) return mark(explicit);

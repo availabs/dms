@@ -17,7 +17,8 @@
  */
 const { getDb } = require('../../db');
 const { signToken, verifyToken } = require('../../auth/utils/crypto');
-const { sendEmail, buildEmailHtml } = require('../../auth/utils/email');
+// through the module, so a test can stand in for the transport
+const mail = require('../../auth/utils/email');
 const domains = require('../domains/store');
 
 const VERIFY_EXPIRY = '7d';
@@ -43,6 +44,40 @@ function tenantOrigin(req, sub) {
   return `${origin.protocol}//${sub}.${origin.host}`;
 }
 
+/**
+ * Mails the welcome email (the site's address, sign-in and admin links, "Confirm your email") for the tenant
+ * `row` to `email`, with links under `site` (`<protocol>//<sub>.<host>`), and records `welcome_sent_at`.
+ * Answers false, recording nothing, when the server can't send it. Also called by sign-up (./signup.js).
+ */
+async function mailWelcome({ row, email, site, authPath = '/auth', adminPath = '/list', emailTheme = {}, user }) {
+  if (!PATH.test(authPath) || !PATH.test(adminPath)) throw httpError(400, 'Bad path');
+  const sub = `${row.data.subdomain || ''}`.toLowerCase();
+  const token = await signToken({ from: 'tenant-verify', tenant: sub, id: row.id, email: `${email}`.toLowerCase() }, VERIFY_EXPIRY);
+  const name = row.data.name || sub;
+  const verifyUrl = `${site}${authPath}/verify-email?token=${encodeURIComponent(token)}`;
+  const loginUrl = `${site}${authPath}/login`;
+  const adminUrl = `${site}${adminPath}`;
+
+  const sent = await mail.sendEmail(
+    email,
+    `Your site ${name} is ready`,
+    `Your site ${name} is at ${site}\n\nConfirm your email: ${verifyUrl}\nSign in: ${loginUrl}\nSite admin: ${adminUrl}\n\nThe confirmation link works for 7 days.`,
+    mail.buildEmailHtml({
+      title: `${escapeHtml(name)} is ready`,
+      body: `Your site is at <a href="${site}">${site.replace(/^https?:\/\//, '')}</a>.<br><br>`
+        + `Please confirm this is your email address.<br><br>`
+        + `<a href="${loginUrl}">Sign in</a> &nbsp;·&nbsp; <a href="${adminUrl}">Site admin</a>`,
+      ctaText: 'Confirm your email',
+      ctaUrl: verifyUrl,
+      footer: 'The confirmation link works for 7 days. If you didn\'t create this site, ignore this email.',
+      theme: { ...emailTheme, siteOrigin: site },
+    })
+  );
+  if (!sent) return false;
+  await domains.writeTenant(row, { welcome_sent_at: new Date().toISOString() }, user);
+  return true;
+}
+
 async function sendWelcome(req, user) {
   const { tenant, authPath = '/auth', adminPath = '/list', emailTheme = {} } = req.body || {};
   const sub = `${tenant || ''}`.toLowerCase();
@@ -54,31 +89,11 @@ async function sendWelcome(req, user) {
   if (row.data.welcome_sent_at) throw httpError(409, 'The welcome email was already sent');
 
   const site = tenantOrigin(req, sub);
-  const token = await signToken({ from: 'tenant-verify', tenant: sub, id: row.id, email: `${user.email}`.toLowerCase() }, VERIFY_EXPIRY);
-  const name = row.data.name || sub;
-  const verifyUrl = `${site}${authPath}/verify-email?token=${encodeURIComponent(token)}`;
-  const loginUrl = `${site}${authPath}/login`;
-  const adminUrl = `${site}${adminPath}`;
-
-  const sent = await sendEmail(
-    user.email,
-    `Your site ${name} is ready`,
-    `Your site ${name} is at ${site}\n\nConfirm your email: ${verifyUrl}\nSign in: ${loginUrl}\nSite admin: ${adminUrl}\n\nThe confirmation link works for 7 days.`,
-    buildEmailHtml({
-      title: `${escapeHtml(name)} is ready`,
-      body: `Your site is at <a href="${site}">${site.replace(/^https?:\/\//, '')}</a>.<br><br>`
-        + `Please confirm this is your email address.<br><br>`
-        + `<a href="${loginUrl}">Sign in</a> &nbsp;·&nbsp; <a href="${adminUrl}">Site admin</a>`,
-      ctaText: 'Confirm your email',
-      ctaUrl: verifyUrl,
-      footer: 'The confirmation link works for 7 days. If you didn\'t create this site, ignore this email.',
-      theme: { ...emailTheme, siteOrigin: site },
-    })
-  );
   // sendEmail answers false when the server has no mail set up (SMTP_HOST) or the send failed: nothing is
   // recorded then, so a later call can still send it.
-  if (!sent) throw httpError(503, 'The welcome email could not be sent');
-  await domains.writeTenant(row, { welcome_sent_at: new Date().toISOString() }, user);
+  if (!(await mailWelcome({ row, email: user.email, site, authPath, adminPath, emailTheme, user }))) {
+    throw httpError(503, 'The welcome email could not be sent');
+  }
   return { sent: true, to: user.email };
 }
 
@@ -95,4 +110,4 @@ async function confirmEmail(req) {
   return { confirmed: true, name: row.data.name || decoded.tenant };
 }
 
-module.exports = { sendWelcome, confirmEmail };
+module.exports = { sendWelcome, confirmEmail, mailWelcome };

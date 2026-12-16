@@ -1776,6 +1776,80 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       return rows;
     },
 
+    /** The pattern rows of `app` with instance name `instance` (`{site}|{instance}:pattern`), by id. */
+    findPatternRows: async (app, instance) => {
+      const table = await mainTable(app);
+      return dms_db.promise(`SELECT id, type, data FROM ${table} WHERE app = $1 AND type LIKE $2 ESCAPE '\\' ORDER BY id;`,
+        [app, `%|${escapeLike(String(instance))}:pattern`]);
+    },
+
+    /**
+     * Several reads and writes of one app's rows in ONE transaction, for a server feature's own writer that
+     * has judged and checked what it writes (app_content's static app releases). `types`: every type the
+     * block touches, so the tables exist before it starts. `fn(w)` gets, all on the transaction:
+     *   w.rows(type, { keys })        [{ id, type, data, created_by, created_at }] of that type, by id; `keys`
+     *                                 (data keys) narrows `data` to those keys (a blob's content left out)
+     *   w.find(type, key, value)      the first row whose data[key] = value, or null
+     *   w.lock(type, id)              the row ({ id, type, data }), locked FOR UPDATE on Postgres, or null
+     *   w.create(type, data)          the new row ({ id, type, data })
+     *   w.merge(type, id, data)       the row with `data` merged in
+     * No auth, no write checks, no child stamping; each write is in the change log as an ordinary one.
+     */
+    transactRows: async (app, types, fn, user = null, reqMeta = null) => {
+      const tables = {};
+      for (const t of types) tables[t] = await ensureForWrite(app, t);
+      const table = (type) => {
+        if (!tables[type]) throw new Error(`transactRows: ${type} was not named`);
+        return tables[type];
+      };
+      const userId = get(user, 'id', null);
+      const out = await dms_db.withTransaction(async (tx) => {
+        // the named keys only, their JSON values kept (`->` on both: SQLite's returns JSON, not text)
+        const pick = (keys) => (keys
+          ? `${dbType === 'postgres' ? 'jsonb_build_object' : 'json_object'}(${keys.map(k => `'${k}', ${dbType === 'postgres' ? `data->'${k}'` : `data -> '$.${k}'`}`).join(', ')})`
+          : 'data');
+        const w = {
+          rows: (type, { keys } = {}) => {
+            if (keys && !keys.every(k => /^[A-Za-z0-9_]+$/.test(k))) throw new Error('transactRows: bad key');
+            return tx.promise(`SELECT id, type, ${pick(keys)} AS data, created_by, ${typeCast('created_at', 'TEXT', dbType)} AS created_at
+                               FROM ${table(type).fullName} WHERE app = $1 AND type = $2 ORDER BY id`, [app, type])
+              .then(rows => rows.map(r => ({ ...r, data: parseJson(r.data) || {} })));
+          },
+          find: async (type, key, value) => {
+            if (!/^[A-Za-z0-9_]+$/.test(key)) throw new Error('transactRows: bad key');
+            const [r] = await tx.promise(`SELECT id, type, data FROM ${table(type).fullName}
+                                          WHERE app = $1 AND type = $2 AND ${jsonField('data', key)} = $3 ORDER BY id LIMIT 1`, [app, type, String(value)]);
+            return r ? { ...r, data: parseJson(r.data) || {} } : null;
+          },
+          lock: async (type, id) => {
+            const [r] = await tx.promise(`SELECT id, type, data FROM ${table(type).fullName}
+                                          WHERE app = $1 AND type = $2 AND id = $3${dbType === 'postgres' ? ' FOR UPDATE' : ''}`, [app, type, id]);
+            return r ? { ...r, data: parseJson(r.data) || {} } : null;
+          },
+          create: async (type, data) => {
+            const t = table(type);
+            const [r] = dbType === 'sqlite' && t.table !== 'data_items'
+              ? await tx.promise(`INSERT INTO ${t.fullName}(id, app, type, data, created_by, updated_by) VALUES ($1, $2, $3, $4, $5, $5)
+                                  RETURNING id, app, type, data`, [await allocateId(tx, app, dbType, splitMode), app, type, data, userId])
+              : await tx.promise(`INSERT INTO ${t.fullName}(app, type, data, created_by, updated_by) VALUES ($1, $2, $3, $4, $4)
+                                  RETURNING id, app, type, data`, [app, type, data, userId]);
+            await appendChangeLog(tx, r.id, r.app, r.type, 'I', r.data, userId, reqMeta);
+            return { id: r.id, type: r.type, data: parseJson(r.data) || {} };
+          },
+          merge: async (type, id, data) => {
+            const [r] = await tx.promise(`UPDATE ${table(type).fullName} SET data = ${jsonMerge('data', '$1', dbType)}, updated_at = ${now()}, updated_by = $2
+                                          WHERE app = $3 AND type = $4 AND id = $5 RETURNING id, app, type, data`, [data, userId, app, type, id]);
+            if (!r) throw new Error(`transactRows: no ${type} row ${id}`);
+            await appendChangeLog(tx, r.id, r.app, r.type, 'U', r.data, userId, reqMeta);
+            return { id: r.id, type: r.type, data: parseJson(r.data) || {} };
+          },
+        };
+        return fn(w);
+      });
+      _tagsCache.clear();
+      return out;
+    },
+
     // For /sync/push deletes: the same cascade as deleteData, inside the caller's transaction (`row`:
     // the deleted row as it was stored, { id, app, type }).
     assertRowUnchanged: (tx, table, id, expect) => assertRowUnchanged(tx, table, id, expect),

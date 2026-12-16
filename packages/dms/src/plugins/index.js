@@ -185,7 +185,7 @@ function forget(name, contributes) {
  * Registers one plugin. Registering the same plugin object twice is a no-op. Another plugin of that name throws,
  * except in development, where it replaces the earlier one (the app's module was reloaded after an edit).
  */
-export function registerPlugin(def) {
+export function registerPlugin(def, { replaceThemes = false } = {}) {
   if (!def || typeof def !== 'object') throw new Error('registerPlugin: a plugin object is expected')
   const { name, version, api, activation = 'opt-in', register } = def
   if (!NAME.test(name || '')) throw new Error(`plugin name "${name}": lowercase letters, digits and underscores, starting with a letter`)
@@ -199,7 +199,11 @@ export function registerPlugin(def) {
     // In development the app's plugin module is evaluated again after an edit (hot reload, the dev server's
     // render), while this registry stays loaded: the new copy replaces the old one. Anywhere else a second
     // plugin of the name is a mistake.
-    if (!reloads()) throw new Error(`plugin "${name}" is already registered (version ${existing.version})`)
+    // Another version of a plugin that registered nothing but themes (a theme published from a draft): its themes are
+    // data behind loaders, so the new version's simply replace them (plugins/load.js, a site switched versions)
+    const themesOnly = (c) => KINDS.every(k => k === 'themes' || !c[k].length)
+    const swapThemes = replaceThemes && themesOnly(existing.contributes)
+    if (!reloads() && !swapThemes) throw new Error(`plugin "${name}" is already registered (version ${existing.version})`)
     forget(name, existing.contributes)
   }
   const contributes = Object.fromEntries(KINDS.map(k => [k, []]))

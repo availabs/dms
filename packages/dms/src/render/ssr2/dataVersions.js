@@ -12,8 +12,8 @@
 // dmsenv) also drops the cached routes: `noteChange` says so.
 
 // the row kinds the route tree is built from: `prod:site`, `prod|docs:pattern` (and the admin's bare `pattern`),
-// `catalyst:theme`, `prod|env:dmsenv`
-const ROUTE_KINDS = /(^|[:|])(site|pattern|theme|dmsenv)$/
+// `catalyst:theme`, `prod|env:dmsenv`, and `prod|harbor:plugin_activation` (the plugin versions the routes load)
+const ROUTE_KINDS = /(^|[:|])(site|pattern|theme|dmsenv|plugin_activation)$/
 
 /** Whether a write to a row of this type changes the routes themselves, not only the data they read. */
 export const routeAffecting = (type) => ROUTE_KINDS.test(String(type || ''))

@@ -89,40 +89,55 @@ export async function ls(config, options = {}) {
   }
 }
 
+/**
+ * Make the app's working files match a folder: new paths created, changed ones edited (by sha256), the rest
+ * left; with `prune`, rows whose path the folder no longer has are deleted. Every problem the folder has is
+ * found before anything is written, and the first refused write throws (the rest are not attempted), so a
+ * caller that publishes next (`dms publish`) never publishes a half-pushed app. Returns the summary.
+ */
+export async function pushFolder(dir, config, instance, { prune = false, dryRun = false } = {}) {
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${dir} is not a folder`);
+  const falcor = makeClient(config);
+  const fileType = `${instance}|file`;
+  const { files, problems } = localFiles(dir);
+  if (problems.length) throw new Error(`Some files can't be pushed:\n  ${problems.join('\n  ')}`);
+  if (!files.some(f => f.path === MANIFEST_PATH)) {
+    console.error(`Warning: ${dir} has no ${MANIFEST_PATH}; the app won't open until it has one ({ "name", "entry", "kinds" })`);
+  }
+  const remote = await remoteFiles(falcor, config, fileType);
+  const byPath = new Map(remote.map(r => [r.path, r]));
+  const plan = { create: [], update: [], unchanged: [], delete: [] };
+  for (const f of files) {
+    const r = byPath.get(f.path);
+    if (!r) plan.create.push(f);
+    else if (r.sha256 !== f.sha256 || r.encoding !== f.encoding) plan.update.push({ ...f, id: r.id });
+    else plan.unchanged.push(f);
+  }
+  const local = new Set(files.map(f => f.path));
+  if (prune) plan.delete = remote.filter(r => !local.has(r.path));
+
+  const summary = {
+    app: config.app, instance, dry_run: !!dryRun,
+    created: plan.create.map(f => f.path), updated: plan.update.map(f => f.path),
+    unchanged: plan.unchanged.length, deleted: plan.delete.map(f => f.path),
+    not_in_folder: prune ? [] : remote.filter(r => !local.has(r.path)).map(r => r.path),
+  };
+  if (dryRun) return summary;
+
+  const step = async (what, fn) => {
+    try { await fn(); } catch (e) { throw new Error(`Push stopped at ${what}: ${e.message}`); }
+  };
+  for (const f of plan.create) await step(`creating ${f.path}`, () => falcor.call(['dms', 'data', 'create'], [config.app, fileType, f]));
+  for (const { id, ...f } of plan.update) await step(`changing ${f.path}`, () => falcor.call(['dms', 'data', 'edit'], [config.app, parseInt(id, 10), f, fileType]));
+  for (const r of plan.delete) await step(`deleting ${r.path}`, () => falcor.call(['dms', 'data', 'delete'], [config.app, fileType, parseInt(r.id, 10)]));
+  return summary;
+}
+
 export async function push(dir, config, options = {}) {
   try {
-    if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${dir} is not a folder`);
     const falcor = makeClient(config);
-    const { instance, fileType } = await appOf(falcor, config, options.pattern);
-    const { files, problems } = localFiles(dir);
-    if (problems.length) throw new Error(`Some files can't be pushed:\n  ${problems.join('\n  ')}`);
-    if (!files.some(f => f.path === MANIFEST_PATH)) {
-      console.error(`Warning: ${dir} has no ${MANIFEST_PATH}; the app won't open until it has one ({ "name", "entry", "kinds" })`);
-    }
-    const remote = await remoteFiles(falcor, config, fileType);
-    const byPath = new Map(remote.map(r => [r.path, r]));
-    const plan = { create: [], update: [], unchanged: [], delete: [] };
-    for (const f of files) {
-      const r = byPath.get(f.path);
-      if (!r) plan.create.push(f);
-      else if (r.sha256 !== f.sha256 || r.encoding !== f.encoding) plan.update.push({ ...f, id: r.id });
-      else plan.unchanged.push(f);
-    }
-    const local = new Set(files.map(f => f.path));
-    if (options.prune) plan.delete = remote.filter(r => !local.has(r.path));
-
-    const summary = {
-      app: config.app, instance, dry_run: !!options.dryRun,
-      created: plan.create.map(f => f.path), updated: plan.update.map(f => f.path),
-      unchanged: plan.unchanged.length, deleted: plan.delete.map(f => f.path),
-      not_in_folder: options.prune ? [] : remote.filter(r => !local.has(r.path)).map(r => r.path),
-    };
-    if (options.dryRun) { output(summary, options); return; }
-
-    for (const f of plan.create) await falcor.call(['dms', 'data', 'create'], [config.app, fileType, f]);
-    for (const { id, ...f } of plan.update) await falcor.call(['dms', 'data', 'edit'], [config.app, parseInt(id, 10), f, fileType]);
-    for (const r of plan.delete) await falcor.call(['dms', 'data', 'delete'], [config.app, fileType, parseInt(r.id, 10)]);
-    output(summary, options);
+    const { instance } = await appOf(falcor, config, options.pattern);
+    output(await pushFolder(dir, config, instance, { prune: !!options.prune, dryRun: !!options.dryRun }), options);
   } catch (error) {
     outputError(error);
   }
@@ -151,4 +166,4 @@ export async function pull(dir, config, options = {}) {
   }
 }
 
-export default { ls, push, pull };
+export default { ls, push, pull, pushFolder };

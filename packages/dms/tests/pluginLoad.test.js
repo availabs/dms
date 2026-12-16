@@ -93,6 +93,20 @@ describe("loadPlugins", () => {
         const all = seen.join("\n");
         for (const why of [/not plugin "t_other"/, /version 1\.0\.1, not 1\.0\.0/, /boom/, /no URL/]) expect(all).toMatch(why);
     });
+    it("a plugin of themes only switches version in place (a theme published from a draft)", async () => {
+        const themeSrc = (version, wrapper) => `export default { name: "t_theme", version: ${JSON.stringify(version)}, api: "^1.0",
+          register(host) { host.registerThemes({ t_theme: async () => ({ layout: { wrapper: ${JSON.stringify(wrapper)} } }) }) } };`;
+        const v1 = write("t_theme_1.mjs", themeSrc("1.0.0", "bg-[#111111]"));
+        const v2 = write("t_theme_2.mjs", themeSrc("1.1.0", "bg-[#222222]"));
+        expect(await L.loadPlugins([{ name: "t_theme", version: "1.0.0", url: v1 }])).toEqual(["t_theme"]);
+        expect((await P.loadPluginThemes(["t_theme"])).t_theme.layout.wrapper).toBe("bg-[#111111]");
+        expect(await L.loadPlugins([{ name: "t_theme", version: "1.1.0", url: v2 }])).toEqual(["t_theme"]);
+        expect(P.getPlugin("t_theme").version).toBe("1.1.0");
+        expect((await P.loadPluginThemes(["t_theme"])).t_theme.layout.wrapper).toBe("bg-[#222222]");
+        // and back: a site switched to the earlier version
+        expect(await L.loadPlugins([{ name: "t_theme", version: "1.0.0", url: v1 }])).toEqual(["t_theme"]);
+        expect((await P.loadPluginThemes(["t_theme"])).t_theme.layout.wrapper).toBe("bg-[#111111]");
+    });
     it("loadSitePlugins resolves each active installed plugin's URL", async () => {
         const url = write("t_site.mjs", pluginSrc("t_site", "1.2.3"));
         const asked = [];

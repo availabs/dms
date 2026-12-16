@@ -8,7 +8,8 @@
 // One version of a plugin per JavaScript realm: ES modules can't be unloaded, so a second version asked for in the
 // same process (two tenants pinning different versions on one server) is refused with a warning, and a page reload
 // (browser) or the rolling restart (server) picks up an upgrade. A plugin compiled into the app is never loaded
-// over: the compiled-in one wins.
+// over: the compiled-in one wins. A plugin of nothing but themes (a theme published from a draft, dms-server
+// plugins/themeRelease.js) is the exception: its new version replaces it in place.
 import { registerPlugin, getPlugin } from './index'
 
 const loading = new Map()   // plugin name -> { version, promise }
@@ -47,7 +48,10 @@ export async function loadPlugins(list = []) {
   sharePeers()
   const done = await Promise.all(list.map(({ name, version, url }) => {
     const current = loading.get(name)
-    if (current) {
+    // a plugin of themes only (a theme published from a draft) switches version in place: themes are data behind
+    // loaders, so nothing loaded holds on to the old one. Anything else keeps the version first loaded.
+    const themesOnly = (p) => p && Object.entries(p.contributes || {}).every(([k, v]) => k === 'themes' || !v.length)
+    if (current && !(current.version !== version && themesOnly(getPlugin(name)))) {
       if (current.version !== version) {
         console.warn(`[plugins] ${name} ${version} asked for, but ${current.version} is loaded here; reload to switch`)
       }
@@ -60,7 +64,7 @@ export async function loadPlugins(list = []) {
       if (!def || def.name !== name) throw new Error(`the module is not plugin "${name}"`)
       if (def.version !== version) throw new Error(`the module is version ${def.version}, not ${version}`)
       // installed plugins are opt-in whatever they declare: on only where a tenant activates them
-      registerPlugin({ ...def, activation: 'opt-in' })
+      registerPlugin({ ...def, activation: 'opt-in' }, { replaceThemes: Boolean(current) })
       return name
     })().catch((e) => {
       console.error(`[plugins] ${name} ${version} did not load: ${e?.message || e}`)

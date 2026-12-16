@@ -13,6 +13,7 @@ const preferencesRoutes = require('./routes/preferences.routes');
 const pushRoutes = require('./routes/push.routes');
 const accessRoutes = require('./routes/access.routes');
 const deviceRoutes = require('./routes/device.routes');
+const oauthRoutes = require('./routes/oauth.routes');
 const { tokenCache } = require('./jwt');
 const { createSiteAuth } = require('./utils/permissions');
 const { createSiteGrants } = require('./utils/siteGrants');
@@ -29,6 +30,7 @@ const allRoutes = [
   ...pushRoutes,
   ...accessRoutes,
   ...deviceRoutes,
+  ...oauthRoutes,
 ];
 
 // Routes that change what a token resolves to (its password, the user's groups, a group's projects or

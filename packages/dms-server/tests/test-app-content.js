@@ -105,6 +105,7 @@ async function run() {
   await create('dev', 'hello|file', { path: 'js/app.js', content: 'window.x = 1' });
   await create('dev', 'hello|file', { path: 'pic.png', content: Buffer.from([137, 80, 78, 71]).toString('base64'), encoding: 'base64' });
   await create('dev', 'hello|file', { path: 'run.exe', content: 'MZ' });
+  await create('dev', 'hello|file', { path: 'fonts/brand.woff2', content: Buffer.from('wOF2').toString('base64'), encoding: 'base64' });
   await create('admin', 'private_app|file', { path: 'index.html', content: '<p>private</p>' });
 
   console.log('who may write files:');
@@ -207,6 +208,25 @@ async function run() {
       assert.strictEqual(r.status, 200);
       assert.match(r.headers.get('content-type'), /^text\/javascript/);
     });
+    await t('Tailwind\'s in-browser compiler: the pinned version, cached a day, 304 to its ETag, under the CSP', async () => {
+      const pinned = require('../package.json').dependencies['@tailwindcss/browser'];
+      assert.match(pinned, /^\d+\.\d+\.\d+$/, 'pinned to one version');
+      const r = await get('/_app/_dms/tailwind.js');
+      assert.strictEqual(r.status, 200);
+      assert.match(r.headers.get('content-type'), /^text\/javascript/);
+      assert.strictEqual(r.headers.get('x-tailwind-version'), pinned);
+      assert.strictEqual(r.headers.get('cache-control'), 'public, max-age=86400');
+      assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
+      assert.ok((await r.text()).length > 100000, 'the whole runtime');
+      const again = await get('/_app/_dms/tailwind.js', { headers: { 'if-none-match': r.headers.get('etag') } });
+      assert.strictEqual(again.status, 304);
+    });
+    await t('a font file (base64 row) is served as a font', async () => {
+      const r = await get(`/_app/${APP}/hello/fonts/brand.woff2`);
+      assert.strictEqual(r.status, 200);
+      assert.strictEqual(r.headers.get('content-type'), 'font/woff2');
+      assert.deepStrictEqual([...new Uint8Array(await r.arrayBuffer())], [0x77, 0x4f, 0x46, 0x32]);
+    });
     await t('an unchanged file answers 304 to its ETag', async () => {
       const first = await get(`/_app/${APP}/hello/index.html`);
       const r = await get(`/_app/${APP}/hello/index.html`, { headers: { 'if-none-match': first.headers.get('etag') } });
@@ -228,7 +248,20 @@ async function run() {
     assert.strictEqual(content.contentOriginFor(req('localhost')), 'https://usercontent.example.org');
     process.env.DMS_APP_CONTENT_ORIGIN = 'javascript:alert(1)';
     assert.strictEqual(content.contentOriginFor(req('localhost')), null);
+    // a template (publish-to-the-hub.md D5; tests/test-static-releases.js has the rest): one origin per app
+    process.env.DMS_APP_CONTENT_ORIGIN = 'https://{app}--{instance}.usercontent.example.org';
+    assert.strictEqual(content.contentOriginFor(req('localhost')), null, 'no shared origin');
+    assert.strictEqual(content.contentOriginFor(req('localhost'), { app: 'my_site', instance: 'hello' }), 'https://my-usite--hello.usercontent.example.org');
     delete process.env.DMS_APP_CONTENT_ORIGIN; delete process.env.DMS_APP_CONTENT_PORT;
+  });
+  await t('working files (an app never published) are never cached', async () => {
+    const app2 = content.createContentApp({ controller: root.controller, bridge: () => null });
+    const s = await new Promise((res) => { const x = app2.listen(0, '127.0.0.1', () => res(x)); });
+    try {
+      const r = await fetch(`http://127.0.0.1:${s.address().port}/_app/${APP}/hello/index.html`);
+      assert.strictEqual(r.status, 200);
+      assert.strictEqual(r.headers.get('cache-control'), 'no-store');
+    } finally { s.close(); }
   });
 
   console.log(`\n${pass} passed, ${fail} failed`);

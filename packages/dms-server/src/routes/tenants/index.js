@@ -33,6 +33,11 @@
  *     POST /tenants/welcome { tenant, authPath?, adminPath? }   the new admin, signed in: mails their own address
  *     POST /tenants/verify  { token }                           marks the tenant row email_verified
  *
+ * Sign-up on the hub (./signup.js; publish-to-the-hub.md P1): anyone, rate limited; the account, the project,
+ * the tenant's site row and its place on the hub, in one call:
+ *
+ *     POST /tenants/signup  { name, subdomain, email, password, templateId? }
+ *
  * `:tenant` is the tenant's subdomain. Who may: hub staff (`manage-tenants` on the hub's site row),
  * judged here whatever DMS_AUTH_MODE says. Per dms-server's rule for destructive routes, the delete takes
  * no preview flag: the preview is its own read-only route. One delete runs at a time. Attaching a pgEnv
@@ -51,6 +56,7 @@ const { deleteTenant, planTenantDelete, authRows, backupRoot } = require('./dele
 const { getDb } = require('../../db');
 const pgEnvs = require('./pgEnvs');
 const { sendWelcome, confirmEmail } = require('./welcome');
+const { signup } = require('./signup');
 
 const hubApp = () => process.env.DMS_APP || process.env.VITE_DMS_APP || '';
 const hubType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE || '';
@@ -219,6 +225,18 @@ function registerTenantRoutes(app) {
     try {
       res.json(await confirmEmail(req));
     } catch (e) { fail(res, e); }
+  });
+
+  // Sign-up: the account, the project, the tenant's site and its place on the hub, in one call (./signup.js).
+  // Open to anyone (rate limited); a signed-in caller adds a site to their own account. Errors are
+  // `{ error: { code, message } }` with a status, so the page can show the message as it is.
+  app.post('/tenants/signup', async (req, res) => {
+    try {
+      res.json(await signup(req));
+    } catch (e) {
+      if (!e.status) console.warn(`[tenants] sign-up failed: ${e.stack || e.message}`);
+      res.status(e.status || 500).json({ error: { code: e.code || 'failed', message: e.status ? e.message : 'The site could not be created. Try again.' } });
+    }
   });
 
   app.post('/tenants/:tenant/delete/plan', async (req, res) => {
