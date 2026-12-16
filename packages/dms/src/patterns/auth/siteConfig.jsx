@@ -5,10 +5,9 @@ import {getPatternTheme, getAdminTheme, ThemeContext} from "../../ui/useTheme";
 import { AccountLayout } from "./components/AccessLayout";
 import authFormat from "./auth.format.js";
 import { lazyComponent } from "../../utils/lazyComponent";
-import { siteCan, VIEW_PATTERN_LIST, AUTH_USERS, AUTH_GROUPS } from "../../utils/adminPermissions";
+import { siteCan, VIEW_PATTERN_LIST, AUTH_USERS, AUTH_GROUPS } from "../../dms-manager/auth/admin";
 import { setAuthRequestScope } from "./api";
-import OpenAuthWarning from "./components/OpenAuthWarning";
-import { canOpenManagePage } from "../../utils/auth";
+import { canOpenManagePage } from "../../dms-manager/auth/permissions";
 import { siteHomePath } from "../../utils/patternMounts";
 
 // Code-split: auth pages load only when an auth route renders. See
@@ -19,6 +18,8 @@ const AuthSignup = lazyComponent('auth/AuthSignup', () => import("./pages/authSi
 const AuthResetPassword = lazyComponent('auth/AuthResetPassword', () => import("./pages/authResetPassword"));
 const AuthForgotPassword = lazyComponent('auth/AuthForgotPassword', () => import("./pages/authForgotPassword"));
 const AuthVerifyEmail = lazyComponent('auth/AuthVerifyEmail', () => import("./pages/authVerifyEmail"));
+const AuthDevice = lazyComponent('auth/AuthDevice', () => import("./pages/authDevice"));
+const AuthUpload = lazyComponent('auth/AuthUpload', () => import("./pages/authUpload"));
 // The Access pages (access/*.jsx; planning/tasks/current/access-pages-build-from-v6-designs.md)
 const AccessShell = lazyComponent('auth/AccessShell', () => import("./access/AccessShell"));
 const Overview = lazyComponent('auth/AccessOverview', () => import("./access/overview"));
@@ -113,6 +114,7 @@ const authConfig = ({
   adminPath,
     pattern,
   themes = {},
+  API_HOST = '',
   ssrCollect,
 }) => {
 
@@ -182,6 +184,17 @@ const authConfig = ({
               // the new tenant's welcome email links here (pages/authVerifyEmail.jsx)
               type: props => <AuthVerifyEmail {...props} />,
               path: "verify-email",
+          },
+          {
+              // a program (the dms MCP server, `dms login`) asks to act as the signed-in user (pages/authDevice.jsx)
+              type: props => <AuthDevice {...props} />,
+              path: "device",
+          },
+          {
+              // an agent's upload link: the signed-in person drops files into a static app or theme draft
+              // (pages/authUpload.jsx; dms-server src/file_intake)
+              type: props => <AuthUpload {...props} API_HOST={API_HOST} />,
+              path: "upload",
           },
         ]
       }
@@ -270,21 +283,18 @@ const manageAuthConfig = ({
         path: `/*`,
         children: [
           {
-            type: () => <>
-                <OpenAuthWarning app={app} authPermissions={adminAuthPermissions} editUrl={authAccessUrl} />
-                <Overview />
-            </>,
+            type: () => <Overview />,
             path: "",
           },
           { type: () => <People />, reqPermissions: ['auth-users'], path: "people" },
-          { type: () => <Person />, reqPermissions: ['auth-users'], path: "people/:id" },
+          { type: props => <Person params={props.params} />, reqPermissions: ['auth-users'], path: "people/:id" },
           { type: () => <Groups />, reqPermissions: ['auth-groups'], path: "groups" },
-          { type: () => <Group />, reqPermissions: ['auth-groups'], path: "groups/:name" },
+          { type: props => <Group params={props.params} />, reqPermissions: ['auth-groups'], path: "groups/:name" },
           { type: () => <AccessMap />, path: "map" },
           { type: () => <SignIns />, reqPermissions: ['auth-users'], path: "sign_ins" },
-          // every site: the platform group only, checked by each page and by the server
+          // every site: holders of `all-sites` on this site, checked by each page and by the server
           { type: () => <AllPeople />, path: "all/people" },
-          { type: () => <AllPerson />, path: "all/people/:email" },
+          { type: props => <AllPerson params={props.params} />, path: "all/people/:email" },
           { type: () => <AllSitesList />, path: "all/sites" },
           { type: () => <AllGroups />, path: "all/groups" },
           { type: () => <AllSignIns />, path: "all/sign_ins" },

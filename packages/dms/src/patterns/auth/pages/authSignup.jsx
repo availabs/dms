@@ -1,5 +1,4 @@
 import React from "react";
-import { get } from "lodash-es";
 import { Link, useNavigate } from "react-router";
 import { useFalcor } from "@availabs/avl-falcor";
 import { ThemeContext } from "../../../ui/useTheme";
@@ -8,16 +7,29 @@ import { callAuthServer } from "../api";
 import { nameToSlug, getInstance } from "../../../utils/type-utils";
 import { provisionTemplatePatterns, createCorePatterns } from "../../../utils/tenantProvisioning";
 import SiteTemplatePicker from "../../admin/pages/SiteTemplatePicker";
-import { stampSiteRow } from "../../registry";
 import { hostTenant, getRootDomain } from '../../../utils/hostResolver';
-import { authedFetch } from '../../../utils/authedFetch';
+import { falcorGraph } from "@availabs/avl-falcor";
+import { sendTokenWith } from '../../../utils/requestScope';
 
-const RESERVED_SUBDOMAINS = ['www', 'api', 'admin', 'mail', 'smtp', 'ftp', 'dev', 'staging', 'test', 'app', 'portal'];
+// A hand copy of dms-server's list (routes/tenants/signup.js RESERVED_SUBDOMAINS), for an early message: the
+// server's is the rule. Keep the two in step.
+const RESERVED_SUBDOMAINS = [
+    'www', 'api', 'admin', 'mail', 'smtp', 'ftp', 'dev', 'staging', 'test', 'app', 'portal',
+    'auth', 'login', 'logout', 'signup', 'signin', 'register', 'account', 'accounts', 'profile', 'oauth', 'sso',
+    'docs', 'doc', 'status', 'support', 'help', 'billing', 'pay', 'payments', 'static', 'assets', 'cdn', 'media',
+    'files', 'uploads', 'blog', 'news', 'email', 'imap', 'pop', 'pop3', 'mx', 'ns', 'ns1', 'ns2', 'dns',
+    'root', 'hub', 'dms', 'graph', 'mcp', 'apps', 'usercontent', 'content', 'preview', 'sandbox', 'demo',
+    'dashboard', 'console', 'system', 'security', 'abuse', 'postmaster', 'webmaster', 'hostmaster', 'info',
+    'localhost', 'internal', 'prod', 'production', 'beta', 'alpha', 'tenant', 'tenants', 'site', 'sites',
+];
+// the server's rule too (dms-server auth/utils/accounts.js MIN_PASSWORD_LENGTH)
+const MIN_PASSWORD_LENGTH = 10;
 const SUBDOMAIN_RE = /^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$/;
 
 function validateSubdomain(slug) {
     if (!slug) return 'Subdomain is required';
     if (!SUBDOMAIN_RE.test(slug)) return 'Subdomain must be 3–63 characters: lowercase letters, digits, hyphens, or underscores';
+    if (slug.includes('--')) return 'Subdomain cannot contain two hyphens in a row';
     if (RESERVED_SUBDOMAINS.includes(slug)) return `"${slug}" is a reserved subdomain`;
     return null;
 }
@@ -28,6 +40,7 @@ export default function AuthSignup({ disableSignup, adminPath }) {
     const [selectedTemplateId, setSelectedTemplateId] = React.useState('simple_site');
     const [status, setStatus] = React.useState('');
     const [submitting, setSubmitting] = React.useState(false);
+    const [showPassword, setShowPassword] = React.useState(false);
     const { theme, UI } = React.useContext(ThemeContext);
     const { AUTH_HOST, PROJECT_NAME, baseUrl, isMultiTenant, siteType } = React.useContext(AuthContext);
     const siteTemplates = theme?.site_templates ?? [];
@@ -66,124 +79,85 @@ export default function AuthSignup({ disableSignup, adminPath }) {
             const subdomainError = validateSubdomain(slug);
             if (subdomainError) { setStatus(subdomainError); return; }
             if (!credentials.email) { setStatus('Email is required'); return; }
+            if (credentials.password.length < MIN_PASSWORD_LENGTH) { setStatus(`A password needs at least ${MIN_PASSWORD_LENGTH} characters`); return; }
             if (credentials.password !== credentials.verifyPassword) { setStatus('Passwords do not match'); return; }
 
             setSubmitting(true);
             try {
-                const masterApp = PROJECT_NAME;
                 const siteInstance = getInstance(siteType) || siteType;
                 const tenantName = tenantForm.name || slug;
 
-                // 1. Create auth project + admin/public groups + first user
-                const setupRes = await callAuthServer(`${AUTH_HOST}/init/setup`, {
-                    email: credentials.email,
-                    password: credentials.password,
-                    project: slug,
+                // 1. The account, the project and its groups, the tenant's site row and its place on the hub: one
+                // server call (dms-server routes/tenants/signup.js), which checks the name, the password and the
+                // limits, and sends the "Confirm your email" mail when the server has mail.
+                const res = await fetch(`${AUTH_HOST}/tenants/signup`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({
+                        name: tenantName,
+                        subdomain: slug,
+                        email: credentials.email,
+                        password: credentials.password,
+                        templateId: selectedTemplateId,
+                        authPath: baseUrl || '/auth',
+                        adminPath: adminPath || '/list',
+                        // the hub's email branding, as the other auth emails carry it (the server fills siteOrigin)
+                        emailTheme: {
+                            ...(theme?.auth?.emailTheme || {}),
+                            logoUrl: theme?.auth?.emailTheme?.logoUrl || theme?.logo?.img || '',
+                            logoTitle: theme?.logo?.title || PROJECT_NAME,
+                        },
+                    }),
                 });
-                if (setupRes.error && setupRes.error !== 'duplicate key value violates unique constraint "groups_pkey"') {
-                    throw new Error(setupRes.error);
+                const out = await res.json().catch(() => null);
+                if (!res.ok || !out?.tenant) {
+                    // a server without the endpoint (not multi-tenant, or older) answers with a page, not JSON
+                    throw new Error(out?.error?.message || (typeof out?.error === 'string' ? out.error : '')
+                        || 'Sign-up is not available on this server.');
                 }
+                const token = out.user?.token;
+                if (!token) throw new Error('Your site was made, but signing you in failed. Sign in on your site.');
 
-                // 2. Create tenant row in master app
-                const tenantType = `${siteInstance}|${slug}:tenant`;
-                const tenantRes = await falcor.call(
-                    ['dms', 'data', 'create'],
-                    // email_verified: false until the welcome email's link is followed (dms-server routes/tenants/welcome.js)
-                    [masterApp, tenantType, { name: tenantName, subdomain: slug, app: slug, email_verified: false }]
-                );
-                const tenantId = Object.keys(tenantRes?.json?.dms?.data?.byId || {}).find(k => k !== '$__path');
-                if (!tenantId) throw new Error('Failed to create tenant row');
-
-                // 3. Append tenant ref to master site's tenants array
-                const siteKey = `${masterApp}+${siteInstance}:site`;
-                await falcor.get(['dms', 'data', siteKey, 'byIndex', [0], ['id', 'data']]);
-                const cache = falcor.getCache();
-                const byIndexRef = get(cache, ['dms', 'data', siteKey, 'byIndex', 0]);
-                if (!byIndexRef?.value) throw new Error('Master site not found');
-                const siteRow = get(cache, [...byIndexRef.value]);
-                const siteId = siteRow?.id;
-                if (!siteId) throw new Error('Master site ID not found');
-                const siteDataValue = siteRow?.data?.$type === 'atom' ? siteRow.data.value : siteRow?.data;
-                const currentTenants = Array.isArray(siteDataValue?.tenants) ? siteDataValue.tenants : [];
-                await falcor.call(['dms', 'data', 'edit'], [masterApp, +siteId, {
-                    tenants: [...currentTenants, { ref: `${masterApp}+${tenantType}`, id: +tenantId }]
-                }]);
-
-                // 4. Create tenant's own site row in tenant app
-                const tenantSiteRes = await falcor.call(
-                    ['dms', 'data', 'create'],
-                    [slug, `${siteInstance}:site`, stampSiteRow({ site_name: tenantName })]
-                );
-                const tenantSiteId = Object.keys(tenantSiteRes?.json?.dms?.data?.byId || {}).find(k => k !== '$__path');
-                if (!tenantSiteId) throw new Error('Failed to create tenant site');
-
-                // 5. Create the tenant's auth + admin patterns and register them on its site
-                const corePatternRefs = await createCorePatterns(falcor, {
-                    app: slug,
-                    siteInstance,
-                    siteId: tenantSiteId,
-                    adminGroupName: slug,
-                    // With a root domain (nested <sub>.<tenant>.<root> hosts) a tenant's auth and admin answer on
-                    // every host of the tenant, as the copied tenants' do; legacy multi-tenant: the tenant's label.
-                    subdomain: getRootDomain() ? '*' : slug,
-                    adminPath,
-                });
-
-                // 6. Create template patterns then update tenant site with all refs.
-                // siteId/initialPatternRefs make provisioning register each pattern
-                // on the tenant site as it's created (crash-safe).
-                const { allPatternRefs: templateRefs, allEnvRefs } = await provisionTemplatePatterns(falcor, {
-                    app: slug,
-                    siteInstance,
-                    selectedTemplateId,
-                    siteTemplates,
-                    pageTemplates,
-                    adminGroupName: slug,
-                    // With a root domain the tenant's root is '' (no key), like any site's; legacy: the tenant's label.
-                    subdomain: getRootDomain() ? undefined : slug,
-                    siteId: tenantSiteId,
-                    initialPatternRefs: corePatternRefs,
-                });
-                const allPatternRefs = [...corePatternRefs, ...templateRefs];
-                const siteUpdate = { patterns: allPatternRefs };
-                if (allEnvRefs.length) siteUpdate.dms_envs = allEnvRefs;
-                await falcor.call(['dms', 'data', 'edit'], [slug, +tenantSiteId, siteUpdate]);
-
-                // 7. The welcome email (the site's address, sign-in and admin links, "Confirm your email"), sent to
-                // the new admin's own address by dms-server's POST /tenants/welcome. A failure here doesn't stop
-                // the signup: the site exists and works; the email is a courtesy and a later confirmation.
+                // 2. The site's patterns, written as the new admin (their token, not this page's session): the
+                // auth and admin patterns, then the template's. Each is registered on the site as it is made,
+                // so an interrupted page still leaves a site that routes.
+                const graphHost = `${falcor?._source?._jsongUrl || ''}`.replace(/\/graph$/, '') || AUTH_HOST;
+                const asAdmin = sendTokenWith(falcorGraph(graphHost), token);
+                const tenantSiteId = out.tenant.siteId;
                 try {
-                    const login = await callAuthServer(`${AUTH_HOST}/login`, { email: credentials.email, password: credentials.password, project: slug });
-                    if (login?.user?.token) {
-                        const res = await authedFetch(`${AUTH_HOST}/tenants/welcome`, {
-                            user: { token: login.user.token },
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                tenant: slug, authPath: baseUrl, adminPath,
-                                // the hub's email branding, as the other auth emails carry it (the server fills siteOrigin)
-                                emailTheme: {
-                                    ...(theme?.auth?.emailTheme || {}),
-                                    logoUrl: theme?.auth?.emailTheme?.logoUrl || theme?.logo?.img || '',
-                                    logoTitle: theme?.logo?.title || PROJECT_NAME,
-                                },
-                            }),
-                        });
-                        // authedFetch throws only on 401/403: anything else that isn't ok is said here, not lost
-                        // (a server not in multi-tenant mode has no /tenants routes and answers with its page)
-                        if (!res.ok) {
-                            const body = await res.json().catch(() => ({}));
-                            console.warn(`Welcome email not sent (${res.status}):`, body.error || 'no /tenants/welcome on this server');
-                        }
-                    } else {
-                        console.warn('Welcome email not sent: could not sign in as the new admin', login?.error || '');
-                    }
+                    const corePatternRefs = await createCorePatterns(asAdmin, {
+                        app: slug,
+                        siteInstance,
+                        siteId: tenantSiteId,
+                        adminGroupName: slug,
+                        // With a root domain (nested <sub>.<tenant>.<root> hosts) a tenant's auth and admin answer on
+                        // every host of the tenant, as the copied tenants' do; legacy multi-tenant: the tenant's label.
+                        subdomain: getRootDomain() ? '*' : slug,
+                        adminPath,
+                    });
+                    const { allPatternRefs: templateRefs, allEnvRefs } = await provisionTemplatePatterns(asAdmin, {
+                        app: slug,
+                        siteInstance,
+                        selectedTemplateId,
+                        siteTemplates,
+                        pageTemplates,
+                        adminGroupName: slug,
+                        // With a root domain the tenant's root is '' (no key), like any site's; legacy: the tenant's label.
+                        subdomain: getRootDomain() ? undefined : slug,
+                        siteId: tenantSiteId,
+                        initialPatternRefs: corePatternRefs,
+                    });
+                    const siteUpdate = { patterns: [...corePatternRefs, ...templateRefs] };
+                    if (allEnvRefs.length) siteUpdate.dms_envs = allEnvRefs;
+                    await asAdmin.call(['dms', 'data', 'edit'], [slug, +tenantSiteId, siteUpdate]);
                 } catch (e) {
-                    console.warn('Welcome email not sent:', e?.message || e);
+                    // the site and the account exist; what is missing can be added from the site's admin
+                    console.warn('Site template not fully set up:', e?.message || e);
                 }
-                // 8. Full-page redirect to subdomain login (different origin — can't use navigate)
+
+                // 3. Full-page redirect to the new site's sign-in (another origin: navigate can't go there)
                 const { protocol, host } = window.location;
-                window.location.href = `${protocol}//${slug}.${host}${baseUrl}/login`;
+                window.location.href = `${out.url || `${protocol}//${slug}.${host}`}${baseUrl}/login`;
             } catch (err) {
                 setStatus(err.message || 'Something went wrong. Please try again.');
                 setSubmitting(false);
@@ -217,20 +191,24 @@ export default function AuthSignup({ disableSignup, adminPath }) {
                         },
                         {
                             type: 'Input',
-                            input_type: 'password',
-                            label: 'password',
+                            input_type: showPassword ? 'text' : 'password',
+                            label: `password (at least ${MIN_PASSWORD_LENGTH} characters)`,
                             value: credentials.password,
                             onChange: (e) => setCredentials({ ...credentials, password: e.target.value }),
                         },
                         {
                             type: 'Input',
-                            input_type: 'password',
+                            input_type: showPassword ? 'text' : 'password',
                             label: 'verify password',
                             value: credentials.verifyPassword,
                             onChange: (e) => setCredentials({ ...credentials, verifyPassword: e.target.value }),
                         },
                     ]}
                 />
+                <label className={sectionGroupTheme.showPassword ?? 'flex items-center gap-2 text-sm text-gray-600'}>
+                    <input type='checkbox' checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+                    show password
+                </label>
 
                 <SiteTemplatePicker
                     siteTemplates={siteTemplates}
@@ -242,7 +220,7 @@ export default function AuthSignup({ disableSignup, adminPath }) {
 
                 <Button
                     activeStyle='primaryBlock'
-                    disabled={submitting || credentials.password !== credentials.verifyPassword}
+                    disabled={submitting || credentials.password.length < MIN_PASSWORD_LENGTH || credentials.password !== credentials.verifyPassword}
                     onClick={handleTenantSignup}
                 >
                     <span className={sectionGroupTheme.actionText}>

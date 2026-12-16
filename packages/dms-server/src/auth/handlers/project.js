@@ -5,16 +5,17 @@
 
 const { verifyAndGetUserData } = require('./auth');
 const q = require('../utils/queries');
-const { isPlatformAdmin, platformAuthority, PLATFORM_GROUP } = require('../utils/permissions');
+const { allSitesAuthority } = require('../utils/permissions');
 
 /**
- * POST /projects — list projects: a platform admin (AVAIL member, owner 2026-11-03: membership only) sees
- * all; anyone else sees the projects they belong to (the `avail_auth` level used to gate that).
+ * POST /projects — list projects: a holder of `all-sites` on the calling site sees all; anyone else
+ * sees the projects they belong to.
  */
-async function getProjects(db, { token }) {
+async function getProjects(db, body, ctx) {
+  const { token } = body;
   const userData = await verifyAndGetUserData(db, token);
 
-  if (await isPlatformAdmin(db, userData.email)) {
+  if (await allSitesAuthority(db, userData, body, ctx)) {
     const { rows } = await q.getProjects(db);
     return rows;
   }
@@ -30,23 +31,27 @@ async function getProjects(db, { token }) {
   return rows;
 }
 
-/** POST /project/create — create project (platform admin: AVAIL member) */
-async function createProject(db, { token, name }) {
+/**
+ * POST /project/create — create a project (`all-sites` on the calling site). It links no group: until
+ * 2026-12-11 every new project got the group `AVAIL` at level 10 (owner: "We should stop adding AVAIL on
+ * every project that gets created"). Links that exist are left alone.
+ */
+async function createProject(db, body, ctx) {
+  const { token, name } = body;
   const userData = await verifyAndGetUserData(db, token);
 
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the required authority to create projects.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the required authority to create projects.');
 
   await q.createProject(db, name, userData.email);
-  // Auto-assign AVAIL group with auth 10 (matches reference behavior)
-  await q.assignGroupToProject(db, PLATFORM_GROUP, name, 10, userData.email);
   return { message: `Project ${name} was created.` };
 }
 
-/** POST /project/delete — delete project (platform admin: AVAIL member) */
-async function deleteProject(db, { token, name }) {
+/** POST /project/delete — delete project (`all-sites` on the calling site) */
+async function deleteProject(db, body, ctx) {
+  const { token, name } = body;
   const userData = await verifyAndGetUserData(db, token);
 
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the required authority to delete projects.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the required authority to delete projects.');
 
   await q.deleteProject(db, name);
   return { message: `Project ${name} was deleted.` };

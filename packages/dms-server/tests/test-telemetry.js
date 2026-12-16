@@ -334,15 +334,10 @@ async function main(db) {
     });
 
     console.log('\nstatus route:');
-    await t('401 signed out, 403 for an app admin, 200 with the writer state for AVAIL', async () => {
+    await t('401 signed out, 403 for an app admin, 200 with the writer state for a holder of all-sites', async () => {
         const app = express();
         app.use((req, res, next) => { const e = req.get('x-email'); req.availAuthContext = e ? { user: { email: e } } : {}; next(); });
-        const { SqliteAdapter } = require('../src/db/adapters/sqlite');
-        const authDb = new SqliteAdapter({ filename: join(mkdtempSync(join(os.tmpdir(), 'telemetry-auth-')), 'auth.sqlite') });
-        for (const s of readFileSync(join(__dirname, '../src/db/sql/auth/auth_tables.sqlite.sql'), 'utf8').split(';').filter(x => x.trim())) await authDb.query(s + ';');
-        await authDb.query(`INSERT INTO users (email, password) VALUES ('ops@avail.test', 'x')`);
-        await authDb.query(`INSERT INTO users_in_groups (user_email, group_name, created_by) VALUES ('ops@avail.test', 'AVAIL', 'test')`);
-        registerTelemetryRoutes(app, { authDb, db });
+        registerTelemetryRoutes(app, { db, holdsAllSites: async (site, user) => user.email === 'ops@avail.test' });
         const server = http.createServer(app).listen(0);
         const port = server.address().port;
         const get = (email) => fetch(`http://127.0.0.1:${port}/dms-admin/_telemetry/status`, { headers: email ? { 'x-email': email } : {} });

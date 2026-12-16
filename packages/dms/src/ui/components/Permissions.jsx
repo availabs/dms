@@ -2,7 +2,7 @@ import React, {useContext, useEffect, useState} from "react";
 import {ThemeContext, getComponentTheme} from "../useTheme";
 import {cloneDeep} from "lodash-es";
 import {permissionsTheme as defaultPermissionsTheme} from "./Permissions.theme";
-import {reachOf} from "../../utils/authJudge";
+import {reachOf} from "../../dms-manager/auth/judge";
 import {useServerCapabilities} from "../../utils/serverCapabilities";
 
 const parseIfJSON = strValue => {

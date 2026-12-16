@@ -5,10 +5,13 @@
  * 1. CLI flags
  * 2. Environment variables
  * 3. .dmsrc file (searched up from cwd)
+ *
+ * The auth token, when none is given, comes from the agent session file (`dms login`; src/session.js).
  */
 
 import { readFileSync, existsSync } from 'fs';
 import { join, dirname, resolve } from 'path';
+import { sessionTokenFor } from './session.js';
 
 /**
  * Find .dmsrc file by walking up from cwd
@@ -122,6 +125,13 @@ export function resolveConfig(cliOptions = {}) {
     ...cleanEnvConfig,
     ...cleanCliOptions,
   };
+
+  // No token given: the agent session from `dms login` (or the MCP server's dms_login), when it was made
+  // for this host and app (src/session.js; DMS_MCP_SESSION names another file).
+  if (!config.authToken) {
+    const token = sessionTokenFor({ host: config.host, app: config.app });
+    if (token) config.authToken = token;
+  }
 
   return config;
 }

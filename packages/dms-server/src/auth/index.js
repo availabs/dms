@@ -12,6 +12,8 @@ const messageRoutes = require('./routes/message.routes');
 const preferencesRoutes = require('./routes/preferences.routes');
 const pushRoutes = require('./routes/push.routes');
 const accessRoutes = require('./routes/access.routes');
+const deviceRoutes = require('./routes/device.routes');
+const oauthRoutes = require('./routes/oauth.routes');
 const { tokenCache } = require('./jwt');
 const { createSiteAuth } = require('./utils/permissions');
 const { createSiteGrants } = require('./utils/siteGrants');
@@ -27,13 +29,16 @@ const allRoutes = [
   ...preferencesRoutes,
   ...pushRoutes,
   ...accessRoutes,
+  ...deviceRoutes,
+  ...oauthRoutes,
 ];
 
 // Routes that change what a token resolves to (its password, the user's groups, a group's projects or
 // level). The jwt middleware caches the resolved user per token (jwt.js), so a successful call
 // empties that cache: otherwise a revoked grant or password kept working for up to TOKEN_TTL.
 const IDENTITY_ROUTES = new Set([
-  '/password/set', '/password/force', '/password/update', '/password/reset',
+  '/password/set', '/password/force', '/password/update', '/password/reset/confirm',
+  '/user/password/set',
   '/sessions/revoke', '/sessions/revoke/user',
   '/user/delete', '/user/disable', '/user/project/remove', '/user/group/assign', '/user/group/remove',
   '/group/delete', '/group/project/assign', '/group/project/remove', '/group/project/adjust',

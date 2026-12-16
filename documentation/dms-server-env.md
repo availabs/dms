@@ -21,7 +21,7 @@ below that are unset (a SQLite database, a generated `JWT_SECRET`, `DMS_VAR_DIR`
 | `PORT` | `3001` | HTTP port. |
 | `HOST` | — (every interface) | Address to listen on. The `dms-server` launcher sets `127.0.0.1` when it is unset. |
 | `DMS_VAR_DIR` | — (`<package>/var`, logs in `<package>/logs`) | One folder for every file the server writes while running: uploads, plugins, compiled CSS, PDF exports, backups, the task host id, perf reports, request logs (`<DMS_VAR_DIR>/logs`). Relative to the working folder. A folder's own variable (`DMS_PLUGINS_DIR`, `DMS_CSS_DIR`, `DMS_PERF_DIR`, `DAMA_ETL_DIR`, `DMS_DELETE_BACKUP_DIR`, `DMS_TENANT_BACKUP_DIR`) still wins. The launcher sets `.dms/var` (`src/utils/var-dir.js`). |
-| `DMS_APP_ROOT` | — (five folders above `src/index.js`) | The app's folder for server render: where `index.html`, `src/entry-ssr.jsx` and `DMS_DIST_DIR` are found, and whose installed `@availabs/dms` supplies the render setup. The launcher sets it to the working folder. |
+| `DMS_APP_ROOT` | — (five folders above `src/index.js`) | The app's folder for server render: where `index.html`, `src/entry-ssr.jsx` and `DMS_DIST_DIR` (with the per-site CSS manifest, `DMS_CSS_MANIFEST`) are found, and whose installed `@availabs/dms` supplies the render setup. The launcher sets it to the working folder. |
 | `DMS_DB_CONFIG_DIRS` | — | Extra folders of database configs (`<name>.config.json`), colon-separated, searched in order before the built-in `src/db/configs/`, which is always searched last. Relative entries resolve against the working directory. A folder that doesn't exist, or a name found in two folders, throws. dms-template sets it to its root `db-configs/` (`src/db/config.js configDirs`). |
 | `DMS_DB_ENV` | `dms-sqlite` | DMS database config: a config name, without `.config.json`, found in `DMS_DB_CONFIG_DIRS` or `src/db/configs/`. |
 | `DMS_AUTH_DB_ENV` | `auth-sqlite` | Auth database config. |
@@ -40,8 +40,31 @@ below that are unset (a SQLite database, a generated `JWT_SECRET`, `DMS_VAR_DIR`
 | Variable | Default | What it does |
 |---|---|---|
 | `JWT_SECRET` | — | Signing secret. Required in production. |
-| `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
+| `JWT_EXPIRY` | `30d` | Login token lifetime (`jsonwebtoken` syntax), also for a token from the browser-approval sign-in (`/device/*`, `auth/handlers/device.js`). The client renews the token while the site is used (`POST /auth` signs a fresh one; `patterns/auth/api.js renewSession`), so this is how long a device stays signed in unused. Was `6h` until 2026-12-08. Sign out everywhere: `POST /sessions/revoke` (`users.session_version`). |
 | SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE` | — | Outgoing mail (signup, invites, password reset). Without them email is a no-op. |
+
+## Remote MCP and its OAuth sign-in
+
+`/mcp` serves the dms MCP tools over Streamable HTTP, and `/oauth/*` plus `/.well-known/oauth-*` sign a chat
+app's connector in (`src/mcp/index.js`, `src/auth/oauth.js`; agent-themes-from-chat.md P5). On only when
+`@availabs/dms-mcp` is resolvable (the app's own install under `DMS_APP_ROOT`, this package's, or the sibling
+package in the library repo). The connector URL is `<server>/mcp` for the site the address shows, or
+`<server>/mcp/<app>/<type>`. On a multi-tenant server a tenant's address means that tenant's site
+(`https://<tenant>.<root>/mcp`; `auth/oauth.js defaultSiteFor`, publish-to-the-hub.md D6), any other address the
+server's own (`DMS_APP`, `DMS_TYPE`). A hub must therefore leave `DMS_PUBLIC_URL` unset and let its proxy pass
+the original host: a fixed public URL would make every tenant's bare `/mcp` the hub's.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DMS_MCP_HTTP` | on | `0` turns `/mcp` and the OAuth endpoints off. |
+| `DMS_PUBLIC_URL` | the request's own `<protocol>://<host>` (`X-Forwarded-Proto` / `X-Forwarded-Host` behind a proxy) | The address users and chat apps reach this server at, e.g. `https://site.example.org`. The OAuth issuer, every metadata URL and the links the tools return are built on it. Set it when a proxy does not pass the original host. |
+| `DMS_OAUTH_CONSENT_URL` | `<public URL><DMS_AUTH_PATH or /auth>/device` | The consent page: the auth pattern's device page, which also answers `?request=<id>`. Set it when the site's pages are served from another address than this server. |
+| `DMS_OAUTH_ACCESS_TTL_S` | `3600` | Lifetime of an OAuth access token, in seconds. It is an ordinary session token for the site's project, signed shorter than `JWT_EXPIRY`. |
+| `DMS_OAUTH_REFRESH_TTL_S` | `2592000` (30 days) | Lifetime of a refresh token. Replaced at each use. Both tokens stop working when the user signs out everywhere (`users.session_version`). |
+| `DMS_MCP_ALLOWED_ORIGINS` | `https://claude.ai,https://chatgpt.com` | Browser origins allowed to call `/mcp` besides the server's own (a request with any other `Origin` gets 403). Requests without an `Origin` header (the chat apps' servers, the SDK) are not affected. |
+| `DMS_MCP_API_HOST` | `http://127.0.0.1:<PORT>` (or `HOST` when it names an address) | Where the tools behind `/mcp` call this server's own API. |
+| `DMS_FILE_IN_MAX_BYTES` | `5242880` (5 MB) | The largest file an upload link or `file_import` takes into a static app (`src/file_intake`). Into a theme draft the draft's own 1 MB a file applies when lower. |
+| `DMS_UPLOAD_LINK_MINUTES` | `30` (at most 1440) | How long an upload link (`POST /_dms/files/:app/upload_links`, the MCP tool `upload_link`) works. Signed with a key derived from `JWT_SECRET`; only the account that asked for it can use it. The upload page is `<DMS_AUTH_PATH or /auth>/upload`. |
 
 ## Web Push
 
@@ -126,11 +149,25 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_SSR` | — | `1` enables SSR. |
 | `DMS_SSR_DATA_MAX_AGE_MS` | `300000` (5 min) | With SSR: the longest a route's shared page data (what signed-out visitors' renders read) is kept without a change notice. A write through this server moves its app's data at once (`render/ssr2/dataVersions.js`); this bounds writes it never hears about (another process on the same database, external DAMA datasets). `0`: no age limit. |
 | `DMS_DIST_DIR` | `dist` | Production SSR only (`NODE_ENV=production`): the folder holding the build, `client/` and `server/entry-ssr.js`, absolute or relative to the project root. dms-template's `deploy/build_ssr.mjs` builds into the same setting, so a local production run can use `dist-ssr` and leave `dist/` (what the Netlify scripts upload) alone. Dev mode serves from `src/` and ignores it. |
-| `DMS_CSS_MANIFEST` | the served build's `client/.dms/css-candidates.json` (`NODE_ENV=production`, under `DMS_DIST_DIR`) | The candidate manifest the per-site stylesheets are compiled from (`src/css/siteCss.js`; written by dms-template's `vite-plugins/dmsCssCandidates.js`). Set it on a server that serves no build of its own but answers `/_dms/css/site/<app>/<type>.css` for Netlify-served sites. Without a manifest the feature is off and pages keep the in-browser compiler. Hosted site builds use their own `client/.dms/` manifest. Task: `planning/tasks/current/server-compiled-site-css.md`. |
+| `DMS_CSS_MANIFEST` | the served build's `client/.dms/css-candidates.json` (`NODE_ENV=production`, under `DMS_DIST_DIR`) | The candidate manifest the per-site stylesheets are compiled from (`src/css/siteCss.js`; written by the `dms()` Vite preset, `@availabs/dms/vite-css.js`, under `DMS_APP_ROOT` when the launcher sets it). Set it on a server that serves no build of its own but answers `/_dms/css/site/<app>/<type>.css` for Netlify-served sites. Without a manifest the feature is off and pages keep the in-browser compiler. Hosted site builds use their own `client/.dms/` manifest. Task: `planning/tasks/current/server-compiled-site-css.md`. |
 | `DMS_CSS_DIR` | `var/css` (in the dms-server package) | Where per-site stylesheets (`<app>/<type>/<hash>.css`) and each app's scanned content classes (`<app>/content.json`, with the change-log revision they cover) are kept, so a restart serves them without rescanning. |
 | `DMS_CSS_SITE_WAIT_MS` | `20000` | How long `/_dms/css/site/<app>/<type>.css` waits, on a request that finds the app's first content scan still running, for the scan and the rebuild after it (`src/css/siteCss.js settledSheetFor`). The page that links that route is served by someone else (Netlify), so the server can't add the in-browser compiler to its head the way it does for a page it serves; without the wait such a page misses its content classes until the scan ends. `0` answers at once with the partial sheet. |
 | `DMS_PLUGINS_DIR` | `var/plugins` (in the dms-server package) | Where the plugin installer stores releases, one folder per name and version (`src/plugins/installer.js`; planning/tasks/current/dms-plugin-system.md). |
 | `DMS_PLUGIN_ALLOW_UNSIGNED` | unset | `1` lets the plugin installer store a release with no signature check. **Development only**: logged on every use. Without it, and without a configured verifier, every install is refused. |
+| `DMS_LOCAL_PLUGINS` | unset | Comma-separated plugin package folders (resolved against the working directory) whose server part registers at start straight from the folder, with no install or consent step: an app's own plugins (`src/plugins/store.js registerLocalPlugins`). The manifest is validated; an isolated one (`"isolation": "process"`) still runs sandboxed. Replaces `DMS_EXTRA_DATATYPES` for apps. |
+| `DMS_PLUGIN_SANDBOX` | `bwrap` when bubblewrap works | How an isolated (T2) plugin's process is confined (`src/plugins/isolation/launcher.js`): `bwrap` (own PID/IPC namespace, a filesystem without the server's files, no network unless it needs SQL or declared hosts) or `none` (a plain child process: **not a boundary**, development only, must be set explicitly). Without bwrap and without `none`, isolated plugins do not start. Task: `planning/tasks/current/plugin-isolation-level-2.md` |
+| `DMS_PLUGIN_LIMITS` | on | Isolated plugins run in a `systemd-run --user --scope` with `MemoryMax` / `CPUQuota` / `TasksMax`; without a user manager they do not start. `off` runs them without those limits (only V8's heap cap) |
+| `DMS_PLUGIN_MAX_HOST_CALLS` | `8` | Calls one isolated plugin may have running in the server at once; more are answered 429 |
+| `DMS_PLUGIN_PGENVS` | unset | Comma-separated Postgres pgEnvs where isolated plugins with the `sql` capability get their own login (`dms_plugin_<name>`, new password at every start). Unset: no plugin gets SQL. Check a database first: `node src/scripts/plugin-isolation-check.js <pgEnv>` |
+| `DMS_PLUGIN_IDLE_MS` | `300000` | An isolated plugin's process stops after this long with nothing in progress; the next request starts it again |
+| `DMS_PLUGIN_START_TIMEOUT_MS` | `10000` | How long a request waits for an isolated plugin's process to start |
+| `DMS_PLUGIN_QUERY_MAX_MS` | `120000` | The watchdog cancels a plugin login's query running longer than this, and ends a session idle in a transaction (its own `statement_timeout` is a default it can change) |
+| `DMS_PLUGIN_MAX_BODY_MB` | `50` | Largest request body forwarded to an isolated plugin outside its declared long routes |
+| `DMS_PLUGIN_MAX_MEMORY_MB`, `DMS_PLUGIN_MAX_CPU_PERCENT`, `DMS_PLUGIN_MAX_CONNECTIONS` | none | Operator caps on what an isolated plugin's manifest may ask for (`resources`; defaults 256 MB, 50 %, 3 connections) |
+| `DMS_PLUGIN_ISOLATED` | allow | `refuse`: installed isolated plugins are not loaded (the operator's switch against hub plugins with server code) |
+| `DMS_PLUGIN_REQUIRE_ISOLATION` | unset | `1`: an installed plugin whose server part would run inside the server process is not loaded; only isolated ones are |
+| `DMS_APP_CONTENT_PORT` | unset (the `dms-server` launcher sets the server's port + 1 when it chose the database) | Port of the static apps' content origin (`src/app_content`): serves only `/_app/<app>/<instance>/<path>` and the bridge, with a strict CSP. Unset with no `DMS_APP_CONTENT_ORIGIN`: no content origin, and app pages say so. |
+| `DMS_APP_CONTENT_ORIGIN` | `<request protocol>://<request host>:<DMS_APP_CONTENT_PORT>`; on a multi-tenant server (`DMS_MULTI_TENANT=1`) whose page is on `localhost` / `*.localhost`, `http://{app}--{instance}.localhost:<DMS_APP_CONTENT_PORT>` | The content origin's public address (`https://apps.example.org`) when a proxy fronts it; what `GET /_app_content/origin` tells the client. **A template** with `{app}` (and optionally `{instance}`) in the host name, e.g. `https://{app}--{instance}.usercontent.example.org`, gives each static app its own origin: the content listener serves a host only its own app's files (404 for another's). Names go into a host label as `_` → `-u`, `-` → `-h`; a name with capitals or a label over 63 characters gets no origin. Use a wildcard DNS record and certificate for the template's domain, ideally a separate registrable domain (publish-to-the-hub.md D5; `packages/dms/docs/static-apps.md`). |
 | `DMS_APP` / `DMS_TYPE` | `VITE_DMS_APP` / `VITE_DMS_TYPE` | Site to render. |
 | `DMS_BASE_URL` | `VITE_DMS_BASE_URL`, then `/list` | Admin base path. |
 | `DMS_AUTH_PATH` | `VITE_DMS_AUTH_PATH`, then `/auth` | Auth base path. |
@@ -141,6 +178,10 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_DOMAIN_TARGET_IPS` | — | Tenant hub: comma list of the IPs a domain alias must point at (its A record, and `*.<alias>`). Unset: the root domain's own A records. |
 | `DMS_DOMAIN_DNS_SERVERS` | — | Tenant hub: comma list of DNS servers (`ip` or `ip:port`) the alias checks query instead of the system resolvers. For a test DNS server on a rig; leave unset in production. |
 | `DMS_TENANT_BACKUP_DIR` | `<dms-server>/var/tenant-backups` | Tenant hub: where `POST /tenants/:tenant/delete` writes the deleted tenant's backup (one folder per delete: gzipped COPY files + `manifest.json`). On a server in a container, point it at a mounted volume. |
+| `DMS_SIGNUP_LIMIT_PER_IP` | `10` (no `VITE_` twin) | Tenant hub: sign-ups (`POST /tenants/signup`, `routes/tenants/signup.js`) one client address may attempt in the window; the next answers 429. Counted in the auth database's `signup_attempts`, so a restart does not reset it. Hub staff are not counted. |
+| `DMS_SIGNUP_LIMIT_PER_EMAIL` | `5` (no `VITE_` twin) | Tenant hub: sign-up attempts for one email in the window, refused ones included. |
+| `DMS_SIGNUP_WINDOW_MINUTES` | `60` (no `VITE_` twin) | Tenant hub: the window the two sign-up limits count over. |
+| `DMS_SIGNUP_URL` | on a multi-tenant server: `<protocol>://<DMS_ROOT_DOMAIN>[:<request port>]<DMS_AUTH_PATH or /auth>/signup`; elsewhere none (no `VITE_` twin) | The hub's sign-up page, as `GET /_dms/site` (`routes/hostSite.js`) gives it to `dms signup` and the MCP's `hub_signup_link`. Set it when the hub's sign-up page lives at another address (another auth path, or the hub's pages served from elsewhere). On a single-site server, setting it makes the server name that page too. |
 | `DMS_DELETE_BACKUP_DIR` | `<dms-server>/var/delete-backups` | Where `POST /dms/:app/patterns/:id/delete` and `POST /dms/:app/themes/:id/delete` write their backup before deleting (one gzipped JSON per delete: the plan, every main-table row removed and a deleted dmsEnv's split tables). A delete that can't write it deletes nothing. On a server in a container, point it at a mounted volume. |
 
 ## Datasets (DAMA), uploads and tasks
@@ -195,3 +236,33 @@ The Pattern Editor's Performance tab runs the perf engine on the server (`src/pe
 | `DMS_PDF_CONCURRENCY` | `1` | PDF jobs run at once. |
 | `DMS_PDF_TABS` | `3` | Browser tabs per job. |
 | `DMS_PDF_PAGE_TIMEOUT_MS` | `120000` | Per-page render timeout. |
+
+## Screenshots for agents (page_screenshot)
+
+`src/screenshot` renders the site's own pages and its static apps' files in headless Chromium for the dms MCP tool
+`page_screenshot` (`planning/tasks/current/agent-design-systems-full-method.md`, P8). It needs `playwright-core`
+installed beside the server (an optional peer dependency) and a Chromium; without them the route answers 501 with
+what to install. It opens only the server itself, `DMS_PUBLIC_URL`, the list below and, on a hub, `<tenant>.<root>`
+for the tenant asked about, plus their content origin; the page's other requests are refused, except public https
+sub-resources (fonts, CDN images), which the server fetches through the file intake guard.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DMS_SCREENSHOT_CHROME` | — | Chromium path. Tried first, then `PUPPETEER_EXECUTABLE_PATH`, `/usr/bin/chromium`, `/usr/bin/chromium-browser`, the system's Chrome, Playwright's download. |
+| `DMS_SCREENSHOT_SITE_ORIGINS` | — | More origins that show this server's site, comma-separated, e.g. a Vite dev server (`http://localhost:5173`). Only origins you run: the browser opens them. |
+| `DMS_SCREENSHOT_CONCURRENCY` | `2` | Renders at once; up to four times as many wait, then the route answers 503. |
+| `DMS_SCREENSHOT_PER_USER` | `30` | Screenshot requests per user per 10 minutes. |
+| `DMS_SCREENSHOT_TIMEOUT_MS` | `45000` | One request, every width included. |
+| `DMS_SCREENSHOT_MAX_HEIGHT` | `4000` | A full-page screenshot is cut at this height (px). |
+| `DMS_SCREENSHOT_MAX_BYTES` | `3145728` | A larger image is scaled down (then JPEG) to fit. |
+
+## Clients: the dms CLI and the dms MCP server
+
+Read by `@availabs/dms-cli` and `@availabs/dms-mcp`, not by the server. Listed here so every new variable
+has one place.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DMS_MCP_SESSION` | `.dms/agent-session.json` in the app folder | The file the browser-approval sign-in keeps its token in (`dms login`, the MCP server's `dms_login`; `dms-cli/src/session.js`), mode 0600. The CLI uses its token when `DMS_AUTH_TOKEN` is not set and the file was made for the same host and app. |
+| `DMS_HOST`, `DMS_APP`, `DMS_TYPE`, `DMS_AUTH_TOKEN` | `.dmsrc`; for the MCP server then the app's `.env` (`VITE_DMS_APP`, `VITE_DMS_TYPE`) and `http://127.0.0.1:<PORT or 3001>` | The site the client works on, and the token it sends. |
+| `PORT` | `3001` | The MCP server's default host port when `DMS_HOST` is not set (also read from the app's `.env`). |

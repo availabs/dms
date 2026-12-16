@@ -12,7 +12,7 @@ const { join } = require('path');
 const { readFileSync, mkdtempSync, rmSync } = require('fs');
 const os = require('os');
 const { SqliteAdapter } = require('../src/db/adapters/sqlite');
-const { createSiteAuth, isPlatformAdmin } = require('../src/auth/utils/permissions');
+const { createSiteAuth, allSitesAuthority } = require('../src/auth/utils/permissions');
 const { hashPassword, createUserToken } = require('../src/auth/utils/crypto');
 const q = require('../src/auth/utils/queries');
 const projectH = require('../src/auth/handlers/project');
@@ -34,7 +34,8 @@ const refused = async (p, re = /authority/) => {
 };
 
 const GRANTS = {
-  siteA: { groups: { UserMgrs: ['auth-users'], GroupMgrs: ['auth-groups'], public: [] }, users: {} },
+  // AVAIL holds `*` here, as on the sites that granted it before 2026-12-11: it no longer opens every site
+  siteA: { groups: { UserMgrs: ['auth-users'], GroupMgrs: ['auth-groups'], AVAIL: ['*'], public: [] }, users: {} },
 };
 const A = { app: 'siteA' };
 const ctx = { subdomain: '', siteAuth: createSiteAuth({ loadSiteGrants: async (app) => GRANTS[app] || null }) };
@@ -47,7 +48,7 @@ const GROUPS = {
   'Old Platform': [['avail_auth', 10]], 'Platform Ops': [['avail_auth', 5]], Loose: [],
 };
 const USERS = {
-  'plat@t': ['AVAIL'], 'old10@t': ['Old Platform'], 'ops5@t': ['Platform Ops'], 'siteadmin@t': ['siteA Admin'],
+  'plat@t': ['Viewers'], 'avail@t': ['AVAIL'], 'old10@t': ['Old Platform'], 'ops5@t': ['Platform Ops'], 'siteadmin@t': ['siteA Admin'],
   'umgr@t': ['UserMgrs'], 'gmgr@t': ['GroupMgrs'], 'viewer@t': ['Viewers'], 'c0@t': ['C0'], 'target@t': ['Viewers'],
 };
 let db, tmp;
@@ -60,7 +61,9 @@ async function setup() {
     .split('\n').filter(l => !l.trim().startsWith('--')).join('\n');
   for (const stmt of sql.split(';').filter(s => s.trim())) await db.query(stmt + ';');
   await db.query("DELETE FROM groups_in_projects WHERE group_name = 'AVAIL'");
-  for (const p of ['siteA', 'siteB', 'siteC']) await q.createProject(db, p, 'test');
+  await q.createProject(db, 'siteA', 'test');
+  await q.assignGroupToProject(db, 'AVAIL', 'siteA', 10, 'test');
+  for (const p of ['siteB', 'siteC']) await q.createProject(db, p, 'test');
   for (const [g, links] of Object.entries(GROUPS)) {
     await q.createGroup(db, g, null, 'test');
     for (const [p, lvl] of links) await q.assignGroupToProject(db, g, p, lvl, 'test');
@@ -71,6 +74,9 @@ async function setup() {
     for (const g of groups) await q.assignUserToGroup(db, email, g, 'test');
     tok[email] = await createUserToken(email, hash, 'siteA');
   }
+  // the one person named for every site, on siteA's row, by id
+  const { rows: [plat] } = await q.getUserByEmail(db, 'plat@t');
+  GRANTS.siteA.users[plat.id] = ['all-sites'];
 }
 
 const groupLinks = async (g) => (await db.query('SELECT project_name FROM groups_in_projects WHERE group_name = $1', [g])).rows.map(r => r.project_name);
@@ -79,69 +85,77 @@ const inbox = async (email) => (await db.query('SELECT heading FROM messages_new
 async function main() {
   await setup();
 
-  console.log('isPlatformAdmin:');
-  await t('AVAIL membership, by name, with no project link or level', async () => {
-    assert.strictEqual(await q.getUserAuthLevel(db, 'plat@t', 'avail_auth'), 0);
-    assert.strictEqual(await isPlatformAdmin(db, 'plat@t'), true);
-    assert.strictEqual(await isPlatformAdmin(db, 'PLAT@t'), true, 'email case');
-    assert.strictEqual(await isPlatformAdmin(db, 'old10@t'), false);
-    assert.strictEqual(await isPlatformAdmin(db, 'siteadmin@t'), false);
+  console.log('all-sites:');
+  const holds = async (email, body = A) => allSitesAuthority(db, (await q.getUserByEmail(db, email)).rows[0], body, ctx);
+  await t('held by the person the site row names; not by `*`, the site admin, a group, or a group called AVAIL', async () => {
+    assert.strictEqual(await holds('plat@t'), true);
+    assert.strictEqual(await holds('avail@t'), false, 'AVAIL has `*` on siteA');
+    assert.strictEqual(await holds('siteadmin@t'), false);
+    assert.strictEqual(await holds('old10@t'), false);
+    GRANTS.siteA.groups.Viewers = ['all-sites'];
+    assert.strictEqual(await holds('viewer@t'), false, 'a group cannot hold it');
+    delete GRANTS.siteA.groups.Viewers;
+  });
+  await t('judged on the site the request names: no site, or a site that does not name them, gives nothing', async () => {
+    assert.strictEqual(await holds('plat@t', {}), false);
+    assert.strictEqual(await holds('plat@t', { app: 'siteB' }), false);
   });
 
   console.log('projects:');
   await t('/projects: an AVAIL member sees every project; anyone else (avail_auth 10 too) only their own', async () => {
-    const names = (await projectH.getProjects(db, { token: tok['plat@t'] })).map(p => p.name);
+    const names = (await projectH.getProjects(db, { ...A, token: tok['plat@t'] }, ctx)).map(p => p.name);
     for (const p of ['avail_auth', 'siteA', 'siteB', 'siteC']) assert.ok(names.includes(p), p);
-    assert.deepStrictEqual((await projectH.getProjects(db, { token: tok['old10@t'] })).map(p => p.name), ['avail_auth']);
-    assert.deepStrictEqual((await projectH.getProjects(db, { token: tok['siteadmin@t'] })).map(p => p.name), ['siteA']);
+    assert.deepStrictEqual((await projectH.getProjects(db, { ...A, token: tok['old10@t'] }, ctx)).map(p => p.name), ['avail_auth']);
+    assert.deepStrictEqual((await projectH.getProjects(db, { ...A, token: tok['avail@t'] }, ctx)).map(p => p.name), ['siteA']);
+    assert.deepStrictEqual((await projectH.getProjects(db, { ...A, token: tok['siteadmin@t'] }, ctx)).map(p => p.name), ['siteA']);
   });
   await t('/project/create and /project/delete: AVAIL member only; not avail_auth 10 or 5, not a site admin', async () => {
-    await projectH.createProject(db, { token: tok['plat@t'], name: 'newA' });
-    assert.deepStrictEqual(await groupLinks('AVAIL'), ['newA'], 'AVAIL linked to the new project');
-    await refused(projectH.createProject(db, { token: tok['old10@t'], name: 'newB' }));
-    await projectH.createProject(db, { token: tok['plat@t'], name: 'newB' });
-    await refused(projectH.createProject(db, { token: tok['ops5@t'], name: 'newC' }));
-    await refused(projectH.createProject(db, { token: tok['siteadmin@t'], name: 'newC' }));
-    await refused(projectH.deleteProject(db, { token: tok['siteadmin@t'], name: 'newA' }));
-    await projectH.deleteProject(db, { token: tok['plat@t'], name: 'newA' });
-    await refused(projectH.deleteProject(db, { token: tok['old10@t'], name: 'newB' }));
-    await projectH.deleteProject(db, { token: tok['plat@t'], name: 'newB' });
+    await projectH.createProject(db, { ...A, token: tok['plat@t'], name: 'newA' }, ctx);
+    assert.deepStrictEqual(await groupLinks('AVAIL'), ['siteA'], 'no group is linked to a new project');
+    await refused(projectH.createProject(db, { ...A, token: tok['old10@t'], name: 'newB' }, ctx));
+    await projectH.createProject(db, { ...A, token: tok['plat@t'], name: 'newB' }, ctx);
+    await refused(projectH.createProject(db, { ...A, token: tok['ops5@t'], name: 'newC' }, ctx));
+    await refused(projectH.createProject(db, { ...A, token: tok['siteadmin@t'], name: 'newC' }, ctx));
+    await refused(projectH.deleteProject(db, { ...A, token: tok['siteadmin@t'], name: 'newA' }, ctx));
+    await projectH.deleteProject(db, { ...A, token: tok['plat@t'], name: 'newA' }, ctx);
+    await refused(projectH.deleteProject(db, { ...A, token: tok['old10@t'], name: 'newB' }, ctx));
+    await projectH.deleteProject(db, { ...A, token: tok['plat@t'], name: 'newB' }, ctx);
   });
 
   console.log('users:');
   await t('/password/force: AVAIL member yes; a site admin no', async () => {
-    await refused(authH.passwordForce(db, { token: tok['siteadmin@t'], userEmail: 'target@t', password: 'x1' }));
-    const r = await authH.passwordForce(db, { token: tok['plat@t'], userEmail: 'target@t', password: 'x2' });
+    await refused(authH.passwordForce(db, { ...A, token: tok['siteadmin@t'], userEmail: 'target@t', password: 'x1' }, ctx));
+    const r = await authH.passwordForce(db, { ...A, token: tok['plat@t'], userEmail: 'target@t', password: 'x2' }, ctx);
     assert.ok(/successfully/.test(r.message));
   });
   await t('/create/user: AVAIL member, into an existing group of the named project', async () => {
-    await refused(authH.createUser(db, { token: tok['siteadmin@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'Viewers' }));
-    await refused(authH.createUser(db, { token: tok['plat@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'Nope' }), /does not exist/);
-    await refused(authH.createUser(db, { token: tok['plat@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'BGroup' }), /not in project siteA/);
-    await authH.createUser(db, { token: tok['plat@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'Viewers' });
+    await refused(authH.createUser(db, { ...A, token: tok['siteadmin@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'Viewers' }, ctx));
+    await refused(authH.createUser(db, { ...A, token: tok['plat@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'Nope' }, ctx), /does not exist/);
+    await refused(authH.createUser(db, { ...A, token: tok['plat@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'BGroup' }, ctx), /not in project siteA/);
+    await authH.createUser(db, { ...A, token: tok['plat@t'], email: 'n1@t', password: 'p', project: 'siteA', group: 'Viewers' }, ctx);
     assert.deepStrictEqual((await q.getUserGroups(db, 'n1@t', 'siteA')).rows.map(r => r.name), ['Viewers']);
   });
   await t('/user/create/fake: AVAIL member yes; avail_auth 5 no', async () => {
-    await refused(userH.createFake(db, { token: tok['ops5@t'] }));
-    await userH.createFake(db, { token: tok['plat@t'] });
+    await refused(userH.createFake(db, { ...A, token: tok['ops5@t'] }, ctx));
+    await userH.createFake(db, { ...A, token: tok['plat@t'] }, ctx);
     const { rows } = await db.query("SELECT count(1) AS c FROM users WHERE email LIKE 'fake.user.%'");
     assert.strictEqual(+rows[0].c, 1);
   });
 
   console.log('groups in no project:');
   await t('/group/create: AVAIL member only; not avail_auth 5, not a site admin', async () => {
-    await groupH.createGroup(db, { token: tok['plat@t'], name: 'G1' });
-    await refused(groupH.createGroup(db, { token: tok['ops5@t'], name: 'G2' }));
-    await refused(groupH.createGroup(db, { token: tok['siteadmin@t'], name: 'G3' }));
+    await groupH.createGroup(db, { ...A, token: tok['plat@t'], name: 'G1' }, ctx);
+    await refused(groupH.createGroup(db, { ...A, token: tok['ops5@t'], name: 'G2' }, ctx));
+    await refused(groupH.createGroup(db, { ...A, token: tok['siteadmin@t'], name: 'G3' }, ctx));
   });
   await t('/group/meta/update: AVAIL member for any group; auth-groups only for its site\'s groups', async () => {
-    await groupH.updateGroup(db, { token: tok['plat@t'], group_name: 'BGroup', meta: { d: 1 } }, ctx);
-    await refused(groupH.updateGroup(db, { token: tok['gmgr@t'], group_name: 'BGroup', meta: { d: 2 }, ...A }, ctx));
-    await groupH.updateGroup(db, { token: tok['gmgr@t'], group_name: 'Viewers', meta: { d: 3 }, ...A }, ctx);
+    await groupH.updateGroup(db, { ...A, token: tok['plat@t'], group_name: 'BGroup', meta: { d: 1 } }, ctx);
+    await refused(groupH.updateGroup(db, { ...A, token: tok['gmgr@t'], group_name: 'BGroup', meta: { d: 2 }, ...A }, ctx));
+    await groupH.updateGroup(db, { ...A, token: tok['gmgr@t'], group_name: 'Viewers', meta: { d: 3 }, ...A }, ctx);
   });
   await t('/group/delete of a group in no project: AVAIL member yes; a site admin no', async () => {
-    await refused(groupH.deleteGroup(db, { token: tok['siteadmin@t'], name: 'Loose' }, ctx));
-    await groupH.deleteGroup(db, { token: tok['plat@t'], name: 'Loose' }, ctx);
+    await refused(groupH.deleteGroup(db, { ...A, token: tok['siteadmin@t'], name: 'Loose' }, ctx));
+    await groupH.deleteGroup(db, { ...A, token: tok['plat@t'], name: 'Loose' }, ctx);
     const { rows } = await db.query("SELECT count(1) AS c FROM groups WHERE name = 'Loose'");
     assert.strictEqual(+rows[0].c, 0);
   });
@@ -169,7 +183,9 @@ async function main() {
   });
   await t('to all: AVAIL members only', async () => {
     await refused(post('old10@t', { type: 'all', heading: 'a1' }));
-    await post('plat@t', { type: 'all', heading: 'a2' });
+    await refused(post('avail@t', { type: 'all', heading: 'a1', ...A }));
+    await refused(post('plat@t', { type: 'all', heading: 'a1' }));   // names no site
+    await post('plat@t', { type: 'all', heading: 'a2', ...A });
     assert.ok((await inbox('siteadmin@t')).includes('a2'));
   });
 

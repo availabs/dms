@@ -92,6 +92,10 @@ async function setup() {
     for (const g of groups) await q.assignUserToGroup(db, email, g, 'test');
     tok[email] = await createUserToken(email, hash, 'siteA');
   }
+  // the one person named for every site on siteA's row; AVAIL holds `*` there and is linked to it
+  await q.assignGroupToProject(db, 'AVAIL', 'siteA', 10, 'test');
+  GRANTS.siteA.groups.AVAIL = ['*'];
+  GRANTS.siteA.users[await idOf('plat@t')] = ['all-sites'];
 }
 
 async function main() {
@@ -154,8 +158,9 @@ async function main() {
   });
 
   console.log('every site (the platform group only):');
-  await t('refused to anyone outside AVAIL, a site admin included', async () => {
+  await t('refused without `all-sites` by name: a site admin, a request naming no site', async () => {
     for (const h of ['allPeople', 'allGroups', 'allSites', 'allSignIns']) {
+      await refused(accessH[h](db, { token: tok['plat@t'] }, ctx));
       await refused(accessH[h](db, { token: tok['mgr@t'], ...A }, ctx));
       await refused(accessH[h](db, { token: tok['admin@t'], ...A }, ctx));
     }
@@ -163,32 +168,32 @@ async function main() {
     await refused(userH.disableUser(db, { token: tok['admin@t'], user_email: 'view@t' }, ctx));
   });
   await t('all people: each account\'s sites; on no site; in no group', async () => {
-    const { people, counts } = await accessH.allPeople(db, { token: tok['plat@t'] }, ctx);
+    const { people, counts } = await accessH.allPeople(db, { token: tok['plat@t'], ...A }, ctx);
     const by = Object.fromEntries(people.map(p => [p.email, p]));
     assert.deepStrictEqual(by['edit@t'].sites.map(s => [s.project, s.groups.slice().sort()]), [['siteA', ['Editors', 'Shared']], ['siteB', ['Shared']]]);
     assert.deepStrictEqual(by['nowhere@t'].sites, []);
     assert.deepStrictEqual(by['loose@t'].sites, []);
     assert.deepStrictEqual(by['loose@t'].loose_groups, ['Loose']);
     assert.deepStrictEqual(by['nogroup@t'].sites.map(s => [s.project, s.groups]), [['siteA', []]]);
-    // AVAIL is linked to the schema's own `avail_auth` project, so a platform admin is on that one
-    assert.deepStrictEqual(by['plat@t'].sites.map(s => s.project), ['avail_auth']);
+    // AVAIL is linked to the schema's own `avail_auth` project, and here to siteA
+    assert.deepStrictEqual(by['plat@t'].sites.map(s => s.project).sort(), ['avail_auth', 'siteA']);
     // nowhere@t, loose@t: no group on a site, no sign-in, no request anywhere
     assert.strictEqual(counts.no_site, 2);
     assert.strictEqual(counts.no_group, 1);
     assert.strictEqual(counts.total, +(await db.query('SELECT count(1) AS n FROM users')).rows[0].n);
   });
   await t('all groups: people, sites; on no site, shared, empty', async () => {
-    const { groups, counts } = await accessH.allGroups(db, { token: tok['plat@t'] }, ctx);
+    const { groups, counts } = await accessH.allGroups(db, { token: tok['plat@t'], ...A }, ctx);
     const by = Object.fromEntries(groups.map(g => [g.name, g]));
     assert.deepStrictEqual(by.Shared.projects, ['siteA', 'siteB']);
     assert.strictEqual(by.Shared.num_members, 1);
     assert.deepStrictEqual(by.Loose.projects, []);
-    assert.strictEqual(counts.shared, 1);
+    assert.strictEqual(counts.shared, 2);   // Shared, and AVAIL (avail_auth + siteA)
     assert.strictEqual(counts.no_site, groups.filter(g => !g.projects.length).length);
     assert.ok(counts.empty >= 1);
   });
   await t('all sites: people counts match the site\'s own list', async () => {
-    const { sites } = await accessH.allSites(db, { token: tok['plat@t'] }, ctx);
+    const { sites } = await accessH.allSites(db, { token: tok['plat@t'], ...A }, ctx);
     const a = sites.find(s => s.project === 'siteA');
     const own = await userH.getUsersByProject(db, { token: tok['mgr@t'], ...A }, ctx);
     assert.deepStrictEqual(a.counts, own.counts);
@@ -197,7 +202,7 @@ async function main() {
     assert.strictEqual(sites.find(s => s.project === 'siteC').counts.total, 0);
   });
   await t('all sign-ins: by site, and failed sign-ins per day', async () => {
-    const r = await accessH.allSignIns(db, { token: tok['plat@t'], days: 30 }, ctx, now);
+    const r = await accessH.allSignIns(db, { token: tok['plat@t'], ...A, days: 30 }, ctx, now);
     assert.strictEqual(r.total, 5);
     assert.strictEqual(r.failed_total, 1);
     assert.strictEqual(r.failed.reduce((a, d) => a + d.count, 0), 1);
@@ -210,14 +215,14 @@ async function main() {
 
   console.log('/user/disable:');
   await t('plan: every group, per site, with the grants that would be stripped; nothing written', async () => {
-    const plan = await userH.planDisableUser(db, { token: tok['plat@t'], user_email: 'edit@t' }, ctx);
+    const plan = await userH.planDisableUser(db, { token: tok['plat@t'], ...A, user_email: 'edit@t' }, ctx);
     assert.deepStrictEqual(plan.groups.slice().sort(), ['Editors', 'Shared']);
     assert.deepStrictEqual(plan.sites.map(s => [s.project, s.groups.slice().sort(), s.siteGrants.length]), [['siteA', ['Editors', 'Shared'], 1], ['siteB', ['Shared'], 0]]);
     assert.strictEqual((await q.getUserGroups(db, 'edit@t', 'siteA')).rows.length, 2);
     assert.strictEqual(calls.length, 0);
   });
   await t('disable: grants stripped first on each site, then every membership; the account stays', async () => {
-    const r = await userH.disableUser(db, { token: tok['plat@t'], user_email: 'edit@t' }, ctx);
+    const r = await userH.disableUser(db, { token: tok['plat@t'], ...A, user_email: 'edit@t' }, ctx);
     assert.ok(/every group/.test(r.message));
     assert.deepStrictEqual(calls.map(c => c.app), ['siteA', 'siteB']);
     assert.ok(calls.every(c => c.groupsAtStrip.length === 2), 'still a member while grants are stripped');
@@ -227,10 +232,10 @@ async function main() {
     assert.deepStrictEqual(users.find(u => u.email === 'edit@t').groups, [], 'they signed in here, so they are listed in no group');
   });
   await t('a group on no site goes too; not your own account; not a missing one', async () => {
-    await userH.disableUser(db, { token: tok['plat@t'], user_email: 'loose@t' }, ctx);
+    await userH.disableUser(db, { token: tok['plat@t'], ...A, user_email: 'loose@t' }, ctx);
     assert.strictEqual((await db.query('SELECT count(1) AS n FROM users_in_groups WHERE user_email = $1', ['loose@t'])).rows[0].n, 0);
-    await refused(userH.disableUser(db, { token: tok['plat@t'], user_email: 'plat@t' }, ctx), /your own/);
-    await refused(userH.disableUser(db, { token: tok['plat@t'], user_email: 'ghost@t' }, ctx), /No account/);
+    await refused(userH.disableUser(db, { token: tok['plat@t'], ...A, user_email: 'plat@t' }, ctx), /your own/);
+    await refused(userH.disableUser(db, { token: tok['plat@t'], ...A, user_email: 'ghost@t' }, ctx), /No account/);
   });
 
   rmSync(tmp, { recursive: true, force: true });

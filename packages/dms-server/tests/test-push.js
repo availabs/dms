@@ -48,7 +48,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function main() {
   const db = getDb('push-test-auth');
   await awaitReady();
-  const { rows: [admin] } = await db.query('SELECT id, email, password FROM users WHERE email = $1', ['admin@availabs.org']);
+  // the schema seeds no user: this test makes its own
+  await db.query("INSERT INTO users (email, password) VALUES ($1, $2)", ['push_admin@example.org', 'x']);
+  await db.query("INSERT INTO users_in_groups (user_email, group_name, created_by) VALUES ($1, 'AVAIL', $1)", ['push_admin@example.org']);
+  const { rows: [admin] } = await db.query('SELECT id, email, password FROM users WHERE email = $1', ['push_admin@example.org']);
   const token = await createUserToken(admin.email, admin.password, 'avail_auth');
   const topic = 'chat:app:inst';
 

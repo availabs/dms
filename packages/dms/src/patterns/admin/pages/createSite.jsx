@@ -10,12 +10,14 @@ import { createSiteTheme } from './createSite.theme'
 import SiteTemplatePicker from './SiteTemplatePicker'
 import { stampSiteRow } from '../../registry'
 import { syncSessionCookie } from '../../auth/api'
+import { SiteReloadContext } from '../../../utils/siteReloadContext'
 
 
 export default function NewSite ({ apiUpdate, dataItems }) {
 	const { UI, theme } = React.useContext(ThemeContext);
 	const t = { ...createSiteTheme, ...(theme?.admin?.createSite || {}) }
 	const { AuthAPI, PROJECT_NAME, setUser } = React.useContext(AuthContext)
+	const reloadSite = React.useContext(SiteReloadContext)
 	const { type: siteType, app, baseUrl } = React.useContext(AdminContext) || {};
 	const { falcor } = useFalcor();
 	const navigate = useNavigate();
@@ -129,6 +131,8 @@ export default function NewSite ({ apiUpdate, dataItems }) {
 				setUser({ ...loginRes.user, groups: [...(loginRes.user.groups || []), 'public'], authed: true, isAuthenticating: false });
 
 				navigate(baseUrl || '/');
+				// the routes this page runs on were built before the site existed: build them from the site
+				reloadSite();
 			} catch (error) {
 				console.error('Error creating site:', error);
 				setError(`${error.message || error}`);

@@ -135,6 +135,37 @@ export async function dump(sectionId, config, options = {}) {
 }
 
 /**
+ * Create a component row for page `pageId` of `pattern` and put it in the page's `draft_sections`, at `position`
+ * (0-based; the end when omitted). Syncs the page's live-edit room. Returns { id, page_id, type, room_sync? }.
+ * Shared with @availabs/dms-mcp (section_add).
+ */
+export async function createSectionRow(config, pattern, pageId, data, { position } = {}, falcor = makeClient(config)) {
+  const sectionType = componentTypeFor(pattern);
+  const result = await falcor.call(['dms', 'data', 'create'], [config.app, sectionType, data]);
+  const byApp = result?.json?.dms?.data?.[config.app]?.byId
+    || result?.json?.dms?.data?.byId
+    || {};
+  const createdId = Object.keys(byApp).find((k) => k !== '$__path');
+  if (!createdId) throw new Error('Failed to create section');
+  const sectionId = parseInt(createdId, 10);
+
+  // Attach to the page's draft_sections. A fresh client: this one's cache may hold the page as it was.
+  const page = await fetchById(makeClient(config), config.app, pageId, ['id', 'data']);
+  const pageData = parseData(page?.data);
+  const draftSections = Array.isArray(pageData.draft_sections) ? [...pageData.draft_sections] : [];
+  const stub = { id: String(sectionId), ref: `${config.app}+${sectionType}` };
+  const at = Number.isInteger(position) ? Math.min(Math.max(position, 0), draftSections.length) : draftSections.length;
+  draftSections.splice(at, 0, stub);
+
+  await falcor.call(['dms', 'data', 'edit'], [config.app, pageId, {
+    draft_sections: draftSections,
+    has_changes: true,
+  }]);
+  const roomSync = await afterDraftSectionsWrite(config, pageId);
+  return { id: sectionId, page_id: pageId, type: sectionType, position: at, ...(roomSync && { room_sync: roomSync }) };
+}
+
+/**
  * Create a section and attach it to a page's `draft_sections`.
  */
 export async function create(pageIdOrSlug, config, options = {}) {
@@ -142,7 +173,6 @@ export async function create(pageIdOrSlug, config, options = {}) {
     const falcor = makeClient(config);
     const pattern = await resolvePagePattern(falcor, config, options.pattern);
     const pageAppType = `${config.app}+${pageTypeFor(pattern)}`;
-    const sectionType = componentTypeFor(pattern);
 
     const pageId = await resolveIdOrSlug(falcor, pageAppType, pageIdOrSlug);
 
@@ -162,44 +192,11 @@ export async function create(pageIdOrSlug, config, options = {}) {
     if (options.title) data.title = options.title;
     if (options.level) data.level = options.level;
 
-    const result = await falcor.call(
-      ['dms', 'data', 'create'],
-      [config.app, sectionType, data]
-    );
-
-    const byApp = result?.json?.dms?.data?.[config.app]?.byId
-      || result?.json?.dms?.data?.byId
-      || {};
-    const createdId = Object.keys(byApp)[0];
-    if (!createdId) {
-      outputError('Failed to create section');
-      return;
-    }
-
-    const sectionId = parseInt(createdId, 10);
-
-    // Attach to the page's draft_sections.
-    const page = await fetchById(falcor, config.app, pageId, ['id', 'data']);
-    const pageData = parseData(page.data);
-    const draftSections = pageData.draft_sections || [];
-
-    draftSections.push({
-      id: String(sectionId),
-      ref: `${config.app}+${sectionType}`,
-    });
-
-    await falcor.call(['dms', 'data', 'edit'], [config.app, pageId, {
-      draft_sections: draftSections,
-      has_changes: true,
-    }]);
-    const roomSync = await afterDraftSectionsWrite(config, pageId);
+    const { position, ...created } = await createSectionRow(config, pattern, pageId, data, {}, falcor);
 
     output({
-      id: sectionId,
-      page_id: pageId,
-      type: sectionType,
+      ...created,
       message: 'Section created and attached to page',
-      ...(roomSync && { room_sync: roomSync }),
     }, options);
   } catch (error) {
     outputError(error);
@@ -259,6 +256,43 @@ export async function update(sectionId, config, options = {}) {
  */
 const sectionIdOf = (s) => parseInt(typeof s === 'object' && s !== null ? s.id : s, 10);
 
+/**
+ * Take section `numId` out of `pages` (rows { id, data }) — both lists — and delete its row; sync the live-edit
+ * room of each page whose draft list changed. Returns { id, pages: [{ id, lists }], room_sync? }. Throws when
+ * there is no such section. Shared with @availabs/dms-mcp (section_remove).
+ */
+export async function removeSectionRow(config, numId, pages, falcor = makeClient(config)) {
+  const section = await fetchById(falcor, config.app, numId, ['id', 'app', 'type']);
+  if (!section?.type) throw new Error(`Section not found: ${numId}`);
+
+  const edited = [];
+  for (const page of pages) {
+    const d = parseData(page.data);
+    const patch = {};
+    for (const key of ['sections', 'draft_sections']) {
+      const list = Array.isArray(d[key]) ? d[key] : [];
+      const kept = list.filter((s) => sectionIdOf(s) !== numId);
+      if (kept.length !== list.length) patch[key] = kept;
+    }
+    if (!Object.keys(patch).length) continue;
+    if (patch.draft_sections) patch.has_changes = true;
+    await falcor.call(['dms', 'data', 'edit'], [config.app, page.id, patch]);
+    edited.push({ id: page.id, lists: Object.keys(patch).filter((k) => k !== 'has_changes') });
+  }
+
+  // A fresh client: the edit above may have swept the row, and this one's cache still holds it.
+  const still = await fetchById(makeClient(config), config.app, numId, ['id', 'type']);
+  if (still?.type) await falcor.call(['dms', 'data', 'delete'], [section.app, section.type, numId]);
+
+  const roomSync = [];
+  for (const e of edited) {
+    if (!e.lists.includes('draft_sections')) continue;
+    const r = await afterDraftSectionsWrite(config, e.id);
+    if (r) roomSync.push(r);
+  }
+  return { id: numId, pages: edited, ...(roomSync.length && { room_sync: roomSync.length === 1 ? roomSync[0] : roomSync }) };
+}
+
 export async function remove(sectionId, config, options = {}) {
   try {
     const falcor = makeClient(config);
@@ -288,41 +322,16 @@ export async function remove(sectionId, config, options = {}) {
       }
     }
 
-    const edited = [];
-    for (const page of pages) {
-      const d = parseData(page.data);
-      const patch = {};
-      for (const key of ['sections', 'draft_sections']) {
-        const list = Array.isArray(d[key]) ? d[key] : [];
-        const kept = list.filter((s) => sectionIdOf(s) !== numId);
-        if (kept.length !== list.length) patch[key] = kept;
-      }
-      if (!Object.keys(patch).length) continue;
-      if (patch.draft_sections) patch.has_changes = true;
-      await falcor.call(['dms', 'data', 'edit'], [config.app, page.id, patch]);
-      edited.push({ id: page.id, lists: Object.keys(patch).filter((k) => k !== 'has_changes') });
-    }
-
-    // A fresh client: the edit above may have swept the row, and this one's cache still holds it.
-    const still = await fetchById(makeClient(config), config.app, numId, ['id', 'type']);
-    if (still?.type) await falcor.call(['dms', 'data', 'delete'], [section.app, section.type, numId]);
-
-    const roomSync = [];
-    for (const e of edited) {
-      if (!e.lists.includes('draft_sections')) continue;
-      const r = await afterDraftSectionsWrite(config, e.id);
-      if (r) roomSync.push(r);
-    }
-
+    const { id, pages: edited, room_sync } = await removeSectionRow(config, numId, pages, falcor);
     output({
-      id: numId,
+      id,
       message: 'Section deleted',
       pages: edited,
-      ...(roomSync.length && { room_sync: roomSync.length === 1 ? roomSync[0] : roomSync }),
+      ...(room_sync && { room_sync }),
     }, options);
   } catch (error) {
     outputError(error);
   }
 }
 
-export default { list, show, dump, create, update, remove };
+export default { list, show, dump, create, update, remove, createSectionRow, removeSectionRow };

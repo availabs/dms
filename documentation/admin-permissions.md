@@ -1,7 +1,7 @@
 # Admin panel permissions
 
 Who can do what in the admin panel (the Sites/pattern list, the Pattern Editor, Themes, Tenants) and
-in the auth manage pages. Implemented in `packages/dms/src/utils/adminPermissions.js`; planned in
+in the auth manage pages. Implemented in `packages/dms/src/dms-manager/auth/admin.js`; planned in
 `planning/tasks/completed/admin-granular-permissions.md`.
 
 > **Every check here is UI-only.** `dms.data.edit` has no server-side authorization, so a user denied
@@ -58,11 +58,11 @@ Content permissions (`view-page`, `edit-page`, `view-sources`, …) never grant 
   them needs site `*`, `${app} Admin`, or an explicit grant on the row. They're never duplicated or
   deleted.
 - **Duplicate** needs site `create-pattern` plus `edit-pattern` (or `*`) on the source pattern.
-- **No "unconfigured → allow".** Unlike `utils/auth.js` `isUserAuthed`, a site whose admin row and
+- **No "unconfigured → allow".** A site whose admin row and
   auth pattern grant nothing lets in only `${app} Admin`. The Users/Groups sidenav links follow the
   rule the auth manage routes declare in `reqPermissions`, which allows any logged-in user while the
   auth pattern grants nothing beyond `public`.
-- **Known gap: route `reqPermissions` don't block.** `dms-manager/_auth.js` `getReqAuth` keeps the
+- **Known gap: route `reqPermissions` don't block.** `dms-manager/auth/routeGuard.js` `getReqAuth` keeps the
   `authPermissions` of the *last* matched route config, and child routes carry none, so the check
   always sees "nothing configured" and lets the user through. `/auth/manage/users` and
   `/auth/manage/groups` therefore open for any logged-in user who types the URL (the auth server
@@ -187,7 +187,7 @@ auth_permissions: {
 ## The row's creator, and rule variants
 
 Two additions to the rule language (`dms-server/src/routes/auth/judge.js`, client copy
-`utils/authJudge.js`; `planning/tasks/current/auth-rule-creator.md`):
+`dms-manager/auth/judge.js`; `planning/tasks/current/auth-rule-creator.md`):
 
 - **`{ perms, creator: true }`** — the verb, held by the row's **creator**: its `created_by` column,
   which the server writes from the verified user on create and no client can set (a `created_by` key in
@@ -225,3 +225,29 @@ subdomain, both buckets of a scoped grant), directly or as members of a group gr
   other user field. The auth table has no name besides the email.
 - Generic: it names no kind or pattern. `dms-server/src/routes/auth/grantees.js`; test
   `tests/test-grantees.js`.
+
+## Every site: `all-sites`
+
+The auth pattern's all-sites pages (all people, sites, all groups, all sign-ins, one account across
+sites) and the routes over the whole auth database (disable or delete an account, `/password/force`,
+groups in no site, projects, message everyone, the access log of another app) are opened by one verb,
+`all-sites`, on the site the person is signed in to. Until 2026-12-11 the check was membership of a
+group named `AVAIL`.
+
+It is unlike every other site verb, because it reaches past the site it is granted on:
+
+- Held only by a **person** the site row names. `*` does not cover it, `<app> Admin` does not pass,
+  and a group cannot hold it.
+- The person must also be in a group of that site.
+- Given only by someone who holds it on that site. A site's admins cannot add it to their own row.
+- The first holder on a site is named on the server:
+
+```
+node src/scripts/grant-all-sites.js --db <dms config> --auth-db <auth config> --app <site> --user <email>
+node src/scripts/grant-all-sites.js … --from-group <group>     # that group's members, as of now
+```
+
+Both are a dry run until `--apply`. Removing the grant is an ordinary edit of the site's grants.
+
+A new site gets `<app> Admin: *` and `public: []` on its site row and no other group
+(`dms-server/src/routes/auth/siteDefaults.js`); `/project/create` links no group to a new project.

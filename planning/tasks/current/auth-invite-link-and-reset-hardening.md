@@ -207,7 +207,12 @@ hard-coded dev secret). `createUserToken` puts `{ email, password: <bcrypt hash>
     can't say "expired" without decoding a token, and it has none. Either show plain "pending", or add the
     column. That would be the only schema change; decide in Open Questions.
 
-### Phase 4 — Password reset by link — NOT STARTED
+### Phase 4 — Password reset by link — DONE ANOTHER WAY 2026-12-10
+
+> Built as a mailed **code**, not a link: `auth-password-reset-by-code.md`. A link's page address would
+> come from the request, so a real token could be mailed inside a link to someone else's site. The items
+> below are kept as the record of the earlier plan.
+
 
 - [ ] `passwordReset` no longer changes the password. It signs
   `{ email, from: 'password-reset', pwh: <first 10 chars of current bcrypt hash> }` (~1h expiry) and emails

@@ -22,7 +22,7 @@
 // ES modules can't be unloaded, so there is no unregister: activation decides what is offered and served.
 
 import { registerPatternTypes, getPatternType } from '../patterns/registry'
-import { defaultCheckAuth } from '../dms-manager/_auth'
+import { defaultCheckAuth } from '../dms-manager/auth/routeGuard'
 import { registerComponents } from '../patterns/page/components/sections/componentRegistryStore'
 import { registerColumnType } from '../ui/columnTypes'
 import { registerFormatFunction } from '../patterns/page/components/sections/components/dataWrapper/utils/utils.jsx'
@@ -41,7 +41,7 @@ export { loadPlugins, loadSitePlugins, installedActivations, clientPluginUrl } f
 
 // The plugin API this library provides. Bump the minor for additions, the major for anything a plugin written
 // for the previous one could trip on.
-export const PLUGIN_API_VERSION = '1.1.0'
+export const PLUGIN_API_VERSION = '1.2.0'  // 1.2: the server host gained its db/metadata/tasks/auth members (plugin-host-api.md)
 
 const ACTIVATION = ['default-on', 'opt-in']
 const NAME = /^[a-z][a-z0-9_]*$/
@@ -164,8 +164,28 @@ function createHost(plugin, activation, contributes) {
   }
 }
 
-/** Registers one plugin. Registering the same plugin object twice is a no-op; another plugin of that name throws. */
-export function registerPlugin(def) {
+// a dev server (the app's or dms-server's): not a production build, and not a test run
+const reloads = () => (typeof process !== 'undefined' && process.env?.NODE_ENV
+  ? !['production', 'test'].includes(process.env.NODE_ENV)
+  : Boolean(import.meta.env?.DEV))
+
+// Takes a plugin and everything it registered back out of the registries.
+function forget(name, contributes) {
+  plugins.delete(name)
+  definitions.delete(name)
+  for (const kind of KINDS) for (const n of contributes[kind]) if (owners[kind].get(n) === name) owners[kind].delete(n)
+  for (const n of contributes.patternTypes) if (patternTypeOwners.get(n)?.plugin === name) patternTypeOwners.delete(n)
+  for (const n of contributes.sectionTypes) if (sectionTypeOwners.get(n)?.plugin === name) sectionTypeOwners.delete(n)
+  for (const n of contributes.themes) themeLoaders.delete(n)
+  for (const n of contributes.dataTypes) if (dataTypes[n]?.plugin === name) delete dataTypes[n]
+  removeSettingsPagesOf(name)
+}
+
+/**
+ * Registers one plugin. Registering the same plugin object twice is a no-op. Another plugin of that name throws,
+ * except in development, where it replaces the earlier one (the app's module was reloaded after an edit).
+ */
+export function registerPlugin(def, { replaceThemes = false } = {}) {
   if (!def || typeof def !== 'object') throw new Error('registerPlugin: a plugin object is expected')
   const { name, version, api, activation = 'opt-in', register } = def
   if (!NAME.test(name || '')) throw new Error(`plugin name "${name}": lowercase letters, digits and underscores, starting with a letter`)
@@ -176,7 +196,15 @@ export function registerPlugin(def) {
   const existing = plugins.get(name)
   if (existing) {
     if (definitions.get(name) === def) return existing
-    throw new Error(`plugin "${name}" is already registered (version ${existing.version})`)
+    // In development the app's plugin module is evaluated again after an edit (hot reload, the dev server's
+    // render), while this registry stays loaded: the new copy replaces the old one. Anywhere else a second
+    // plugin of the name is a mistake.
+    // Another version of a plugin that registered nothing but themes (a theme published from a draft): its themes are
+    // data behind loaders, so the new version's simply replace them (plugins/load.js, a site switched versions)
+    const themesOnly = (c) => KINDS.every(k => k === 'themes' || !c[k].length)
+    const swapThemes = replaceThemes && themesOnly(existing.contributes)
+    if (!reloads() && !swapThemes) throw new Error(`plugin "${name}" is already registered (version ${existing.version})`)
+    forget(name, existing.contributes)
   }
   const contributes = Object.fromEntries(KINDS.map(k => [k, []]))
   const record = { name, version, api, activation, contributes }
@@ -185,14 +213,7 @@ export function registerPlugin(def) {
   try {
     register(createHost(name, activation, contributes))
   } catch (e) {
-    plugins.delete(name)
-    definitions.delete(name)
-    for (const kind of KINDS) for (const n of contributes[kind]) if (owners[kind].get(n) === name) owners[kind].delete(n)
-    for (const n of contributes.patternTypes) if (patternTypeOwners.get(n)?.plugin === name) patternTypeOwners.delete(n)
-    for (const n of contributes.sectionTypes) if (sectionTypeOwners.get(n)?.plugin === name) sectionTypeOwners.delete(n)
-    for (const n of contributes.themes) themeLoaders.delete(n)
-    for (const n of contributes.dataTypes) if (dataTypes[n]?.plugin === name) delete dataTypes[n]
-    removeSettingsPagesOf(name)
+    forget(name, contributes)
     throw e
   }
   return record

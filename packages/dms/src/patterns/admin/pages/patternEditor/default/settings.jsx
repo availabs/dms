@@ -8,11 +8,11 @@ import { AdminContext } from "../../../context";
 import { ThemeContext } from "../../../../../ui/useTheme";
 import { nameToSlug, getInstance, nextAvailableCopyName } from "../../../../../utils/type-utils";
 import { settingsEditorTheme } from './settings.theme'
-import { patternActions } from '../../../../../utils/adminPermissions'
+import { patternActions } from '../../../../../dms-manager/auth/admin'
 import { getPatternType } from '../../../../registry'
 import { AuthContext } from '../../../../auth/context'
 import { source as sourceFormat } from '../../../../dmsEnv.format'
-import { resolveSubdomainAuthPermissions } from '../../../../../utils/auth'
+import { resolveSubdomainAuthPermissions } from '../../../../../dms-manager/auth/permissions'
 import { authedFetch } from '../../../../../utils/authedFetch'
 import { newPatternSubdomain } from '../../../../../utils/hostResolver';
 
@@ -147,7 +147,7 @@ export const PatternSettingsEditor = ({ value = {}, onChange, apiLoad, ...rest})
   // panel itself — so the save asks for a second click first.
   const isAdminPattern = value.pattern_type === 'admin';
   // Same Delete/Duplicate rules as the pattern list's row actions (never for
-  // auth/admin rows). See utils/adminPermissions.js.
+  // auth/admin rows). See dms-manager/auth/admin.js.
   const can = patternActions(user, app, authPermissions, value, getPatternType(value?.pattern_type)?.admin);
   const adminPathChanged = isAdminPattern && (tmpValue.base_url || '') !== (value.base_url || '');
   const [confirmAdminMove, setConfirmAdminMove] = useState(false);

@@ -17,7 +17,8 @@ fixes.
 
 ## 1. Sign-in uses the tenant's app, not the subdomain
 
-**Status:** built 2026-12-11; unit-tested; not yet run in a browser (comes with the dev hub's local run).
+**Status:** done; live on dev 2026-12-11 (dev.availabs.com); unit-tested; the owner signed in on `mny.dev`
+2026-12-14 ("looks good").
 
 - **Today:** on `<tenant>.<root>` the browser's sign-in project is the subdomain
   (`render/spa/dmsSiteFactory.jsx`, `CurrentProjectName`, and the tenant routes' `PROJECT_NAME`). The comment says why:
@@ -41,7 +42,7 @@ fixes.
 
 ## 2. A tenant row may name its site type
 
-**Status:** built 2026-12-11; unit-tested; not yet run in a browser (comes with the dev hub's local run).
+**Status:** done 2026-12-11; unit-tested; live on dev (`tny.dev.availabs.com` renders TransportNY's `dev2` site).
 
 - **Today:** a tenant is loaded with the root's config, app swapped (`tenantScopedConfig`); the site type stays the
   root's (`dmsSiteFactory.jsx` tenant load). Every tenant's site must have the root's instance.
@@ -76,10 +77,12 @@ fixes.
 
 - [x] Change 1 unit test (`render/spa/utils/signInProject.test.js`, 6 tests, pass 2026-12-11): tenant subdomain host with app ≠ subdomain → the app; app = subdomain → unchanged; alias host
       → the app; root host → `PROJECT_NAME` or the root app; before the tenant is known → the subdomain.
-- [ ] Change 1 locally: a hub with tenant `mny` → app `mitigat-ny-prod`, signed in on `mny.<root>` (with the dev hub's
+- [x] Change 1 in a browser: signing in on `mny.dev.availabs.com` (app `mitigat-ny-prod`). The owner signed in
+      there on 2026-12-14: "looks good to me". Was: a hub with tenant `mny` → app `mitigat-ny-prod`, signed in on `mny.<root>` (with the dev hub's
       local run).
 - [x] Change 2 unit test (`render/spa/utils/tenantScopedConfig.test.js`, 5 tests, pass 2026-12-11).
-- [ ] Change 2 local run: `tny` → `npmrdsv5` / `dev2:site` loads its pages.
+- [x] Change 2 live on dev (2026-12-11): `tny.dev.availabs.com` (`npmrdsv5`, `dev2:site`, root `prod`) renders
+      185 KB server-side, in the container and over HTTPS. Was: `tny` → `npmrdsv5` / `dev2:site` loads its pages.
 - [ ] availabs.com unchanged: its tenants' names match, so both fixes are no-ops there (checked by reading the rows).
 
 ## Found on the way (not this task)

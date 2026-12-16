@@ -33,7 +33,7 @@ export default function AllPeople() {
     const [selected, setSelected] = React.useState(new Set())
     const [disabling, setDisabling] = React.useState(null)
 
-    if (!isPlatform) return <div className={t.notice}>Only the platform group sees every site.</div>
+    if (!isPlatform) return <div className={t.notice}>You need All Sites access to see every site.</div>
     const people = data?.people || []
     const counts = data?.counts || {}
     const shown = people.filter(FILTERS[filter]).filter(p => !search || p.email.toLowerCase().includes(search.toLowerCase())

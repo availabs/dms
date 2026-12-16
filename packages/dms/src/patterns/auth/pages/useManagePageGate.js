@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { AuthContext } from "../context";
-import { canOpenManagePage } from "../../../utils/auth";
+import { canOpenManagePage } from "../../../dms-manager/auth/permissions";
 import { PatternAuthContext } from "../../../utils/patternAuthContext";
 
 // In-page gate for the auth manage pages (Users, Groups). Their routes declare
@@ -11,15 +11,13 @@ import { PatternAuthContext } from "../../../utils/patternAuthContext";
 //
 // Same rule as the server's permission path (dms-server auth/utils/permissions.js
 // authority): the user belongs to this project (a group of it besides `public`),
-// and is `${app} Admin` or holds the permission on the auth pattern's grants via
-// utils/auth.js isUserAuthed, which allows any member while the auth pattern
-// grants nothing beyond `public`. A signed-in user of another project no longer
-// gets in on an open auth row.
+// and is `${app} Admin` or holds the permission on the site's grants
+// (dms-manager/auth/permissions.js canOpenManagePage).
 // Reads the LIVE user from AuthContext: on refresh the user is seeded with a
 // placeholder `groups: ['public']` and `isAuthenticating`, and nothing is
 // judged until the real groups arrive.
 //
-// `reqPermission` null: admins only (`${app} Admin`, or the platform group AVAIL), as the
+// `reqPermission` null: `${app} Admin` only, as the
 // Access log page's server route (dms-server access-log GET /dms-admin/:app/access-log).
 //
 // Logged out → login; no permission → home. Returns whether the page may render

@@ -15,17 +15,25 @@ import * as dataset from '../src/commands/dataset.js';
 import * as formats from '../src/commands/formats.js';
 import * as stack from '../src/commands/stack.js';
 import * as plugin from '../src/commands/plugin.js';
+import * as staticApp from '../src/commands/app.js';
+import * as publishing from '../src/commands/publish.js';
 import { pathToFileURL } from 'url';
+import { readFileSync } from 'fs';
 import { makeClient, resolvePattern, parseData, fetchById } from '../src/utils/data.js';
 import { output, outputError } from '../src/utils/output.js';
 import { loadDatasetRows } from '@availabs/dms/src/api/datasetRows.js';
+import { startDeviceLogin, waitForDeviceLogin, whoami, logout, readSession, sessionPath } from '../src/session.js';
+import { hostSite } from '../src/utils/staticApp.js';
+
+// the version this package was published as
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 const program = new Command();
 
 program
   .name('dms')
   .description('Command-line interface for DMS data management')
-  .version('0.1.0')
+  .version(version)
   .option('--host <url>', 'API host URL')
   .option('--app <name>', 'App namespace')
   .option('--type <type>', 'Site type identifier')
@@ -48,6 +56,17 @@ function getConfig(cmd) {
     type: opts.type,
     authToken: opts.authToken,
     roomSync: opts.roomSync,
+  });
+}
+
+// The config for a command that may name a site by its address alone (login, publish, ...): the app from the
+// stored session for the host or the server's GET /_dms/site (a hub tenant's address), unless --app is given
+// (src/commands/publish.js resolveSiteConfig)
+async function getSiteConfig(cmd) {
+  const opts = cmd.optsWithGlobals();
+  return publishing.resolveSiteConfig(getConfig(cmd), {
+    appGiven: !!opts.app,
+    tokenGiven: !!(opts.authToken || process.env.DMS_AUTH_TOKEN),
   });
 }
 
@@ -560,6 +579,159 @@ datasetCmd
     const config = getConfig(cmd);
     validateConfig(config, ['host', 'app', 'type']);
     await dataset.update(sourceId, rowId, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+// ============================================================================
+// SIGN-IN - browser approval (dms-server /device/*); the session file is src/session.js's
+// ============================================================================
+
+program
+  .command('login')
+  .description("Sign in by approving in the browser; keeps the token in .dms/agent-session.json. On a hub, --host <your site's address> is enough: the app is the one that address shows")
+  .action(async (options, cmd) => {
+    try {
+      const opts = cmd.optsWithGlobals();
+      const config = getConfig(cmd);
+      // a fresh sign-in: the app from --app, else from the host (never from an older session's app)
+      if (!opts.app) {
+        const site = await hostSite(config.host || '');
+        if (site?.app && (site.tenant || !config.app)) { config.app = site.app; config.type = site.type || config.type; }
+      }
+      validateConfig(config, ['host', 'app']);
+      const start = await startDeviceLogin({ host: config.host, app: config.app, type: config.type, clientName: 'dms CLI' });
+      console.error(`Signing in to ${config.app} at ${config.host}.\nOpen ${start.verification_url}\nand approve code ${start.user_code}. Waiting (up to ${Math.round(start.expires_in / 60)} minutes)...`);
+      const result = await waitForDeviceLogin({ host: config.host, app: config.app, type: config.type, start });
+      if (result.state !== 'approved') outputError(`Sign-in ${result.state}.`);
+      output({ state: 'approved', email: result.session.email, project: result.session.project, app: result.session.app, session_file: result.path }, getOutputOptions(cmd));
+    } catch (error) {
+      outputError(error);
+    }
+  });
+
+program
+  .command('logout')
+  .description('Forget the stored sign-in')
+  .option('--everywhere', "Also end every session of this user, the browser's included")
+  .action(async (options, cmd) => {
+    try {
+      output(await logout({ everywhere: !!options.everywhere }), getOutputOptions(cmd));
+    } catch (error) {
+      outputError(error);
+    }
+  });
+
+program
+  .command('whoami')
+  .description('Who the CLI acts as')
+  .action(async (options, cmd) => {
+    try {
+      const config = await getSiteConfig(cmd);
+      validateConfig(config, ['host', 'app']);
+      if (!config.authToken) {
+        output({ signed_in: false, app: config.app, session_file: sessionPath() }, getOutputOptions(cmd));
+        return;
+      }
+      const who = await whoami({ host: config.host, token: config.authToken, project: config.app });
+      const fromSession = readSession()?.token === config.authToken;
+      output({ signed_in: true, ...who, token_from: fromSession ? sessionPath() : 'DMS_AUTH_TOKEN / --auth-token' }, getOutputOptions(cmd));
+    } catch (error) {
+      outputError(error);
+    }
+  });
+
+// ============================================================================
+// STATIC APP COMMANDS - a static app's files (the static_app pattern)
+// ============================================================================
+
+const appCmd = program
+  .command('app')
+  .description("A static app's files: push a folder, pull it back, list them");
+
+appCmd
+  .command('ls')
+  .description("List the app's files")
+  .requiredOption('--pattern <name-or-id>', 'The static app pattern')
+  .action(async (options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await staticApp.ls(config, { ...getOutputOptions(cmd), ...options });
+  });
+
+appCmd
+  .command('push <dir>')
+  .description("Write a folder's files as the app's files (new created, changed edited, the rest left)")
+  .requiredOption('--pattern <name-or-id>', 'The static app pattern')
+  .option('--prune', "Also delete the app's files the folder doesn't have")
+  .option('--dry-run', 'Show what would change, change nothing')
+  .action(async (dir, options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await staticApp.push(dir, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+appCmd
+  .command('pull <dir>')
+  .description("Write the app's files into a folder")
+  .requiredOption('--pattern <name-or-id>', 'The static app pattern')
+  .action(async (dir, options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await staticApp.pull(dir, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+// ============================================================================
+// PUBLISHING - sign up on a hub, publish a static app, its releases (src/commands/publish.js)
+// ============================================================================
+
+program
+  .command('signup')
+  .description("The hub's sign-up page: printed, and offered to open on a terminal. You fill it in; the CLI makes no accounts")
+  .option('--hub <url>', 'The hub (default: --host / DMS_HOST)')
+  .option('--no-open', "Don't offer to open it")
+  .action(async (options, cmd) => {
+    await publishing.signup(getConfig(cmd), { ...getOutputOptions(cmd), hub: options.hub, noOpen: options.open === false });
+  });
+
+program
+  .command('publish [dir]')
+  .description("Publish a static app from a folder (default: .): push its files (dms-app.json names the app; files the folder no longer has are removed), creating the app if missing, then make them a new live version")
+  .option('--name <instance>', "The app (default: dms-app.json's name, as a slug)")
+  .option('--base-url <path>', 'Its address on the site when it is created (default: /<name>)')
+  .option('--note <text>', 'A note kept with the release')
+  .action(async (dir, options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await publishing.publish(dir, config, { ...getOutputOptions(cmd), name: options.name, baseUrl: options.baseUrl, note: options.note });
+  });
+
+program
+  .command('releases')
+  .description("A static app's published versions, newest first, and which one is live")
+  .option('--name <instance>', "The app (default: ./dms-app.json's name, or the site's only app)")
+  .action(async (options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await publishing.releases(config, { ...getOutputOptions(cmd), name: options.name });
+  });
+
+program
+  .command('rollback [version]')
+  .description('Make an older version of a static app live again (no version: the one before the live one). Nothing is deleted')
+  .option('--name <instance>', "The app (default: ./dms-app.json's name, or the site's only app)")
+  .action(async (version, options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await publishing.rollback(version, config, { ...getOutputOptions(cmd), name: options.name });
+  });
+
+program
+  .command('preview')
+  .description("A link to a static app's working files (unpublished changes), good for an hour")
+  .option('--name <instance>', "The app (default: ./dms-app.json's name, or the site's only app)")
+  .action(async (options, cmd) => {
+    const config = await getSiteConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await publishing.preview(config, { ...getOutputOptions(cmd), name: options.name });
   });
 
 // ============================================================================

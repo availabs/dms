@@ -5,7 +5,7 @@ import { AuthContext } from '../../../auth/context';
 import { ThemeContext, mergeTheme } from '../../../../ui/useTheme';
 import defaultTheme from '../../../../ui/defaultTheme';
 import { getInstance } from '../../../../utils/type-utils';
-import { patternCan, EDIT_PATTERN } from '../../../../utils/adminPermissions';
+import { patternCan, EDIT_PATTERN } from '../../../../dms-manager/auth/admin';
 import { sideNavEditorTheme } from './sideNavEditor.theme';
 import MenusHeader from './menusHeader';
 

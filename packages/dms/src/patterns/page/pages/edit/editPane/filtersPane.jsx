@@ -151,12 +151,12 @@ function FiltersPaneV3({ t, value, stateValue, onChange }) {
 export default function FiltersPane() {
   const { theme: themeFromContext = {} } = React.useContext(ThemeContext) || {};
   const t = { ...editPanesTheme, ...getComponentTheme(themeFromContext, 'pages.editPanes') };
-  const { isUserAuthed } = useContext(CMSContext) || {};
+  const { can } = useContext(CMSContext) || {};
   const { item, pageState, apiUpdate } = useContext(PageContext) || {};
   const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
   const [itemId, setItemId] = useState(item?.id);
   useEffect(() => { setItemId(item?.id) }, [item?.id]);
-  if (!isUserAuthed(['edit-page-params'], pageAuthPermissions)) return null;
+  if (!can(['edit-page-params'], { authPermissions: pageAuthPermissions })) return null;
   const onChange = (filters) => {
     const newItem = { id: item.id };
     set(newItem, 'filters', filters);

@@ -6,8 +6,11 @@
 const { verifyAndGetUserData } = require('./auth');
 const q = require('../utils/queries');
 const { hashPassword } = require('../utils/crypto');
+const { sendEmail, buildEmailHtml } = require('../utils/email');
+const { checkPassword, createAccount, setAccountPassword } = require('../utils/accounts');
 const {
-  AUTH_USERS, authority, canManageGroupIn, coversProjects, groupProjects, platformAuthority,
+  AUTH_USERS, CREATE_USER, SET_USER_PASSWORD, authority, authScope, holdsOnSite, canManageGroup, canManageGroupIn,
+  coversProjects, groupProjects, allSitesAuthority, holdsNamed, ALL_SITES,
 } = require('../utils/permissions');
 
 // Task permissions-auth-users-and-signup: each check runs in transition form, `auth-users` on the
@@ -188,7 +191,12 @@ async function getUsersByProject(db, body, ctx) {
       || await coversProjects(db, userData, ctx, await groupProjects(db, g), AUTH_USERS);
   }
   const users = people.map(u => ({ ...u, manageable: u.groups.every(g => groupOk[g]) }));
-  return { users, counts: peopleCounts(people) };
+  // what else the caller may do from the People page, so it offers only what the routes would allow
+  const may = {
+    createUser: a.user.groups.length > 0 && holdsOnSite(a.user, CREATE_USER, a.scope),
+    setPassword: a.user.groups.length > 0 && holdsOnSite(a.user, SET_USER_PASSWORD, a.scope),
+  };
+  return { users, counts: peopleCounts(people), may };
 }
 
 /** POST /user/group/assign — add user to group (authority check) */
@@ -330,7 +338,7 @@ async function removeFromProject(db, body, ctx = {}) {
 async function planDisable(db, body, ctx) {
   const { token, user_email } = body;
   const userData = await verifyAndGetUserData(db, token);
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to disable accounts.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the authority to disable accounts.');
   if (String(user_email || '').toLowerCase() === userData.email) throw new Error('You cannot disable your own account.');
   const { rows: [target] } = await q.getUserByEmail(db, user_email);
   if (!target) throw new Error(`No account ${user_email}.`);
@@ -372,11 +380,12 @@ async function disableUser(db, body, ctx = {}) {
   return { ...plan, message: `Removed ${plan.user_email} from every group.` };
 }
 
-/** POST /user/create/fake — create test user (platform admin: AVAIL member) */
-async function createFake(db, { token }) {
+/** POST /user/create/fake — create test user (`all-sites` on the calling site) */
+async function createFake(db, body, ctx) {
+  const { token } = body;
   const userData = await verifyAndGetUserData(db, token);
 
-  if (!(await platformAuthority(db, userData.email, 10))) throw new Error('You do not have the authority to create fake users.');
+  if (!(await allSitesAuthority(db, userData, body, ctx))) throw new Error('You do not have the authority to create fake users.');
 
   const { rows: fakeUsers } = await db.query(
     "SELECT email FROM users WHERE email LIKE 'fake.user.%@fake.email.com'"
@@ -429,6 +438,100 @@ async function getUsersPreferences(db, body, ctx) {
 // Helpers: authority over a group / a user
 // ---------------------------------------------------------------------------
 
+
+// ---- Accounts with a known password (planning/tasks/current/auth-create-user-and-set-password-verbs.md)
+
+/**
+ * POST /user/create — create an account with the caller's choice of password, in a group of this site.
+ * `create-user` on the site row (admins always), and the group must be this site's and one the caller
+ * may manage, so nobody makes an admin without being one. An existing email is refused.
+ */
+async function createWithPassword(db, body, ctx) {
+  const { token, email, password, group } = body;
+  const userData = await verifyAndGetUserData(db, token);
+  const a = await authority(db, userData, body, ctx, { perm: [] });
+  if (!a.user.groups.length || !holdsOnSite(a.user, CREATE_USER, a.scope)) throw new Error('You do not have the authority to create users.');
+  if (!group) throw new Error('A group is required.');
+  if (!(await canManageGroupIn(db, a.user, group, a.scope))) {
+    throw new Error(`You do not have the authority to add users to group ${group}.`);
+  }
+  checkPassword(password);
+  const created = await createAccount(db, { email, password, group, project: a.project, by: userData.email });
+  console.log(`[auth] ${userData.email} created user ${created} in ${group} on ${a.project}`);
+  return { message: `${created} can now sign in.`, email: created };
+}
+
+/**
+ * Whether the caller may set `target`'s password, and if not, why. The rule of /user/password/set:
+ *  - `set-user-password` on this site's row (admins always);
+ *  - not on oneself (that is /password/update, which asks for the current password);
+ *  - the target is on this site, and the caller holds the verb in EVERY project the target belongs
+ *    to: an admin of one site must not take over an account that administers another;
+ *  - in each of those projects, the caller may manage every protected group the target is in: a user
+ *    manager cannot set an admin's password and sign in as them.
+ * @returns {Promise<{ allowed: boolean, reason?: string, project: string, target?: object }>}
+ */
+async function maySetPassword(db, userData, body, ctx) {
+  const a = await authority(db, userData, body, ctx, { perm: [] });
+  const no = (reason) => ({ allowed: false, reason, project: a.project });
+  if (!a.user.groups.length || !holdsOnSite(a.user, SET_USER_PASSWORD, a.scope)) return no('You do not have the authority to set passwords.');
+  const email = String(body.userEmail || '').trim().toLowerCase();
+  const { rows } = await q.getUserByEmail(db, email);
+  const target = rows[0];
+  if (!target) return no('Unknown email.');
+  if (email === String(userData.email).toLowerCase()) return no('Change your own password from your account page.');
+  const projects = await userProjectNames(db, email);
+  if (!projects.includes(a.project)) return no(`${email} is not on this site.`);
+  for (const project of projects) {
+    const { user, scope } = await authScope(db, userData, { project, app: project }, ctx);
+    if (!user.groups.length || !holdsOnSite(user, SET_USER_PASSWORD, scope)) {
+      return no(`${email} also belongs to ${project}, where you cannot set passwords.`);
+    }
+    const { rows: theirs } = await q.getUserGroups(db, email, project);
+    const blocked = theirs.map(r => r.name).find(g => !canManageGroup(user, g, scope));
+    if (blocked) return no(`${email} is in ${blocked}, which only an admin can manage.`);
+    // someone named for every site on this site's row: only another holder sets their password
+    if (holdsNamed({ id: target.id }, scope.grants, ALL_SITES) && !holdsNamed(user, scope.grants, ALL_SITES)) {
+      return no(`${email} can open every site from ${project}. Only someone who can do the same sets their password.`);
+    }
+  }
+  return { allowed: true, project: a.project, target };
+}
+
+/** POST /user/password/set/check — read-only: would /user/password/set pass for this person. */
+async function checkSetPassword(db, body, ctx) {
+  const userData = await verifyAndGetUserData(db, body.token);
+  const { allowed, reason } = await maySetPassword(db, userData, body, ctx);
+  return { allowed, ...(allowed ? {} : { reason }) };
+}
+
+/**
+ * POST /user/password/set — set another person's password (maySetPassword). Their sessions end, the
+ * server log says who did it to whom on which site, and they are mailed a notice when mail is set up.
+ * The password is never returned, logged or mailed.
+ */
+async function setPassword(db, body, ctx) {
+  const { token, password, emailTheme = {} } = body;
+  const userData = await verifyAndGetUserData(db, token);
+  const may = await maySetPassword(db, userData, body, ctx);
+  if (!may.allowed) throw new Error(may.reason);
+  checkPassword(password);
+  const email = await setAccountPassword(db, { email: may.target.email, password });
+  console.log(`[auth] ${userData.email} set the password of ${email} on ${may.project}`);
+  const emailSent = await sendEmail(
+    email,
+    'Your password was changed',
+    `${userData.email} set a new password for your account. If you did not expect this, contact your administrator.`,
+    buildEmailHtml({
+      title: 'Password changed',
+      body: `${userData.email} set a new password for your account.`,
+      footer: 'If you did not expect this, contact your administrator.',
+      theme: emailTheme,
+    })
+  ).catch(() => false);
+  return { message: `Password set for ${email}. They are signed out everywhere.`, emailSent };
+}
+
 /**
  * Membership changes (owner 2026-10-25: `auth-users` only): `auth-users` on the named auth row + the
  * group manageable from it. Throws when it does not pass.
@@ -456,5 +559,8 @@ module.exports = {
   disableUser,
   planDisableUser,
   createFake,
+  createWithPassword,
+  setPassword,
+  checkSetPassword,
   getUsersPreferences,
 };

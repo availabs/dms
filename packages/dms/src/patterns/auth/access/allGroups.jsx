@@ -24,7 +24,7 @@ export default function AllGroups() {
     const search = params.get('q') || ''
     const filter = FILTERS[params.get('show')] ? params.get('show') : ''
     const setParam = (key, value) => setParams(prev => { const n = new URLSearchParams(prev); if (value) n.set(key, value); else n.delete(key); return n }, { replace: true })
-    if (!isPlatform) return <div className={t.notice}>Only the platform group sees every site.</div>
+    if (!isPlatform) return <div className={t.notice}>You need All Sites access to see every site.</div>
     const groups = data?.groups || []
     const counts = data?.counts || {}
     const shown = groups.filter(FILTERS[filter]).filter(g => !search || g.name.toLowerCase().includes(search.toLowerCase())

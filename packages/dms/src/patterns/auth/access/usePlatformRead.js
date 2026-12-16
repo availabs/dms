@@ -2,7 +2,7 @@ import React from 'react'
 import { AuthContext } from '../context'
 import { callAuthServer } from '../api'
 
-// One of the all-sites reads (dms-server auth/handlers/access.js: the platform group only).
+// One of the all-sites reads (dms-server auth/handlers/access.js: holders of `all-sites` on this site).
 // Returns { data, error, reload }; `data` is null until the first answer.
 export function usePlatformRead(path, extra = {}, enabled = true) {
     const { user, AUTH_HOST } = React.useContext(AuthContext) || {}

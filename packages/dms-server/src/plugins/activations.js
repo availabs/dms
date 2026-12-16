@@ -76,6 +76,10 @@ async function setActivation({ app, plugin, enabled, version, acceptPermissions 
   dmsDb();
   await require('../db').awaitReady();
   const ctl = require('../routes/dms/dms.controller').createController(dmsDbEnv());
+  // send the server's change notices from this controller too (index.js notifyAll, once the server listens), so
+  // the per-site CSS and the server render hear of a version switch as they do of a write through /graph
+  const { createSyncRoutes } = require('../routes/sync/sync');
+  if (createSyncRoutes._notifyChange) ctl.setNotifyChange(createSyncRoutes._notifyChange);
   const patch = {};
   if (enabled !== undefined) patch.enabled = isOn(enabled);
   if (version !== undefined) patch.version = `${version || ''}`.trim();

@@ -162,7 +162,7 @@ what people read it for. `DMS_LOG_GRAPH=1` restores it for debugging. Decided: o
 `read.js` gains `topQueries(db, { from, to, by: 'total' | 'calls' | 'p95' | 'rows', dbName? })`,
 `topFalcor(db, { … app? })`, `requestLoad(db, { … })` (routes by p95 queries per request and DB-time share of
 request time), `slowSamples(db, { … })`, `pgStatements(db, { … })`. `GET /dms-admin/_telemetry/health` takes
-`section=queries|falcor|sync|slow|pg`. AVAIL only; `app=` filters where rows carry an app.
+`section=queries|falcor|sync|slow|pg`. Holders of `all-sites` only (as E2); `app=` filters where rows carry an app.
 
 ## Decisions
 

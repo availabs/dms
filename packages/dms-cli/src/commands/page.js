@@ -175,13 +175,29 @@ export async function dump(idOrSlug, config, options = {}) {
 }
 
 /**
+ * Create a page row of `pattern` (a draft unless `data.published` says otherwise). Returns { id, type }.
+ * Shared with @availabs/dms-mcp (page_create).
+ */
+export async function createPageRow(config, pattern, data, falcor = makeClient(config)) {
+  const pageType = pageTypeFor(pattern);
+  const row = { ...data };
+  if (!row.published) row.published = 'draft';
+  if (row.index === undefined || row.index === null) row.index = '0';
+  const result = await falcor.call(['dms', 'data', 'create'], [config.app, pageType, row]);
+  const byApp = result?.json?.dms?.data?.[config.app]?.byId
+    || result?.json?.dms?.data?.byId
+    || {};
+  const createdId = Object.keys(byApp).find((k) => k !== '$__path');
+  return { id: createdId ? parseInt(createdId, 10) : null, type: pageType };
+}
+
+/**
  * Create a new page.
  */
 export async function create(config, options = {}) {
   try {
     const falcor = makeClient(config);
     const pattern = await resolvePagePattern(falcor, config, options.pattern);
-    const pageType = pageTypeFor(pattern);
 
     let data = {};
     if (options.data) {
@@ -197,21 +213,13 @@ export async function create(config, options = {}) {
     if (options.slug) data.url_slug = options.slug;
     if (options.parent) data.parent = options.parent;
 
-    if (!data.published) data.published = 'draft';
-    if (!data.index) data.index = '0';
-
-    const result = await falcor.call(['dms', 'data', 'create'], [config.app, pageType, data]);
-
-    const byApp = result?.json?.dms?.data?.[config.app]?.byId
-      || result?.json?.dms?.data?.byId
-      || {};
-    const createdId = Object.keys(byApp)[0];
+    const { id, type } = await createPageRow(config, pattern, data, falcor);
 
     output({
-      id: createdId ? parseInt(createdId, 10) : null,
+      id,
       title: data.title,
       url_slug: data.url_slug,
-      type: pageType,
+      type,
       message: 'Page created',
     }, options);
   } catch (error) {
@@ -305,6 +313,56 @@ async function runPublishHook(falcor, config, pattern, page) {
 }
 
 /**
+ * Publish page `id` of `pattern`: copy each draft section row into a fresh component row and point the page's
+ * `sections` at the copies, as the editor's Publish does. Throws, leaving the published page untouched, when a
+ * draft section is missing or can't be copied. Returns { id, sections } plus the publish hook's output.
+ * Shared with @availabs/dms-mcp (page_publish).
+ */
+export async function publishPageRow(config, pattern, id, falcor = makeClient(config)) {
+  const page = await fetchById(falcor, config.app, id, ['id', 'data']);
+  if (!page) throw new Error(`Page not found: ${id}`);
+  const d = parseData(page.data);
+
+  // COPY each draft section row into a fresh component row and publish refs to
+  // the copies — mirroring the UI publish (editFunctions.jsx strips section ids
+  // so the save materializes new rows). Publishing the draft REFS verbatim
+  // aliases published and draft onto the same rows, and the next draft wipe
+  // (owning build scripts rebuild pages that way) deletes the published page's
+  // rows out from under it (incident 2026-07-21, sitemgmt/tickets).
+  const draftRefs = d.draft_sections || [];
+  const publishedRefs = [];
+  for (const ref of draftRefs) {
+    const row = await fetchById(falcor, config.app, ref.id, ['id', 'app', 'type', 'data']);
+    if (!row) throw new Error(`Draft section ${ref.id} not found — aborting publish (published page left untouched)`);
+    const rowType = row.type || componentTypeFor(pattern);
+    // as the editor's publish: the copy is no draft, and it belongs to this page (updateDMSAttrs' parent claim)
+    const copy = { ...parseData(row.data), parent_id: +id };
+    delete copy.is_draft;
+    const result = await falcor.call(['dms', 'data', 'create'], [config.app, rowType, copy]);
+    const byApp = result?.json?.dms?.data?.[config.app]?.byId
+      || result?.json?.dms?.data?.byId
+      || {};
+    const createdId = Object.keys(byApp).find((k) => k !== '$__path');
+    if (!createdId) throw new Error(`Failed to copy draft section ${ref.id} — aborting publish (published page left untouched)`);
+    publishedRefs.push({ ...ref, id: String(createdId), ref: `${config.app}+${rowType}` });
+  }
+
+  const updateData = {
+    // The UI publish sets '' (every published page in the wild carries ''), and
+    // downstream published checks are `!== 'draft'`.
+    published: '',
+    has_changes: false,
+    sections: publishedRefs,
+    section_groups: d.draft_section_groups || d.section_groups || [],
+    ...(d.draft_dataSources !== undefined ? { dataSources: d.draft_dataSources } : {}),
+  };
+
+  await falcor.call(['dms', 'data', 'edit'], [config.app, id, updateData]);
+  const hookOutput = await runPublishHook(falcor, config, pattern, d);
+  return { id, sections: publishedRefs.length, ...hookOutput };
+}
+
+/**
  * Publish a page (copy draft_sections → sections).
  */
 export async function publish(idOrSlug, config, options = {}) {
@@ -314,62 +372,12 @@ export async function publish(idOrSlug, config, options = {}) {
     const pageAppType = `${config.app}+${pageTypeFor(pattern)}`;
 
     const id = await resolveIdOrSlug(falcor, pageAppType, idOrSlug);
-    const page = await fetchById(falcor, config.app, id, ['id', 'data']);
-
-    if (!page) {
-      outputError(`Page not found: ${idOrSlug}`);
-      return;
-    }
-
-    const d = parseData(page.data);
-
-    // COPY each draft section row into a fresh component row and publish refs to
-    // the copies — mirroring the UI publish (editFunctions.jsx strips section ids
-    // so the save materializes new rows). Publishing the draft REFS verbatim
-    // aliases published and draft onto the same rows, and the next draft wipe
-    // (owning build scripts rebuild pages that way) deletes the published page's
-    // rows out from under it (incident 2026-07-21, sitemgmt/tickets).
-    const draftRefs = d.draft_sections || [];
-    const publishedRefs = [];
-    for (const ref of draftRefs) {
-      const row = await fetchById(falcor, config.app, ref.id, ['id', 'app', 'type', 'data']);
-      if (!row) {
-        outputError(`Draft section ${ref.id} not found — aborting publish (published page left untouched)`);
-        return;
-      }
-      const rowType = row.type || componentTypeFor(pattern);
-      const result = await falcor.call(
-        ['dms', 'data', 'create'],
-        [config.app, rowType, parseData(row.data)]
-      );
-      const byApp = result?.json?.dms?.data?.[config.app]?.byId
-        || result?.json?.dms?.data?.byId
-        || {};
-      const createdId = Object.keys(byApp)[0];
-      if (!createdId) {
-        outputError(`Failed to copy draft section ${ref.id} — aborting publish (published page left untouched)`);
-        return;
-      }
-      publishedRefs.push({ ...ref, id: String(createdId), ref: `${config.app}+${rowType}` });
-    }
-
-    const updateData = {
-      // The UI publish sets '' (every published page in the wild carries ''), and
-      // downstream published checks are `!== 'draft'`.
-      published: '',
-      has_changes: false,
-      sections: publishedRefs,
-      section_groups: d.draft_section_groups || d.section_groups || [],
-      ...(d.draft_dataSources !== undefined ? { dataSources: d.draft_dataSources } : {}),
-    };
-
-    await falcor.call(['dms', 'data', 'edit'], [config.app, id, updateData]);
-    const hookOutput = await runPublishHook(falcor, config, pattern, d);
+    const { sections, ...rest } = await publishPageRow(config, pattern, id, falcor);
 
     output({
+      ...rest,
       id,
-      message: `Page published (${publishedRefs.length} section${publishedRefs.length === 1 ? '' : 's'} copied)`,
-      ...hookOutput,
+      message: `Page published (${sections} section${sections === 1 ? '' : 's'} copied)`,
     }, options);
   } catch (error) {
     outputError(error);
@@ -437,4 +445,4 @@ export async function remove(idOrSlug, config, options = {}) {
   }
 }
 
-export default { list, show, dump, create, update, syncRoom, publish, unpublish, remove };
+export default { list, show, dump, create, update, syncRoom, publish, unpublish, remove, createPageRow, publishPageRow };

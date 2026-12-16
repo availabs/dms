@@ -44,6 +44,8 @@ module.exports = {
   },
 
   theme:  { owner: 'site', ops: { '*': ['manage-themes'] } },
+  // a theme draft (agent-themes-from-chat.md): judged like a theme, its reads too (work in progress)
+  theme_draft: { owner: 'site', ops: { read: ['manage-themes'], '*': ['manage-themes'] } },
   tenant: { owner: 'site', ops: { '*': ['manage-tenants'] } },
   // plugins (dms-plugin-system.md): the install record and a tenant's activation, judged by site verbs
   // serverOnly: the general write path refuses it to everyone, under every mode (routes/auth/index.js)

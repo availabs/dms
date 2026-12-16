@@ -102,7 +102,7 @@ export const source = {
     },
     // Per-source access control (mirrors the page pattern's page-level authPermissions).
     // Shape: { groups: { [name]: [perm…] }, users: { [id]: [perm…] } }. Effective perms are
-    // pattern ⊕ source, evaluated by DatasetsContext.isUserAuthed (SourcePage merges this in).
+    // pattern ⊕ source, evaluated by DatasetsContext.can (SourcePage passes the source's own grants).
     // `permissionDomain` is the vocabulary shown in the Access editor (UI.Permissions).
     // (server-side indexing fields — serverFn/joinWithChar — are wired in P4 enforcement.)
     { key: "auth_permissions",

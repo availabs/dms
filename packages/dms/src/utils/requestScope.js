@@ -28,6 +28,15 @@ export function getRequestScope() {
 }
 
 /**
+ * Says what HTTP status the page being rendered should be answered with, e.g. 404 from a component that finds
+ * no page at this address. Read by render/ssr2/handler.jsx once the render is done. Does nothing in the browser.
+ */
+export function setResponseStatus(status) {
+  const scope = provider()
+  if (scope) scope.status = status
+}
+
+/**
  * A data model that is shared by every anonymous request but private to a signed-in one.
  *
  * The route tree, and the Falcor model each pattern route holds, are built once per host and reused by every

@@ -188,7 +188,12 @@ export async function getItem(id) {
 export async function getItemsByIds(ids) {
   if (!ids.length) return [];
   const s = await store('data_items');
-  const rows = await Promise.all(ids.map(id => promisifyRequest(s.get(id))));
+  // both spellings of each id (altId): SQLite serves numeric ids, callers often pass strings ("64"), so a page's
+  // sections came back empty after client navigation with sync on (stage4-app-platform-gaps.md)
+  const rows = await Promise.all(ids.map(async (id) => {
+    const row = await promisifyRequest(s.get(id));
+    return row || altId(id) === null ? row : promisifyRequest(s.get(altId(id)));
+  }));
   return rows.filter(Boolean);
 }
 

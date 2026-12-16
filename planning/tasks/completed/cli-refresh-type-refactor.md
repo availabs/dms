@@ -168,4 +168,4 @@ Against the local dms-server + dms-mercury-3 database (same one running on local
 - `src/dms/CLAUDE.md` — current type scheme reference.
 - `src/dms/packages/dms-cli/CLAUDE.md` — architecture of the CLI, source of the broken examples.
 - `src/dms/packages/dms-server/CLAUDE.md` — per-app split-mode spec.
-- `src/dms/planning/tasks/current/dms-mcp-server.md` — MCP server will inherit whatever shape the CLI ends up with; schedule this refresh before the MCP work so both can share the type helpers.
+- `src/dms/planning/tasks/completed/dms-mcp-server.md` — MCP server will inherit whatever shape the CLI ends up with; schedule this refresh before the MCP work so both can share the type helpers.

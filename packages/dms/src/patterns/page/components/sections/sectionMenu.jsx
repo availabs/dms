@@ -66,7 +66,7 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
     const { isEdit, value, attributes, i, showDeleteModal, listAllColumns, state: rawState, setSectionState } = sectionState
     const state = rawState || { columns: [], display: {}, externalSource: { columns: [] }, filters: { op: 'AND', groups: [] } }
     const { onEdit, moveItem, updateAttribute, updateElementType, onChange, onCancel, onSave, onAddHelpText, setKey, setState, setShowDeleteModal, setListAllColumns } = actions
-    const { user, isUserAuthed, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI } = auth
+    const { user, can, pageAuthPermissions, sectionAuthPermissions, canEditPageContent, Permissions, AuthAPI } = auth
     const { Switch, Pill, Icon, TitleEditComp, LevelComp, refreshDataBtnRef, isRefreshingData, setIsRefreshingData, theme, RegisteredComponents = {}, sectionArrayStyle, groupCollapsible, pluginActivations: cmsPluginActivations = {} } = ui
     // The band's `pages.sectionArray` style — the SAME resolution sectionArray.jsx
     // renders with. Without the style name every lookup below returned styles[0],
@@ -91,9 +91,9 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
 
     const sectionLink = window ? `${window.location.origin}${window.location.pathname}#${value.id}` : '';
     const sectionHasPermissions = sectionAuthPermissions && !isEmpty(sectionAuthPermissions)
-    const canEditSection = !sectionHasPermissions || isUserAuthed(['edit', 'edit-section'], sectionAuthPermissions);
-    const canEditPageLayout = isUserAuthed(['edit-page', 'edit-page-layout'], pageAuthPermissions);
-    const canEditSectionPermissions = isUserAuthed(['edit-page-permissions'], pageAuthPermissions);
+    const canEditSection = !sectionHasPermissions || can(['edit', 'edit-section'], { authPermissions: sectionAuthPermissions });
+    const canEditPageLayout = can(['edit-page', 'edit-page-layout'], { authPermissions: pageAuthPermissions });
+    const canEditSectionPermissions = can(['edit-page-permissions'], { authPermissions: pageAuthPermissions });
     const currentComponent = RegisteredComponents[value?.element?.['element-type'] || 'lexical'];
 
 // console.log("getSectionMenuItems::currentComponent", currentComponent)

@@ -4,7 +4,7 @@ import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { accessTheme } from './access.theme'
 import { useAccess } from './AccessContext'
 import { PageHeader, Marks, MarksLegend } from './parts'
-import { readAccess, groupSources, userSource, BASELINE, fullAccess } from './accessModel'
+import { readAccess, groupSources, userSource, BASELINE, fullAccess, exceptionCount } from './accessModel'
 import { BUILT_IN } from './format'
 
 const labelOf = (container, value) => (container.verbs.find(v => v.value === value) || {}).label || value
@@ -17,7 +17,8 @@ function Cell({ container, sources, full, t }) {
     const words = everything ? 'Everything' : held ? `${held} of ${declared} actions` : 'None'
     const names = everything ? 'Every action' : [...a.held].map(v => labelOf(container, v)).join(', ') || 'No access'
     const buckets = full ? Object.fromEntries(Object.entries(a.buckets).map(([k, v]) => [k, v === null ? null : 'all'])) : a.buckets
-    const tip = `${names}${a.exceptions.length ? ` · ${a.exceptions.length} exception${a.exceptions.length === 1 ? '' : 's'}` : ''}`
+    const rows = exceptionCount(a)
+    const tip = `${names}${rows ? ` · ${rows.toLocaleString('en-US')} exception${rows === 1 ? '' : 's'}` : ''}`
     return (
         <td className={t.mapCell} title={tip}>
             <Marks buckets={buckets} />
@@ -32,11 +33,11 @@ export default function AccessMap() {
     const { theme: themeFromContext = {}, UI } = React.useContext(ThemeContext) || {}
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button } = UI
-    const { users, groups, summary, containers, paths, app, loading } = useAccess()
+    const { users, groups, summary, summaryLoading, containers, paths, app, loading } = useAccess()
     const [closed, setClosed] = React.useState(new Set())
     const [onlyDiffering, setOnlyDiffering] = React.useState(false)
 
-    if (loading) return <div className={t.loading}>Loading…</div>
+    if (loading || summaryLoading) return <div className={t.loading}>Loading…</div>
     const kinds = []
     for (const c of containers) {
         let k = kinds.find(x => x.label === c.typeLabel)

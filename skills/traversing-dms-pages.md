@@ -513,7 +513,7 @@ Found 2026-10-22 (permissions live pass, `scratchpad/verify/authcheck/flow-pagee
   (`groups: ['public']`, `isAuthenticating: true`), and `defaultCheckAuth` has no guard for it, so a route that
   renders before sign-in finishes gets sent home. Page patterns usually render late enough to escape; a user-id grant
   (e.g. BetaPage's `users: {993: ['*']}`) also hides it. To see what the check decided, drop a temporary
-  `console.error` in `dms-manager/_auth.js` and read the probe's `consoleErrors`. Tracked:
+  `console.error` in `dms-manager/auth/routeGuard.js` and read the probe's `consoleErrors`. Tracked:
   `src/dms/planning/tasks/current/route-auth-check-judges-placeholder-user.md` (2026-09-30).
   - **Edit URLs too (2026-10-01, `qa_test` AlphaPage):** a probe that hard-loads `/alphapage/edit/<slug>` ends
     on `http://localhost:5173/` (check `page.url()` in an `--eval`: the dump's `url` is the requested one), with

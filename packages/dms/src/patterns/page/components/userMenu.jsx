@@ -4,7 +4,7 @@ import { CMSContext } from '../context'
 import { AuthContext } from "../../auth/context";
 import { ThemeContext, getComponentTheme } from "../../../ui/useTheme";
 import {userMenuTheme} from './userMenu.theme'
-import { isUserAuthed, rankUserGroups } from "../../../utils/auth";
+import { rankUserGroups } from "../../../dms-manager/auth/permissions";
 import { PatternAuthContext } from "../../../utils/patternAuthContext";
 import { loadItemFresh } from "../../../api";
 import { SiteUserMenuContext } from "../../../utils/userMenuContext";
@@ -57,7 +57,7 @@ const UserMenu = ({activeStyle, syncStatus, roomStale}) => {
 const EditControl = ({activeStyle}) => {
   const { theme, UI } = useContext(ThemeContext)
   const { user } = useContext(AuthContext) || {}
-  const { isUserAuthed = () => false,  baseUrl='/', hasEditor = true } = useContext(CMSContext) || {}
+  const { can = () => false,  baseUrl='/', hasEditor = true } = useContext(CMSContext) || {}
   const location = useLocation()
   const { Icon } = UI
   const menuTheme = getComponentTheme(theme, 'pages.userMenu', activeStyle) || userMenuTheme.styles[0]
@@ -71,7 +71,7 @@ const EditControl = ({activeStyle}) => {
       {(
         hasEditor &&
         user?.authed &&
-        isUserAuthed([
+        can([
             'create-page',
             'edit-page',
             'edit-page-permissions',
@@ -93,7 +93,7 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
   // Default menu and patterns' own menus. Empty until then.
   const liveMenus = useContext(SiteUserMenuContext);
   const { user, viewAsUser, setViewAsUser } = React.useContext(AuthContext) || {}
-  const { baseUrl = '', app, authPermissions, falcor } = React.useContext(CMSContext) || {}
+  const { baseUrl = '', app, authPermissions, falcor, can = () => false } = React.useContext(CMSContext) || {}
   const { theme, UI } = React.useContext(ThemeContext) || {}
   const { NavigableMenu, Icon, DeleteModal } = UI;
   const location = useLocation();
@@ -101,7 +101,7 @@ export default function UserMenuContainer ({title, children, activeStyle, naviga
 
   const isAdmin = React.useMemo(
     () => (user?.groups || []).some(g => g === `${app} Admin`)
-      || isUserAuthed({ user, authPermissions, reqPermissions: ['view-as'] }),
+      || can(['view-as']),
     [user?.groups, app, authPermissions]
   );
 

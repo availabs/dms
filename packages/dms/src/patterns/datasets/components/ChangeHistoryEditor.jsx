@@ -17,12 +17,12 @@ import {
 // written with dms.data.edit, the row-edit path, so the server applies it from the next edit.
 // Needs `update-source`.
 export default function ChangeHistoryEditor({ source, id }) {
-  const { UI, app, falcor, dmsEnv, baseUrl, isUserAuthed } = useContext(DatasetsContext) || {};
+  const { UI, app, falcor, dmsEnv, baseUrl, can } = useContext(DatasetsContext) || {};
   const { theme } = useContext(ThemeContext) || {};
   const t = { ...changeHistoryEditorTheme, ...getComponentTheme(theme, 'datasets.changeHistoryEditor') };
   const { Switch, MultiSelect, Button, ColumnTypes } = UI;
   const RadioEdit = ColumnTypes.radio.EditComp;
-  const canEdit = isUserAuthed ? isUserAuthed(['update-source']) : false;
+  const canEdit = can ? can(['update-source']) : false;
   const sourceId = +(source?.id || id);
 
   const [stored, setStored] = useState(undefined); // the saved setting (null = never set); undefined while loading

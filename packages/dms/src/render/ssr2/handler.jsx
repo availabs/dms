@@ -8,6 +8,7 @@ import {
 import { falcorGraph } from '@availabs/avl-falcor'
 
 import dmsSiteFactory from '../spa/dmsSiteFactory.jsx'
+import { fallbackRoutes, siteStateOf } from '../fallbackRoutes.js'
 import { preloadAllLazyComponents, collectRenderedLazyComponents } from '../../utils/lazyComponent.js'
 import { setRootDomain } from '../../utils/hostResolver'
 import { IslandsCaptureContext } from '../islands/captureContext.js'
@@ -158,11 +159,13 @@ export function createSSRHandler({
       ssrCollect,
     })
 
-    // Add a catch-all 404 at the end (must match client's PageNotFoundRoute)
-    routes.push({
-      path: '/*',
-      Component: () => React.createElement('div', null, '404 - Not Found'),
-    })
+    // Last: what an address with no route gets (render/fallbackRoutes.js, shared with the browser's
+    // DmsSite): the not-found page with HTTP 404, or the setup form while there is no site.
+    routes.push(...fallbackRoutes({
+      siteState: siteStateOf(siteData),
+      adminPath: siteConfig.baseUrl || '/list',
+      server: true,
+    }))
 
     // The browser renders the router inside authProvider (dmsSiteFactory's AuthedRouteProvider); so does
     // the server, so components that read the user (menus, auth checks) render the same on both sides.
@@ -267,7 +270,8 @@ export function createSSRHandler({
 
     return {
       html,
-      status: context.statusCode || 200,
+      // a component may have set one while rendering (utils/requestScope.js setResponseStatus)
+      status: scope.status || context.statusCode || 200,
       headers,
       siteData,
       themeFontsHtml,
@@ -306,7 +310,7 @@ export function createSSRHandler({
     if (capture.eligible) {
       for (const m of html.matchAll(/<dms-slot name="(\w+)">([\s\S]*?)<\/dms-slot>/g)) slots[m[1]] = m[2]
     }
-    return { status: context.statusCode || 200, siteData, themeFontsHtml, capture, slots }
+    return { status: scope.status || context.statusCode || 200, siteData, themeFontsHtml, capture, slots }
   }
 
   // Static HTML with islands (render/islands, static-html-islands.md): the same capture, served from this

@@ -18,6 +18,7 @@
  * The rule is data on the source; nothing here names a source, app or column.
  */
 const { authorize, applyMode } = require('../auth');
+const { refusal } = require('../auth/requestUser');
 const { readExternalRow, buildRowPayload } = require('./uda.controller');
 
 // One value as comparable text: what a stored column and an incoming (coerced) value are compared on.
@@ -122,7 +123,7 @@ async function authorizeExternalRowWrite(router, { env, viewId, op, id, row }) {
     perms: ['edit-source-data'], user, app: app || '',
   };
   if (applyMode({ allow: false, reason, reachLimited: granted.reachLimited }, ctx)) return { only: null };
-  throw new Error(`Not authorized: ${reason}`);
+  throw refusal(user ? `Not authorized: ${reason}` : 'Sign in to do this', user);
 }
 
 module.exports = { authorizeExternalRowWrite, changedColumns, ownerEdit, sameValue };

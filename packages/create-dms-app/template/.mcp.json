@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dms": {
+      "command": "npx",
+      "args": ["dms-mcp"]
+    }
+  }
+}

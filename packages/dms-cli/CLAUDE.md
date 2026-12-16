@@ -28,7 +28,9 @@ cli/
 │   │   ├── dataset.js      # Dataset list/show/views/dump/query
 │   │   ├── formats.js      # Format declarations on the server, read-only: list/diff (docs/README.md "Formats")
 │   │   ├── plugin.js       # Plugin packages, offline: build (React shared with the host) / validate / pack (the release index.json)
-│   │   └── stack.js        # Preview stacks: diff a stack against production (read-only), apply the diff there (docs/README.md "Stack")
+│   │   ├── stack.js        # Preview stacks: diff a stack against production (read-only), apply the diff there (docs/README.md "Stack")
+│   │   ├── app.js          # A static app's working files: ls / push (pushFolder) / pull
+│   │   └── publish.js      # signup / publish / releases / rollback / preview; the site from the host (GET /_dms/site)
 │   ├── formatters/
 │   │   ├── json.js         # JSON output (pretty/compact)
 │   │   ├── summary.js      # Human-readable summary lines
@@ -36,6 +38,7 @@ cli/
 │   └── utils/
 │       ├── data.js         # Shared Falcor helpers (fetchAll, fetchById, resolveIdOrSlug, etc.)
 │       ├── output.js       # Output routing (stdout/file, format dispatch)
+│       ├── staticApp.js    # Static apps, shared with @availabs/dms-mcp: find/create the pattern, the release endpoints
 │       └── room-sync.js    # Syncs a page's live-edit Yjs room after draft_sections writes (WebSocket)
 ├── test/
 │   ├── run.js              # Integration test runner (42 tests; Phases 5 to 7 run a second server as a stack)
@@ -132,7 +135,9 @@ Pages resolve by `url_slug`, datasets resolve by `name`. Numeric strings are tre
 | `section` | `list`, `show`, `dump`, `create`, `update`, `delete` |
 | `dataset` | `list`, `show`, `views`, `dump`, `query` |
 | `raw` | `get`, `list`, `create`, `update`, `delete` |
+| `login`, `logout`, `whoami` | the browser-approval sign-in (`src/session.js`, shared with `@availabs/dms-mcp`); the token is kept in `.dms/agent-session.json` and `config.js` uses it when no token is given |
 | `plugin` | `build`, `validate`, `pack` — offline, a plugin package folder: build its entry with React shared with the host app, check its manifest, write its release `index.json` (`test/plugin.js`) |
+| `signup`, `publish`, `releases`, `rollback`, `preview` | publishing a static app (`src/commands/publish.js`; `test/publish.js` against a throwaway multi-tenant server) |
 | `formats` | `list`, `diff` — the site's format declarations on dms-server (auth rules, vocabulary, childRefs), read-only; `dms-server/src/scripts/register-formats.js` is the writer |
 
 ## Dependencies

@@ -3,7 +3,7 @@ import {Link, useLocation} from 'react-router'
 import { AdminContext } from '../context'
 import { ThemeContext } from "../../../ui/useTheme";
 import { menuTheme } from './menu.theme'
-import { rankUserGroups } from '../../../utils/auth'
+import { rankUserGroups } from '../../../dms-manager/auth/permissions'
 import { PatternAuthContext } from '../../../utils/patternAuthContext'
 
 // import {NavItem, NavMenu, NavMenuItem, NavMenuSeparator, withAuth} from 'components/avl-components/src'

@@ -25,8 +25,8 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 	useRuntimeTailwind();
 
 	const { theme: fullTheme, UI, getComponentTheme } = React.useContext(ThemeContext);
-	const {  Menu, baseUrl, user, patternFilters=[], isUserAuthed, authBaseUrl, API_HOST, app } = React.useContext(CMSContext) || {};
-	const dataItems = allDataItems.filter(d => !d.authPermissions || isUserAuthed(reqPermissions, d.authPermissions));
+	const {  Menu, baseUrl, user, patternFilters=[], can, authBaseUrl, API_HOST, app } = React.useContext(CMSContext) || {};
+	const dataItems = allDataItems.filter(d => !d.authPermissions || can(reqPermissions, { authPermissions: d.authPermissions }));
 
 	const [ pageState, setPageState ] = useImmer({ ...item, filters: getPageVariableRegistry(item, patternFilters) });
 	const [ editPane, setEditPane ] = React.useState({ open: false, index: 1, showGrid: false });
@@ -83,7 +83,10 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 	// const sectionAttr = attributes?.['sections']?.attributes || {}
 
 	React.useEffect(() => {
-		if(!item?.url_slug) {
+		// `/edit` alone opens the first page's editor. An address that names a page that isn't there does
+		// not: it shows "This page does not exist" below, not some other page's editor.
+		const bareEdit = pathname.replace(/\/+$/, '') === `${baseUrl || ''}/edit`
+		if(!item?.url_slug && bareEdit) {
 			let defaultItem = dataItems
 				.sort((a,b) => a.index-b.index)
 				.find(d=> !d.parent && d.url_slug);
@@ -153,8 +156,8 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 
 	const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
 	const isEditDenied = item?.id === 'no-access' ||
-		!isUserAuthed(reqPermissions) ||
-		(pageAuthPermissions && !isUserAuthed(reqPermissions, pageAuthPermissions));
+		!can(reqPermissions) ||
+		(pageAuthPermissions && !can(reqPermissions, { authPermissions: pageAuthPermissions }));
 
 	const hasTrackedVisitRef = useRef(null);
 	useEffect(() => {
@@ -325,7 +328,7 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 		}
 		return noAccess;
 	}
-	if(!item) return errT.statePanel
+	if(!item?.id) return errT.statePanel
 		? <PageStateScreen navItems={menuItems} resolveNav={resolveNav} secondNav={menuItemsSecondNav}
 			icon="Search" tone="amber" title="This page does not exist"
 			text="It may have been deleted or renamed.">
@@ -335,7 +338,7 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 
 	// the placeholder user (groups still loading) would fail this and be sent to the view page: wait for it
 	if (user?.isAuthenticating) return null;
-	if( !isUserAuthed(reqPermissions) || !isUserAuthed(reqPermissions, pageAuthPermissions) ){
+	if( !can(reqPermissions) || !can(reqPermissions, { authPermissions: pageAuthPermissions }) ){
 		if (user?.authed) {
 			return <Navigate to={`${baseUrl}/${item.url_slug}${search}`} />;
 		}

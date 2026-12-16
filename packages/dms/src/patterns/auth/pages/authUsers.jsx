@@ -3,7 +3,7 @@ import {ThemeContext} from "../../../ui/useTheme";
 import {AuthContext} from "../context";
 import {callAuthServer} from "../api";
 import {isEqual} from "lodash-es";
-import { isUserAuthed } from "../../../utils/auth";
+import { siteCan } from "../../../dms-manager/auth/admin";
 import { useManagePageGate } from "./useManagePageGate";
 
 const InputControl = ({show, value, onChange, placeHolder}) => {
@@ -114,8 +114,7 @@ export default function UsersAdmin({ app = '', authPermissions = {}, emailTheme:
     const [removeStatus, setRemoveStatus] = useState('');
     const { UI } = React.useContext(ThemeContext);
     const { user, AUTH_HOST, PROJECT_NAME, baseUrl, viewAsUser, setViewAsUser } = React.useContext(AuthContext);
-    const canViewAs = (user?.groups || []).some(g => g === `${app} Admin`)
-      || isUserAuthed({ user, authPermissions, reqPermissions: ['view-as'] });
+    const canViewAs = siteCan(user, app, authPermissions, 'view-as');
     const gridRef = useRef(null);
     const { Modal, Table, Button, Icon } = UI;
     const m = useManageTheme();

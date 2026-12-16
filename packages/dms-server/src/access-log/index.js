@@ -14,12 +14,12 @@
  * The writes are plain SQL on the DMS adapter: they never pass the dms.data guards, never land in change_log
  * and are never broadcast over sync.
  *
- * Read: `GET /dms-admin/:app/access-log`, for `${app} Admin` and the platform group (`AVAIL`) only; a site's page
+ * Read: `GET /dms-admin/:app/access-log`, for `${app} Admin` and holders of `all-sites` only; a site's page
  * lists only rows of its own app. A row's app is the row's own (data / auth guards), the source's
  * (`app+instance` envs), else the site the request names (`dms_app` / `X-DMS-App`), for signed-out reads and
  * route calls too. A request that names none (an external pgEnv read or a signed-out call from a client that
  * sends no site) can't be attributed: it is stored with app '' and listed under `_none`,
- * for `AVAIL` only.
+ * for a holder of `all-sites` only.
  *
  * Retention: rows not seen for DMS_ACCESS_LOG_DAYS (default 90) are deleted, at most once a day, on a flush.
  * DMS_ACCESS_LOG=off turns recording off. Outside the server (scripts, tests without a db) nothing is written.
@@ -202,22 +202,25 @@ async function query(filters = {}) {
 }
 
 /**
- * GET /dms-admin/:app/access-log — `${app} Admin` or `AVAIL` (platform) only. Query string: the filters of
- * `query()`. `:app` = `_none` lists the rows with no app, for `AVAIL` only.
+ * GET /dms-admin/:app/access-log — `${app} Admin`, or a holder of `all-sites` on the site the request comes
+ * from (routes/auth siteHoldsNamed). Query string: the filters of `query()`. `:app` = `_none` lists the rows
+ * with no app, for a holder of `all-sites` only.
  */
-// `authDb`: the auth adapter (tests); otherwise getDb(authDbEnv).
-function registerAccessLogRoutes(app, { authDbEnv = process.env.DMS_AUTH_DB_ENV || 'auth-sqlite', authDb = null } = {}) {
-    const { isAppAdmin } = require('../routes/auth/grants');
-    const { isPlatformAdmin } = require('../auth/utils/permissions');
+// `holdsAllSites(site, user)`: tests; otherwise the site row of the request's app is read.
+function registerAccessLogRoutes(app, { holdsAllSites = null } = {}) {
+    const { isAppAdmin, ALL_SITES } = require('../routes/auth/grants');
     active = true;
     app.get('/dms-admin/:app/access-log', async (req, res) => {
         try {
             const user = req.availAuthContext && req.availAuthContext.user;
             if (!user) return res.status(401).json({ error: 'authentication required' });
             const target = req.params.app;
-            const platform = await isPlatformAdmin(authDb || require('../db').getDb(authDbEnv), user.email);
-            if (!platform && (target === NO_APP || !isAppAdmin(user, target))) {
-                return res.status(403).json({ error: `requires ${target === NO_APP ? 'AVAIL' : `${target} Admin`} membership` });
+            const admin = target !== NO_APP && isAppAdmin(user, target);
+            if (!admin) {
+                const { requestApp } = require('../routes/auth/requestUser');
+                const site = requestApp(req) || (target !== NO_APP ? target : null);
+                const all = holdsAllSites ? await holdsAllSites(site, user) : await require('../routes/auth').siteHoldsNamed(site, user, ALL_SITES);
+                if (!all) return res.status(403).json({ error: target === NO_APP ? 'requires all-sites' : `requires ${target} Admin membership, or all-sites` });
             }
             res.json(await query({ ...req.query, app: target }));
         } catch (e) {

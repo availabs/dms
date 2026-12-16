@@ -123,7 +123,7 @@ documented resolution so the behaviour is predictable, not a licence to rely on 
     pattern's datasets). `patternList.jsx` doesn't know the site row's id, so it runs `beforeCreate`
     only.
   - **`admin.duplicable: false`** hides Duplicate. `patternActions(user, app, site, row, typeAdmin)`
-    takes the type's `admin` metadata from its callers, so `utils/adminPermissions.js` stays
+    takes the type's `admin` metadata from its callers, so `dms-manager/auth/admin.js` stays
     import-free.
   - **`admin.editorTabs`** become Pattern Editor tabs (`patternEditor/index.jsx`) and admin menu
     entries (`admin/siteConfig.jsx`). Each tab gets the editor's usual props (`value`, `apiLoad`,
@@ -166,6 +166,15 @@ documented resolution so the behaviour is predictable, not a licence to rely on 
   everyone, signed out included. dms-server has no type-specific code. The type writes `public` from
   its own settings whenever they change.
 
+## A built-in example with its own row kinds: `static_app`
+
+`patterns/static_app/` stores two kinds under its instance, `<instance>|file` (an app's files) and
+`<instance>|record` (what the app writes through its bridge), each with its own format, rules and
+`permissionDomain` (`view-app`/`edit-app`, `use-app`/`manage-records`), and `defaultGrants`
+`{public: ['view-app'], authenticated: ['use-app']}`. Its route needs nothing from the router: the app
+runs in an iframe on a second origin, so the core never names the type. Guide:
+`skills/building-a-static-app.md`.
+
 ## What the server learns, and how
 
 dms-server never imports this package. Everything a type declares that the server must read — each
@@ -177,6 +186,12 @@ types), and `dms-server/src/scripts/register-formats.js --db <config> --app <app
 writes them, dry run by default. No client writes that table — not a browser, not the dms CLI
 (`dms formats diff` only reads, to check a site). An app-registered type needs its format module
 passed as `--extra`, since the emitter cannot see the host app's registrations.
+
+The loading lives in `packages/dms/scripts/format-entries.mjs` (exported as
+`@availabs/dms/scripts/format-entries.mjs`): `builtInEntries()`, `extraEntries(files)`, and
+`stampPatternRow(row)`, the admin's stamp for a new built-in pattern row made outside the browser
+(dms-mcp's `pattern_create`). Its `BUILT_INS` repeat each type's `defaultGrants` from `patterns/index.js`;
+`declarations.test.js` checks its stamp equals the registry's.
 
 ## Ownership and grants: the three rules
 

@@ -1,6 +1,6 @@
 import React from 'react'
 import { configMatcher, getActiveConfig } from './_utils'
-import { defaultCheck, defaultCheckAuth } from './_auth'
+import { defaultCheck, defaultCheckAuth } from './auth/routeGuard'
 import Wrapper from './wrapper.jsx'
 
 const DmsManager = (props) => {
@@ -17,6 +17,9 @@ const DmsManager = (props) => {
 	// const location = useLocation()
   // React.useEffect(() => { console.log('DmsManager - user updated', user) },[user])
 	// console.log('location dms-manager', location, baseUrl, path)
+	// What the route components' `can` is judged on (auth/can.js): the grants of the rows this pattern's rules
+	// name as owners, as DATA on the pattern's config (`authOwners: { 'ancestor:pattern': …, site: … }`).
+	const { authOwners, subdomain: authSubdomain = '' } = props.config || {}
 	function getActiveView(config, path, format, user, depth=0) {
 		// add '' to params array to allow root (/) route  matching
 
@@ -50,6 +53,8 @@ const DmsManager = (props) => {
 				key={stableKey}
 				{...activeConfig}
 				children={children}
+				authOwners={authOwners}
+				authSubdomain={authSubdomain}
 				user={user}
 				mode={mode}
 				falcor={falcor}

@@ -60,9 +60,9 @@ const getSources = async ({envs, falcor}) => {
 }
 
 export default function SettingsPage({format}) {
-    const {baseUrl, falcor, datasources, dmsEnv, UI, parent, datasetsPattern, isUserAuthed} = useContext(DatasetsContext);
+    const {baseUrl, falcor, datasources, dmsEnv, UI, parent, datasetsPattern, can} = useContext(DatasetsContext);
     // The server checks edit-pattern on this pattern for every settings write.
-    const canEdit = isUserAuthed ? isUserAuthed(['edit-pattern']) : false;
+    const canEdit = can ? can(['edit-pattern']) : false;
     const {theme: fullTheme} = useContext(ThemeContext) || {};
     const theme = { ...settingsPageTheme, ...getComponentTheme(fullTheme, 'datasets.settingsPage') };
     const {Layout, LayoutGroup, Input, Switch, Button, ColumnTypes} = UI;

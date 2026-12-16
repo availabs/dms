@@ -2,14 +2,12 @@ import React from 'react'
 import { useFalcor } from "@availabs/avl-falcor";
 import { Link } from 'react-router'
 import { AdminContext } from "../context";
-import { AuthContext } from '../../auth/context';
 import { ThemeContext } from '../../../ui/useTheme';
 import { nameToSlug, getInstance } from '../../../utils/type-utils';
 import { provisionTemplatePatterns, createCorePatterns } from '../../../utils/tenantProvisioning';
 import { getRootDomain } from '../../../utils/hostResolver';
 import { editSiteTheme } from '../pages/editSite.theme'
 import SiteTemplatePicker from '../pages/SiteTemplatePicker'
-import { stampSiteRow } from '../../registry'
 import { authedFetch } from '../../../utils/authedFetch'
 
 const TENANT_SEARCH_INPUT_ID = 'site-tenant-search';
@@ -22,11 +20,10 @@ const EMPTY_TENANT = { name: '', subdomain: '', email: '', password: '' };
 export function TenantList({
 	value = [],
 	rootSite = {},
-	onSubmit,
 	onChange,
 }) {
 	const { app, type: siteType, baseUrl } = React.useContext(AdminContext);
-	const { AuthAPI } = React.useContext(AuthContext);
+	const { API_HOST, user } = React.useContext(AdminContext) || {};
 	const { UI, theme } = React.useContext(ThemeContext);
 	const t = { ...editSiteTheme, ...(theme?.admin?.editSite || {}) }
 	const { falcor } = useFalcor();
@@ -135,40 +132,24 @@ export function TenantList({
 		try {
 			const tenantName = newItem.name || slug;
 
-			// 1. Create auth project + admin/public groups + first user for tenant
-			const setupRes = await AuthAPI.callAuthServer('/init/setup', {
-				email: newItem.email,
-				password: newItem.password || undefined,
-				project: slug,
+			// 1-4. The admin's account, the project and groups, the tenant row, its place on the hub and the tenant's
+			// site row: one server call (dms-server routes/tenants/signup.js), as hub staff signing someone up.
+			const res = await authedFetch(`${API_HOST}/tenants/signup`, {
+				user,
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({
+					name: tenantName, subdomain: slug, email: newItem.email,
+					password: newItem.password || undefined, templateId: selectedTemplateId,
+				}),
 			});
-			if (setupRes.error && setupRes.error !== 'duplicate key value violates unique constraint "groups_pkey"') {
-				throw new Error(setupRes.error);
-			}
-
-			// 2. Create tenant row in master app
+			const out = await res.json().catch(() => null);
+			if (!res.ok || !out?.tenant) throw new Error(out?.error?.message || (typeof out?.error === 'string' ? out.error : '') || 'The tenant could not be created.');
 			const tenantType = `${siteInstance}|${slug}:tenant`;
-			const res = await falcor.call(
-				['dms', 'data', 'create'],
-				[app, tenantType, { name: tenantName, subdomain: slug, app: slug }]
-			);
-			const newId = Object.keys(res?.json?.dms?.data?.byId || {}).filter(d => d !== '$__path')?.[0];
-			if (!newId) throw new Error('Failed to create tenant row');
-
-			// 3. Append tenant ref to master site. Carry the row's fields with the ref:
-			// this page keeps its own edited copy of the list, and the tenant row was
-			// written straight to the server, so a bare {ref, id} stays a blank row
-			// until a reload. The save still writes {ref, id} only (no _dirty).
-			const newData = [...value, { ref: `${app}+${tenantType}`, id: +newId, name: tenantName, subdomain: slug, app: slug }];
-			onChange(newData);
-			onSubmit(newData);
-
-			// 4. Create tenant site row in tenant app
-			const tenantSiteRes = await falcor.call(
-				['dms', 'data', 'create'],
-				[slug, `${siteInstance}:site`, stampSiteRow({ site_name: tenantName })]
-			);
-			const tenantSiteId = Object.keys(tenantSiteRes?.json?.dms?.data?.byId || {}).find(k => k !== '$__path');
-			if (!tenantSiteId) throw new Error('Failed to create tenant site');
+			const tenantSiteId = out.tenant.siteId;
+			// The server has added the ref to the site's `tenants`; this page's copy shows it with the row's fields
+			// (a bare {ref, id} stays a blank row until a reload). Not saved from here: the server's list is current.
+			onChange([...value, { ref: `${app}+${tenantType}`, id: +out.tenant.id, name: tenantName, subdomain: slug, app: slug }]);
 
 			// 5. Create the tenant's auth + admin patterns and register them on its site
 			const corePatternRefs = await createCorePatterns(falcor, {

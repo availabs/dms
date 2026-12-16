@@ -16,7 +16,7 @@ export default function Table ({apiUpdate, apiLoad, format, source, params, isDm
     const themeCtx = useContext(ThemeContext) || {};
     const {theme} = themeCtx;
     const t = { ...gisPagesTheme, ...(theme?.datasets?.gisPages || {}) };
-    const { falcor, baseUrl, pageBaseUrl, user, isUserAuthed, datasources, setHeaderActions} = useContext(DatasetsContext) || {};
+    const { falcor, baseUrl, pageBaseUrl, user, can, datasources, setHeaderActions} = useContext(DatasetsContext) || {};
     const pgEnv = getExternalEnv(datasources);
 
     let columns = useMemo(() => {
@@ -143,10 +143,10 @@ export default function Table ({apiUpdate, apiLoad, format, source, params, isDm
 
     // Surface the admin "Set Default Columns" action in the source-page header (next to the version
     // selector) instead of inline in the table. Cleared when leaving the Table tab.
-    // NB: depend on the boolean (not `isUserAuthed` itself) — the context's isUserAuthed is a fresh
+    // NB: depend on the boolean (not `can` itself) — the context's can is a fresh
     // function each SourcePage render, so depending on it here would loop (effect → setHeaderActions
-    // → SourcePage re-render → new isUserAuthed → effect …). The boolean is stable across renders.
-    const canSetDefaultCols = isUserAuthed(['update-source']);
+    // → SourcePage re-render → new can → effect …). The boolean is stable across renders.
+    const canSetDefaultCols = can(['update-source']);
     useEffect(() => {
         if (!setHeaderActions) return;
         setHeaderActions(canSetDefaultCols ? [{ label: 'Set Default Columns', onClick: saveSettings }] : []);

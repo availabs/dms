@@ -68,6 +68,20 @@ describe("registerPlugin", () => {
         expect(() => P.registerPlugin({ ...def })).toThrow(/already registered/);
     });
 
+    it("on a dev server, a reloaded copy of a plugin replaces the earlier one", () => {
+        const was = process.env.NODE_ENV;
+        process.env.NODE_ENV = "development";
+        try {
+            const def = plugin({ name: "t_reload", register: h => h.registerPatternTypes({ t_reload_pattern: { label: "Old", siteConfig: [] } }) });
+            P.registerPlugin(def);
+            // the app's module evaluated again after an edit: a new object, the same name
+            const again = { ...def, register: h => h.registerPatternTypes({ t_reload_pattern: { label: "New", siteConfig: [] } }) };
+            expect(() => P.registerPlugin(again)).not.toThrow();
+            expect(P.pluginOf("patternTypes", "t_reload_pattern")).toBe("t_reload");
+            expect(P.listPlugins().filter(p => p.name === "t_reload").length).toBe(1);
+        } finally { process.env.NODE_ENV = was; }
+    });
+
     it("refuses a plugin built for another API, a bad name or version, or no register", () => {
         expect(() => P.registerPlugin(plugin({ name: "t_api", api: "^2.0" }))).toThrow(/needs plugin API/);
         expect(() => P.registerPlugin(plugin({ name: "T-Bad" }))).toThrow(/lowercase/);

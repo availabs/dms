@@ -13,7 +13,7 @@ export default function AllSitesList() {
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { isPlatform, app, paths } = useAccess()
     const { data, error } = usePlatformRead('/access/all/sites', {}, isPlatform)
-    if (!isPlatform) return <div className={t.notice}>Only the platform group sees every site.</div>
+    if (!isPlatform) return <div className={t.notice}>You need All Sites access to see every site.</div>
     const columns = [
         { key: 'project', label: 'Site', sort: s => s.project,
             render: s => <Who name={s.project} to={s.project === app ? paths.overview : null} dashed={!s.counts.total} line={s.project === app ? 'this site' : null} /> },

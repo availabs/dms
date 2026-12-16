@@ -315,19 +315,14 @@ async function main(db) {
     });
 
     console.log('\nhealth route and sync:');
-    await t('GET /dms-admin/_telemetry/health: 401 signed out, 403 for an app admin, 200 with golden + saturation for AVAIL', async () => {
+    await t('GET /dms-admin/_telemetry/health: 401 signed out, 403 for an app admin, 200 with golden + saturation for a holder of all-sites', async () => {
         await fresh();
         T._reset({ db, env: { DMS_TELEMETRY: 'on' } });             // real clock: the route's window is now
         T.count('http_metrics', { app: 'a', kind: 'api', method: 'GET', route: '/r', status_class: '2xx' }, { requests: 4 });
         await T.flushNow();
         const app = express();
         app.use((req, res, next) => { const e = req.get('x-email'); req.availAuthContext = e ? { user: { email: e } } : {}; next(); });
-        const { SqliteAdapter } = require('../src/db/adapters/sqlite');
-        const authDb = new SqliteAdapter({ filename: join(mkdtempSync(join(os.tmpdir(), 'telemetry-auth-')), 'auth.sqlite') });
-        for (const s of readFileSync(join(__dirname, '../src/db/sql/auth/auth_tables.sqlite.sql'), 'utf8').split(';').filter(x => x.trim())) await authDb.query(s + ';');
-        await authDb.query(`INSERT INTO users (email, password) VALUES ('ops@avail.test', 'x')`);
-        await authDb.query(`INSERT INTO users_in_groups (user_email, group_name, created_by) VALUES ('ops@avail.test', 'AVAIL', 'test')`);
-        registerTelemetryRoutes(app, { authDb, db });
+        registerTelemetryRoutes(app, { db, holdsAllSites: async (site, user) => user.email === 'ops@avail.test' });
         const server = http.createServer(app).listen(0);
         await new Promise(r => server.once('listening', r));
         const get = (q, email) => fetch(`http://127.0.0.1:${server.address().port}/dms-admin/_telemetry/health${q}`, { headers: email ? { 'x-email': email } : {} });

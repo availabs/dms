@@ -1,5 +1,5 @@
 /**
- * The route check over a matched chain (dms-manager/_auth.js defaultCheck): requirements add up down the chain,
+ * The route check over a matched chain (dms-manager/auth/routeGuard.js defaultCheck): requirements add up down the chain,
  * and the grants are the nearest route's that has any. A child that doesn't repeat its pattern's grants used to
  * replace them with `{}`, so a signed-out visitor was sent to login on every datasets page whatever the pattern
  * granted `public` (defect A, auth-permission-chain-and-unguarded-writes.md; opdgig, 2026-12-02).
@@ -7,7 +7,7 @@
  * Run: npx vitest run src/dms/packages/dms/tests/routeAuthChain.test.js
  */
 import { describe, it, expect } from "vitest";
-import { defaultCheck, defaultCheckAuth } from "../src/dms-manager/_auth.js";
+import { defaultCheck, defaultCheckAuth } from "../src/dms-manager/auth/routeGuard.js";
 
 const grants = { groups: { public: ["view-sources", "view-pattern"], "opdgig Admin": ["*"] }, users: {} };
 const pattern = { authPermissions: grants, reqPermissions: ["view-sources"] };

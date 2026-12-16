@@ -25,12 +25,13 @@ test('an empty folder: SQLite, secret, var folder, localhost, enforce; API only'
   assert.strictEqual(env.DMS_AUTH_DB_ENV, 'local');
   assert.strictEqual(env.DMS_DB_CONFIG_DIRS, path.join(dir, '.dms/db-configs'));
   const config = JSON.parse(fs.readFileSync(path.join(dir, '.dms/db-configs/local.config.json'), 'utf8'));
-  assert.deepStrictEqual(config, { type: 'sqlite', role: ['dms', 'auth'], filename: '../data/dms.sqlite', splitMode: 'per-app' });
+  assert.deepStrictEqual(config, { type: 'sqlite', role: ['dms', 'auth', 'dama'], filename: '../data/dms.sqlite', splitMode: 'per-app' });
   assert.match(env.JWT_SECRET, /^[0-9a-f]{64}$/);
   assert.strictEqual(fs.statSync(path.join(dir, '.dms/secret')).mode & 0o777, 0o600);
   assert.strictEqual(env.DMS_VAR_DIR, path.join(dir, '.dms/var'));
   assert.strictEqual(env.HOST, '127.0.0.1');
   assert.strictEqual(env.DMS_AUTH_MODE, 'enforce');
+  assert.strictEqual(env.DMS_APP_CONTENT_PORT, '3002', "static apps' files on the next port");
   assert.strictEqual(fs.readFileSync(path.join(dir, '.dms/.gitignore'), 'utf8'), '*\n');
   assert.strictEqual(env.DMS_SSR, undefined);
   assert.strictEqual(env.DMS_APP_ROOT, undefined);
@@ -114,6 +115,29 @@ test('DMS_VAR_DIR unset: the package folders, exactly as before', () => {
 test('formats: the subcommand and its flags', () => {
   assert.deepStrictEqual(parseArgs(['formats', '--apply', '--app', 'my_app']), { ssr: true, help: false, command: 'formats', apply: true, app: 'my_app' });
   assert.throws(() => parseArgs(['--port', '1', 'formats']), /Unknown option formats/);
+});
+
+test('user: the subcommand, its flags, and no --password', () => {
+  assert.deepStrictEqual(parseArgs(['user', 'add', 'a@b.c', '--group', 'Editors', '--apply', '--password-stdin']),
+    { ssr: true, help: false, command: 'user', action: 'add', email: 'a@b.c', group: 'Editors', apply: true, passwordStdin: true });
+  assert.deepStrictEqual(parseArgs(['user', 'password', 'a@b.c', '--db', 'prod']),
+    { ssr: true, help: false, command: 'user', action: 'password', email: 'a@b.c', db: 'prod' });
+  assert.throws(() => parseArgs(['user', 'remove', 'a@b.c']), /user add <email>/);
+  assert.throws(() => parseArgs(['user', 'add']), /user add <email>/);
+  assert.throws(() => parseArgs(['user', 'add', 'a@b.c', '--password', 'hunter2']), /no --password option/);
+  assert.throws(() => parseArgs(['user', 'add', 'a@b.c', '--password=hunter2']), /no --password option/);
+});
+
+test('user: a database from your own configuration must be named with --db', () => {
+  const { userDatabase } = require('../bin/dms-server.js');
+  // the launcher's own .dms database: no naming needed
+  assert.strictEqual(userDatabase('/app/.dms/data/dms.sqlite', 'local', undefined), 'local');
+  assert.throws(() => userDatabase('/app/.dms/data/dms.sqlite', 'local', 'prod'), /not this folder's database/);
+  // DMS_AUTH_DB_ENV from the shell or .env: refused until --db repeats it
+  assert.throws(() => userDatabase(null, 'prod-auth', undefined), /run it again with --db prod-auth/);
+  assert.throws(() => userDatabase(null, 'prod-auth', 'other'), /run it again with --db prod-auth/);
+  assert.strictEqual(userDatabase(null, 'prod-auth', 'prod-auth'), 'prod-auth');
+  assert.throws(() => userDatabase(null, undefined, undefined), /No auth database/);
 });
 
 test('formats: plugin format files are named by their pattern type', (dir) => {

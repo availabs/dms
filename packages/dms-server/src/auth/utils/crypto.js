@@ -42,8 +42,9 @@ const passwordStamp = (passwordHash, sessionVersion = 0) => {
   return crypto.createHmac('sha256', JWT_SECRET).update(input).digest('base64url').slice(0, 22);
 };
 
-const createUserToken = (email, passwordHash, project = null, sessionVersion = 0) =>
-  signToken({ email: email.toLowerCase(), pw: passwordStamp(passwordHash, sessionVersion), project });
+// `expiresIn` (seconds or a jsonwebtoken string): the OAuth token endpoint (auth/oauth.js) signs shorter ones
+const createUserToken = (email, passwordHash, project = null, sessionVersion = 0, expiresIn = JWT_EXPIRY) =>
+  signToken({ email: email.toLowerCase(), pw: passwordStamp(passwordHash, sessionVersion), project }, expiresIn);
 
 /** Was this decoded login token issued against the user's current password and session version? */
 const tokenMatchesPassword = (decoded, passwordHash, sessionVersion = 0) => {
@@ -52,6 +53,33 @@ const tokenMatchesPassword = (decoded, passwordHash, sessionVersion = 0) => {
   // tokens issued before the stamp carry the hash itself; accepted until they expire (JWT_EXPIRY).
   // Remove this branch one release after the stamp ships. Signing out everywhere refuses them too.
   return !(Number(sessionVersion) || 0) && decoded.password === passwordHash;
+};
+
+// ---- Password reset codes (handlers/auth.js passwordReset / passwordResetConfirm)
+// A forgotten password is replaced with a code from the account's own inbox, never before. The code is
+// not stored: it is a keyed hash of the account's current password hash and session version and of the
+// half hour it was made in. So it stops working once the password changes (single use), and after the
+// next half hour ends (30 to 60 minutes).
+const RESET_SLICE_MS = 30 * 60 * 1000;
+const RESET_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // no 0/O, 1/I/L, U
+const resetCodeAt = (email, passwordHash, sessionVersion, slice) => {
+  const mac = crypto.createHmac('sha256', JWT_SECRET)
+    .update(`password-reset|${String(email).toLowerCase()}|${passwordHash}|${Number(sessionVersion) || 0}|${slice}`).digest();
+  let code = '';
+  for (let i = 0; i < 8; i++) code += RESET_ALPHABET[mac[i] % RESET_ALPHABET.length];
+  return code;
+};
+/** The reset code for an account now. */
+const resetCode = (email, passwordHash, sessionVersion = 0, now = Date.now()) =>
+  resetCodeAt(email, passwordHash, sessionVersion, Math.floor(now / RESET_SLICE_MS));
+/** Whether `code` is the account's reset code for this half hour or the one before. Spaces, dashes and case are ignored. */
+const resetCodeMatches = (code, email, passwordHash, sessionVersion = 0, now = Date.now()) => {
+  const given = Buffer.from(String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  const slice = Math.floor(now / RESET_SLICE_MS);
+  return [slice, slice - 1].some((s) => {
+    const want = Buffer.from(resetCodeAt(email, passwordHash, sessionVersion, s));
+    return given.length === want.length && crypto.timingSafeEqual(given, want);
+  });
 };
 
 const passwordGen = () => {
@@ -79,6 +107,8 @@ module.exports = {
   createUserToken,
   tokenMatchesPassword,
   passwordGen,
+  resetCode,
+  resetCodeMatches,
   JWT_SECRET,
   JWT_EXPIRY,
 };

@@ -192,9 +192,9 @@ const GISDatasetRenderComponent = props => {
   const [legend, setLegend] = React.useState(null);
   const [layerData, setLayerData] = React.useState(null);
 
-  const { datasources, falcor, falcorCache, isUserAuthed, ...rest } = React.useContext(DatasetsContext);
+  const { datasources, falcor, falcorCache, can, ...rest } = React.useContext(DatasetsContext);
   // Legend changes save symbology onto the source: only for users who may update it.
-  const canSaveSymbology = isUserAuthed ? isUserAuthed(['update-source']) : false;
+  const canSaveSymbology = can ? can(['update-source']) : false;
   const { theme } = React.useContext(ThemeContext) || {};
   const t = { ...gisMapTheme, ...(theme?.datasets?.gisMap || {}) };
   const pgEnv = getExternalEnv(datasources);

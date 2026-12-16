@@ -13,6 +13,11 @@ module.exports = [
   // "Disable account": remove from every group on every site (the platform group only), and its preview
   { route: '/user/disable', method: 'post', handler: handlers.disableUser },
   { route: '/user/disable/plan', method: 'post', handler: handlers.planDisableUser },
+  // An account with a known password, and setting someone's password: each its own site verb
+  // (`create-user`, `set-user-password`), each its own route. No flag on another route does either.
+  { route: '/user/create', method: 'post', handler: handlers.createWithPassword },
+  { route: '/user/password/set', method: 'post', handler: handlers.setPassword },
+  { route: '/user/password/set/check', method: 'post', handler: handlers.checkSetPassword },
   { route: '/user/create/fake', method: 'post', handler: handlers.createFake },
   { route: '/users/preferences', method: 'post', handler: handlers.getUsersPreferences },
 ];

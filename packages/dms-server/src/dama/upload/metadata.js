@@ -342,6 +342,157 @@ async function cloneViewTable(db, { fromSchema, fromTable, toSchema, toTable, wi
   return { rowsCopied };
 }
 
+// ── Writes to an existing source or view (plugin-host-2b.md) ─────────────────────────────────────────────────
+//
+// Data types used to write data_manager.sources / views with their own UPDATE statements. These are the calls they
+// make instead (host.metadata.*), so that what a plugin may change is one listed set: a later tier can then run a
+// plugin under a Postgres role with no write on these tables (dms-plugin-system.md, Level 2).
+//
+// Not writable here, on purpose: identity and placement (source_id, view_id, source's name / type), who made it
+// (user_id), and access (auth_permissions, and the legacy `auth` block inside a source's statistics, which a write
+// here keeps as stored whatever it is given). Those stay with the datasets admin and the auth routes.
+
+const VIEW_COLUMNS = ['table_schema', 'table_name', 'data_table', 'version', 'view_dependencies', 'statistics', 'metadata',
+  'data_type', 'interval_version', 'geography_version', 'source_url', 'publisher', 'download_url', 'tiles_url',
+  'start_date', 'end_date', 'last_updated'];
+const SOURCE_COLUMNS = ['display_name', 'description', 'categories', 'update_interval', 'metadata', 'statistics'];
+const JSON_COLUMNS = new Set(['statistics', 'metadata', 'categories']);
+
+const viewsTableOf = (db) => (db.type === 'postgres' ? 'data_manager.views' : 'views');
+const sourcesTableOf = (db) => (db.type === 'postgres' ? 'data_manager.sources' : 'sources');
+
+function pickColumns(values, allowed, what) {
+  const unknown = Object.keys(values).filter(k => !['db', 'view_id', 'source_id'].includes(k) && !allowed.includes(k));
+  if (unknown.length) throw new Error(`${what}: cannot set ${unknown.join(', ')} (allowed: ${allowed.join(', ')})`);
+  return allowed.filter(k => values[k] !== undefined);
+}
+
+/**
+ * Set columns of an existing view: its table (table_schema / table_name / data_table), version, view_dependencies,
+ * statistics, metadata (replaced whole; use mergeDamaViewMetadata to add keys), and the descriptive columns.
+ * view_dependencies are checked like createDamaView's (every id must be a view).
+ *
+ * @param {object} values - { view_id, db?, ...columns }
+ * @returns the updated view row
+ */
+async function updateDamaView(values, pgEnv) {
+  const db = values.db || getDb(pgEnv);
+  const viewId = Number(values.view_id);
+  if (!Number.isInteger(viewId) || viewId <= 0) throw new Error('updateDamaView: a view_id is required');
+  const cols = pickColumns(values, VIEW_COLUMNS, 'updateDamaView');
+  if (!cols.length) return null;
+  if (values.statistics && typeof values.statistics === 'object' && 'auth' in values.statistics) {
+    throw new Error('updateDamaView: statistics.auth is access, not a statistic; grants are set through the auth routes');
+  }
+  const params = [];
+  const sets = cols.map((c) => {
+    let v = values[c];
+    if (c === 'view_dependencies') {
+      v = v == null ? null : parseDependencies(v);
+    } else if (JSON_COLUMNS.has(c) && v != null && typeof v !== 'string') {
+      v = JSON.stringify(v);
+    }
+    params.push(v);
+    return `${c} = $${params.length}`;
+  });
+  if (cols.includes('view_dependencies') && params[cols.indexOf('view_dependencies')]) {
+    await assertViewsExist(db, params[cols.indexOf('view_dependencies')], 'view_dependencies');
+  }
+  params.push(viewId);
+  const { rows } = await db.query(
+    `UPDATE ${viewsTableOf(db)} SET ${sets.join(', ')} WHERE view_id = $${params.length} RETURNING *`, params);
+  if (!rows.length) throw new Error(`updateDamaView: no view ${viewId}`);
+  return rows[0];
+}
+
+/**
+ * Add keys to a view's or source's metadata, keeping the rest: a top-level merge (`{ ...current, ...patch }`), the
+ * same on both databases (Postgres `||`; SQLite reads and writes through the caller's connection, which is a
+ * transaction's when `db` is a `tx`). A key set to null is stored as null, not removed.
+ * Returns the merged metadata, or null when `unlessHas` stopped the write or the row does not exist.
+ */
+async function mergeMetadata(db, kind, id, patch, unlessHas) {
+  const table = kind === 'view' ? viewsTableOf(db) : sourcesTableOf(db);
+  const idCol = kind === 'view' ? 'view_id' : 'source_id';
+  const parseObj = (v) => (typeof v === 'string' ? (v ? JSON.parse(v) : {}) : (v || {}));
+  if (db.type === 'postgres') {
+    const guard = unlessHas == null ? '' : ` AND (metadata IS NULL OR NOT (metadata ? '${unlessHas}'))`;
+    const { rows } = await db.query(
+      `UPDATE ${table} SET metadata = COALESCE(metadata, '{}'::jsonb) || $1::jsonb WHERE ${idCol} = $2${guard} RETURNING metadata`,
+      [JSON.stringify(patch), id]);
+    return rows.length ? parseObj(rows[0].metadata) : null;
+  }
+  const { rows } = await db.query(`SELECT metadata FROM ${table} WHERE ${idCol} = $1`, [id]);
+  if (!rows.length) return null;
+  const current = parseObj(rows[0].metadata);
+  if (unlessHas != null && current[unlessHas] !== undefined && current[unlessHas] !== null) return null;
+  const next = { ...current, ...patch };
+  await db.query(`UPDATE ${table} SET metadata = $1 WHERE ${idCol} = $2`, [JSON.stringify(next), id]);
+  return next;
+}
+
+/**
+ * Add keys to a view's metadata, keeping the rest (mergeMetadata).
+ * @param {object} values - { view_id, patch, db? }
+ * @returns the merged metadata, or null when there is no such view
+ */
+async function mergeDamaViewMetadata({ view_id, patch, db: given }, pgEnv) {
+  const db = given || getDb(pgEnv);
+  const viewId = Number(view_id);
+  if (!Number.isInteger(viewId) || viewId <= 0) throw new Error('mergeDamaViewMetadata: a view_id is required');
+  if (!patch || typeof patch !== 'object') throw new Error('mergeDamaViewMetadata: patch must be an object');
+  return mergeMetadata(db, 'view', viewId, patch);
+}
+
+/**
+ * Set columns of an existing source: display_name, description, categories, update_interval, statistics, metadata
+ * (replaced whole; use mergeDamaSourceMetadata to add keys). Not its name, type or grants; a statistics write keeps
+ * the stored `statistics.auth`.
+ *
+ * @param {object} values - { source_id, db?, ...columns }
+ * @returns the updated source row
+ */
+async function updateDamaSource(values, pgEnv) {
+  const db = values.db || getDb(pgEnv);
+  const sourceId = Number(values.source_id);
+  if (!Number.isInteger(sourceId) || sourceId <= 0) throw new Error('updateDamaSource: a source_id is required');
+  const cols = pickColumns(values, SOURCE_COLUMNS, 'updateDamaSource');
+  if (!cols.length) return null;
+  if (values.statistics !== undefined) {
+    // statistics carries the source's legacy access block: keep the stored one, whatever the caller sent
+    const { rows: cur } = await db.query(`SELECT statistics FROM ${sourcesTableOf(db)} WHERE source_id = $1`, [sourceId]);
+    const stored = cur[0] && (typeof cur[0].statistics === 'string' ? JSON.parse(cur[0].statistics || 'null') : cur[0].statistics);
+    const given = typeof values.statistics === 'string' ? JSON.parse(values.statistics) : values.statistics;
+    const { auth: _ignored, ...rest } = given || {};
+    values = { ...values, statistics: stored && stored.auth !== undefined ? { ...rest, auth: stored.auth } : rest };
+  }
+  const params = cols.map((c) => {
+    const v = values[c];
+    return JSON_COLUMNS.has(c) && v != null && typeof v !== 'string' ? JSON.stringify(v) : v;
+  });
+  params.push(sourceId);
+  const { rows } = await db.query(
+    `UPDATE ${sourcesTableOf(db)} SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE source_id = $${params.length} RETURNING *`,
+    params);
+  if (!rows.length) throw new Error(`updateDamaSource: no source ${sourceId}`);
+  return rows[0];
+}
+
+/**
+ * Add keys to a source's metadata, keeping the rest (mergeMetadata). `unlessHas: 'columns'` writes only when the
+ * metadata has no such key yet (a first-time column list that a hand edit must not lose).
+ * @param {object} values - { source_id, patch, unlessHas?, db? }
+ * @returns the merged metadata, or null when nothing was written
+ */
+async function mergeDamaSourceMetadata({ source_id, patch, unlessHas, db: given }, pgEnv) {
+  const db = given || getDb(pgEnv);
+  const sourceId = Number(source_id);
+  if (!Number.isInteger(sourceId) || sourceId <= 0) throw new Error('mergeDamaSourceMetadata: a source_id is required');
+  if (!patch || typeof patch !== 'object') throw new Error('mergeDamaSourceMetadata: patch must be an object');
+  if (unlessHas != null && !/^[A-Za-z0-9_]+$/.test(unlessHas)) throw new Error('mergeDamaSourceMetadata: unlessHas must be a plain key');
+  return mergeMetadata(db, 'source', sourceId, patch, unlessHas);
+}
+
 /**
  * Ensure a PostgreSQL schema exists. No-op for SQLite.
  */
@@ -356,6 +507,10 @@ module.exports = {
   getDefaultNewSourceCategories,
   DEFAULT_NEW_SOURCE_CATEGORIES,
   createDamaView,
+  updateDamaView,
+  mergeDamaViewMetadata,
+  updateDamaSource,
+  mergeDamaSourceMetadata,
   cloneViewTable,
   ensureSchema,
   buildViewTableName,

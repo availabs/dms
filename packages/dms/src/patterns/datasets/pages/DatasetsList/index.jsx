@@ -226,10 +226,10 @@ const HiddenMatches = ({ matches, t, Icon, hiddenSet, chips, successors, keyOf }
 );
 
 export default function DatasetsList ({attributes, item, dataItems, apiLoad, apiUpdate, updateAttribute, format, submit, ...r}) {
-    const {baseUrl, user, falcor, siteType, type, datasources, dmsEnv, UI, parent, isUserAuthed} = useContext(DatasetsContext);
+    const {baseUrl, user, falcor, siteType, type, datasources, dmsEnv, UI, parent, can} = useContext(DatasetsContext);
     // Toolbar controls, shown to the users the server lets use them.
-    const canCreate = isUserAuthed ? isUserAuthed(['create-source']) : false;
-    const canEditPattern = isUserAuthed ? isUserAuthed(['edit-pattern']) : false;
+    const canCreate = can ? can(['create-source']) : false;
+    const canEditPattern = can ? can(['edit-pattern']) : false;
     const {theme} = useContext(ThemeContext) || {};
     const t = {...datasetsListTheme, ...getComponentTheme(theme, 'datasets.datasetsList')};
     // Secondary nav shared across the subdomain's patterns — items are authored

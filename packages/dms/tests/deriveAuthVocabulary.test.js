@@ -131,7 +131,7 @@ describe("deriveAuthVocabulary", () => {
             // The SITE-level verbs on the shipped auth vocabulary (view-pattern-list,
             // create-pattern, manage-themes, manage-tenants) are there only because site access
             // falls back to the auth row while the admin row grants nothing
-            // (utils/adminPermissions.js, `adminRowHasGrants`). They describe the SITE's row kinds,
+            // (dms-manager/auth/admin.js, `adminRowHasGrants`). They describe the SITE's row kinds,
             // not auth's, so they derive from the admin type and not from this one — the fallback
             // reads grants off the row and does not need the verb listed in auth's vocabulary.
             const siteLevel = ['view-pattern-list', 'create-pattern', 'manage-themes', 'manage-tenants'];

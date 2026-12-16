@@ -230,3 +230,8 @@ For a type that has more to do than route and render. All of these are optional,
   Moving a file is fine; changing an id breaks SSR hydration of already-rendered pages.
 - **App-wide registration.** Every app built from the same bundle gets the type. Per-app selection isn't
   supported yet.
+
+## Permissions
+
+Who may read and write the type's rows is set by `rules` in its format file, and a component asks with
+`can(op, row)`: see [writing-permission-rules.md](./writing-permission-rules.md).

@@ -2,7 +2,7 @@ import React from 'react'
 import { Link } from 'react-router'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { accessTheme } from './access.theme'
-import { BUCKETS, readAccess, coverage, verbBucket } from './accessModel'
+import { BUCKETS, readAccess, coverage, verbBucket, exceptionCount } from './accessModel'
 import { dayLabel, niceMax, plural } from './format'
 
 const MARK_WORDS = { see: 'See', change: 'Change', manage: 'Manage access' }
@@ -225,7 +225,7 @@ export function PatternAccessTable({ containers, sources, showSources = false, o
                                             {a.exceptions.length > 0 && (
                                                 <>{' · '}
                                                     <button type="button" className={t.exceptionToggle} aria-expanded={open === c.key} onClick={() => setOpen(open === c.key ? null : c.key)}>
-                                                        {plural(a.exceptions.length, 'exception')}
+                                                        {plural(exceptionCount(a), 'exception')}
                                                     </button>
                                                 </>
                                             )}
@@ -255,11 +255,11 @@ export function PatternAccessTable({ containers, sources, showSources = false, o
                                                 <div className={t.exceptionList}>
                                                     {a.exceptions.map(e => (
                                                         <div key={e.id} className={t.exceptionItem}>
-                                                            <span className={t.exceptionLabel}>{e.label || `${e.kind} #${e.id}`}</span>
+                                                            <span className={t.exceptionLabel}>{e.count > 1 ? plural(e.count, e.kind) : e.label || `${e.kind} #${e.id}`}</span>
                                                             {e.added.length > 0 && <span>also {e.added.map(v => labelOf(c, v)).join(', ')}</span>}
                                                             {e.removed.length > 0 && <span>not {e.removed.map(v => labelOf(c, v)).join(', ')}</span>}
                                                             {e.sealed && <span className={t.tdQuiet}>its own access only</span>}
-                                                            <span className={t.tdQuiet}>set on the {e.kind}</span>
+                                                            <span className={t.tdQuiet}>{e.count > 1 ? `set on each ${e.kind}` : `set on the ${e.kind}`}</span>
                                                         </div>
                                                     ))}
                                                 </div>

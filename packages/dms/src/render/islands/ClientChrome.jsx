@@ -25,7 +25,7 @@ import SearchButton from '../../patterns/page/components/search'
 import { authProvider } from '../../patterns/auth/providers'
 import { AuthContext } from '../../patterns/auth/context'
 import { PatternAuthContext } from '../../utils/patternAuthContext'
-import { isUserAuthed } from '../../utils/auth'
+import { can } from '../../dms-manager/auth/can'
 import { nav2Level } from '../../utils/nav'
 import { tagFalcorRequests } from '../../utils/authedFetch'
 import PatternColorScheme, { getPatternColorScheme } from '../spa/utils/PatternColorScheme'
@@ -77,6 +77,9 @@ function falcorFor(app) {
   return falcors.get(app)
 }
 
+// the page rule's owners and escape, with no ops: the chrome only asks permission names
+const CHROME_RULE = { owner: ['ancestor:pattern', 'self'], escape: { owner: 'site', perms: ['*'] }, ops: {} }
+
 function Chrome({ island, top, content, bottom }) {
   const { pathname } = useLocation()
   const { user } = React.useContext(AuthContext) || {}
@@ -90,13 +93,14 @@ function Chrome({ island, top, content, bottom }) {
   }, [codeTheme, island])
 
   const defaultColorScheme = getPatternColorScheme({ [island.selection]: codeTheme }, { theme: island.patternTheme })
-  const { app, type, siteType, baseUrl, authPermissions, authBaseUrl, hasEditor } = island
+  const { app, type, siteType, baseUrl, authPermissions, siteAdmins, authBaseUrl, hasEditor } = island
   const cms = React.useMemo(() => ({
     app, type, siteType, baseUrl, authPermissions, authBaseUrl, hasEditor, user,
     API_HOST: getIslandsClientConfig().API_HOST,
     falcor: falcorFor(app),
-    isUserAuthed: (reqPermissions) => isUserAuthed({ user, authPermissions, reqPermissions }),
-  }), [app, type, siteType, baseUrl, authPermissions, authBaseUrl, hasEditor, user])
+    // the chrome asks permission names of the pattern's grants; `siteAdmins` is who holds site `*`
+    can: (op, row) => can({ user, app, rule: CHROME_RULE, owners: { 'ancestor:pattern': authPermissions, site: siteAdmins }, op, row }).allow,
+  }), [app, type, siteType, baseUrl, authPermissions, siteAdmins, authBaseUrl, hasEditor, user])
   const patternAuth = React.useMemo(() => ({ app, authPermissions }), [app, authPermissions])
   const mount = React.useMemo(() => ({ baseUrl, siteRootPaths: [] }), [baseUrl])
   const themeValue = React.useMemo(() => ({ theme, UI, getComponentTheme }), [theme])

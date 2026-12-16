@@ -4,6 +4,17 @@ var { captureQueryError } = require("../../../middleware/request-logger");
 var writeJson = require("../../stream-json");
 var FalcorEndpoint = module.exports = {};
 
+// A refusal is an Error carrying the status it is answered with (routes/auth/requestUser.js `refusal`):
+// 401 nobody is signed in, 403 the signed-in user may not do it. It is the server working, so it is
+// answered with that status and one log line, not a 500 with a stack in the error log.
+function isRefusal(err) {
+    return err instanceof Error && (err.status === 401 || err.status === 403);
+}
+function refuse(res, context, err) {
+    console.log('[falcor-express] refused %d %s: %s', err.status, JSON.stringify(context.callPath || context.method), err.message);
+    if (!res.headersSent) res.status(err.status).json({ error: err.message });
+}
+
 FalcorEndpoint.expressMiddleware = function(getDataSource) {
     console.warn("expressMiddleware is deprecated, use dataSourceRoute instead");
     this.dataSourceRoute(getDataSource);
@@ -50,6 +61,7 @@ FalcorEndpoint.dataSourceRoute = function(getDataSource) {
                 obs = dataSource[context.method]([].concat(context.paths));
             }
         } catch (e) {
+            if (isRefusal(e)) return refuse(res, context, e);
             console.error('[falcor-express] Error creating observable:', e);
             captureQueryError({ sql: 'falcor-dispatch:' + context.method, error: e });
             return res.status(500).json({ error: e.message });
@@ -101,6 +113,7 @@ FalcorEndpoint.dataSourceRoute = function(getDataSource) {
                 }
             }
         }, function(err) {
+            if (isRefusal(err)) return refuse(res, context, err);
             var message = err instanceof Error ? err.message : String(err);
             var stack = err instanceof Error ? err.stack : undefined;
             console.error('[falcor-express] Route error:', message);

@@ -4,7 +4,7 @@ import dmsColumnTypes from '../ui/columnTypes'
 import React from "react";
 
 // Re-export Node-safe functions from _utils-core.js
-export { configMatcher, getActiveConfig } from './_utils-core'
+export { configMatcher, getActiveConfig, filterParams, namesARow, pickItem } from './_utils-core'
 
 
 /**
@@ -66,42 +66,6 @@ export function enhanceFormat(format) {
 	return out
 }
 */
-
-
-export function filterParams (data, params,format) {
-	// filter data that has params
-	// in params objects
-
-	// let one attribute match wildcard *
-	let wildKey = format?.attributes?.reduce((out,attr) => {
-		if(attr.matchWildcard){
-			out = attr.key
-		}
-		return out
-	},'') || ''
-
-	//console.log('filterParams', data, params, wildKey)
-
-	let filter = false
-	Object.keys(params).forEach(k => {
-		if(data[k] == params[k] || (Boolean(data[wildKey]) && data[wildKey] === params['*'])) {
-			filter = true
-		} else if (k === '*' && !params[k] && wildKey) {
-			// Root URL (empty slug): no wildKey match possible.
-			// Fall back to the default page (index 0, no parent) — mirrors server defaultSearch.
-			filter = !data.parent && (data.index == 0)
-		} else {
-			filter = false
-		}
-	})
-
-	if(params['id'] == data['id']) {
-		return true
-	}
-
-	return filter
-}
-
 
 
 export const updateRegisteredFormats = (registerFormats, app, instanceName) => {

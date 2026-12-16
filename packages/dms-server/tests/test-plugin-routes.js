@@ -177,7 +177,7 @@ async function run() {
   const T = 'prod|hello:plugin_activation';
   const refused = async (p) => { try { await p; } catch (e) { return e; } throw new Error('not refused'); };
   await t('activation: an installed version passes; one not installed is refused (400)', async () => {
-    assert.deepStrictEqual(await checks.checkWrite('create', { app: 'a', type: T, data: { plugin: 'hello', version: ' 1.0.0 ' } }), { plugin: 'hello', version: '1.0.0', permissions: [] });
+    assert.deepStrictEqual(await checks.checkWrite('create', { app: 'a', type: T, data: { plugin: 'hello', version: ' 1.0.0 ' } }), { plugin: 'hello', version: '1.0.0', permissions: ['server:in-process'] });
     const e = await refused(checks.checkWrite('create', { app: 'a', type: T, data: { plugin: 'hello', version: '9.9.9' } }));
     assert.strictEqual(e.status, 400); assert.match(e.message, /hello 9\.9\.9 is not installed/);
     assert.strictEqual((await refused(checks.checkWrite('create', { app: 'a', type: T, data: { enabled: true } }))).status, 400);

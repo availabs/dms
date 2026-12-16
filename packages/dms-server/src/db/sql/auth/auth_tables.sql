@@ -184,6 +184,77 @@ CREATE TABLE public.push_subscriptions (
 
 CREATE INDEX idx_push_subscriptions_user ON public.push_subscriptions(user_email, topic);
 
+-- `device_codes`: browser-approval sign-ins waiting for an answer (auth/handlers/device.js). Only a hash
+-- of the device code is kept. Rows live 10 minutes and are deleted once used. Times are epoch milliseconds.
+CREATE TABLE public.device_codes (
+    device_code_hash text PRIMARY KEY NOT NULL,
+    user_code text NOT NULL UNIQUE,
+    project_name text NOT NULL,
+    client_name text,
+    state text DEFAULT 'pending' NOT NULL,
+    user_email text,
+    session_version integer,
+    poll_interval integer DEFAULT 5 NOT NULL,
+    last_poll_at bigint,
+    created_at bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+
+CREATE INDEX idx_device_codes_expires ON public.device_codes(expires_at);
+
+-- OAuth 2.1 for the remote MCP server at /mcp (auth/oauth.js). `oauth_clients`: the connectors that registered
+-- themselves (dynamic client registration). Only a hash of a client secret is kept. `oauth_codes`: a sign-in
+-- from /oauth/authorize, waiting on the consent page, then its single-use code (stored hashed) until the
+-- token exchange. Rows live 10 minutes. `oauth_refresh_tokens`: refresh tokens, stored hashed, replaced at
+-- each use, dead once the user's session_version moves. Times are epoch milliseconds.
+CREATE TABLE public.oauth_clients (
+    client_id text PRIMARY KEY NOT NULL,
+    client_secret_hash text,
+    client_name text,
+    redirect_uris text NOT NULL,
+    token_endpoint_auth_method text DEFAULT 'none' NOT NULL,
+    metadata text,
+    created_at bigint NOT NULL,
+    last_used_at bigint
+);
+
+CREATE TABLE public.oauth_codes (
+    request_id text PRIMARY KEY NOT NULL,
+    client_id text NOT NULL,
+    redirect_uri text NOT NULL,
+    code_challenge text NOT NULL,
+    client_state text,
+    scope text,
+    resource text NOT NULL,
+    project_name text NOT NULL,
+    site_type text NOT NULL,
+    status text DEFAULT 'pending' NOT NULL,
+    code_hash text UNIQUE,
+    user_email text,
+    session_version integer,
+    created_at bigint NOT NULL,
+    expires_at bigint NOT NULL,
+    used_at bigint
+);
+
+CREATE INDEX idx_oauth_codes_expires ON public.oauth_codes(expires_at);
+
+CREATE TABLE public.oauth_refresh_tokens (
+    token_hash text PRIMARY KEY NOT NULL,
+    client_id text NOT NULL,
+    grant_id text NOT NULL,
+    user_email text NOT NULL,
+    project_name text NOT NULL,
+    site_type text NOT NULL,
+    resource text NOT NULL,
+    scope text,
+    session_version integer NOT NULL,
+    created_at bigint NOT NULL,
+    expires_at bigint NOT NULL
+);
+
+CREATE INDEX idx_oauth_refresh_grant ON public.oauth_refresh_tokens(grant_id);
+
 
 
 --
@@ -642,6 +713,17 @@ ALTER TABLE ONLY public.user_preferences
 
 insert into public.projects (name, created_at, created_by) values ('avail_auth', NOW(), 'admin@availabs.org');
 insert into public.groups (name, created_at, created_by) values ('AVAIL', NOW(), 'admin@availabs.org');
-insert into public.users (email, password, created_at) values ('admin@availabs.org','$2a$10$b1fJhYT.RiXWdL.rkEpMmuktmZJBRDdZ6rsSX2Euq.XUvw9ka00Um', NOW());
-insert into public.users_in_groups (user_email, group_name, created_at, created_by) values ('admin@availabs.org','AVAIL', NOW(),'admin@availabs.org');
 insert into public.groups_in_projects (project_name, group_name, auth_level, created_at, created_by) values ('avail_auth','AVAIL', 10, NOW(),'admin@availabs.org');
+-- No user is seeded. A site's first admin comes from its setup form. A platform admin (a member of AVAIL)
+-- is added by someone who can open the database, with
+--   dms-server user add <email> --app avail_auth --group AVAIL
+-- `signup_attempts`: one row per hub sign-up attempt (routes/tenants/signup.js), for its per-address and
+-- per-email limits. Rows older than the window are deleted by the next attempt. Times are epoch milliseconds.
+CREATE TABLE IF NOT EXISTS public.signup_attempts (
+    ip text NOT NULL,
+    email text NOT NULL,
+    attempted_at bigint NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_signup_attempts_ip ON public.signup_attempts(ip, attempted_at);
+CREATE INDEX IF NOT EXISTS idx_signup_attempts_email ON public.signup_attempts(email, attempted_at);

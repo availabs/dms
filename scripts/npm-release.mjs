@@ -21,8 +21,8 @@ const args = new Set(process.argv.slice(2));
 const PUBLISH = args.has('--publish');
 const KEEP = args.has('--keep');
 
-// Publish order: the starter's template depends on the two libraries.
-const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/create-dms-app'];
+// Publish order: the MCP server depends on the CLI; the starter's template depends on all of them.
+const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/dms-mcp', 'packages/create-dms-app'];
 // Never in a tarball: settings, databases, runtime files.
 const FORBIDDEN = [/(^|\/)\.env(\.|$)(?!example)/, /\.sqlite(-shm|-wal)?$/, /^package\/var\//, /^package\/logs\//, /\.config\.json$/];
 const ALLOWED = [/\.example\.config\.json$/, /\.env\.example$/];
@@ -101,6 +101,15 @@ async function main() {
       if (page.status !== 200) throw new Error(`/list answered ${page.status}`);
       if (page.body.includes('<!--app-html-->') || page.body.length < 2000) throw new Error('/list came back without a server-rendered page');
       console.log(`/list: 200, ${page.body.length} bytes of rendered HTML`);
+      // a new database: the address the launcher prints leads to the setup form
+      for (const first of ['/', '/auth/login']) {
+        const res = await fetch(`http://127.0.0.1:${port}${first}`, { redirect: 'manual' });
+        const to = res.headers.get('location') || '';
+        if (res.status !== 302 || !to.endsWith('/list/create')) throw new Error(`${first} on a new database answered ${res.status} ${to}, expected a redirect to /list/create`);
+      }
+      const form = await fetch(`http://127.0.0.1:${port}/list/create`);
+      if (form.status !== 200 || !(await form.text()).includes('New site')) throw new Error('/list/create did not render the setup form');
+      console.log('/ and /auth/login: redirect to the setup form');
     } catch (e) {
       console.error(log.split('\n').slice(-40).join('\n'));
       throw e;

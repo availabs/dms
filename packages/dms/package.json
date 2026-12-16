@@ -7,13 +7,17 @@
     ".": "./src/index.js",
     "./map": "./src/map.js",
     "./vite": "./vite.js",
+    "./scripts/format-entries.mjs": "./scripts/format-entries.mjs",
     "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
+    "docs",
     "scripts/emit-formats.mjs",
+    "scripts/format-entries.mjs",
     "vite.js",
+    "vite-css.js",
     "LICENSE.md",
     "README.md",
     "!src/**/*.test.js",

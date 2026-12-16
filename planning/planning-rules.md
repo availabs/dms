@@ -29,8 +29,20 @@ content.** No initiative or portfolio docs live here. The full rules are Rules 2
   - **Links:** from `planning/tasks/{current,completed}/` they climb five levels to dms-template's
     `planning/initiatives/`. In copies of this submodule outside dms-template, such as transportNY's
     vendored copy, the links dangle; that's expected.
-  - **Status:** one of `next`, `doing`, `blocked:decision|data|dependency`, `built`, `done` or
-    `dropped`. `built` adds `**Release:** <commit|deploy|sync|publish|review> — note`.
+  - **Status:** one of `next`, `doing`, `blocked:decision|data|dependency`, `done` or `dropped`.
+    `built` and its `**Release:**` field were retired on 2026-12-11: don't add them; a doc that still
+    has them is done by today's rule.
+  - **Done means it works locally.** A task is done when the work runs the way we want on the machine it was built on. Nothing after that
+    is part of the task: committing, pushing, deploying, publishing a package and syncing a site are the
+    user's, and a task doc does not track them (owner, 2026-12-11).
+    - Don't add "commit", "deploy" or "publish" steps, checklists, statuses or a "to release" section to a task.
+    - Don't hold a task open, or mark it anything short of `done`, because its work isn't committed or live.
+    - One exception: if a task you are about to start can't start until something is deployed or published,
+      say so on **that** task (`blocked:dependency`, naming what must go out). That is a note about a blocker,
+      not release tracking.
+
+    This also keeps tasks readable for people who direct an agent and don't work with git or servers: a task
+    says what was built and that it works, and stops there.
   - **Created by:** the Claude account email of the person whose session created the task. If the
     session has none, ask once.
   - **Edited by:** add your email when you edit someone else's task.

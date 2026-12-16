@@ -172,12 +172,12 @@ const IndexCard = ({ t, entry, canEdit, busy, error, confirming, onRebuild, onRe
 
 export default function IndexesPage({ params, isDms, source, format }) {
     const { id } = params;
-    const { falcor, datasources, isUserAuthed, datasetsPattern } = useContext(DatasetsContext) || {};
+    const { falcor, datasources, can, datasetsPattern } = useContext(DatasetsContext) || {};
     const { theme: themeFromContext = {} } = useContext(ThemeContext) || {};
     const t = { ...indexesPageTheme, ...getComponentTheme(themeFromContext, 'datasets.indexesPage') };
     const pgEnv = getExternalEnv(datasources);
     const env = isDms ? `${format?.app}+${source?.type}` : pgEnv;
-    const canEdit = isUserAuthed ? isUserAuthed(['update-source']) : false;
+    const canEdit = can ? can(['update-source']) : false;
 
     const [info, setInfo] = useState(null);
     const [loadError, setLoadError] = useState(null);

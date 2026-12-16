@@ -52,7 +52,7 @@ const SourceNav = ({t, Icon, navItems, page, pageBaseUrl, id, view_id, isDms, so
 
 export default function SourcePage ({ apiLoad, apiUpdate, format, item, params, isDms }) {
     const ctx = useContext(DatasetsContext);
-    const {baseUrl, isUserAuthed: patternIsUserAuthed, UI, datasources, falcor, damaDataTypes} = ctx;
+    const {baseUrl, can: patternCan, UI, datasources, falcor, damaDataTypes} = ctx;
     const { theme: fullTheme } = useContext(ThemeContext) || {};
     const t = {...sourcePageTheme, ...getComponentTheme(fullTheme, 'datasets.sourcePage')};
     const {Layout, Button, Select} = UI;
@@ -147,7 +147,8 @@ export default function SourcePage ({ apiLoad, apiUpdate, format, item, params, 
     const sourceAuthPermissions = source?.auth_permissions
         ? (typeof source.auth_permissions === 'string' ? parseIfJson(source.auth_permissions, undefined) : source.auth_permissions)
         : undefined;
-    const isUserAuthed = (reqPermissions) => patternIsUserAuthed(reqPermissions, sourceAuthPermissions);
+    // every page under this source asks with the source's own grants spread over the env's
+    const can = (reqPermissions) => patternCan(reqPermissions, { authPermissions: sourceAuthPermissions });
 
     // A DMS-internal source keeps its dataType in `data.type` (e.g. 'file_upload'); the row's
     // `type` COLUMN is the storage/row-kind string (`datasets_env|<instance>:source`) and is NOT a
@@ -177,7 +178,7 @@ export default function SourcePage ({ apiLoad, apiUpdate, format, item, params, 
             .filter(p => p.href && !fixedPages.includes(p.href));
 
     const allNavItems = [overviewNav, ...sourcePagesNavItems, adminNav]
-        .filter(p => !p.reqPermissions || isUserAuthed(p.reqPermissions));
+        .filter(p => !p.reqPermissions || can(p.reqPermissions));
     const views = source.views || [];
     const showVersionSelector = viewDependentPages.includes(page);
 
@@ -222,7 +223,7 @@ export default function SourcePage ({ apiLoad, apiUpdate, format, item, params, 
     const Page = sourcePages[page]?.component || defaultPages[page] || Overview;
     // A page opened by URL without the permissions its config names (or Admin without any of ADMIN_PERMS).
     const pageReqPermissions = page === 'admin' ? ADMIN_PERMS : sourcePages[page]?.reqPermissions;
-    const pageDenied = !!pageReqPermissions && !isUserAuthed(pageReqPermissions);
+    const pageDenied = !!pageReqPermissions && !can(pageReqPermissions);
 
     // v6 (t.notFound set): an id that loaded nothing gets a not-found card and no header band / tabs
     // (DAMA / DMS-by-id loads flag `missing`; a DMS route that preloads no row hands over an empty item)
@@ -242,7 +243,7 @@ export default function SourcePage ({ apiLoad, apiUpdate, format, item, params, 
 
     return (
         <Layout navItems={[]} secondNav={menuItemsSecondNav}>
-            <DatasetsContext.Provider value={{...ctx, pageBaseUrl, isUserAuthed, setHeaderActions}}>
+            <DatasetsContext.Provider value={{...ctx, pageBaseUrl, can, setHeaderActions}}>
                 <div className={t.pageWrapper}>
                     <Breadcrumbs items={breadcrumbItems} />
 

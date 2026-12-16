@@ -171,9 +171,9 @@ const MAX_EVENTS = 500;
  */
 const RunDetail = ({ taskId, source, params }) => {
     const navigate = useNavigate();
-    const { user, datasources, API_HOST, falcor, pageBaseUrl, app, parent, isUserAuthed } = useContext(DatasetsContext) || {};
+    const { user, datasources, API_HOST, falcor, pageBaseUrl, app, parent, can } = useContext(DatasetsContext) || {};
     // The server's rule for a rerun of this source's task (permissions-ds-schedules-and-tasks).
-    const canRerun = isUserAuthed ? isUserAuthed(['update-source']) : false;
+    const canRerun = can ? can(['update-source']) : false;
     const pattern = { app, id: parent?.id };
     const { theme, UI } = useContext(ThemeContext) || {};
     const t = { ...runsPageTheme, ...getComponentTheme(theme, 'datasets.runsPage') };

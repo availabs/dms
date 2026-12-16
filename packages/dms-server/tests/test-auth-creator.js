@@ -44,6 +44,17 @@ const VARIANT = {
   noChange: POST,
   ops: { create: POST, delete: AUTHOR, edit: { fieldsFrom: 'rule', byKey: { reactions: POST }, default: AUTHOR } },
 };
+// a variant naming the row's player (`user: '<field>'`), as a source picks it: the creator or the player
+// named in `player_user_id` edits; only a holder of update-source (a GM) moves the row to another player
+const GM = ['update-source'];
+const PLAYER = { anyOf: [{ perms: GM }, AUTHOR, { perms: POST, user: 'player_user_id' }] };
+const PLAYER_VARIANT = {
+  owner: ['ancestor:dmsenv', 'ancestor:source'],
+  appliesWhen: 'split',
+  noChange: POST,
+  // a player creates only a row naming themselves; a GM names anyone
+  ops: { create: { anyOf: [{ perms: GM }, { perms: POST, user: 'player_user_id' }] }, delete: PLAYER, edit: { fieldsFrom: 'rule', byKey: { player_user_id: GM }, default: PLAYER } },
+};
 
 async function run() {
   console.log('the judge:');
@@ -135,7 +146,7 @@ async function run() {
   console.log('\nregistered: the built-in declarations plus a format declaring `data@author_only`');
   await t('register the formats (emit-formats.mjs + one extra row)', async () => {
     const emitted = JSON.parse(execFileSync('node', [path.resolve(__dirname, '../../dms/scripts/emit-formats.mjs')], { encoding: 'utf8' }));
-    const rows = [...emitted, { type: 'test+notes', attributes: null, authVocabulary: null, authRules: { 'data@author_only': VARIANT }, childRefs: null }];
+    const rows = [...emitted, { type: 'test+notes', attributes: null, authVocabulary: null, authRules: { 'data@author_only': VARIANT, 'data@player_named': PLAYER_VARIANT }, childRefs: null }];
     const r = await formats.upsertFormats(APP, rows);
     assert.ok(r.written.includes('test+notes') && r.written.includes('admin+dmsenv'));
     const snap = await formats.formatsFor(APP, { fresh: true });
@@ -185,6 +196,55 @@ async function run() {
   await t('<app> Admin follows the admin rule (allowed); a site/env `*` holder is not the creator (refused)', async () => {
     await edit('admin', b1, { body: 'admin edits' }, team.type);
     assert.ok(await refused(() => edit('star', b1, { body: 'star edits' }, team.type)));
+  });
+
+  console.log('\nthe player named on a split row (`user: \'player_user_id\'`, a variant the SOURCE names)');
+  const C = { authed: true, id: 103, email: 'c@x', groups: ['Staff'] };
+  const gm = { authed: true, id: 104, email: 'gm@x', groups: ['GMs'] };
+  g.C = createTestGraph(DMS_DB, { user: C });
+  g.gm = createTestGraph(DMS_DB, { user: gm });
+  const chars = await source('plain_env', 'chars', {
+    ruleVariants: { data: 'player_named' },
+    auth_permissions: { groups: { GMs: ['view-source', 'update-source', 'edit-source-data'] }, users: {} },
+  });
+  owners.clearSnapshots();
+  let ch;
+  await t('the creator edits; another player is refused; the GM hands the row to B', async () => {
+    ch = await create('A', chars.type, { name: 'Butz', hp: 10, player_user_id: A.id });
+    await edit('A', ch, { hp: 9 }, chars.type);
+    assert.ok(await refused(() => edit('B', ch, { hp: 1 }, chars.type)), 'B is not named');
+    assert.ok(await refused(() => edit('A', ch, { player_user_id: B.id }, chars.type)), 'a player can\'t move it');
+    await edit('gm', ch, { player_user_id: B.id }, chars.type);
+    assert.strictEqual((await read(chars.type, ch)).data.player_user_id, B.id);
+  });
+  await t('B, now named on the stored row, edits; C is still refused', async () => {
+    await edit('B', ch, { hp: 7 }, chars.type);
+    assert.strictEqual((await read(chars.type, ch)).data.hp, 7);
+    assert.ok(await refused(() => edit('C', ch, { hp: 0 }, chars.type)));
+    assert.ok(await refused(() => del('C', chars.type, ch)));
+  });
+  await t('an edit re-sending an unchanged GM-only field is judged on what it changes', async () => {
+    await edit('B', ch, { hp: 6, player_user_id: B.id }, chars.type);
+    assert.strictEqual((await read(chars.type, ch)).data.hp, 6);
+  });
+  await t('naming oneself in the patch earns nothing: the stored row is judged', async () => {
+    const id = await create('B', chars.type, { name: 'Hundredth', player_user_id: B.id });
+    assert.ok(await refused(() => edit('C', id, { hp: 1, player_user_id: C.id }, chars.type)));
+  });
+  await t('an empty or unchanged edit of a split row is still judged (noChange needs the verb)', async () => {
+    const outsider = createTestGraph(DMS_DB, { user: { id: 301, authed: true, groups: ['Nobody'] } });
+    assert.ok(await refused(() => outsider.callAsync(['dms', 'data', 'edit'], [APP, ch, {}, chars.type])));
+    assert.ok(await refused(() => outsider.callAsync(['dms', 'data', 'edit'], [APP, ch, { hp: 6 }, chars.type])), 'unchanged value');
+  });
+  await t('a create is judged on the row being created: a player names only themselves, a GM anyone', async () => {
+    assert.ok(await refused(() => create('C', chars.type, { name: 'for B', player_user_id: B.id })), 'C names B');
+    assert.ok(await refused(() => create('C', chars.type, { name: 'nobody' })), 'C names no one');
+    await create('C', chars.type, { name: 'mine', player_user_id: C.id });
+    await create('gm', chars.type, { name: 'for B', player_user_id: B.id });
+  });
+  await t('B deletes the row now named theirs', async () => {
+    await del('B', chars.type, ch);
+    assert.strictEqual((await read(chars.type, ch)).created_by, undefined);
   });
 
   console.log('\nevery other dataset: unchanged');

@@ -22,7 +22,7 @@ Observing a request must not make it slower; that would defeat the purpose (owne
   an app, a status class. Anything else belongs in an `append` table.
 
 Check it with `npm run bench:telemetry` (add `--pg` against the Docker harness) whenever the writer changes, and
-on a live server with `GET /dms-admin/_telemetry/status` (AVAIL only): `writer_stats` holds the writer's own cost
+on a live server with `GET /dms-admin/_telemetry/status` (holders of `all-sites` on the site the request names): `writer_stats` holds the writer's own cost
 every minute.
 
 ## Adding a metric
@@ -146,7 +146,7 @@ had anyone waiting.
 app, kind, status, minute or hour; `saturation(db, { from, to, by? })` → per process `cpu_pct`, `heap_pct`,
 `loop_p99_ms`, `gc_ms_per_min`, … and per pool `waiting_pct`. Windows over 48 hours (or older than 30 days) read the
 hourly rollup plus the minutes it hasn't reached. Over HTTP: `GET /dms-admin/_telemetry/health?minutes=60&by=route`
-(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series), AVAIL only.
+(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series), for holders of `all-sites` only.
 
 Measured cost (`npm run bench:telemetry-http`): about 2.7 µs added per request at p99 with 2,000 live keys
 (budget 100 µs).

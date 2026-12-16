@@ -34,7 +34,7 @@ http://www.localhost:5173/list/theme/47f862e5-3e7b-4dff-a80a-28e57c127359/graph
 `theme_refs` to `${baseUrl}/theme/${v.theme_id}` (`list.jsx:58-59`) and links it correctly. Deriving
 it from the row id is the one mistake that costs real time.
 
-Access is gated: you need to be an `{app} Admin` or pass `isUserAuthed` (`editTheme.jsx`), otherwise
+Access is gated: you need to be an `{app} Admin` or hold the site permission it checks (`editTheme.jsx`), otherwise
 you get "You do not have permission to manage themes."
 
 ## 2. What the two panes are

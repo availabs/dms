@@ -20,6 +20,11 @@ const SCAN = ['src', 'tests'];
 const ALLOWED = [
   path.join('src', 'db', 'adapters') + path.sep,
   path.join('src', 'scripts') + path.sep,
+  // an isolated plugin's own database handle: it implements withTransaction on one dedicated pooled client, as the
+  // adapters do (plugin-isolation-level-2.md)
+  path.join('src', 'plugins', 'isolation', 'childDb.js'),
+  // holds a dedicated client open on purpose, to race the server's table adoption (security review finding 1)
+  path.join('tests', 'test-plugin-isolation-pg.js'),
   path.join('tests', path.basename(__filename)),
 ];
 

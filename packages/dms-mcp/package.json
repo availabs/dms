@@ -1,0 +1,40 @@
+{
+  "name": "@availabs/dms-mcp",
+  "version": "0.1.0-next.0",
+  "description": "MCP server (stdio, or over HTTP from dms-server) that lets an agent work on a DMS app as a signed-in user: guides, site reads, static_app files, themes, pages",
+  "files": [
+    "bin",
+    "src",
+    "LICENSE.md",
+    "README.md"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "dms-mcp": "./bin/dms-mcp.js"
+  },
+  "scripts": {
+    "start": "node bin/dms-mcp.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@availabs/dms-cli": ">=0.1.0-next.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@availabs/dms": ">=0.2.0-next.0"
+  },
+  "engines": {
+    "node": ">=20.17"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/availabs/dms.git",
+    "directory": "packages/dms-mcp"
+  }
+}

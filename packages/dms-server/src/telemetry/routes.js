@@ -1,6 +1,6 @@
 'use strict';
 /**
- * GET /dms-admin/_telemetry/status — the telemetry writer's own state, for the platform group (AVAIL) only
+ * GET /dms-admin/_telemetry/status — the telemetry writer's own state, for holders of `all-sites` only
  * (planning/tasks/current/observability-e1-telemetry-foundation.md §5). The first thing the Ops page (E6) shows,
  * and how the D4 budget is checked on a live server: this process's settings and current minute, the last flush,
  * the last 60 writer_stats rows of this process, the job runner's state, and the row count of every table.
@@ -29,15 +29,19 @@ async function readStatus(db) {
     return out;
 }
 
-// `authDb` / `db`: tests; otherwise getDb(authDbEnv) and the DMS db.
-function registerTelemetryRoutes(app, { authDbEnv = process.env.DMS_AUTH_DB_ENV || 'auth-sqlite', authDb = null, db = null } = {}) {
-    const { isPlatformAdmin } = require('../auth/utils/permissions');
+// Platform-wide data, so a holder of `all-sites` on the site the request names (`dms_app` / X-DMS-App), as the
+// access log's no-app view; until 2026-12-11 this was membership of a group named AVAIL (permissions.js
+// allSitesAuthority). `holdsAllSites(site, user)` / `db`: tests; otherwise the site row of the request's app and the
+// DMS db. `authDbEnv` is no longer read; the option is accepted so older callers keep working.
+function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) {
+    const { ALL_SITES } = require('../routes/auth/grants');
     const platformOnly = (handler) => async (req, res) => {
         try {
             const user = req.availAuthContext && req.availAuthContext.user;
             if (!user) return res.status(401).json({ error: 'authentication required' });
-            const platform = await isPlatformAdmin(authDb || require('../db').getDb(authDbEnv), user.email);
-            if (!platform) return res.status(403).json({ error: 'requires AVAIL membership' });
+            const site = require('../routes/auth/requestUser').requestApp(req);
+            const all = holdsAllSites ? await holdsAllSites(site, user) : await require('../routes/auth').siteHoldsNamed(site, user, ALL_SITES);
+            if (!all) return res.status(403).json({ error: 'requires all-sites' });
             res.json(await handler(req, db || T.getDmsDb()));
         } catch (e) {
             console.error('[telemetry]', e.message);

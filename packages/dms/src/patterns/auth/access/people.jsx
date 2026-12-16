@@ -35,7 +35,7 @@ export default function People() {
     const t = { ...accessTheme, ...getComponentTheme(themeFromContext, 'auth.accessPages') }
     const { Button, Select } = UI
     const { user, AUTH_HOST } = React.useContext(AuthContext)
-    const { users, counts, groups, summary, containers, paths, app, reload, loading, errors = {}, sitePermissions } = useAccess()
+    const { users, counts, groups, summary, summaryLoading, containers, paths, app, reload, loading, errors = {}, sitePermissions } = useAccess()
     const allowed = useManagePageGate('auth-users', sitePermissions)
     const [params, setParams] = useSearchParams()
     const search = params.get('q') || ''
@@ -49,8 +49,8 @@ export default function People() {
     const people = React.useMemo(() => (users || []).map(p => ({
         ...p,
         direct: hasDirectAccess(summary, p),
-        phrase: p.account ? accessPhrase(containers, personSources(p), { summary, app }).text : null,
-    })), [users, summary, containers, app])
+        phrase: !p.account ? null : summaryLoading ? 'Reading access…' : accessPhrase(containers, personSources(p), { summary, app }).text,
+    })), [users, summary, summaryLoading, containers, app])
 
     if (!allowed) return null
     const shown = people.filter(FILTERS[filter]).filter(p => !search || p.email.toLowerCase().includes(search.toLowerCase())

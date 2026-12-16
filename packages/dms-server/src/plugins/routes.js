@@ -34,7 +34,12 @@ const { installRelease } = require('./installer');
 
 const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.cjs': 'text/javascript', '.json': 'application/json',
   '.css': 'text/css', '.txt': 'text/plain', '.map': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+  '.woff2': 'font/woff2', '.wasm': 'application/wasm',
+  // the fonts and images a theme draft's release may hold (themeRelease.js)
+  '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif' };
+
+const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
 
 const hubApp = () => process.env.DMS_APP || process.env.VITE_DMS_APP || '';
 const hubType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE || '';
@@ -64,6 +69,9 @@ function registerFileRoutes(app, { dir } = {}) {
     res.setHeader('Content-Type', TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // an SVG opened on its own is a document on this origin: it runs nothing and loads nothing from elsewhere
+    // (a theme draft's SVG is also checked to be a plain drawing before it is stored: themeRelease.js)
+    if (path.extname(p).toLowerCase() === '.svg') res.setHeader('Content-Security-Policy', SVG_CSP);
     fs.createReadStream(p).on('error', next).pipe(res);
   });
 }
@@ -110,6 +118,8 @@ async function manageView({ dir, controller }) {
     const hasServer = (v) => Boolean(v && store.releaseIndex(name, v, d)?.entries?.server);
     return {
       name, current, running,
+      // an isolated plugin's process: state, crashes, cold start, pgEnvs it has a login on (null when not isolated)
+      isolation: require('./isolation/supervisor').get(name)?.status() || null,
       restartNeeded: hasServer(current) ? running !== current : Boolean(running),
       sourceUrl: recorded[name]?.source_url || '',
       installedAt: recorded[name]?.installed_at || '',
@@ -118,6 +128,10 @@ async function manageView({ dir, controller }) {
         return {
           version, api: index.api || '', activation: index.activation || 'opt-in',
           contributes: index.contributes || {}, permissions: store.releasePermissions(name, version, d),
+          // the same list in words, for the consent and the admin's list (isolation/manifest.js describePermission)
+          permissionLabels: store.releasePermissions(name, version, d).map(require('./isolation/manifest').describePermission),
+          // runs in its own process, OS sandbox and database login (plugin-isolation-level-2.md)
+          isolated: index.isolation === 'process',
           hasServer: hasServer(version), hasSettings: Boolean(index.settings),
         };
       }),
@@ -164,6 +178,18 @@ function registerAdminRoutes(app, { dir, controller, siteCan, requireUser, verif
     if (!(await installer(req, res))) return;
     try { res.json(await manageView({ dir, controller })); }
     catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // An isolated plugin given up on after repeated crashes (plugin-isolation-level-2.md, design C): an installer
+  // clears the count so the next request starts it again; `stop` ends its process now.
+  app.post('/_dms/plugins/:name/isolation/:action', async (req, res) => {
+    if (!(await installer(req, res))) return;
+    const sup = require('./isolation/supervisor').get(req.params.name);
+    if (!sup) return res.status(404).json({ error: `${req.params.name} is not running isolated on this server` });
+    if (req.params.action === 'reset') sup.reset();
+    else if (req.params.action === 'stop') await sup.stop();
+    else return res.status(400).json({ error: 'reset or stop' });
+    res.json(sup.status());
   });
 
   app.post('/_dms/plugins/:name/current', async (req, res) => {
@@ -227,4 +253,4 @@ function registerAdminRoutes(app, { dir, controller, siteCan, requireUser, verif
   });
 }
 
-module.exports = { registerFileRoutes, registerAdminRoutes, pluginRowType, manageView };
+module.exports = { registerFileRoutes, registerAdminRoutes, pluginRowType, manageView, recordInstall };

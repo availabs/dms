@@ -10,7 +10,7 @@ import PermissionsPane from "./permissionsPane";
 import FiltersPane from "./filtersPane";
 import {getPageAuthPermissions} from "../../../pages/_utils";
 
-import { fieldMaps, verbsForFields } from '../../../../../utils/authJudge';
+import { fieldMaps, verbsForFields } from '../../../../../dms-manager/auth/judge';
 import { getPatternType } from '../../../../registry';
 
 // Each pane names the page FIELD it edits; which verb that field needs comes from the page format's
@@ -72,10 +72,10 @@ export function EditPane () {
   const {item, pageState, editPane, setEditPane } =  React.useContext(PageContext) || {}
     const hasChanges = item.published === 'draft' || item.has_changes
 
-    const { isUserAuthed, pattern } = React.useContext(CMSContext) || {};
+    const { can, pattern } = React.useContext(CMSContext) || {};
     const reqPermissions = ['edit-page', 'edit-page-permissions']
     const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
-    const userHasEditPageAccess = isUserAuthed(reqPermissions, pageAuthPermissions)
+    const userHasEditPageAccess = can(reqPermissions, { authPermissions: pageAuthPermissions })
 
 
   return (
@@ -83,7 +83,7 @@ export function EditPane () {
       <div className={t.bar}>
         {userHasEditPageAccess ?
             panes
-                .filter(pane => { const verbs = paneVerbs(pane, pattern?.pattern_type); return !verbs || isUserAuthed(verbs, pageAuthPermissions); })
+                .filter(pane => { const verbs = paneVerbs(pane, pattern?.pattern_type); return !verbs || can(verbs, { authPermissions: pageAuthPermissions }); })
                 .map((pane,i) => (
                 <div
                     key={pane?.icon || i}
@@ -136,7 +136,7 @@ export function EditDrawer() {
     const { UI, theme: themeFromContext = {} } = React.useContext(ThemeContext) || {};
     const {Icon, Tabs, Drawer} = UI;
     const t = { ...editPaneTheme, ...getComponentTheme(themeFromContext, 'pages.editPane') };
-    const { isUserAuthed, pattern } = React.useContext(CMSContext) || {};
+    const { can, pattern } = React.useContext(CMSContext) || {};
     const { pageState, item={}, dataItems=[], apiUpdate,  editPane, setEditPane } =  React.useContext(PageContext) || {}
     const pageAuthPermissions = getPageAuthPermissions(pageState?.authPermissions);
 
@@ -155,7 +155,7 @@ export function EditDrawer() {
         setSelectedIndex = {v => setEditPane({...editPane, index: v})}
         tabs={
           panes
-              .filter(pane => { const verbs = paneVerbs(pane, pattern?.pattern_type); return !verbs || isUserAuthed(verbs, pageAuthPermissions); })
+              .filter(pane => { const verbs = paneVerbs(pane, pattern?.pattern_type); return !verbs || can(verbs, { authPermissions: pageAuthPermissions }); })
               .map(pane => {
             return {
               name: <Icon

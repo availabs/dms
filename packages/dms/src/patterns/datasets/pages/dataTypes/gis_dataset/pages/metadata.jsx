@@ -19,7 +19,7 @@ export default function ManageForm ({
     isDms,
 }) {
     const {id} = params;
-    const { baseUrl, pageBaseUrl, theme: pageTheme, falcor, datasources, isUserAuthed, datasetsPattern } = React.useContext(DatasetsContext) || {}
+    const { baseUrl, pageBaseUrl, theme: pageTheme, falcor, datasources, can, datasetsPattern } = React.useContext(DatasetsContext) || {}
     const { theme } = React.useContext(ThemeContext) || {};
     const t = { ...gisPagesTheme, ...(theme?.datasets?.gisPages || {}) };
     const rt = { ...rulesPageTheme, ...getComponentTheme(theme || {}, 'datasets.rulesPage') };
@@ -33,7 +33,7 @@ export default function ManageForm ({
     const [autoNumberError, setAutoNumberError] = React.useState(null);
     // Same check the server enforces on the write route (uda.route.js) — mirrors the
     // pattern⊕source auth_permissions merge SourcePage.jsx already provides on context.
-    const canEdit = isUserAuthed ? isUserAuthed(['update-source']) : false;
+    const canEdit = can ? can(['update-source']) : false;
 
     useEffect(() => {
         if (isDms || !falcor || !id) return;

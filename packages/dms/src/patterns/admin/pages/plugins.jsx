@@ -2,7 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router'
 import { AdminContext } from "../context";
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme';
-import { siteCan, INSTALL_PLUGINS } from '../../../utils/adminPermissions';
+import { siteCan, INSTALL_PLUGINS } from '../../../dms-manager/auth/admin';
 import { authedFetch } from '../../../utils/authedFetch';
 import { editSiteTheme } from './editSite.theme'
 import { pluginsPageTheme } from './plugins.theme'
@@ -194,14 +194,16 @@ export default function PluginsPage() {
 									) : <span className={t.versionText}>{p.current || '–'}</span>}
 								</div>
 								<span>
-									{p.restartNeeded
+									{p.isolation?.state === 'failed'
+										? <Pill activeStyle='status_warn' text={`stopped after crashes`} />
+									: p.restartNeeded
 										? <Pill activeStyle='status_warn' text={busy === p.name ? 'saving…' : 'restart needed'} />
 										: current.hasServer
 											? <Pill activeStyle='status_good' text={`running ${p.running}`} />
 											: <span className={t.versionText}>none</span>}
 								</span>
 								<div className={t.usesCell}>
-									{[...contributes, ...(current.permissions || [])].join(', ') || '–'}
+									{[...contributes, ...(current.isolated ? ['runs isolated'] : []), ...(current.permissionLabels || current.permissions || [])].join('; ') || '–'}
 								</div>
 							</div>
 						)

@@ -11,6 +11,7 @@ export default {
     note: 'border border-gray-200 rounded-lg p-4 flex flex-col gap-1',
     noteHeader: 'flex items-start justify-between gap-4',
     noteTitle: 'font-medium',
+    actions: 'flex items-center justify-end gap-2',
     noteBody: 'text-sm text-gray-700 whitespace-pre-wrap',
     empty: 'text-sm text-gray-500',
     problem: 'text-sm text-red-700',

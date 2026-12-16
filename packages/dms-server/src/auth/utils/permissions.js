@@ -18,7 +18,7 @@
  * an app's levels to grants. Levels stay in the auth DB and stay settable (`/group/project/adjust`)
  * because older servers read them.
  */
-const { holds, hasGrants, isAppAdmin } = require('../../routes/auth/grants');
+const { holds, hasGrants, isAppAdmin, holdsNamed, ALL_SITES } = require('../../routes/auth/grants');
 const accessLog = require('../../access-log');
 const q = require('./queries');
 // `DMS_AUTH_MODE` — the one mode, shared with every surface and both implementations.
@@ -43,6 +43,10 @@ function logWouldDeny(user, scope, what, outcome = 'would-deny', reason = BLANK_
 const AUTH_USERS = 'auth-users';
 const AUTH_GROUPS = 'auth-groups';
 const VIEW_AS = 'view-as';
+// Creating an account with a password, and setting someone's password: each its own verb, and neither
+// implied by `auth-users` (widening a verb would widen every grant already made).
+const CREATE_USER = 'create-user';
+const SET_USER_PASSWORD = 'set-user-password';
 const PROTECTED_PERMISSIONS = ['*', AUTH_GROUPS, 'edit-pattern-permissions'];
 
 const normalize = (ap) => ({ groups: (ap && ap.groups) || {}, users: (ap && ap.users) || {} });
@@ -98,6 +102,17 @@ function can(user, perm, scope) {
   return true;
 }
 
+/**
+ * Whether `user` holds `perm` by `${app} Admin` or by a grant that names it (or `*`) on the site row.
+ * No blank-row pass under `DMS_AUTH_MODE=log`: for a verb with no history to stay compatible with, and
+ * which hands over an account (`create-user`, `set-user-password`), a site that grants nothing grants
+ * nothing.
+ */
+function holdsOnSite(user, perm, scope) {
+  if (!scope || scope.error) return false;
+  return isAppAdmin(user, scope.app) || holds(user, scope.grants, [perm]);
+}
+
 /** Whether `groupName` is protected on this scope (decision (b)). */
 function isProtectedGroup(groupName, scope) {
   if (!scope || scope.error) return false;
@@ -148,25 +163,20 @@ async function canManageGroupIn(authDb, user, groupName, scope) {
   return canManageGroup(user, groupName, scope);
 }
 
-// ---- Platform admin (task permissions-auth-platform-admin, owner 2026-10-24: membership in `AVAIL`)
-
-const PLATFORM_GROUP = 'AVAIL';
-
-/** Whether `email` belongs to the platform group, by name (no project, no level). */
-async function isPlatformAdmin(authDb, email) {
-  const { rows } = await authDb.query(
-    'SELECT count(1) AS count FROM users_in_groups WHERE group_name = $1 AND user_email = $2',
-    [PLATFORM_GROUP, String(email || '').toLowerCase()]);
-  return +(rows[0]?.count || 0) > 0;
-}
+// ---- Every site (task auth-all-sites-verbs-and-site-defaults, owner 2026-12-11)
 
 /**
- * Operations on the auth DB as a whole: `AVAIL` membership only (owner 2026-11-03; the `avail_auth` project
- * level no longer counts). `minLevel` is kept for the callers' signatures and ignored.
+ * Operations on the auth database as a whole (every site's people, groups and sign-ins; an account or a
+ * group outside any one site). The caller holds `all-sites` on the site the request names: by name on
+ * its site row (grants.js: never `*`, never `<app> Admin`, never through a group) and as someone who
+ * belongs to that site's project. Until 2026-12-11 this was membership of a group named `AVAIL`.
+ * @param {object} body - the request's body: `project` or `app` names the site
  */
-// eslint-disable-next-line no-unused-vars
-async function platformAuthority(authDb, email, minLevel) {
-  return isPlatformAdmin(authDb, email);
+async function allSitesAuthority(authDb, userData, body = {}, ctx = {}) {
+  const site = body.project || body.app;
+  if (!site) return false;
+  const { user, scope } = await authScope(authDb, userData, { project: site, app: site }, ctx);
+  return !scope.error && user.groups.length > 0 && holdsNamed(user, scope.grants, ALL_SITES);
 }
 
 /**
@@ -189,9 +199,9 @@ async function coversProjects(authDb, userData, ctx, projects, perm) {
 }
 
 module.exports = {
-  AUTH_USERS, AUTH_GROUPS, VIEW_AS, PROTECTED_PERMISSIONS,
-  createSiteAuth, authScope, authUser, can,
+  AUTH_USERS, AUTH_GROUPS, VIEW_AS, CREATE_USER, SET_USER_PASSWORD, PROTECTED_PERMISSIONS,
+  createSiteAuth, authScope, authUser, can, holdsOnSite,
   canManageGroup, isProtectedGroup, hasGrants,
   authority, groupProjects, canManageGroupIn, coversProjects,
-  PLATFORM_GROUP, isPlatformAdmin, platformAuthority,
+  ALL_SITES, allSitesAuthority, holdsNamed,
 };

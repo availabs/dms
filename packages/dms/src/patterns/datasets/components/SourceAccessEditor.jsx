@@ -9,18 +9,18 @@ import { source as sourceFormatDef } from "../datasets.format";
 
 // Per-source Access editor — the new string-permission model (replaces the legacy numeric
 // statistics.auth UAC panels). Writes `source.authPermissions` ({groups,users} → [perm…]);
-// effective perms are pattern ⊕ source (merged by DatasetsContext.isUserAuthed). Editing access
+// effective perms are pattern ⊕ source (merged by DatasetsContext.can). Editing access
 // is itself gated by `edit-source-permissions`. Vocabulary comes from the source format's
 // `authPermissions` attribute (permissionDomain) — see datasets.format.js.
 export default function SourceAccessEditor ({ source, setSource, format, apiUpdate, isDms, id }) {
-    const { UI, user, authPermissions: patternAuthPermissions, isUserAuthed, falcor, datasources, datasetsPattern } = useContext(DatasetsContext) || {};
+    const { UI, user, authPermissions: patternAuthPermissions, can, falcor, datasources, datasetsPattern } = useContext(DatasetsContext) || {};
     const { AuthAPI } = useContext(AuthContext) || {};
     const { theme } = useContext(ThemeContext) || {};
     const t = { ...adminTheme, ...(theme?.datasets?.admin || {}) };
     const { Permissions } = UI;
     const pgEnv = getExternalEnv(datasources);
 
-    if (!isUserAuthed || !isUserAuthed(['edit-source-permissions'])) return null;
+    if (!can || !can(['edit-source-permissions'])) return null;
 
     // SourcePage's `format` can be the pattern format (its registerFormats lookup misses: the source
     // format registers as `<instance>|source`, the lookup asks for `<instance>|form-manager|source`),

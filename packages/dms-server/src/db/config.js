@@ -38,6 +38,10 @@ function configDirs(dirs) {
  * @returns {string|null} The file's absolute path, or null when no folder has it.
  */
 function resolveConfigPath(envName, opts = {}) {
+  // a config is named, never a path: "../x" would open a file outside the config folders
+  if (typeof envName !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(envName) || envName.includes('..')) {
+    throw new Error(`"${envName}" is not a config name`);
+  }
   const fileName = `${envName}.config.json`;
   const found = configDirs(opts.dirs).map(d => join(d, fileName)).filter(f => existsSync(f));
   if (found.length > 1) {

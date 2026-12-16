@@ -45,6 +45,7 @@ describe("SSR data versions", () => {
     expect(v.noteChange("mny", "pattern")).toBe(true);           // the admin's bare type
     expect(v.noteChange("mny", "catalyst:theme")).toBe(true);
     expect(v.noteChange("mny", "prod|env:dmsenv")).toBe(true);
+    expect(v.noteChange("mny", "prod|harbor:plugin_activation")).toBe(true);   // a plugin version switched
     expect(v.noteChange("mny", "docs|page")).toBe(false);
     expect(v.noteChange("mny", "docs|component")).toBe(false);
     expect(v.noteChange("mny", "traffic|10:data")).toBe(false);

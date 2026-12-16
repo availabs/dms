@@ -60,9 +60,11 @@ const { createSitesMiddleware } = require('./sites');
 // keep the in-browser compiler.
 const siteCss = require('./css/siteCss');
 const appRoot = require('path').resolve(__dirname, '../../../../..');
+// The build is the app's: DMS_APP_ROOT (the launcher sets it in an app folder that installed this server from npm),
+// else the repo layout (dms-template), as the server render finds it below.
 const cssManifest = () => process.env.DMS_CSS_MANIFEST
   || (process.env.NODE_ENV === 'production'
-    ? require('path').join(require('path').resolve(appRoot, process.env.DMS_DIST_DIR || 'dist'), 'client', '.dms', 'css-candidates.json')
+    ? require('path').join(require('path').resolve(process.env.DMS_APP_ROOT ? require('path').resolve(process.env.DMS_APP_ROOT) : appRoot, process.env.DMS_DIST_DIR || 'dist'), 'client', '.dms', 'css-candidates.json')
     : null);
 const siteType = () => process.env.DMS_TYPE || process.env.VITE_DMS_TYPE;
 siteCss.registerRoutes(app, { defaultManifest: cssManifest });
@@ -75,6 +77,13 @@ pluginRoutes.registerFileRoutes(app);
 require('./routes/analytics').registerAnalyticsCollector(app, { sitesDir: `${appRoot}-sites` });
 // an activation names an installed version (or gets the current one): checked on every general write of one
 require('./routes/dms/write-checks').registerWriteCheck('plugin_activation', pluginStore.activationWriteCheck());
+// a site row created with no grants gets a new site's defaults (routes/auth/siteDefaults.js)
+require('./routes/dms/write-checks').registerWriteCheck('site', require('./routes/auth/siteDefaults').siteWriteCheck());
+
+// The remote MCP server and its OAuth sign-in (src/mcp; agent-themes-from-chat.md P5), when @availabs/dms-mcp is
+// installed: before the hosted sites, so a site's own address serves /mcp and its own consent page. Its routes
+// parse their own bodies and set their own CORS. The auth database and port are read at request time.
+require('./mcp').mountMcp(app, { getDb: () => getDb(authDbEnv), port: () => PORT });
 
 app.use(createSitesMiddleware({
   sitesDir: `${appRoot}-sites`,
@@ -186,12 +195,12 @@ app.post('/_session', createSessionRoute(authDbEnv));
 // JWT auth middleware — validates Authorization header, attaches req.availAuthContext
 app.use(createJwtMiddleware(authDbEnv));
 
-// Access log — the guards' refusals, counted (GET /dms-admin/:app/access-log, `${app} Admin` / AVAIL only)
+// Access log — the guards' refusals, counted (GET /dms-admin/:app/access-log, `${app} Admin` or a holder of all-sites)
 const { registerAccessLogRoutes } = require('./access-log');
-registerAccessLogRoutes(app, { authDbEnv });
+registerAccessLogRoutes(app);
 
 // Telemetry — the observability writer (src/telemetry; plat_observability E1): counted in memory, written once a
-// minute into the `telemetry` schema. GET /dms-admin/_telemetry/status is AVAIL only. DMS_TELEMETRY=off stops it.
+// minute into the `telemetry` schema. GET /dms-admin/_telemetry/* needs all-sites. DMS_TELEMETRY=off stops it.
 require('./telemetry/routes').registerTelemetryRoutes(app, { authDbEnv });
 require('./telemetry').activate();
 require('./telemetry/jobs').start();
@@ -207,6 +216,13 @@ require('./routes/auth/grantees').registerGranteeRoutes(app, { authDbEnv });
 // Tenant domain aliases — the hub only (routes/domains; tenant-external-domains.md, Phase B)
 require('./routes/domains').registerDomainRoutes(app);
 
+// Static apps (the static_app pattern): where the page frames them from, and the check on their file rows.
+// Their files are served by a listener of their own on DMS_APP_CONTENT_PORT, another origin (src/app_content).
+require('./app_content').mount(app);
+
+// Which site a host shows, and the hub's sign-up page: GET /_dms/site (routes/hostSite.js; dms login / publish)
+require('./routes/hostSite').registerHostSiteRoutes(app);
+
 // Deleting a tenant of the hub, with a backup first (routes/tenants; tenant-subdomain-uniqueness.md)
 require('./routes/tenants').registerTenantRoutes(app);
 
@@ -216,6 +232,19 @@ pluginRoutes.registerAdminRoutes(app, {
   siteCan: require('./routes/auth').siteCan,
   requireUser: require('./routes/auth/requestUser').requireUser,
 });
+
+// Theme drafts built into plugin releases by this server (plugins/themeRoutes.js; agent-themes-from-chat.md P3):
+// manage-themes on the site row, judged whatever DMS_AUTH_MODE says; and the check on every `theme_draft` write
+require('./plugins/themeRoutes').registerThemeRoutes(app);
+require('./plugins/themeRoutes').registerDraftWriteCheck();
+
+// Files into a static app or a theme draft from outside an agent (file_intake; agent-design-systems-full-method.md
+// P7): upload links for the signed-in person, and an https import guarded against this server's own network
+require('./file_intake').registerFileIntakeRoutes(app);
+
+// Screenshots of the site's own pages and its static apps, for an agent to look at what it made (screenshot;
+// agent-design-systems-full-method.md P8): headless Chromium when playwright-core is installed, only this site's origins
+require('./screenshot').registerScreenshotRoutes(app, { port: () => PORT });
 
 // A site's icon, app name and colours; its manifest, icons and service worker by Host (routes/appSettings;
 // site-app-settings-pwa.md)
@@ -380,6 +409,9 @@ async function setupAndListen() {
   const { isDatatypeRegistered } = require('./dama/datatypes');
   const installedServer = pluginStore.registerInstalledServerPlugins(registerDatatype, { isRegistered: isDatatypeRegistered });
   if (installedServer.length) console.log(`[plugins] installed plugins with server code: ${installedServer.join(', ')}`);
+  // An app's own plugin folders (DMS_LOCAL_PLUGINS): registered from source, isolated ones still sandboxed.
+  const localServer = pluginStore.registerLocalPlugins(registerDatatype, { isRegistered: isDatatypeRegistered });
+  if (localServer.length) console.log(`[plugins] local plugins with server code: ${localServer.join(', ')}`);
 
   // Optional app-owned page-delete side effect — load via DMS_PAGE_DELETE_HOOK
   // if set. Same shape as DMS_EXTRA_DATATYPES above: an env var pointing at a
@@ -603,6 +635,9 @@ async function setupAndListen() {
   };
   process.once('SIGTERM', () => flushAndExit('SIGTERM'));
   process.once('SIGINT', () => flushAndExit('SIGINT'));
+
+  // the app content origin: static apps' files, on their own port (src/app_content)
+  require('./app_content').listen();
 
   // WebSocket for sync — attach after server is listening
   const { initWebSocket, notifyChange } = require('./routes/sync/ws');

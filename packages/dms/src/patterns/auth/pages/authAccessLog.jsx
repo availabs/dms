@@ -7,7 +7,7 @@ import { useManagePageGate } from "./useManagePageGate";
 // Access log (task permissions-access-log, mockup design_system_v6/pages/admin-access-log.html, confirmed
 // 2026-11-02): the requests the permission guards refused (`refused`, under enforce) or would refuse
 // (`would-deny`, under log), one row per distinct refusal with a count. Read from dms-server's
-// GET /dms-admin/:app/access-log, which allows `${app} Admin` and AVAIL only; this page shows itself to
+// GET /dms-admin/:app/access-log, which allows `${app} Admin` and holders of `all-sites` only; this page shows itself to
 // the same people (useManagePageGate with no permission).
 
 const PAGE_SIZE = 100;

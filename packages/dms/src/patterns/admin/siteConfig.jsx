@@ -12,8 +12,8 @@ import ErrorPage from "./components/errorPage.jsx";
 import DefaultMenu from "./components/menu";
 
 import adminFormat, { pattern, themeFormat } from "./admin.format.js";
-import { siteCan, patternCan, tabPermission, VIEW_PATTERN_LIST, MANAGE_TENANTS, MANAGE_STORAGE, AUTH_USERS, AUTH_GROUPS, EDIT_PATTERN } from "../../utils/adminPermissions";
-import { canOpenManagePage } from "../../utils/auth";
+import { siteCan, patternCan, tabPermission, VIEW_PATTERN_LIST, MANAGE_TENANTS, MANAGE_STORAGE, AUTH_USERS, AUTH_GROUPS, EDIT_PATTERN } from "../../dms-manager/auth/admin";
+import { canOpenManagePage } from "../../dms-manager/auth/permissions";
 import { adminNavOptions } from "../../utils/userMenus";
 
 import { lazyComponent } from "../../utils/lazyComponent";
@@ -32,6 +32,7 @@ const TenantOverviewPage = lazyComponent('admin/TenantOverviewPage', () => impor
 const SiteSettingsPage = lazyComponent('admin/SiteSettingsPage', () => import("./pages/siteSettings"));
 const ThemeEdit = lazyComponent('admin/ThemeEdit', () => import("./pages/themes/editTheme"));
 const PatternEditor = lazyComponent('admin/PatternEditor', () => import("./pages/patternEditor"));
+import AdminNotFound from './pages/adminNotFound';
 //import ThemeManager from './pages/themeManager/index.jsx'
 
 // "admin / <page>" breadcrumb + the ThemeToggle, matching the mockups'
@@ -283,6 +284,8 @@ const adminConfig = ({
             path: "theme/:theme_id/:component?",
             action: "edit",
           },
+          // any other address under the admin
+          { type: AdminNotFound, path: "*", action: "list" },
           // add a themes list page. a user can send themes object to DMSSite, and new themes from that object need to bbe saved to db.
           // after theme list page, create a components list page.
         ],
@@ -438,11 +441,11 @@ const patternConfig = ({
 
 export default [adminConfig, patternConfig];
 
-// Only the links this user can use (utils/adminPermissions.js). Sites and
+// Only the links this user can use (dms-manager/auth/admin.js). Sites and
 // Themes read the site-level grants; Users and Groups read the auth pattern's
 // own grants with the rule its routes' reqPermissions declare (any logged-in
 // user while the auth pattern grants nothing beyond public). NB: those route
-// checks don't actually block today — dms-manager/_auth.js getReqAuth drops
+// checks don't actually block today — dms-manager/auth/routeGuard.js getReqAuth drops
 // the pattern's authPermissions — so hiding the link is the only gate.
 // Server plugins is for the server's hub (usePluginHub asks the server) and a user holding install-plugins on it, never
 // a tenant host (settingsRegistry.js mayInstallPlugins): whether to ask the server at all.
@@ -484,7 +487,7 @@ const getMenuItems = (baseUrl, authPath, user, { app, authPermissions, isMultiTe
     // auth-users / auth-groups are site verbs (rule 3): the site row's grants decide.
     // One link out to the auth pattern's Access shell (Users / Groups), which has its own
     // tabs; Profile moved to the user menu as "Account" (auth-admin-ui-separation.md).
-    // Shown exactly when the page would open (utils/auth.js canOpenManagePage, the pages' own gate).
+    // Shown exactly when the page would open (dms-manager/auth/permissions.js canOpenManagePage, the pages' own gate).
     const canAuth = perm => canOpenManagePage(user, app, perm, authPermissions);
     const accessPath = canAuth(AUTH_USERS) || canAuth(AUTH_GROUPS) ? `${authPath}/manage` : null;
     if (accessPath) {

@@ -3,7 +3,8 @@ import {Link, useLocation, useNavigate} from 'react-router'
 import {AdminContext} from "../../context";
 import { ThemeContext } from '../../../../ui/useTheme';
 import { patternEditorTheme } from './patternEditor.theme'
-import { siteCan, patternCan, tabPermission, PATTERN_EDITOR_PERMISSIONS, VIEW_PATTERN_LIST, EDIT_PATTERN, MANAGE_STORAGE } from '../../../../utils/adminPermissions';
+import { setResponseStatus } from '../../../../utils/requestScope';
+import { siteCan, patternCan, tabPermission, PATTERN_EDITOR_PERMISSIONS, VIEW_PATTERN_LIST, EDIT_PATTERN, MANAGE_STORAGE } from '../../../../dms-manager/auth/admin';
 
 import { PatternSettingsEditor } from "./default/settings";
 import { PatternThemeEditor } from "./default/themeEditor";
@@ -121,9 +122,15 @@ const PatternEditor = ({params, dataItems, item, format, attributes, apiUpdate, 
     return null
   }
 
+  // A pattern's id is a number: any other address here (`/list/access`, a mistyped link) names no pattern.
+  // Checked before `item`, which is the first row when the address names none.
+  if (!/^\d+$/.test(String(id ?? ''))) {
+    setResponseStatus(404);
+    return <div className={t.noAccess}>This admin page does not exist. <Link to={baseUrl || '/'} className={t.noAccessLink}>Go to the site's admin</Link></div>;
+  }
   // Pattern gate: THIS pattern's own grants (plus site `*`), never the
   // site-level value alone. edit-pattern opens every tab but Access;
-  // edit-pattern-permissions opens Access. See utils/adminPermissions.js.
+  // edit-pattern-permissions opens Access. See dms-manager/auth/admin.js.
   // The server returns a pattern row only to users it lets read it (view-page
   // or a pattern-level admin permission). Anyone else gets a stub the loader
   // drops, so `item` arrives empty — no id, no grants. Checking grants on that

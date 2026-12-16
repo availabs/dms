@@ -34,7 +34,7 @@ export function PluginsCard({ tenant, apiBase, onChange }) {
 			? { user, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 			: { user });
 		const json = await res.json().catch(() => ({}));
-		if (!res.ok) throw Object.assign(new Error(json.error || (res.status === 404 && apiBase ? NOT_OFFERED : `request failed (${res.status})`)), { newPermissions: json.newPermissions });
+		if (!res.ok) throw Object.assign(new Error(json.error || (res.status === 404 && apiBase ? NOT_OFFERED : `request failed (${res.status})`)), { newPermissions: json.newPermissions, newPermissionLabels: json.newPermissionLabels });
 		setInfo(json);
 		onChange?.(json);
 		return json;
@@ -50,7 +50,7 @@ export function PluginsCard({ tenant, apiBase, onChange }) {
 		setConfirm(null);
 		try { await call('/set', { plugin, ...values }); }
 		catch (e) {
-			if (e.newPermissions?.length && !values.acceptPermissions) setConfirm({ plugin, values, newPermissions: e.newPermissions });
+			if (e.newPermissions?.length && !values.acceptPermissions) setConfirm({ plugin, values, newPermissions: e.newPermissions, labels: e.newPermissionLabels });
 			else setError(e.message);
 		}
 		finally { setBusy(''); }
@@ -128,7 +128,7 @@ export function PluginsCard({ tenant, apiBase, onChange }) {
 			{confirm && (
 				<div className={t.footer}>
 					<p className={t.confirmText}>
-						{confirm.plugin} {confirm.values.version || ''} asks for permissions this site hasn't accepted: {confirm.newPermissions.join(', ')}
+						{confirm.plugin} {confirm.values.version || ''} asks for permissions this site hasn't accepted: {(confirm.labels || confirm.newPermissions).join('; ')}
 					</p>
 					<div className={t.confirmActions}>
 						<Button activeStyle='primary' disabled={!!busy} onClick={() => set(confirm.plugin, { ...confirm.values, acceptPermissions: true })}>

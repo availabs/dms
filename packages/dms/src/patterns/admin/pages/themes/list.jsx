@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { cloneDeep } from 'lodash-es';
 import { nameToSlug } from '../../../../utils/type-utils';
 import { themeListTheme } from './list.theme';
-import { siteCan, MANAGE_THEMES } from '../../../../utils/adminPermissions';
+import { siteCan, MANAGE_THEMES } from '../../../../dms-manager/auth/admin';
 import { OwnerDeleteDialog } from '../../components/ownerDeleteDialog';
 
 function ThemeList ({

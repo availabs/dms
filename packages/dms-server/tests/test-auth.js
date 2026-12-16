@@ -35,14 +35,16 @@ if (IS_SQLITE) {
 
 console.log(`Auth DB: ${AUTH_DB}, DMS DB: ${DMS_DB}`);
 
-// Capture outgoing email instead of sending it. /password/reset no longer returns the new password (it let
-// anyone take over an account), so the tests read it from the reset email, as a user would. Patched before
-// the server loads: the handlers take `sendEmail` from this module when they are required.
+// Capture outgoing email instead of sending it. /password/reset mails a code and changes nothing; the
+// tests read the code from the mail, as a user would, and choose the password with /password/reset/confirm.
+// Patched before the server loads: the handlers take these from the module when they are required.
 const sentMail = [];
-require('../src/auth/utils/email').sendEmail = async (to, subject, text) => { sentMail.push({ to, subject, text }); };
-const resetPasswordFor = (email) => {
-  const mail = [...sentMail].reverse().find(m => m.to === email && /reset/i.test(m.subject));
-  return mail?.text.match(/Temporary password: (\S+?)\. /)?.[1];
+const emailUtils = require('../src/auth/utils/email');
+emailUtils.sendEmail = async (to, subject, text) => { sentMail.push({ to, subject, text }); return true; };
+emailUtils.mailConfigured = () => true;
+const resetCodeFor = (email) => {
+  const mail = [...sentMail].reverse().find(m => m.to === email && /reset code/i.test(m.subject));
+  return mail?.text.match(/code is (\S+?)\. /)?.[1];
 };
 
 // ---------------------------------------------------------------------------
@@ -225,14 +227,27 @@ async function run() {
   // it returned both, so anyone could take over any account by its email. On the admin account, then set back.
   section('Password reset');
   const anonReset = await post('/password/reset', { email: 'admin@test.com', project_name: 'testproj' });
-  ok('anonymous reset answers with only a message', Object.keys(anonReset).join() === 'message', JSON.stringify(anonReset));
-  const emailedPw = resetPasswordFor('admin@test.com');
-  ok('the new password goes to the inbox', typeof emailedPw === 'string' && emailedPw.length > 8);
+  ok('anonymous reset answers with a message and whether mail is set up, nothing else', Object.keys(anonReset).sort().join() === 'emailSent,message', JSON.stringify(anonReset));
+  const unknownReset = await post('/password/reset', { email: 'nobody-here@test.com', project_name: 'testproj' });
+  ok('an unknown email gets the same answer', JSON.stringify(unknownReset) === JSON.stringify(anonReset), JSON.stringify(unknownReset));
+  ok('and no mail', !sentMail.some(m => m.to === 'nobody-here@test.com'));
+  const stillLogin = await post('/login', { email: 'admin@test.com', password: 'AdminPass1', project: 'testproj' });
+  ok('asking for a reset changes nothing: the old password still works', stillLogin.user?.email === 'admin@test.com', JSON.stringify(stillLogin));
+  const adminCode = resetCodeFor('admin@test.com');
+  ok('a code goes to the inbox', typeof adminCode === 'string' && adminCode.length === 9, String(adminCode));
+  const wrongCode = await post('/password/reset/confirm', { email: 'admin@test.com', code: 'AAAA-AAAA', password: 'ResetPass99' });
+  ok('a wrong code is refused', wrongCode.error != null);
+  const shortPw = await post('/password/reset/confirm', { email: 'admin@test.com', code: adminCode, password: 'short' });
+  ok('a short password is refused', /10 characters/.test(shortPw.error || ''), JSON.stringify(shortPw));
+  const confirmed = await post('/password/reset/confirm', { email: 'admin@test.com', code: adminCode, password: 'ResetPass99' });
+  ok('the code and a new password change it', confirmed.message != null && !confirmed.error && confirmed.token === undefined, JSON.stringify(confirmed));
+  const reused = await post('/password/reset/confirm', { email: 'admin@test.com', code: adminCode, password: 'ResetPass100' });
+  ok('the code works once', reused.error != null);
   const oldPwLogin = await post('/login', { email: 'admin@test.com', password: 'AdminPass1', project: 'testproj' });
   ok('the old password no longer works', oldPwLogin.error != null);
-  const emailedLogin = await post('/login', { email: 'admin@test.com', password: emailedPw, project: 'testproj' });
-  ok('the emailed password signs in', emailedLogin.user?.email === 'admin@test.com');
-  const restore = await post('/password/update', { token: emailedLogin.user?.token, current: emailedPw, password: 'AdminPass1' });
+  const emailedLogin = await post('/login', { email: 'admin@test.com', password: 'ResetPass99', project: 'testproj' });
+  ok('the new password signs in', emailedLogin.user?.email === 'admin@test.com');
+  const restore = await post('/password/update', { token: emailedLogin.user?.token, current: 'ResetPass99', password: 'AdminPass1' });
   ok('password set back', typeof restore.token === 'string', JSON.stringify(restore));
   adminToken = restore.token;
 
@@ -251,7 +266,7 @@ async function run() {
 
   // Admin views requests
   const reqList = await post('/requests', { token: adminToken });
-  ok('getRequests returns requests', reqList.requests?.length > 0);
+  ok('getRequests returns requests', reqList.requests?.length > 0, JSON.stringify(reqList));
   ok('request has user_email', reqList.requests?.some(r => r.user_email === 'newuser@test.com'));
 
   const reqByProj = await post('/requests/byProject', { token: adminToken, project_name: 'testproj' });
@@ -270,8 +285,9 @@ async function run() {
   // We need to reset their password since we don't know the generated one
   const pwReset = await post('/password/reset', { email: 'newuser@test.com', project_name: 'testproj' });
   ok('password reset succeeds', pwReset.message != null && !pwReset.error);
-  const newUserPw = resetPasswordFor('newuser@test.com');
-  ok('the new password is emailed', typeof newUserPw === 'string');
+  const newUserPw = 'NewUserPass1';
+  const newUserSet = await post('/password/reset/confirm', { email: 'newuser@test.com', code: resetCodeFor('newuser@test.com'), password: newUserPw });
+  ok('the emailed code sets a password', !newUserSet.error, JSON.stringify(newUserSet));
 
   const newUserLogin = await post('/login', { email: 'newuser@test.com', password: newUserPw, project: 'testproj' });
   ok('new user can login after signup accept', newUserLogin.user?.email === 'newuser@test.com');
@@ -352,10 +368,12 @@ async function run() {
   // it needs no sign-in, so it must not hand out the new password or a login token
   ok('password reset does not return the new password', pwReset2.password === undefined);
   ok('password reset does not return a token', pwReset2.token === undefined);
-  ok('password reset returns only a message', Object.keys(pwReset2).join() === 'message', JSON.stringify(Object.keys(pwReset2)));
+  ok('password reset returns only a message and whether mail is set up', Object.keys(pwReset2).sort().join() === 'emailSent,message', JSON.stringify(Object.keys(pwReset2)));
 
-  // Login with reset password (from the email)
-  const afterResetLogin = await post('/login', { email: 'newuser@test.com', password: resetPasswordFor('newuser@test.com'), project: 'testproj' });
+  // Login with the password chosen with the emailed code
+  const afterResetSet = await post('/password/reset/confirm', { email: 'newuser@test.com', code: resetCodeFor('newuser@test.com'), password: 'AfterReset12' });
+  ok('reset confirm succeeds', !afterResetSet.error, JSON.stringify(afterResetSet));
+  const afterResetLogin = await post('/login', { email: 'newuser@test.com', password: 'AfterReset12', project: 'testproj' });
   ok('login after reset works', afterResetLogin.user?.email === 'newuser@test.com');
 
   // password/force (requires avail_auth auth 10 — admin doesn't have it)

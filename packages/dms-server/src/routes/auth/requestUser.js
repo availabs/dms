@@ -78,14 +78,25 @@ function requireUserOrOpen(req, res) {
 
 // ---- Falcor -------------------------------------------------------------------------------------
 
+/**
+ * A refusal, as an Error carrying the HTTP status it is answered with: 401 when nobody is signed in,
+ * 403 when the signed-in user may not do it. The Falcor endpoint (utils/falcor-express) and the REST
+ * callers read `status`; anything thrown without one is a server error (500).
+ */
+function refusal(message, user) {
+    const e = new Error(message);
+    e.status = user ? 403 : 401;
+    return e;
+}
+
 /** A Falcor route has no response to answer, so this throws when nobody is signed in. */
 function requireFalcorUser(router) {
     const user = router && router.user;
-    if (!user) throw new Error('Sign in to do this');
+    if (!user) throw refusal('Sign in to do this', null);
     return user;
 }
 
 module.exports = {
     requestUserId, requestUserIdWarnBody, requestApp, requestLogApp,
-    requireUser, readerAllowed, requireReader, requireUserOrOpen, requireFalcorUser, ANON_CALLER,
+    requireUser, readerAllowed, requireReader, requireUserOrOpen, requireFalcorUser, refusal, ANON_CALLER,
 };

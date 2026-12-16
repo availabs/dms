@@ -113,6 +113,9 @@ Problems:
 
 ### Phase 1 — Server-side provisioning (correctness + security core)
 
+> **2026-12-14:** built in [publish-to-the-hub.md](../completed/publish-to-the-hub.md) (P1), with part of Phase 2
+> (password rule, limits, reserved names, the verification flag).
+
 - [ ] New dms-server endpoint (e.g. `POST /tenants`) that takes `{ name, subdomain, email, password, templateId }`
   and does steps 1–7 in one server transaction. Mirror the client's template/`wireSection` logic into
   dms-server with a cross-reference comment rather than `require()`-ing the client package (dms-server

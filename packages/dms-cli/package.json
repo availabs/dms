@@ -18,7 +18,8 @@
     "start": "node bin/dms.js",
     "test": "node test/run.js",
     "test:seed": "node test/seed.js",
-    "test:plugin": "node test/plugin.js"
+    "test:plugin": "node test/plugin.js",
+    "test:publish": "node test/publish.js"
   },
   "dependencies": {
     "commander": "^12.0.0",
