@@ -215,8 +215,8 @@ async function main(db) {
         });
         proc.start({ DMS_TELEMETRY: 'on' });                          // samples once at start
         try {
-            await sleep(30);                                          // the delay monitor measures from its first turn
-            const until = Date.now() + 200; while (Date.now() < until) { /* busy: the loop stalls */ }
+            await sleep(120);                                         // the delay monitor measures from its first turn (100 ms)
+            const until = Date.now() + 300; while (Date.now() < until) { /* busy: the loop stalls past a whole interval */ }
             await sleep(30);
             if (global.gc) global.gc();
             await sleep(10);

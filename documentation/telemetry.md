@@ -137,7 +137,7 @@ the Host's app (a cache filled off the request path, so a host's first request m
 
 **`process_metrics`** (`telemetry/process.js`, every 10 s, one row per process per minute): CPU ms (user, system),
 RSS / heap used / heap total / heap limit / external MB, event-loop delay p99 and max (ms beyond the monitor's
-10 ms interval, so idle ≈ 0), GC count / major / ms, active handles, WebSocket clients, sync rooms, broadcasts.
+100 ms interval, so idle ≈ 0; Node's usual 10 ms cost 0.6% of a core in wake-ups alone), GC count / major / ms, active handles, WebSocket clients, sync rooms, broadcasts.
 **`pool_metrics`**: each open Postgres pool by config name: total, least idle, most waiting, and how many samples
 had anyone waiting.
 

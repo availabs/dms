@@ -5,8 +5,10 @@
  *
  *  - CPU: process.cpuUsage() deltas, ms of user and system time per minute.
  *  - Memory: RSS, heap used / total, external (max of the minute's samples, MB).
- *  - Event-loop delay: monitorEventLoopDelay, p99 and max per sample (minus its 10 ms timer interval, so an idle
- *    loop reads ~0), then reset. Node's saturation signal: over ~100 ms, every request waits behind the work in progress.
+ *  - Event-loop delay: monitorEventLoopDelay, p99 and max per sample (minus its 100 ms timer interval, so an idle
+ *    loop reads ~0), then reset. 100 ms, not Node's usual 10: at 10 ms the monitor's own wake-ups cost ~6 ms of CPU a
+ *    second (0.6% of a core, measured on the real-data rig; 100 ms costs ~0.7 ms a second). A stall still reads to
+ *    the nanosecond; there are just 10 readings a second, plenty for the 50 / 100 ms thresholds (E2 §6). Node's saturation signal: over ~100 ms, every request waits behind the work in progress.
  *  - GC: a PerformanceObserver on `gc` entries (count, ms, major collections).
  *  - Handles: process.getActiveResourcesInfo().length.
  *  - Sync: routes/sync/ws.js stats() (WebSocket clients, rooms, broadcasts since the last sample).
@@ -20,7 +22,7 @@ const T = require('./index');
 
 const SAMPLE_MS = 10 * 1000;
 const MB = 1048576;
-const LOOP_RESOLUTION_MS = 10;   // monitorEventLoopDelay's readings include its own timer interval: subtracted
+const LOOP_RESOLUTION_MS = 100;  // monitorEventLoopDelay's readings include its own timer interval: subtracted
 
 T.defineTable('process_metrics', {
     kind: 'aggregate',

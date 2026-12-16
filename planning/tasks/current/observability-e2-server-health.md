@@ -179,8 +179,65 @@ the status route's 401 → `refused`, `/graph` → `/graph:get` (a 500 for an em
 4. `app` also comes from a matched route's `:app` parameter (the admin routes name it there).
 5. Reads: `by` also takes `kind`, `status` and `all`. Saturation's `cpu_pct` is CPU time over sampled time, per process.
 
-**Left:** the real-data `perf/` run (SPA and SSR, telemetry on vs off, plus the multi-tenant run and the `[graph]`
-line's cost) needs a recent garage backup restored into a local Postgres; nothing is restored locally yet.
+## Real-data run (2026-12-16)
+
+**Rig.** Garage's 2026-12-16 backups (content `backup_2026-12-16_00:03:59`, auth `backup_2026-12-16_00:00:02`),
+downloaded read-only with the owner's OK and restored into a scratch container (`postgres:16`, `127.0.0.1:55432`,
+`pg_stat_statements` preloaded): `dms` without its log tables' data, `dms_mitigat_ny_prod` (4 GB),
+`dms_npmrdsv5` (367 MB), `dms_hub`, and the auth database; 70 s. A scratch copy of dms-server (the committed E2
+code, `NODE_ENV=production`, only the scratch configs; no DAMA configs, so DAMA-backed sections load nothing and
+nothing reaches production) served production SPA builds of devmny and devtny by Host (hosted sites), built with
+`VITE_API_HOST=http://api.localhost:3460`. Chrome ran with a PAC file sending every `*.availabs.org` request to a dead
+proxy. `livekit-client` is declared but not installed in this checkout, so the perf builds stubbed it (chat calls
+only). Each comparison: four runs alternating telemetry on / off (`DMS_TELEMETRY=off`), a fresh server each, 20 pages
+× 3 repetitions (warm, click, journey), the same pages each run; the server process's CPU time per run from `/proc`.
+
+**Found: the event-loop monitor cost 0.6% of a core.** First MitigateNY comparison: pages unchanged, but server CPU
++8% with telemetry on (13.4 / 13.7 s vs 12.9 / 12.3 s per run). An idle server showed all of it: 1.11 s of CPU per
+165 s on vs 0.14 s off; with only `DMS_TELEMETRY_PROCESS=off`, 0.09 s per 90 s. In plain Node,
+`monitorEventLoopDelay({ resolution: 10 })` alone costs 6 ms of CPU a second (100 wake-ups); at 100 ms, 0.7 ms; the GC
+observer, nothing. **Fixed:** `LOOP_RESOLUTION_MS` 10 → 100 (`process.js`; delays still read to the nanosecond, 10
+readings a second, enough for the 50 / 100 ms thresholds of §6). The sampler test's stall is now 300 ms after a
+120 ms wait (it must cover a whole interval). Idle after the fix: 0.19 s per 90 s on vs 0.10 s off (0.1% of a core).
+
+**MitigateNY (MitigateNY_2025, SPA), after the fix:**
+
+| | run 1 on | run 2 off | run 3 on | run 4 off |
+|---|---|---|---|---|
+| server CPU per run | 12.7 s | 13.0 s | 13.0 s | 13.0 s |
+| warm Complete, median page | 889 ms | 908 ms | 887 ms | 882 ms |
+| click Complete, median page | 366 ms | 339 ms | 335 ms | 321 ms |
+| journey, 8 clicks | 4.72 s | 4.39 s | 4.52 s | 4.66 s |
+
+`dms perf compare` calls 20 / 20 and 18 / 20 warm pages "no change" (the rest faster), no click page slower. The
+journey moves ±0.3 s both ways between runs of the same setting. **No difference beyond run-to-run noise.**
+
+**TransportNY (npmrdsv5, devtny build, SPA).** `landing` has one published page, so the comparison used
+`platform_docs` (20 of 90 pages): `dms perf compare` calls every page "no change" in both pairs (warm median 719 →
+711 ms and 711 → 722 ms, click 97 → 96 and 98 → 98 ms, journey 3.31 → 3.31 s and 3.29 → 3.31 s). Server CPU per run
+read 10.2 / 10.4 s on vs 9.8 / 9.75 s off, so it was settled directly:
+
+**Per-request cost, direct load** (30,000 keep-alive requests, 10 at a time, fresh server each, three on / off
+pairs): a static file 2.58 vs 2.55 s of CPU, the API root 1.28 vs 1.25 s, i.e. **~1 µs of CPU per request**, inside
+noise (the browser runs' CPU spread is ±5% between runs of the same setting).
+
+**Writer at real load** (15 minutes of the on runs, ~4,500 requests a run): 34,656 records, 0 dropped, 0 failed
+flushes; ≤ 16 keys a minute (one site); `busy_ms` ≤ 2.2 ms a minute, `max_block_ms` 1.2 ms (budget 50 ms a minute);
+recording 5.6 µs on average, 12.7 µs at most. Pools never waited.
+
+**`[graph]` line:** 1,457 lines in one 165 s run (~9 a second, avg 106 bytes, max 673: ~1 KB a second for one
+visitor). Writing one costs 1.9 µs p50 / 5.4 µs p99 (to a file; the same to a pipe). Its CPU is negligible; its cost
+is log volume, which `falcor_metrics` (E3) replaces. E3 D-E3-2 (off by default) stands on that.
+
+**Found: attribution gaps** (http_metrics, on runs):
+- hosted-site requests (static files, the page itself: 9,887) carry no app. The sites middleware knows the site
+  folder, not the app; `site.json` has no `app` (deploy.mjs writes `hosts`, `live`, `history`). Fix: deploy writes
+  the site's `VITE_DMS_APP` into `site.json` and `sites/index.js` sets it on the request.
+- 38% of `/graph` requests (2,332 of 6,069) carry no app: the site-level Falcor model
+  (`render/spa/dmsSiteFactory.jsx:451`, the site / pattern / theme loads) isn't tagged with `dms_app`; only
+  `dmsPageFactory`'s per-pattern models are. Tagging it also changes what the access log and `requestUser` read as
+  the request's site. **Owner, 12-16: not yet.** Left untagged; those requests stay unattributed.
+- `/track/visit` (639) names its app in the body, which telemetry doesn't read: the collector could mark it.
 
 ## Files Requiring Changes
 
@@ -212,7 +269,7 @@ Unit and integration (an Express app over HTTP, fake clock, SQLite + Postgres):
 
 Budget (D4), on the realistic rig (E1 §8, a site restored from garage's backup, never production):
 - [x] Micro-benchmark: the middleware adds ≤ 0.1 ms p99 per request → **2.7 µs** p99 (p50 1.6 µs), 2,000 live keys, three runs. End to end on a local Express app the difference is inside run-to-run noise (p50 47–48 µs without, 48–50 µs with)
-- [ ] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off: no difference beyond run-to-run noise (carried from E1); results recorded here as the baseline
+- [~] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off: no difference beyond run-to-run noise (carried from E1); results recorded here as the baseline → SPA done on both (no difference; one fix found, see Real-data run); SSR not yet run
 - [ ] Multi-tenant: a hub tenant's run is attributed to its app only (carried from E1)
-- [ ] The `[graph]` line's cost measured and recorded (§7)
-- [ ] `writer_stats` during the `perf/` run: `busy_ms` and `max_block_ms` within budget at real load; keys per minute recorded
+- [x] The `[graph]` line's cost measured and recorded (§7) → ~2 µs a line, ~1 KB/s of log per visitor (Real-data run)
+- [x] `writer_stats` during the `perf/` run: `busy_ms` and `max_block_ms` within budget at real load; keys per minute recorded → busy ≤ 2.2 ms/min, block 1.2 ms, ≤ 16 keys/min
