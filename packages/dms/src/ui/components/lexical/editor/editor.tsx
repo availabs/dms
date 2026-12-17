@@ -95,6 +95,7 @@ export default function Editor(props): JSX.Element {
         placeholderClassName,
         hideFloatingToolbar = false,
         componentPicker = null,
+        emojiPicker = null,        // { hide }: no `:` emoji menu
         hideFloatingLinkEditor = false,
         ariaLabel = '',          // the accessible name of the editable region (a screen reader otherwise reads an unnamed text box)
         editable = true,
@@ -164,7 +165,7 @@ export default function Editor(props): JSX.Element {
                                            include={componentPicker?.include || null}
                                            placement={componentPicker?.placement || 'below'}/>
                 )}
-                <EmojiPickerPlugin />
+                {emojiPicker?.hide ? null : <EmojiPickerPlugin />}
                 {/*<AutoEmbedPlugin/>*/}
                 <KeywordsPlugin/>
                 <SpeechToTextPlugin/>

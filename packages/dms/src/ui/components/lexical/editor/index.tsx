@@ -59,9 +59,10 @@ function showTogether(show) {
 // region's accessible name, and where the hint sits (the default is placed for a page section's
 // gutter). Editor took the first two all along; this wrapper dropped them until 2026-11-17.
 // `componentPicker`: { hide, include: [option titles], placement: 'above' } for the `/` menu.
+// `emojiPicker`: { hide } leaves out the `:` emoji menu (a caller with its own, such as chat's composer).
 // `hideFloatingToolbar` / `hideFloatingLinkEditor`: no format popup over a selection, no link
 // popup under a link (a caller with its own format bar, such as chat's composer).
-export default function Lexicals ({value, hideControls, hideFloatingToolbar = false, hideFloatingLinkEditor = false, componentPicker = null, showBorder, onChange, bgColor, editable=false, id, theme: themeProp, styleName, isCollab, collabId, collabUsername, collabCursorColor, fileUploadInfo, onSetPageParam, plugins = null, placeholder = '', ariaLabel = '', placeholderClassName }) {
+export default function Lexicals ({value, hideControls, hideFloatingToolbar = false, hideFloatingLinkEditor = false, componentPicker = null, emojiPicker = null, showBorder, onChange, bgColor, editable=false, id, theme: themeProp, styleName, isCollab, collabId, collabUsername, collabCursorColor, fileUploadInfo, onSetPageParam, plugins = null, placeholder = '', ariaLabel = '', placeholderClassName }) {
   // Get theme from ThemeContext if not passed as prop
   const { theme: contextTheme } = React.useContext(ThemeContext) || {};
   const theme = themeProp || contextTheme;
@@ -214,6 +215,7 @@ export default function Lexicals ({value, hideControls, hideFloatingToolbar = fa
             placeholderClassName={placeholderClassName}
             hideFloatingToolbar={hideFloatingToolbar}
             componentPicker={componentPicker}
+            emojiPicker={emojiPicker}
             hideFloatingLinkEditor={hideFloatingLinkEditor}
             hideControls={hideControls}
             onChange={onChange}
@@ -250,7 +252,7 @@ export default function Lexicals ({value, hideControls, hideFloatingToolbar = fa
   );
 }
 
-function UpdateEditor({ value, hideControls, onChange, bgColor, theme, editable, fileUploadInfo, placeholderText, ariaLabel, placeholderClassName, hideFloatingToolbar, hideFloatingLinkEditor, componentPicker, onContentSet }) {
+function UpdateEditor({ value, hideControls, onChange, bgColor, theme, editable, fileUploadInfo, placeholderText, ariaLabel, placeholderClassName, hideFloatingToolbar, hideFloatingLinkEditor, componentPicker, emojiPicker, onContentSet }) {
     const isFirstRender = React.useRef(true);
     const lastValue = React.useRef();
     const [editor] = useLexicalComposerContext();
@@ -309,7 +311,7 @@ function UpdateEditor({ value, hideControls, onChange, bgColor, theme, editable,
             <Editor theme={theme} editable={editable} hideControls={hideControls} bgColor={bgColor} fileUploadInfo={ fileUploadInfo }
                     placeholderText={placeholderText} ariaLabel={ariaLabel} placeholderClassName={placeholderClassName}
                     hideFloatingToolbar={hideFloatingToolbar} hideFloatingLinkEditor={hideFloatingLinkEditor}
-                    componentPicker={componentPicker}/>
+                    componentPicker={componentPicker} emojiPicker={emojiPicker}/>
             <OnChangePlugin onChange={onChange} />
         </>
     );
