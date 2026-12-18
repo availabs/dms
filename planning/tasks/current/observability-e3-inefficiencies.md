@@ -1,6 +1,6 @@
 # Observability E3: inefficiencies — database queries, Falcor routes, sync payloads
 
-**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** doing · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 **Project:** DMS library (dms-server) · **Topic:** dms-server · **Started:** 2026-12-15
 

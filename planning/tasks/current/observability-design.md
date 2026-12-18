@@ -111,6 +111,8 @@ SQLite gets the same tables (dev and tests); `pg_stat_statements` is Postgres on
 | E4 | Error tracking: server exceptions/5xx + client `onerror`/unhandledrejection/error boundary via the tracker | 3 | E1 |
 | E5 | Identified product events: user id on the tracker, server-derived admin events from `change_log` (edit, publish, create page, upload, section added), DAU/WAU/MAU and feature adoption | 1, 2 | E1, `plat_web_analytics` agreement |
 | E6 | Ops page (AVAIL group only): golden signals, top slow routes and queries, errors, active users per app (never one person across apps) | all | E2–E5 |
+| E7 | Public `/health` endpoint for an external uptime monitor: no sign-in, says only whether the server and its databases answer, leaks nothing (no versions, hosts or counts) | 3; ITS #11 | — |
+| E8 | Alerts: thresholds on E2–E4 data (server down or restarting, error rate, p99 latency, saturation, new error groups) sent by email / push / Slack, with a cool-down so one incident is one alert | 3; ITS #11 | E2–E4 |
 
 **Bonuses:**
 
@@ -118,13 +120,14 @@ SQLite gets the same tables (dev and tests); `pg_stat_statements` is Postgres on
 |---|---|---|
 | B1 | Usage inventory: scan every app for patterns, section/component types, themes, sources in use | Cheap and useful for deprecations, but static, not behaviour |
 | B2 | Real-user Web Vitals per page, compared with `perf/` | Valuable, but adds tracker code, so it waits until the budgets are proven |
-| B3 | `/health` endpoint, threshold alerts through push/email/Slack | Needs E2 data to set thresholds |
+| ~~B3~~ | ~~`/health` endpoint, threshold alerts~~: promoted to E7 and E8 (owner, 2026-12-18), for the MitigateNY security remediation (ITS #11) | — |
 | B4 | Weekly inefficiency digest script | A report over E2/E3 data |
 | B5 | Funnels and retention reports | Needs months of E5 data |
 | B6 | OpenTelemetry export to Grafana/Datadog | Only if the in-house page isn't enough |
 | B7 | Session replay | Probably never: heavy on the client, which breaks the first rule |
 
-Order: T0 → E1 → E2 + E3 + E4 (in parallel) → E5 → E6, then bonuses by value: B1, B3, B2, B4, B5.
+Order: T0 → E1 → E2 + E3 + E4 (in parallel) → E7 → E8 → E5 → E6, then bonuses by value: B1, B2, B4, B5. E7 and E8 come
+before E5 because the MitigateNY security remediation needs them (see "Security requirements" below).
 
 ## Decisions for the owner
 
@@ -133,6 +136,10 @@ Order: T0 → E1 → E2 + E3 + E4 (in parallel) → E5 → E6, then bonuses by v
 - [x] D3 · Identity: user id on pageviews in `plat_web_analytics`'s table too, or only on new events? → **only on new events; reports stay per app** (owner, 2026-12-14). Who sees names inside an app's reports is settled in E5.
 - [x] D4 · Budgets: confirm the client (≤ 6 KB gz, ≤ 1% p75 LCP/INP) and server (≤ 0.1 ms p99) numbers. → **confirmed as written** (owner, 2026-12-14); every E/B task checks against them.
 - [x] D5 · Backup: who changes the garage dump job? → **ssangdod@albany.edu** (owner, 2026-12-14); done as part of E1.
+- [ ] D7 · E5 events' retention against the 90-day log / audit default the MitigateNY remediation adopted (ITS #9):
+  events carry a user id, so as drafted (1 year) they are a record of user activity kept past 90 days. Options: 90 days
+  for any row with a user id (aggregates kept longer), or classify events as product analytics with their own period
+  and say so in the runbook. Open; settle before E5 is built (owner, 2026-12-18).
 - [ ] D6 · Privacy policy: do client sites' policies need to mention identified events? Open, kept in the loop; must be settled before E5 reaches a public client site. Text lives with `site-completeness-legal-gaps.md`.
 
 ### 5. Modes and test data (owner, 2026-12-14)
@@ -143,6 +150,24 @@ Every task is built and tested in all three of DMS's running modes, on realistic
 - **Multi-tenant.** One server holds many apps. Every metric and event carries the app the request resolved to (the tenant's app on a hub, as `access_log` attributes rows), and an app's reports show only its own rows. Process-level metrics (E2) are server-wide and appear only on the AVAIL Ops page.
 - **SSR.** Server-rendered requests are timed as requests too (the render is often the slowest part), and the tracker's config arrives via SSR's head tag (`window.__DMS_ANALYTICS__`) before DmsSite runs. Server-side events must not count a page twice (once by SSR, once by hydration).
 - **Sync.** Telemetry writes never land in `change_log` or a sync broadcast. Events derived from `change_log` (E5) count a user's edit once, not once per synced browser or replayed delta. WebSocket connections and sync-room counts are part of E2's process metrics, and delta sizes part of E3.
+
+## Security requirements: the MitigateNY remediation (owner, 2026-12-18)
+
+This initiative also has to satisfy the observability items of NYS ITS's review of MitigateNY's security posture:
+`MitigateNY-Security-Remediation-Plan.pdf` (plan date 2026-06-25) and its source tracker `ISO Issues.xlsx` (14 items;
+its Status column is empty, so neither says which items are closed). Both are the owner's documents, outside the repo.
+Of the 14 items, these touch observability:
+
+| ITS # | Requirement (remediation task) | Covered by | Gap / owner |
+|---|---|---|---|
+| 11 | External uptime monitor (Pingdom, UptimeRobot, NYS-approved equivalent) **and** an APM ("Datadog, New Relic, etc."; task 2.5) | APM: E2 (rate, errors, latency per route; process saturation), E3 (database and Falcor), E4 (grouped errors), shown on E6, alerting from E8. Uptime: E7 gives the endpoint to poll | ITS has to accept an in-house APM for "etc."; B6 (OpenTelemetry export to Datadog / Grafana) is the fallback. Choosing and configuring the monitor service is infrastructure work |
+| 10 | Persist failed login attempts (task 1.2, a cutover blocker). ITS's comment in the tracker: "should be SEIM – shipping logs to a central aggregator … compliance with NYS standards for log retention and tamper-evident storage" | Persisting already exists outside this plan: `auth.failed_logins` (IP and time), and login locks an IP out after 5 failures in 30 minutes (`auth/handlers/auth.js`), which is also #2's app counter | **Not covered: SIEM.** Telemetry lives in the database, is left out of backups and is not tamper-evident; B6 exports metrics, not security logs. Shipping logs (server and nginx logs, auth events) to an aggregator is an infrastructure task outside this initiative. `failed_logins` records no account, so a targeted account isn't visible |
+| 9 | Log / audit retention policy, default 90 days (tasks 0.4, 3.3) | Every telemetry table has a retention period (E1): error samples 90 d; per-minute metrics 30 d, then hourly totals (no user ids) 1 y. `access_log` prunes at 90 days | E5's events (user ids, 1 y as drafted): D7. Outside this initiative: `failed_logins` is never pruned |
+| 3 | Last-seen tracking for the 90-day dormant-account sweep (task 3.1) | Not needed from telemetry: the sweep should read last login (recorded at sign-in), since `DMS_TELEMETRY=off` must not break it | — |
+
+The rest of the tracker (#1 upgrades, #2 lockout, #4–7 encryption, secrets and TLS, #8 backup hashes, #12 restore
+drill, #13 scans, #14 RPO / RTO) doesn't touch observability. Telemetry being left out of backups is consistent with
+#12 and #14: a restore starts with empty telemetry tables, by design.
 
 ## Files Requiring Changes
 

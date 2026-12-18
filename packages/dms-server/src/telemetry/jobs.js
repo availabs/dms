@@ -20,6 +20,7 @@
 const H = require('./histogram');
 const T = require('./index');
 const pgStatements = require('./pgStatements');   // defines its table before any tick ensures and prunes tables
+require('./errors');                              // E4: its tables rolled up and pruned with the rest
 
 const TICK_MS = 10 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;

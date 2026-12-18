@@ -133,6 +133,8 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_TELEMETRY_DB` | `on` | `off` stops timing database statements (`db_metrics`, `slow_queries`, the per-request `db_queries` / `db_ms`; `telemetry/db.js`). |
 | `DMS_TELEMETRY_SLOW_MS` | `500` | A statement this slow or slower is kept as a `slow_queries` sample (fingerprint, ms, rows, route). |
 | `DMS_TELEMETRY_SLOW_MAX` | `100` | Slow samples kept per process a minute; `db_metrics.slow` still counts the rest. |
+| `DMS_TELEMETRY_ERRORS` | `on` | `off` stops grouping and sampling errors (`error_metrics`, `error_samples`; `telemetry/errors.js`). |
+| `DMS_RELEASE` | version + commit | The release errors are recorded under. Default: `package.json`'s version plus `git rev-parse --short HEAD` when the server runs from a git checkout. A deploy can set a build id. |
 | `DMS_TELEMETRY_FALCOR` | `on` | `off` stops timing Falcor routes (`falcor_metrics`, `telemetry/falcor.js`). |
 | `DMS_TELEMETRY_PROCESS` | `on` | `off` stops the 10-second process sampler (`process_metrics`, `pool_metrics`, `telemetry/process.js`). |
 

@@ -214,11 +214,49 @@ A handler that knows its site but has no `:app` sets `req.telemetryApp` (`/track
 Measured cost (`npm run bench:telemetry-db`): about 0.85 µs added per statement on a fingerprint cache hit, 5–10 µs
 on a miss; a 30-statement request about 25 µs at p99, a 100-statement one about 90 µs (budget 100 µs).
 
+## Errors (E4)
+
+Every error grouped by a **fingerprint**, Sentry-style (`planning/tasks/current/observability-e4-errors.md`;
+`telemetry/errors.js`): its type, its message with the values taken out (numbers, quoted strings, emails, URLs, UUIDs,
+hex ids), and its top three in-app frames as `file:function`, with the file as its last two path segments (the same on
+every host) and no line numbers (they move with every edit). Frames from `node_modules`, Node internals, telemetry
+and the Falcor router are skipped.
+
+**`error_metrics`** (aggregate, 90 d raw, 1 y hourly): `app`, `source`, `kind`, `fingerprint`, `release` → `count`.
+**`error_samples`** (append, 90 d): at most one per fingerprint per process a minute: `type`, `message` (≤ 500
+characters) and `stack` (≤ 30 frames, ≤ 4 KB), both **scrubbed** (emails, JWTs and bearer tokens, URL query values,
+digit runs of 6+ replaced), `route` (the template or Falcor pattern, never a raw URL) and `user_id` (blanked by
+`DMS_TELEMETRY_USER_IDS=off`).
+
+| `source` | `kind` | Recorded by |
+|---|---|---|
+| `server` | `uncaughtException`, `unhandledRejection` | `utils/process-safety.js`'s `onFault` hook (the process stays up as before) |
+| `falcor` | the method (`get`, `set`, `call`) | E3's route wrapper (`telemetry/falcor.js`), keyed by route pattern. A failed route answers 200 with a `$error` value, so E2's 5xx counts never see it. A `$error` a route *returns* on purpose isn't recorded |
+| `express` | `route`, or `ssr` for a server render | the error middleware mounted last in `src/index.js` (`next(err)`); an error with a 4xx status (a malformed body, a refusal) is the client's and isn't recorded |
+
+`release` is `DMS_RELEASE`, else the server's version plus `git rev-parse --short HEAD` when the checkout has one.
+App, route and user come from the request (E3's context) when there is one. Code that swallows an error it wants
+seen calls `require('./telemetry/errors').record(err, { source, kind })`.
+
+Browser errors (the tracker, a page error boundary) are the client half of E4, waiting on the web-analytics
+tracker's owner (D-E4-1).
+
+**Reading them:** `topErrors(db, { from, to, app?, source?, release? })` → groups by count with `first_seen`,
+`last_seen`, `releases` and the latest sample; `errorSamples(db, { from, to, fingerprint })`. Over HTTP:
+`section=errors` on the health route (`&fingerprint=` for one group's samples).
+
+Cost: about 5 µs to record an error on top of formatting its stack, which anything that logs the error pays
+anyway (another 5 µs). An error loop keeps one sample a minute and bounded caches (1,000 entries each).
+
+**One fix to E2:** after a route passes an error to `next()`, Express resets `req.params`, so a 500 from an `:app`
+route lost its app. `appOf` now reads `:app` from the path against the matched template.
+
 ## Settings
 
 `DMS_TELEMETRY`, `DMS_TELEMETRY_USER_IDS`, `DMS_TELEMETRY_MAX_KEYS`, `DMS_TELEMETRY_MAX_APPEND`,
 `DMS_TELEMETRY_FLUSH_MS`, `DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`, `DMS_TELEMETRY_DB`,
-`DMS_TELEMETRY_SLOW_MS`, `DMS_TELEMETRY_SLOW_MAX`, `DMS_TELEMETRY_FALCOR`, `DMS_LOG_GRAPH`:
+`DMS_TELEMETRY_SLOW_MS`, `DMS_TELEMETRY_SLOW_MAX`, `DMS_TELEMETRY_FALCOR`, `DMS_LOG_GRAPH`, `DMS_TELEMETRY_ERRORS`,
+`DMS_RELEASE`:
 `documentation/dms-server-env.md`.
 
 **An `int` measure is rounded when written**: Postgres stores it as `BIGINT`, and one fraction would fail the whole
@@ -229,4 +267,5 @@ minute's insert. Declare `{ type: 'real' }` for anything fractional (ms, MB).
 `npm run test:telemetry` (SQLite, in `npm test`), `npm run test:pg:telemetry` (Docker), `npm run bench:telemetry`.
 Server health: `npm run test:telemetry-http` (in `npm test`), `npm run test:pg:telemetry-http`,
 `npm run bench:telemetry-http`. Inefficiencies: `npm run test:telemetry-db` (in `npm test`),
-`npm run test:pg:telemetry-db`, `npm run bench:telemetry-db`.
+`npm run test:pg:telemetry-db`, `npm run bench:telemetry-db`. Errors: `npm run test:telemetry-errors` (in `npm test`),
+`npm run test:pg:telemetry-errors`.

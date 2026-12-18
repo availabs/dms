@@ -34,6 +34,7 @@
  * @param {Object} [options]
  * @param {(entry: Object) => void} [options.logEntry] - unified-timeline logger
  * @param {boolean} [options.exitOnUncaught] - defaults to DMS_EXIT_ON_UNCAUGHT=1
+ * @param {(kind: string, err: any) => void} [options.onFault] - every fault, before any exit (error telemetry)
  * @returns {() => void} uninstall function (used by tests)
  */
 function installProcessSafetyNets(options = {}) {
@@ -41,6 +42,7 @@ function installProcessSafetyNets(options = {}) {
     ? options.exitOnUncaught
     : process.env.DMS_EXIT_ON_UNCAUGHT === '1';
   const logEntry = options.logEntry || function () {};
+  const onFault = options.onFault || function () {};
 
   // A tight throw loop must not fill the disk with identical stack traces, so
   // repeats of the same message are counted and reported at milestones instead.
@@ -72,6 +74,8 @@ function installProcessSafetyNets(options = {}) {
     } catch (logErr) {
       console.error(`[${kind}] Failed to log fault:`, logErr.message);
     }
+
+    try { onFault(kind, err); } catch { /* a recorder must not turn a fault into a crash */ }
 
     if (exitOnUncaught) {
       console.error(`[${kind}] DMS_EXIT_ON_UNCAUGHT=1 — exiting.`);

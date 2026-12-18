@@ -59,6 +59,7 @@ function recordCall(app, method, route, t0, paths, result, error) {
         const ms = Number(process.hrtime.bigint() - t0) / 1e6;
         const key = { app: app || '', method, route };
         T.tally(TABLE, key, { calls: 1, errors: error ? 1 : 0, paths, returned: error ? 0 : valueCount(result) }, { duration: ms });
+        if (error) require('./errors').record(error, { source: 'falcor', kind: method, app: key.app, route });   // E4
     } catch { /* telemetry never breaks a route */ }
 }
 
@@ -69,11 +70,11 @@ function wrapHandler(fn, method, route) {
         const paths = method === 'get' ? pathCount(args[0]) : 1;
         const app = this && typeof this.requestApp === 'string' ? this.requestApp : '';
         let r;
-        try { r = fn.apply(this, args); } catch (e) { recordCall(app, method, route, t0, paths, null, true); throw e; }
+        try { r = fn.apply(this, args); } catch (e) { recordCall(app, method, route, t0, paths, null, e || new Error(String(e))); throw e; }
         if (r && typeof r.then === 'function') {
             return r.then(
                 (v) => { recordCall(app, method, route, t0, paths, v, false); return v; },
-                (e) => { recordCall(app, method, route, t0, paths, null, true); throw e; },
+                (e) => { recordCall(app, method, route, t0, paths, null, e || new Error(String(e))); throw e; },
             );
         }
         recordCall(app, method, route, t0, paths, r, false);

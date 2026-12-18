@@ -50,7 +50,7 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) 
     };
     app.get('/dms-admin/_telemetry/status', platformOnly((req, d) => readStatus(d)));
     // The golden signals (E2 §4): ?minutes=60 (≤ 1 year) &app= &kind= &route= &by=route|app|kind|status|all|minute|hour
-    //   or one E3 section: &section=queries|falcor|load|sync|slow|pg
+    //   or one E3 / E4 section: &section=queries|falcor|load|sync|slow|pg|errors
     app.get('/dms-admin/_telemetry/health', platformOnly(async (req, d) => {
         const read = require('./read');
         const q = req.query || {};
@@ -67,6 +67,10 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) 
             sync: () => read.syncLoad(d, { from, to, app: str(q.app) }),
             slow: () => read.slowSamples(d, { from, to, app: str(q.app), limit: q.limit }),
             pg: () => read.pgStatements(d, { from, to, dbName: str(q.db), by: str(q.by) || 'total', limit: q.limit }),
+            // E4: error groups (&app= &source= &release=), or one group's samples with &fingerprint=
+            errors: () => (str(q.fingerprint)
+                ? read.errorSamples(d, { from, to, fingerprint: str(q.fingerprint), limit: q.limit })
+                : read.topErrors(d, { from, to, app: str(q.app), source: str(q.source), release: str(q.release), limit: q.limit })),
         };
         if (q.section !== undefined) {
             if (!SECTIONS[q.section]) return { ...range, error: `section must be one of ${Object.keys(SECTIONS).join(', ')}` };

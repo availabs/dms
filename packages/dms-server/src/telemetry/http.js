@@ -66,12 +66,25 @@ function appOfHost(host, now) {
     return hit ? hit.app : '';
 }
 
+// After a route passes an error to next(), Express puts req.params back to the parent's ({}), but req.route stays:
+// read `:app` from the path against the matched template, so a 500 keeps its app. Only for templates naming :app.
+function appFromTemplate(req) {
+    const tpl = req.route && typeof req.route.path === 'string' ? (req.baseUrl || '') + req.route.path : '';
+    if (!tpl.includes(':app')) return null;
+    const segs = tpl.split('/'), parts = String(req.originalUrl || req.url || '').split('?')[0].split('/');
+    const i = segs.findIndex(s => s === ':app' || s === ':app?');
+    const v = i >= 0 && parts.length === segs.length ? decodeURIComponent(parts[i] || '') : null;
+    return v && APP_RE.test(v) ? v : null;
+}
+
 function appOf(req, now) {
     if (typeof req.telemetryApp === 'string' && APP_RE.test(req.telemetryApp)) return req.telemetryApp;   // a handler that knows it
     const named = (req.query && req.query.dms_app) || req.headers['x-dms-app'];
     if (typeof named === 'string' && APP_RE.test(named)) return named;
     const p = req.route && req.params && req.params.app;
     if (typeof p === 'string' && APP_RE.test(p)) return p;
+    const fromPath = appFromTemplate(req);
+    if (fromPath) return fromPath;
     return appOfHost(String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''), now);
 }
 

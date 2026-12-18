@@ -13,7 +13,9 @@ const requestIp = require('request-ip');
 // an uncaught exception rather than exiting — see utils/process-safety.js for
 // the reasoning and the DMS_EXIT_ON_UNCAUGHT escape hatch.
 const { installProcessSafetyNets } = require('./utils/process-safety');
-installProcessSafetyNets({ logEntry });
+installProcessSafetyNets({ logEntry,
+  // uncaught faults are grouped and counted in error telemetry (src/telemetry/errors.js)
+  onFault: (kind, err) => require('./telemetry/errors').record(err, { source: 'server', kind }) });
 
 // Heap snapshot for OOM diagnosis — writes a .heapsnapshot file when heap exceeds threshold.
 // Run with: node --max-old-space-size=8192 src/index.js
@@ -613,6 +615,8 @@ async function setupAndListen() {
   app.use((req, res, next) => {
     res.status(404).send("Invalid Request.");
   });
+  // Errors passed to next(), SSR's included: grouped in error telemetry, then on to Express's handler unchanged
+  app.use(require('./telemetry/errors').middleware());
 
   // HOST unset: every interface, as always. The dms-server launcher sets 127.0.0.1 (bin/dms-server.js).
   const server = app.listen(...(process.env.HOST ? [PORT, process.env.HOST] : [PORT]), () => {

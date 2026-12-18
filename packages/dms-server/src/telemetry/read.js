@@ -28,6 +28,7 @@ require('./db');
 require('./falcor');
 require('./sync');
 require('./pgStatements');
+require('./errors');      // E4: its tables defined before any read ensures them
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -298,4 +299,59 @@ async function pgStatements(db, { from, to, dbName = null, by = 'total', limit =
     return take(list, by, limit);
 }
 
-module.exports = { golden, saturation, rowsOf, topQueries, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements };
+// ── E4 ────────────────────────────────────────────────────────────────────────────────────────────
+
+const SAMPLE_COLS = 'ts, host, pid, app, source, kind, fingerprint, release, type, message, stack, route, user_id';
+const sampleRow = (r) => ({ ...r, pid: +r.pid, user_id: r.user_id === null || r.user_id === undefined ? null : +r.user_id });
+
+/**
+ * Error groups in a window, most frequent first: fingerprint, source, kind, count, first_seen / last_seen (the first
+ * and last minute or hour it was counted), the releases it appeared in, and its latest sample (type, message, stack,
+ * route) when one is still kept. By app, source or release when given.
+ */
+async function topErrors(db, { from, to, app = null, source = null, release = null, limit = 50, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = [], params = [];
+    if (app !== null && app !== undefined) { where.push('app = ?'); params.push(app); }
+    if (source) { where.push('source = ?'); params.push(source); }
+    if (release) { where.push('release = ?'); params.push(release); }
+    const { rows } = await rowsOf(db, 'error_metrics', { from, to, where, params, now });
+    const groups = new Map();
+    for (const r of rows) {
+        const ks = JSON.stringify([r.app, r.source, r.kind, r.fingerprint]);
+        let g = groups.get(ks);
+        if (!g) groups.set(ks, g = { app: r.app, source: r.source, kind: r.kind, fingerprint: r.fingerprint, count: 0, first: r.t, last: r.t, releases: new Set() });
+        g.count += +r.count || 0;
+        if (r.t < g.first) g.first = r.t;
+        if (r.t > g.last) g.last = r.t;
+        if (r.release) g.releases.add(r.release);
+    }
+    const list = [...groups.values()].sort((a, b) => b.count - a.count).slice(0, Math.max(1, Math.min(1000, +limit || 50)));
+    const latest = new Map();
+    if (list.length) {
+        const fps = [...new Set(list.map(g => g.fingerprint))];
+        const { rows: samples } = await db.query(
+            `SELECT ${SAMPLE_COLS} FROM ${T.tableOf(db, 'error_samples')} WHERE ts >= $1 AND ts < $2 AND fingerprint IN (${fps.map((_, i) => `$${i + 3}`).join(', ')}) ORDER BY ts DESC`,
+            [iso(from), iso(to), ...fps]);
+        for (const r of samples) if (!latest.has(r.fingerprint)) latest.set(r.fingerprint, sampleRow(r));
+    }
+    return list.map(g => {
+        const s = latest.get(g.fingerprint);
+        return { app: g.app, source: g.source, kind: g.kind, fingerprint: g.fingerprint, count: g.count,
+            first_seen: iso(g.first), last_seen: iso(g.last), releases: [...g.releases].sort(),
+            type: s ? s.type : null, message: s ? s.message : null, route: s ? s.route : null, stack: s ? s.stack : null };
+    });
+}
+
+/** One error group's kept samples, newest first. */
+async function errorSamples(db, { from, to, fingerprint, limit = 50 } = {}) {
+    from = toMs(from); to = toMs(to);
+    await T.ensureTables(db);
+    const { rows } = await db.query(
+        `SELECT ${SAMPLE_COLS} FROM ${T.tableOf(db, 'error_samples')} WHERE ts >= $1 AND ts < $2 AND fingerprint = $3 ORDER BY ts DESC LIMIT ${Math.max(1, Math.min(1000, +limit || 50))}`,
+        [iso(from), iso(to), String(fingerprint)]);
+    return rows.map(sampleRow);
+}
+
+module.exports = { golden, saturation, rowsOf, topQueries, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements,
+    topErrors, errorSamples };
