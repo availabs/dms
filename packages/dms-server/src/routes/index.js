@@ -21,7 +21,8 @@ const routeFiles = getAllFiles(__dirname)
     .filter(file => regex.test(file))
     .reduce((routes, file) => routes.concat(require(file)), []);
 
-const BaseRouter = Router.createClass(routeFiles);
+// Every route's get / set / call timed by its pattern (telemetry/falcor.js; plat_observability E3)
+const BaseRouter = Router.createClass(require('../telemetry/falcor').wrapRoutes(routeFiles));
 
 class falcorRoutes extends BaseRouter {
   constructor(config) {

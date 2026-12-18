@@ -44,6 +44,8 @@ telemetry.defineTable('http_metrics', {
 // on the hot path
 telemetry.count('http_metrics', { app, method, route, status_class }, { requests: 1, errors: status >= 500 ? 1 : 0 });
 telemetry.observe('http_metrics', { app, method, route, status_class }, 'duration', ms);
+// both on one key, one lookup: for a hot caller with a long key (one call per database statement)
+telemetry.tally('db_metrics', key, { calls: 1, rows }, { duration: ms });
 ```
 
 For one row per occurrence (an error sample, a product event):
@@ -151,10 +153,73 @@ hourly rollup plus the minutes it hasn't reached. Over HTTP: `GET /dms-admin/_te
 Measured cost (`npm run bench:telemetry-http`): about 2.7 µs added per request at p99 with 2,000 live keys
 (budget 100 µs).
 
+## Inefficiencies (E3)
+
+What makes a page or a route expensive, by statement, Falcor route and sync call
+(`planning/tasks/current/observability-e3-inefficiencies.md`).
+
+**`db_metrics`** (`telemetry/db.js`): every statement run through a DMS or DAMA adapter, keyed by `db` (the
+config name), `fingerprint` and `op` (SELECT / INSERT / UPDATE / DELETE / DDL / OTHER; a CTE that writes counts as
+its write), with `calls`, `errors`, `rows`, `total_ms`, `slow` and a `duration` histogram. `db/index.js getDb`
+instruments each adapter once: SQLite's `_execute` (the adapter and a transaction both end there), Postgres
+`query`, `promise` and a transaction handle's `query`. A **fingerprint** is the statement with comments, string
+and number literals and `$N` parameters made `?`, `IN (…)` / `ARRAY[…]` / `VALUES` lists collapsed to one, a
+per-app schema made `dms_?.`, split tables `data_items__?` and DAMA view tables `s?_v?`, whitespace squeezed; over
+300 characters it is cut and ends in a 10-character hash. No value from a statement or its parameters is stored.
+Fingerprints are cached by statement text (5,000, oldest out). Telemetry's own statements are not counted: the
+writer, its table setup and the jobs run inside `db.quiet()`, and a statement naming a `telemetry.` /
+`telemetry_` table is skipped.
+
+**Per request**: `http_metrics` gains `db_queries`, `db_ms` and a `db_queries` histogram (its `_max` is the worst
+request in the minute). Statements are counted through the request's AsyncLocalStorage context, so concurrent
+requests keep their own counts; work outside a request (jobs, workers, startup) counts in `db_metrics` only.
+
+**`slow_queries`** (append): a statement over `DMS_TELEMETRY_SLOW_MS` (500) with its fingerprint, `ms`, `rows`
+and, inside a request, `app`, `kind` and `route`; at most `DMS_TELEMETRY_SLOW_MAX` (100) per process a minute.
+`db_metrics.slow` counts all of them, so `slow` − samples is what the cap dropped.
+
+**`falcor_metrics`** (`telemetry/falcor.js`): each route definition's `get` / `set` / `call`, wrapped once before
+`routes/index.js` builds the router, keyed by `app`, `method` and the route's **pattern** (never the values in
+it), with `calls`, `errors`, `paths` (the path set's expansion: `byId[1,2,3]['data']` = 3), `returned` (path values
+returned) and a `duration` histogram. A route that fails counts an error and its error passes through untouched.
+
+**`sync_metrics`** (`telemetry/sync.js`): `/sync/bootstrap`, `/sync/delta` and `/sync/push` by `app` and `op`,
+with `calls`, `changes`, `changes_max`, `too_large` (a delta answered "bootstrap instead"), `behind_max` (how many
+revisions the client was behind) and a `duration` histogram.
+
+**`pg_statements`** (`telemetry/pgStatements.js`): when a Postgres database has the `pg_stat_statements` extension,
+the jobs take its top 500 statements (by total time, current database only) each run and store the change since the
+last run: `calls`, `total_ms`, `rows`, `shared_blks_hit` / `_read`, `temp_blks_written`. It sees what the adapter
+can't (planning time, buffers, statements from workers and other clients). The first sight of a statement is its
+baseline; a stats reset records the new value, never a negative one. Without the extension nothing is recorded,
+and it is looked for again hourly. The extension needs `shared_preload_libraries` and a restart, so it is the
+operator's choice: the adapter's timing works without it.
+
+**`process_metrics`** gains the UDA result cache's `uda_cache_queries` / `_hits` / `_misses` / `_evictions` per
+minute, while the cache is on.
+
+A handler that knows its site but has no `:app` sets `req.telemetryApp` (`/track/visit` does);
+`documentation/extension-points.md`.
+
+**Reading them** (`telemetry/read.js`): `topQueries(db, { from, to, db?, by: 'total_ms' | 'calls' | 'mean_ms' |
+'p95' | 'rows' | 'errors' | 'slow' })`, `topFalcor(db, { from, to, app? })` (with `paths_per_call`),
+`requestLoad(db, { from, to, app? })` (routes by `queries_per_request`, `queries_p95`, `queries_max`,
+`db_ms_per_request`, `db_share`), `syncLoad`, `slowSamples`, `pgStatements` (with `cache_hit_pct`). Over HTTP:
+`GET /dms-admin/_telemetry/health?minutes=60&section=queries|falcor|load|sync|slow|pg` (`&by=`, `&db=`, `&app=`,
+`&limit=`), `all-sites` only.
+
+**The `[graph]` log line** (method, paths, ms per `/graph` request) is off: about 1 KB/s of log per visitor that
+`falcor_metrics` now records. `DMS_LOG_GRAPH=1` brings it back.
+
+Measured cost (`npm run bench:telemetry-db`): about 0.85 µs added per statement on a fingerprint cache hit, 5–10 µs
+on a miss; a 30-statement request about 25 µs at p99, a 100-statement one about 90 µs (budget 100 µs).
+
 ## Settings
 
 `DMS_TELEMETRY`, `DMS_TELEMETRY_USER_IDS`, `DMS_TELEMETRY_MAX_KEYS`, `DMS_TELEMETRY_MAX_APPEND`,
-`DMS_TELEMETRY_FLUSH_MS`, `DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`: `documentation/dms-server-env.md`.
+`DMS_TELEMETRY_FLUSH_MS`, `DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`, `DMS_TELEMETRY_DB`,
+`DMS_TELEMETRY_SLOW_MS`, `DMS_TELEMETRY_SLOW_MAX`, `DMS_TELEMETRY_FALCOR`, `DMS_LOG_GRAPH`:
+`documentation/dms-server-env.md`.
 
 **An `int` measure is rounded when written**: Postgres stores it as `BIGINT`, and one fraction would fail the whole
 minute's insert. Declare `{ type: 'real' }` for anything fractional (ms, MB).
@@ -163,4 +228,5 @@ minute's insert. Declare `{ type: 'real' }` for anything fractional (ms, MB).
 
 `npm run test:telemetry` (SQLite, in `npm test`), `npm run test:pg:telemetry` (Docker), `npm run bench:telemetry`.
 Server health: `npm run test:telemetry-http` (in `npm test`), `npm run test:pg:telemetry-http`,
-`npm run bench:telemetry-http`.
+`npm run bench:telemetry-http`. Inefficiencies: `npm run test:telemetry-db` (in `npm test`),
+`npm run test:pg:telemetry-db`, `npm run bench:telemetry-db`.

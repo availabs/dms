@@ -50,6 +50,7 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) 
     };
     app.get('/dms-admin/_telemetry/status', platformOnly((req, d) => readStatus(d)));
     // The golden signals (E2 §4): ?minutes=60 (≤ 1 year) &app= &kind= &route= &by=route|app|kind|status|all|minute|hour
+    //   or one E3 section: &section=queries|falcor|load|sync|slow|pg
     app.get('/dms-admin/_telemetry/health', platformOnly(async (req, d) => {
         const read = require('./read');
         const q = req.query || {};
@@ -57,6 +58,20 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) 
         const to = Date.now();
         const from = to - minutes * 60 * 1000;
         const str = (v) => (typeof v === 'string' && v.length <= 300 ? v : null);
+        const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
+        // E3: one inefficiency section instead of the golden signals (&by= sorts queries / falcor / pg; &db= &limit=)
+        const SECTIONS = {
+            queries: () => read.topQueries(d, { from, to, by: str(q.by) || 'total', dbName: str(q.db), limit: q.limit }),
+            falcor: () => read.topFalcor(d, { from, to, app: str(q.app), by: str(q.by) || 'total', limit: q.limit }),
+            load: () => read.requestLoad(d, { from, to, app: str(q.app), limit: q.limit }),
+            sync: () => read.syncLoad(d, { from, to, app: str(q.app) }),
+            slow: () => read.slowSamples(d, { from, to, app: str(q.app), limit: q.limit }),
+            pg: () => read.pgStatements(d, { from, to, dbName: str(q.db), by: str(q.by) || 'total', limit: q.limit }),
+        };
+        if (q.section !== undefined) {
+            if (!SECTIONS[q.section]) return { ...range, error: `section must be one of ${Object.keys(SECTIONS).join(', ')}` };
+            return { ...range, section: q.section, rows: await SECTIONS[q.section]() };
+        }
         const by = ['route', 'app', 'kind', 'status', 'all', 'minute', 'hour'].includes(q.by) ? q.by : 'route';
         const golden = await read.golden(d, { from, to, app: str(q.app), kind: str(q.kind), route: str(q.route), by });
         const saturation = await read.saturation(d, { from, to, by: by === 'minute' || by === 'hour' ? by : null });

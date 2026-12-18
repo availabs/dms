@@ -27,6 +27,7 @@ below that are unset (a SQLite database, a generated `JWT_SECRET`, `DMS_VAR_DIR`
 | `DMS_AUTH_DB_ENV` | `auth-sqlite` | Auth database config. |
 | `DAMA_DB_ENV` | — | An extra DAMA pgEnv to initialise at boot, besides those the configs declare. |
 | `DMS_SPLIT_MODE` | `per-app` | `legacy` or `per-app` table layout, when the config sets no `splitMode`. A legacy-layout database must say `legacy` here or in its config; since 2026-11-10 nothing infers it (see `../packages/dms-server/CLAUDE.md`). |
+| `DMS_LOG_GRAPH` | `0` | `1` logs a `[graph]` line per `/graph` request (method, paths, ms). Off since E3: `falcor_metrics` records the same. |
 | `DMS_LOG_REQUESTS` | `0` | `1` writes every Falcor request to `logs/requests-<ts>.jsonl` (replay with `tests/replay.js`). |
 | `NODE_ENV` | — | `development` lets two-part hosts (`x.localhost`) carry a subdomain. |
 | `DMS_EXIT_ON_UNCAUGHT` | unset | `1` exits on an uncaught exception instead of logging and staying up (`utils/process-safety.js`). |
@@ -129,6 +130,10 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_TELEMETRY_MAX_APPEND` | `5000` | Appended rows (events, error samples) per table per minute; more are dropped and counted. |
 | `DMS_TELEMETRY_FLUSH_MS` | `60000` | How often closed minutes are written. Tests shorten it. |
 | `DMS_TELEMETRY_HTTP` | `on` | `off` stops timing requests (`http_metrics`, `telemetry/http.js`). |
+| `DMS_TELEMETRY_DB` | `on` | `off` stops timing database statements (`db_metrics`, `slow_queries`, the per-request `db_queries` / `db_ms`; `telemetry/db.js`). |
+| `DMS_TELEMETRY_SLOW_MS` | `500` | A statement this slow or slower is kept as a `slow_queries` sample (fingerprint, ms, rows, route). |
+| `DMS_TELEMETRY_SLOW_MAX` | `100` | Slow samples kept per process a minute; `db_metrics.slow` still counts the rest. |
+| `DMS_TELEMETRY_FALCOR` | `on` | `off` stops timing Falcor routes (`falcor_metrics`, `telemetry/falcor.js`). |
 | `DMS_TELEMETRY_PROCESS` | `on` | `off` stops the 10-second process sampler (`process_metrics`, `pool_metrics`, `telemetry/process.js`). |
 
 ## Sync

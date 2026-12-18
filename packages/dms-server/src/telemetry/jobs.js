@@ -11,12 +11,15 @@
  *    together, summed in JS (histogram buckets add element by element, the same code in both dialects) into
  *    <table>_hourly. The insert and the table's high-water mark (`rollup:<table>`) commit in one transaction, so a
  *    rerun never doubles an hour. At most MAX_HOURS hours per table per tick.
+ *  - pg_stat_statements: each tick, a snapshot of every open Postgres database that has the extension
+ *    (pgStatements.js; E3).
  *  - Retention: rows older than the table's period are deleted in batches of BATCH, with a pause between batches,
  *    so no delete holds a long lock.
  */
 
 const H = require('./histogram');
 const T = require('./index');
+const pgStatements = require('./pgStatements');   // defines its table before any tick ensures and prunes tables
 
 const TICK_MS = 10 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -153,12 +156,12 @@ async function pruneTable(db, table, timeCol, cutoff) {
 
 /**
  * One tick. `force` runs retention even if it ran within the day. Resolves to a summary; never rejects.
- * `db` and `now` are for tests.
+ * `db`, `now` and `pgDatabases` ([[config name, adapter]] for the pg_stat_statements snapshot) are for tests.
  */
-function runJobs({ db = null, now = Date.now(), force = false } = {}) {
+function runJobs({ db = null, now = Date.now(), force = false, pgDatabases = null } = {}) {
     if (running) return running;
-    running = (async () => {
-        const summary = { at: iso(now), lease: false, rolled: {}, pruned: {}, error: null };
+    running = require('./db').quiet(async () => {     // untimed: telemetry's own statements
+        const summary = { at: iso(now), lease: false, rolled: {}, pruned: {}, pg: {}, error: null };
         try {
             db = db || T.getDmsDb();
             await T.ensureTables(db);
@@ -170,6 +173,7 @@ function runJobs({ db = null, now = Date.now(), force = false } = {}) {
                     if (n) summary.rolled[def.name] = n;
                 }
             }
+            summary.pg = await pgStatements.snapshot({ databases: pgDatabases, now });
             const last = await getState(db, 'retention:last');
             if (force || !last || now - ms(last) >= DAY) {
                 for (const def of T.tables.values()) {
@@ -191,7 +195,7 @@ function runJobs({ db = null, now = Date.now(), force = false } = {}) {
             lastRun = summary;
         }
         return summary;
-    })();
+    });
     return running;
 }
 

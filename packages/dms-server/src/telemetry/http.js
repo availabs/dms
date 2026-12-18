@@ -15,19 +15,24 @@
  *    extension's class (`[static js]`), never the file;
  *  - anything else: `[unmatched]`.
  *
+ * Database work (E3): each request runs in telemetry/db.js `context()`, so the statements it causes add to its
+ * `db_queries` / `db_ms` (and the `db_queries` histogram, for "p95 queries per request").
+ *
  * App: `requestApp(req)` (dms_app / X-DMS-App), a matched route's `:app` parameter, else the Host's app from a
  * cache filled off the request path (appSettings/store.js appForHost). A miss records '' and starts the lookup,
  * so the host's later requests are attributed.
  */
 
 const T = require('./index');
+const dbTelemetry = require('./db');
 
 const TABLE = 'http_metrics';
 T.defineTable(TABLE, {
     kind: 'aggregate',
     key: ['app', 'kind', 'method', 'route', 'status_class'],
-    measures: ['requests', 'errors', 'refused', 'timeouts', 'aborted', 'bytes_out'],
-    histograms: ['duration'],
+    measures: ['requests', 'errors', 'refused', 'timeouts', 'aborted', 'bytes_out',
+        'db_queries', { name: 'db_ms', type: 'real' }],   // the most in one request: the db_queries histogram's max
+    histograms: ['duration', 'db_queries'],
     retention: { raw: '30d', hourly: '1y' },
 });
 
@@ -62,6 +67,7 @@ function appOfHost(host, now) {
 }
 
 function appOf(req, now) {
+    if (typeof req.telemetryApp === 'string' && APP_RE.test(req.telemetryApp)) return req.telemetryApp;   // a handler that knows it
     const named = (req.query && req.query.dms_app) || req.headers['x-dms-app'];
     if (typeof named === 'string' && APP_RE.test(named)) return named;
     const p = req.route && req.params && req.params.app;
@@ -105,7 +111,7 @@ function routeOf(req) {
 const statusClass = (s) => (s >= 500 ? '5xx' : s >= 400 ? '4xx' : s >= 300 ? '3xx' : s >= 200 ? '2xx' : '1xx');
 
 // ── the middleware ────────────────────────────────────────────────────────────────────────────────
-function record(req, res, t0, aborted) {
+function record(req, res, t0, aborted, ctx) {
     try {
         const ms = Number(process.hrtime.bigint() - t0) / 1e6;
         const { kind, route } = routeOf(req);
@@ -119,8 +125,11 @@ function record(req, res, t0, aborted) {
             timeouts: status === 408 ? 1 : 0,
             aborted: aborted ? 1 : 0,
             bytes_out: len,
+            db_queries: ctx.queries,
+            db_ms: ctx.dbMs,
         });
         T.observe(TABLE, key, 'duration', ms);
+        T.observe(TABLE, key, 'db_queries', ctx.queries);
     } catch { /* telemetry never breaks a request */ }
 }
 
@@ -129,9 +138,12 @@ function middleware() {
         if (!enabled) return next();
         const t0 = process.hrtime.bigint();
         let done = false;
-        res.once('finish', () => { if (!done) { done = true; record(req, res, t0, false); } });
-        res.once('close', () => { if (!done) { done = true; record(req, res, t0, !res.writableFinished); } });
-        next();
+        dbTelemetry.context(req, () => {
+            const ctx = dbTelemetry.currentContext();
+            res.once('finish', () => { if (!done) { done = true; record(req, res, t0, false, ctx); } });
+            res.once('close', () => { if (!done) { done = true; record(req, res, t0, !res.writableFinished, ctx); } });
+            next();
+        });
     };
 }
 
@@ -147,4 +159,4 @@ function _reset({ env = null, resolve = null } = {}) {
     if (resolve) resolveHost = resolve;
 }
 
-module.exports = { middleware, mark, routeOf, configure, TABLE, _reset, _hosts: hosts };
+module.exports = { middleware, mark, routeOf, appOf, configure, TABLE, _reset, _hosts: hosts };

@@ -258,6 +258,27 @@ function observe(name, key, histogram, value) {
     } catch (e) { meta.dropped++; }
 }
 
+/** count + observe on one key in a single lookup: `observations` is { histogram: value }. For a hot caller (one
+ *  call per database statement) whose key is long: the key string is built once instead of twice. */
+function tally(name, key, measures, observations) {
+    if (!on) return;
+    try {
+        sampled(() => {
+            const def = tables.get(name);
+            if (!def || def.kind !== 'aggregate') { meta.dropped++; return; }
+            roll(clock());
+            const e = entry(cur, def, keyValues(def, key));
+            if (measures) addMeasures(def, e, measures);
+            for (const h in observations) {
+                const v = +observations[h];
+                if (!def.histSet.has(h) || !Number.isFinite(v)) { meta.dropped++; continue; }
+                H.add(e.h[h] || (e.h[h] = H.create()), v);
+            }
+            scheduleFlush();
+        });
+    } catch (e) { meta.dropped++; }
+}
+
 function append(name, row) {
     if (!on) return;
     try {
@@ -326,6 +347,9 @@ function physicalTables(db, def) {
 /** CREATE TABLE / INDEX IF NOT EXISTS for every defined table. Outside any transaction (the cache must not
  *  record a CREATE that rolls back). `executor` defaults to the db. */
 async function ensureTables(db, executor = db) {
+    return require('./db').quiet(() => ensureTablesNow(db, executor));   // untimed: telemetry's own statements
+}
+async function ensureTablesNow(db, executor) {
     for (const def of tables.values()) {
         for (const p of physicalTables(db, def)) {
             const cacheKey = `${db.type}:${p.table}`;
@@ -446,7 +470,7 @@ function flush({ includeCurrent = false } = {}) {
     const fresh = closed; closed = [];
     const again = retry; retry = [];
     const batch = again.concat(fresh);
-    flushing = (async () => {
+    flushing = require('./db').quiet(async () => {      // untimed: the writer's own statements
         const db = getDmsDb();
         const t0 = process.hrtime.bigint();
         // busy: time the event loop was ours (building rows, serialising parameters); the rest is waiting on the db.
@@ -492,7 +516,7 @@ function flush({ includeCurrent = false } = {}) {
         } finally {
             flushing = null;
         }
-    })();
+    });
     return flushing;
 }
 
@@ -597,7 +621,7 @@ function _reset({ db = null, now = null, env = null } = {}) {
 }
 
 module.exports = {
-    defineTable, count, observe, append, flush, flushNow, activate, configure, purgeApp, status, ensureTables,
+    defineTable, count, observe, tally, append, flush, flushNow, activate, configure, purgeApp, status, ensureTables,
     tableOf, columnsOf, physicalTables, parseBuckets, getDmsDb, tableExists,
     tables, HOST, PID, MINUTE, OVERFLOW, _reset,
     _state: () => ({ cur, closed, retry, meta }),

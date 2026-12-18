@@ -299,6 +299,7 @@ app.post('/track/visit', async (req, res) => {
   try {
     const { app: visitApp, pageId, url, action } = req.body || {};
     if (!visitApp) return res.status(400).json({ error: 'app is required' });
+    req.telemetryApp = visitApp;   // the site it counts under in http_metrics (telemetry/http.js appOf)
     const userId = req.availAuthContext?.user?.id || null;
     const { getDb } = require('./db');
     const db = getDb(process.env.DMS_DB_ENV || 'dms-sqlite');
@@ -315,10 +316,11 @@ app.post('/track/visit', async (req, res) => {
   }
 });
 
-// Log graph requests to console. Uses res.on('finish') so the parsed Falcor
-// context (set by falcor-express on req._falcorContext) is always available,
+// Log graph requests to console, with DMS_LOG_GRAPH=1 only: telemetry's falcor_metrics and slow_queries hold what
+// this line was read for (plat_observability E3 D-E3-2, owner 2026-12-16; ~1 KB of log a second per visitor). Uses
+// res.on('finish') so the parsed Falcor context (set by falcor-express on req._falcorContext) is always available,
 // avoiding body-parser timing issues with URL-encoded POST bodies.
-app.use('/graph', (req, res, next) => {
+if (process.env.DMS_LOG_GRAPH === '1') app.use('/graph', (req, res, next) => {
   res.on('finish', () => {
     const ctx = req._falcorContext;
     let method, detail = '';

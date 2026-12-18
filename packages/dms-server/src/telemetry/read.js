@@ -6,6 +6,14 @@
  *                                                           refused, timeouts, aborted, bytes_out, p50, p95, p99, max }]
  *   saturation(db, { from, to, by? })                    → { processes: […], pools: […], series?: […] }
  *
+ * E3 (planning/tasks/current/observability-e3-inefficiencies.md §8), each sorted most costly first, `limit` rows:
+ *   topQueries(db, { from, to, by: 'total'|'calls'|'p95'|'rows', dbName? })   db_metrics by fingerprint
+ *   topFalcor(db, { from, to, app?, by: 'total'|'calls'|'p95' })              falcor_metrics by route pattern
+ *   requestLoad(db, { from, to, app? })        http_metrics routes by p95 queries per request, with DB-time share
+ *   syncLoad(db, { from, to, app? })           sync_metrics by app and op
+ *   slowSamples(db, { from, to, app? })        slow_queries, slowest first
+ *   pgStatements(db, { from, to, dbName? })    pg_statements deltas by statement (empty without the extension)
+ *
  * `from` / `to`: ms or anything Date parses; `to` exclusive. A window within the raw period and up to 48 hours
  * reads minute rows; a longer or older one reads the `_hourly` rollup plus the minute rows the rollup hasn't
  * reached yet (job_state `rollup:<table>`). Histograms add bucket by bucket; percentiles are estimated from the
@@ -16,6 +24,10 @@ const H = require('./histogram');
 const T = require('./index');
 require('./http');
 require('./process');
+require('./db');
+require('./falcor');
+require('./sync');
+require('./pgStatements');
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -177,4 +189,113 @@ async function saturation(db, { from, to, by = null, now = Date.now() } = {}) {
     return out;
 }
 
-module.exports = { golden, saturation, rowsOf };
+// ── E3 ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Group rows by `names`, summing `sums`, taking the max of `maxes`, merging histogram `hist`. */
+function groupRows(rows, names, { sums = [], maxes = [], hist = 'duration' } = {}) {
+    const groups = new Map();
+    for (const r of rows) {
+        const k = names.map(n => r[n]);
+        const ks = JSON.stringify(k);
+        let g = groups.get(ks);
+        if (!g) {
+            g = { k, h: H.create() };
+            for (const m of sums) g[m] = 0;
+            for (const m of maxes) g[m] = null;
+            groups.set(ks, g);
+        }
+        for (const m of sums) g[m] += +r[m] || 0;
+        for (const m of maxes) if (r[m] !== null && r[m] !== undefined && (g[m] === null || +r[m] > g[m])) g[m] = +r[m];
+        if (hist) { const h = histOf(r, hist); if (h) H.merge(g.h, h); }
+    }
+    return [...groups.values()].map(g => {
+        const o = {};
+        names.forEach((n, i) => { o[n] = g.k[i]; });
+        for (const m of sums) o[m] = round(g[m]);
+        for (const m of maxes) o[m] = g[m];
+        if (hist) Object.assign(o, { p50: round(H.percentile(g.h, 0.5)), p95: round(H.percentile(g.h, 0.95)), max: round(g.h.max), hist_sum: g.h.sum, hist_count: g.h.count });
+        return o;
+    });
+}
+
+const SORTS = { total: 'total_ms', calls: 'calls', p95: 'p95', rows: 'rows' };
+const take = (list, by, limit) => {
+    const f = SORTS[by] || by;
+    list.sort((a, b) => (+b[f] || 0) - (+a[f] || 0));
+    return list.slice(0, Math.max(1, Math.min(1000, +limit || 50)));
+};
+const strip = (o) => { delete o.hist_sum; delete o.hist_count; return o; };
+
+async function topQueries(db, { from, to, by = 'total', dbName = null, limit = 50, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = [], params = [];
+    if (dbName) { where.push('db = ?'); params.push(dbName); }
+    const { rows } = await rowsOf(db, 'db_metrics', { from, to, where, params, now });
+    const list = groupRows(rows, ['db', 'fingerprint', 'op'], { sums: ['calls', 'errors', 'rows', 'total_ms', 'slow'] })
+        .map(o => strip({ ...o, mean_ms: o.calls ? round(o.total_ms / o.calls) : null }));
+    return take(list, by, limit);
+}
+
+async function topFalcor(db, { from, to, app = null, by = 'total', limit = 50, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = [], params = [];
+    if (app !== null && app !== undefined) { where.push('app = ?'); params.push(app); }
+    const { rows } = await rowsOf(db, 'falcor_metrics', { from, to, where, params, now });
+    const list = groupRows(rows, ['app', 'method', 'route'], { sums: ['calls', 'errors', 'paths', 'returned'] })
+        .map(o => strip({ ...o, total_ms: round(o.hist_sum), mean_ms: o.calls ? round(o.hist_sum / o.calls) : null,
+            paths_per_call: o.calls ? round(o.paths / o.calls) : null }));
+    return take(list, by, limit);
+}
+
+async function requestLoad(db, { from, to, app = null, limit = 50, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = [], params = [];
+    if (app !== null && app !== undefined) { where.push('app = ?'); params.push(app); }
+    const { rows } = await rowsOf(db, 'http_metrics', { from, to, where, params, now });
+    const byQueries = groupRows(rows, ['app', 'kind', 'method', 'route'], { sums: ['requests', 'db_queries', 'db_ms'], hist: 'db_queries' });
+    const byTime = new Map(groupRows(rows, ['app', 'kind', 'method', 'route'], { hist: 'duration' }).map(o => [JSON.stringify([o.app, o.kind, o.method, o.route]), o.hist_sum]));
+    const list = byQueries.filter(o => o.db_queries > 0).map(o => {
+        const totalMs = byTime.get(JSON.stringify([o.app, o.kind, o.method, o.route])) || 0;
+        return {
+            app: o.app, kind: o.kind, method: o.method, route: o.route, requests: o.requests,
+            queries_per_request: o.requests ? round(o.db_queries / o.requests) : null,
+            queries_p95: o.p95, queries_max: o.max,
+            db_ms: o.db_ms, db_ms_per_request: o.requests ? round(o.db_ms / o.requests) : null,
+            db_share: totalMs ? round(o.db_ms / totalMs) : null,
+        };
+    });
+    list.sort((a, b) => (b.queries_p95 || 0) - (a.queries_p95 || 0) || (b.queries_per_request || 0) - (a.queries_per_request || 0));
+    return list.slice(0, Math.max(1, Math.min(1000, +limit || 50)));
+}
+
+async function syncLoad(db, { from, to, app = null, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = [], params = [];
+    if (app !== null && app !== undefined) { where.push('app = ?'); params.push(app); }
+    const { rows } = await rowsOf(db, 'sync_metrics', { from, to, where, params, now });
+    return take(groupRows(rows, ['app', 'op'], { sums: ['calls', 'changes', 'too_large'], maxes: ['changes_max', 'behind_max'] }).map(strip), 'calls', 1000);
+}
+
+async function slowSamples(db, { from, to, app = null, limit = 100 } = {}) {
+    from = toMs(from); to = toMs(to);
+    await T.ensureTables(db);
+    const params = [iso(from), iso(to)];
+    let sql = `SELECT ts, host, pid, db, fingerprint, op, ms, rows, app, kind, route FROM ${T.tableOf(db, 'slow_queries')} WHERE ts >= $1 AND ts < $2`;
+    if (app !== null && app !== undefined) { sql += ' AND app = $3'; params.push(app); }
+    sql += ` ORDER BY ms DESC LIMIT ${Math.max(1, Math.min(1000, +limit || 100))}`;
+    const { rows } = await db.query(sql, params);
+    return rows.map(r => ({ ...r, ms: +r.ms, rows: r.rows === null ? null : +r.rows, pid: +r.pid }));
+}
+
+async function pgStatements(db, { from, to, dbName = null, by = 'total', limit = 50, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = [], params = [];
+    if (dbName) { where.push('db = ?'); params.push(dbName); }
+    const { rows } = await rowsOf(db, 'pg_statements', { from, to, where, params, now });
+    const list = groupRows(rows, ['db', 'queryid', 'query'], { sums: ['calls', 'total_ms', 'rows', 'shared_blks_hit', 'shared_blks_read', 'temp_blks_written'], hist: null })
+        .map(o => ({ ...o, mean_ms: o.calls ? round(o.total_ms / o.calls) : null,
+            cache_hit_pct: o.shared_blks_hit + o.shared_blks_read ? round((o.shared_blks_hit / (o.shared_blks_hit + o.shared_blks_read)) * 100) : null }));
+    return take(list, by, limit);
+}
+
+module.exports = { golden, saturation, rowsOf, topQueries, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements };

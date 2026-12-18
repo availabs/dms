@@ -36,6 +36,8 @@ T.defineTable('process_metrics', {
         { name: 'loop_p99_ms', type: 'real', agg: 'max' }, { name: 'loop_max_ms', type: 'real', agg: 'max' },
         { name: 'active_handles', agg: 'max' },
         { name: 'ws_clients', agg: 'max' }, { name: 'sync_rooms', agg: 'max' }, 'ws_broadcasts', { name: 'ws_broadcast_kb', type: 'real' },
+        // the dataset result cache (routes/uda/resultCache.js), deltas since the last sample (E3)
+        'uda_cache_queries', 'uda_cache_hits', 'uda_cache_misses', 'uda_cache_evictions',
     ],
     retention: { raw: '30d', hourly: '1y' },
 });
@@ -59,7 +61,9 @@ let heapLimitMb = null;
 let sources = {
     ws: () => { try { return require('../routes/sync/ws').stats(); } catch { return null; } },
     pools: () => { try { return require('../db').listPools(); } catch { return []; } },
+    udaCache: () => { try { return require('../routes/uda/resultCache').resultCache().stats(); } catch { return null; } },
 };
+let prevUda = null;
 
 function sample() {
     try {
@@ -87,6 +91,12 @@ function sample() {
         }
         const ws = sources.ws();
         if (ws) Object.assign(m, { ws_clients: ws.clients, sync_rooms: ws.rooms, ws_broadcasts: ws.broadcasts, ws_broadcast_kb: ws.broadcastKB });
+        const uda = sources.udaCache();
+        if (uda && uda.mode !== 'off') {
+            const d = (k) => Math.max(0, (+uda[k] || 0) - (prevUda ? +prevUda[k] || 0 : 0));
+            Object.assign(m, { uda_cache_queries: d('queries'), uda_cache_hits: d('hits'), uda_cache_misses: d('misses'), uda_cache_evictions: d('evictions') });
+            prevUda = { queries: uda.queries, hits: uda.hits, misses: uda.misses, evictions: uda.evictions };
+        }
         T.count('process_metrics', {}, m);
         for (const p of sources.pools() || []) {
             const waiting = +p.waiting || 0;

@@ -336,7 +336,8 @@ function getDb(pgEnv) {
   }
 
   const config = loadConfig(pgEnv);
-  databases[pgEnv] = createAdapter(config);
+  // every statement timed by its fingerprint under the config name (telemetry/db.js; plat_observability E3)
+  databases[pgEnv] = require('../telemetry/db').instrument(createAdapter(config), pgEnv);
 
   // Support multi-role configs: "role": "dms" or "role": ["dms", "auth"]
   const roles = Array.isArray(config.role) ? config.role : [config.role];
@@ -519,6 +520,11 @@ function getPostgresCredentials(pgEnv) {
 }
 
 /** Open Postgres pools, for the telemetry sampler (telemetry/process.js): [{ name, total, idle, waiting }]. */
+/** The adapters opened so far, as [config name, adapter] (telemetry's pg_stat_statements job). */
+function listDatabases() {
+  return Object.entries(databases).filter(([, db]) => db && typeof db === 'object');
+}
+
 function listPools() {
   const out = [];
   for (const [name, db] of Object.entries(databases)) {
@@ -533,6 +539,7 @@ function listPools() {
 module.exports = {
   getDb,
   listPools,
+  listDatabases,
   getChDb,
   awaitReady,
   getClient,
