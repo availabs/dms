@@ -1,6 +1,6 @@
 import React from "react"
 
-import { group as d3group, rollups as d3rollups } from "d3-array"
+import { rollups as d3rollups } from "d3-array"
 import get from "lodash-es/get"
 
 import { SunburstGraph, Legend } from "./avl-graph"

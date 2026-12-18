@@ -343,7 +343,7 @@ const buildInHeader = (fontStyleOptions, imageSizeOptions) => [
     //   ''            → fluid (track stays minmax(0, 1fr), matches the row default)
     //   'auto'        → track shrinks to fit the cell's natural content
     //   '<N>px' / etc → fixed CSS size; first column to claim a track wins it.
-    // See src/dms/skills/card-layout.md → "Sizing tracks (fluid / content / fixed)".
+    // See src/dms/packages/dms-skills/card-layout.md → "Sizing tracks (fluid / content / fixed)".
     { type: 'input', inputType: 'text', label: 'Cell Width', key: 'cellWidth' },
     // Content V-Align — where this cell's CONTENT sits inside the cell, with the
     // cell still filling its row (so every cell border keeps drawing on the row's

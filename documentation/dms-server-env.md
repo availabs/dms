@@ -226,7 +226,7 @@ The Pattern Editor's Performance tab runs the perf engine on the server (`src/pe
 ## Screenshots for agents (page_screenshot)
 
 `src/screenshot` renders the site's own pages and its static apps' files in headless Chromium for the dms MCP tool
-`page_screenshot` (`planning/tasks/current/agent-design-systems-full-method.md`, P8). It needs `playwright-core`
+`page_screenshot` (`planning/tasks/completed/agent-design-systems-full-method.md`, P8). It needs `playwright-core`
 installed beside the server (an optional peer dependency) and a Chromium; without them the route answers 501 with
 what to install. It opens only the server itself, `DMS_PUBLIC_URL`, the list below and, on a hub, `<tenant>.<root>`
 for the tenant asked about, plus their content origin; the page's other requests are refused, except public https

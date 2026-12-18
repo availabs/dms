@@ -12,7 +12,7 @@ and write DMS rows as the signed-in user without ever holding the user's token. 
 DMS page.
 
 Owner, 2026-12-09: "I like the idea of the static app pattern". The first app is sf2e-aerth
-(`dms-template/planning/shared/tasks/current/sf2e-static-app-port.md`).
+(`dms-template/planning/shared/tasks/completed/sf2e-static-app-port.md` (dropped 2026-12-16`).
 
 ## Scope
 
@@ -152,7 +152,7 @@ the signed-in user. Defaults taken here, open to the owner's change:
 
 ### Phase 4: `subscribe`, uploads — PARTIAL
 - [x] `subscribe(fn, ms)` polls `list()` (default 5 s). Not wired to the sync layer's live broadcast.
-- [ ] Uploads through the bridge; what the sf2e static port needs.
+- [ ] Uploads through the bridge.
 
 ### Phase 5: docs — DONE (2026-12-14); the starter's `--static` option — NOT DONE
 - [x] `skills/building-a-static-app.md` (indexed in `skills/README.md`), `extension-points.md` row,

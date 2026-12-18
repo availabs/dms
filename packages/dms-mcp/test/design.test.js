@@ -115,7 +115,7 @@ test('the direction: fields or markdown become DIRECTION.md; incomplete ones are
   for (const h of ['## Central idea', '## Signature details', '## Type and color', '## References', '## What it is not']) assert.ok(md.includes(h), h);
   assert.deepEqual(readDirection(md).problems, []);
   assert.deepEqual(directionMarkdown(NAME, md).details.map((d) => d.slug), ['chalkboard_band', 'flour_edge', 'ticket_stub'], 'markdown round trip');
-  assert.throws(() => directionMarkdown(NAME, undefined), /needs a direction.*direction\.md/s);
+  assert.throws(() => directionMarkdown(NAME, undefined), /needs a direction.*skills\/designing-a-dms-design-system\.md/s);
   assert.throws(() => directionMarkdown(NAME, { ...DIRECTION, signature_details: DIRECTION.signature_details.slice(0, 2) }), /2 signature details; name three to five/);
   assert.throws(() => directionMarkdown(NAME, { ...DIRECTION, signature_details: [...DIRECTION.signature_details, 'a', 'b', 'c'] }), /6 signature details/);
   assert.throws(() => directionMarkdown(NAME, { ...DIRECTION, references: ['one'] }), /1 references/);
@@ -236,7 +236,7 @@ test('design_check fails a broken copy, naming the file and the fix', () => {
 test('design_check reads SECTIONS as data: the docs\' style, a doubly listed page, code in the list', () => {
   const files = scaffold();
   const nav = files.find((f) => f.path === 'ds-nav.js');
-  // the docs' own ds-nav.js (navigation.md): bare keys, single quotes, trailing commas, comments
+  // the docs' own ds-nav.js (the design skill's §7.0.2): bare keys, single quotes, trailing commas, comments
   const docsStyle = `(function () {
   var TITLE = 'Harbor design system';
   var SECTIONS = [
@@ -304,7 +304,8 @@ test('theme_publish refuses keys the design shows but the theme leaves at the de
   assert.match(msg, /sidenav/);
   assert.match(msg, /topNav/);
   assert.doesNotMatch(msg, /\bbutton\b,/);
-  const keys = w.map((x) => x.key).filter((k) => k !== 'topNav');
+  // kept on purpose: each key with its reason (design_to_live_page_fixes.md, P6)
+  const keys = Object.fromEntries(w.map((x) => x.key).filter((k) => k !== 'topNav').map((k) => [k, `checked ${k} against components.html: same look`]));
   assert.match(publishGate(w, keys), /topNav/); // a misnamed key can't be kept
   assert.equal(publishGate(w.filter((x) => x.key !== 'topNav'), keys), null);
   assert.equal(publishGate([]), null);

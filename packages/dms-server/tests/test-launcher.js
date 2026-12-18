@@ -88,11 +88,26 @@ test('an app folder: server render on, the app folder and the site name set for 
 
 test('flags', () => {
   assert.deepStrictEqual(parseArgs(['--port', '4000', '--host', '0.0.0.0', '--no-ssr']), { ssr: false, help: false, port: '4000', host: '0.0.0.0' });
+  assert.strictEqual(parseArgs(['--production']).production, true);
   assert.throws(() => parseArgs(['--port']), /needs a value/);
   assert.throws(() => parseArgs(['--nope']), /Unknown option/);
   const env = {}; prepare(os.tmpdir(), { ...env, DMS_DB_ENV: 'x', JWT_SECRET: 's', DMS_VAR_DIR: '/v' }, {});
   assert.strictEqual(appName('@scope/Some App!'), 'some_app');
   assert.strictEqual(appName(''), 'app');
+});
+
+test('the server ends when the launcher ends, even when the launcher is killed outright', () => {
+  // a launcher stand-in: starts a never-ending child the way bin/dms-server.js does, prints its pid, exits at once
+  const guard = path.join(__dirname, '../bin/exit_with_launcher.js');
+  const launcher = `const { spawn } = require('child_process');
+    const c = spawn(process.execPath, ['--require', ${JSON.stringify(guard)}, '-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], detached: true });
+    c.on('spawn', () => { console.log(c.pid); process.kill(process.pid, 'SIGKILL'); });`;
+  const out = require('child_process').spawnSync(process.execPath, ['-e', launcher], { encoding: 'utf8' });
+  const pid = Number(out.stdout.trim());
+  assert.ok(pid > 0, `no child pid: ${out.stdout} ${out.stderr}`);
+  const alive = () => { try { process.kill(pid, 0); return true; } catch (e) { return false; } };
+  for (let i = 0; i < 50 && alive(); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  if (alive()) { process.kill(pid, 'SIGKILL'); throw new Error('the child outlived its launcher'); }
 });
 
 console.log('var-dir');

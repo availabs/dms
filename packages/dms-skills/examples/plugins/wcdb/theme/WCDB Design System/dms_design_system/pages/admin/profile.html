@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-density="cozy">
+<head>
+  <meta charset="utf-8">
+  <title>WCDB Admin · Profile</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../../_shared.css">
+</head>
+<body>
+
+<!-- ============================================================
+     LAYOUT · app — the auth pattern's MANAGE pages (users / groups / profile).
+     These render through the auth pattern's AdminLayout, which takes the
+     pattern's default layout options — the same options the login page's
+     notch reads. So there is NO admin rail here: a rail on this pattern would
+     also appear on the sign-in page. The three manage links ride in the notch
+     instead (Layout puts AdminLayout's navItems into whichever nav is
+     `nav: "main"` — the topNav), and the content is one left-hugging column
+     (`mr-auto`, skill §7.3.1), the way every other admin page is set.
+
+     The page-header row (title + hairline + "Add new") is HARDCODED in
+     authUsers.jsx / authGroups.jsx today (`border-b-2 border-blue-400`,
+     `text-gray-700`); what is drawn here is the intended treatment and needs
+     a small, key-gated library change to land. The table, inputs, pills and
+     dialogs are the global theme's and need nothing new.
+     ============================================================ -->
+<div data-dms-layout="app"
+     class="bg-[var(--page-bg)] text-[color:var(--ink-1)] font-[family-name:var(--font-sans)]">
+
+  <!-- ============================================================
+       TOPNAV · theme.topnav.styles[0] "wcdb" — A NOTCH, NOT A BAR.
+       layoutContainer1 is `fixed top-0 z-50` with NO width, so the whole
+       nav shrink-wraps to its content. The page background is carried by
+       each MENU container, never by the header — that is what lets the
+       hero card sit beside the bar and cut up underneath it. The right
+       menu closes the notch with `lg:rounded-br-[28px]`.
+  
+       The two 20x20 curve widgets mask the joins. They position against
+       this FIXED container (no menu container is `relative`), which is
+       why left-[7px]/top-[56px] lands just below the bar on the left and
+       -right-[20px]/top-[8px] lands just past its right end.
+       Source: wcdb_theme.js layout.options.topNav + widgets.jsx.
+       ============================================================ -->
+  <header class="fixed top-0 z-50">
+    <div class="w-full">
+      <div class="w-full h-14 flex items-center">
+        <div class="flex items-center w-full h-full">
+
+          <!-- leftMenuContainer · [NavLeftStyleWidget, Logo] -->
+          <div class="flex items-center bg-[var(--page-bg)] h-14">
+            <!-- NavLeftStyleWidget -->
+            <div class="absolute left-[7px] top-[56px]">
+              <!-- decorative -->
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M0 0L0 20C0 8.95431 8.95431 0 20 0L0 0Z" fill="var(--page-bg)"/></svg>
+            </div>
+            <a href="../home.html" class="items-center flex pt-1 pl-4">
+              <!-- theme.logo — live theme serves /themes/wcdb/logo_white.svg -->
+              <img src="../../assets/logo_white.svg" alt="WCDB 90.9 FM" class="h-12 wcdb-logo-img">
+            </a>
+          </div>
+
+          <!-- centerMenuContainer · AdminLayout's navItems (Profile · Users · Groups),
+               the same `navitem` treatment as the public notch. -->
+          <div class="hidden lg:flex items-center flex-1 h-full overflow-visible gap-1 px-2 bg-[var(--page-bg)]">
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./profile.html" data-active="true">Profile</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./users.html">Users</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./groups.html">Groups</a>
+          </div>
+
+          <!-- rightMenuContainer · [ThemeModeToggle, NavRightStyleWidget]
+               The auth pattern's topNav options drop the UserMenu — you are
+               on the sign-in page already. -->
+          <div class="hidden md:flex h-full items-center pr-4 gap-2 bg-[var(--page-bg)] lg:rounded-br-[28px]">
+            <!-- UserMenu · signed-in state (auth/components/menu.jsx): avatar disc
+                 opening the profile / logout menu. -->
+            <button type="button" aria-label="Account" class="inline-flex items-center justify-center size-8 rounded-full bg-[var(--bg-3)] font-[family-name:var(--font-mono)] text-[10px] tracking-[0.06em] uppercase text-[color:var(--ink-2)]">AM</button>
+            <!-- ThemeModeToggle — renders Moon while data-mode="dark" (the default) -->
+            <button type="button" data-mockup-theme-toggle aria-label="Light mode" title="Light mode"
+                    class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+              <!-- icon: Moon -->
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <!-- NavRightStyleWidget -->
+            <div class="absolute -right-[20px] top-[8px]">
+              <!-- decorative -->
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M0 0L0 20C0 8.95431 8.95431 0 20 0L0 0Z" fill="var(--page-bg)"/></svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- LAYOUT.wrapper · layout.styles "app" -->
+  <div class="relative isolate flex min-h-svh w-full">
+    <div class="flex-1 flex items-start flex-col items-stretch max-w-full min-h-screen min-w-0">
+      <div class="flex flex-1 items-start w-full min-w-0">
+        <div class="flex-1 flex flex-col min-w-0">
+
+          <!-- ============================================================
+               LAYOUTGROUP · content — `authPages.container` clears the fixed
+               notch (pt-16); the group is the theme's plain `content` style.
+               ============================================================ -->
+          <div data-dms-group="content" class="pt-16 w-full flex-1 flex flex-row p-2 min-w-0">
+            <div class="flex flex-1 w-full max-w-[1100px] flex-col relative text-[color:var(--ink-1)] px-4 pt-3 min-w-0 mr-auto">
+
+              <!-- ============================================================
+                   SECTION · lexical:page-header — the component's header row. Today it is
+                   hardcoded (`border-b-2 border-blue-400` / `text-gray-700`);
+                   this is the treatment to land behind a theme key.
+                   ============================================================ -->
+              <section data-dms-section="lexical:page-header" class="pt-1 pb-5">
+                <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 flex-wrap font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase mb-4">
+                  <a href="../admin/playlist.html" class="text-[color:var(--ink-4)] hover:text-[color:var(--ink-2)] transition-colors">Admin</a>
+                  <span class="text-[color:var(--ink-4)]"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="text-[color:var(--ink-4)]">Account</span>
+                  <span class="text-[color:var(--ink-4)]"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="text-[color:var(--ink-2)]" aria-current="page">user@example.edu</span>
+                </nav>
+                <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <div class="flex items-baseline gap-4">
+                    <h1 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[clamp(30px,3.2vw,42px)] leading-[0.95] tracking-[-0.005em] text-[color:var(--ink-1)] m-0">user@example.edu</h1>
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] tabular-nums">Admin · Webmaster</span>
+                  </div>
+
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · card:profile — profile.jsx renders the signed-in
+                   email and a Reset Password link, nothing more. The group line
+                   in the header is the one addition this design asks for.
+                   ============================================================ -->
+              <section data-dms-section="card:profile" class="mb-6">
+                <div class="rounded-[18px] bg-[var(--card-bg)] px-7 py-6 max-w-[560px] flex flex-col gap-4">
+                  <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-4)]">Account</div>
+                  <p class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.45] text-[color:var(--ink-2)] m-0">You sign in with your email. Changing your password signs out every other device.</p>
+                  <div><a href="../auth-reset.html" class="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] border-b border-transparent hover:border-[var(--line-3)] pb-0.5 transition-colors">Reset password →</a></div>
+                </div>
+              </section>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mockup runtime (theme toggle). Dev scaffolding only. -->
+<script src="../../mockup.js"></script>
+<!-- Shared, section-contextual nav widget (skill §7.0.2). Dev scaffolding only. -->
+<script src="../../ds-nav.js"></script>
+
+</body>
+</html>

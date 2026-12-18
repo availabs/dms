@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>NYS Freight Atlas · Home</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="_shared.css"/>
+</head>
+<body class="tny-pane">
+
+<!--
+  freight-atlas-home.html · SURFACE 1 of 6 — the Atlas home, as an IN-APP dashboard.
+  Layout `app` · shared Freight Atlas SideNav (Home active) — matches the About page chrome.
+  Standout statistics + graphs from the 2024 plan (cross-cutting overlay themes ride along under the
+  KPI strip); the freight PROJECT PIPELINE by SFY Let (§ 03, replacing the retired per-mode layer
+  cards); and a prominent set of surface cards directing users into Atlas / Gallery / Insights / Data
+  / About.
+  All text classes resolve to theme.html Type tokens; sections sit on grid-cols-12; no new primitives. -->
+
+<div class="bg-[#ECEEF2]" data-dms-layout="app">
+  <div class="relative isolate flex min-h-svh w-full max-lg:flex-col">
+    <div class="flex-1 flex flex-col items-stretch max-w-full min-w-0 min-h-screen lg:ml-64">
+      <div class="flex flex-1 items-start min-w-0">
+
+        <!-- ════════ SIDENAV · Freight Atlas (Home active) ════════ -->
+        <aside class="fixed inset-y-0 left-0 w-64 max-lg:hidden">
+          <div class="flex flex-col w-64 h-full z-20 bg-[#12181F]">
+            <div class="@container h-16 w-full flex px-4 py-3 items-center justify-start gap-2 bg-[#12181F]"><a href="freight-atlas-home.html" class="flex-shrink-0"><img class="h-10 w-auto" src="../assets/nys_logo_white.svg" alt="Freight Atlas"/></a><button class="flex flex-1 items-center gap-2 min-w-0"><span class="flex-1 min-w-0 text-left text-white font-display font-semibold text-[18px] tracking-wide uppercase truncate">Freight Atlas</span><!-- icon: CaretDown --><svg class="size-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button></div>
+            <div class="px-4 py-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">Atlas</div>
+            <div class="flex-1 py-4 overflow-y-auto">
+              <a href="freight-atlas-home.html" class="font-proxima font-[500] text-[15px] group flex items-center px-4 py-2.5 bg-[#1e2530] text-white border-l-[3px] border-[#FACC15] transition-all"><!-- icon: House --><svg class="size-5 mr-3 text-[#FACC15]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 10.5 9-7 9 7M5 9v11h14V9"/></svg><span class="flex-1">Home</span></a>
+              <a href="freight-atlas-map.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: Atlas --><svg class="size-5 mr-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 20 3 17V4l6 3m0 13 6-3m-6 3V7m6 10 6 3V7l-6-3m0 13V4m0 0L9 7"/></svg><span class="flex-1">Freight Atlas</span></a>
+              <a href="freight-atlas-gallery.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: Grid --><svg class="size-5 mr-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg><span class="flex-1">Maps Gallery</span></a>
+              <a href="freight-atlas-insights.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: ChartLine --><svg class="size-5 mr-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg><span class="flex-1">Freight Insights</span><!-- icon: ChevronRight --><svg class="size-3 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg></a>
+              <a href="freight-atlas-data.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: Database --><svg class="size-5 mr-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span class="flex-1">Data &amp; Downloads</span><!-- icon: ChevronRight --><svg class="size-3 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg></a>
+              <a href="freight-atlas-about.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: Book --><svg class="size-5 mr-3 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg><span class="flex-1">About &amp; The Plan</span></a>
+            </div>
+            <!-- bottomMenu · QuickLinks (QuickLinks.jsx): Data Sources · Docs · (authed) Report an issue -->
+            <div class="border-t border-[#2a3545] pt-2">
+              <a href="datasets-catalog.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: Database --><svg class="size-5 mr-3 text-slate-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg><span class="flex-1">Data Sources</span></a>
+              <a href="docs/index.html" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: Pages --><svg class="size-5 mr-3 text-slate-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12"/></svg><span class="flex-1">Docs</span></a>
+              <div class="mx-4 my-2 border-t border-white/10"></div>
+              <a href="#" class="font-proxima font-[400] text-[15px] group flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent transition-all"><!-- icon: AlertTriangle --><svg class="size-5 mr-3 text-slate-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 9v4m0 3h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><span class="flex-1">Report an issue</span></a>
+            </div>
+            <div class="border-t border-[#2a3545] py-2 px-4 flex items-center gap-3">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#37576B] to-[#1f3450] flex items-center justify-center text-white"><!-- icon: View --><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+              <div class="flex-1 min-w-0"><div class="font-display uppercase text-white text-[12px] tracking-wide truncate">Public access</div><div class="font-mono text-slate-400 text-[10px] uppercase tracking-[0.18em] truncate">no login required</div></div>
+              <a href="login.html" class="font-mono text-[9.5px] uppercase tracking-wider text-[#FACC15] hover:text-[#EAAD43]">Sign in</a>
+            </div>
+          </div>
+        </aside>
+
+        <div class="flex-1 flex flex-col h-full bg-[#ECEEF2] min-w-0">
+
+          <!-- ═════════ HERO HEADER · LayoutGroup hero ═════════ -->
+          <div class="w-full tny-hero-topo border-b border-zinc-950/10" data-dms-group="hero">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8 py-12" data-dms-section="page-header">
+              <div class="flex items-center gap-3 mb-2">
+                <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">// nysdot · 2024 state freight plan · public atlas</span>
+                <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                <span class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500 inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-emerald-500 dot-pulse"></span>data current · base 2021</span>
+              </div>
+              <h1 class="font-display font-semibold text-[52px] leading-[1.02] tracking-tight text-[#0F1722]">NYS Freight Atlas<span class="text-[#CA8A04]">.</span></h1>
+              <p class="font-proxima text-[15px] leading-[1.65] text-slate-700 mt-3 max-w-[720px]">The living, interactive companion to the 2024 New York State Freight Plan — every road, rail, port, airport, pipeline, and truck-parking layer the plan analyzes, the performance metrics behind them, and the underlying data to download. Start with the numbers below, then dive into the map, the insights, or the catalog.</p>
+              <div class="mt-6 flex flex-wrap gap-3">
+                <a href="freight-atlas-map.html" class="tny-press inline-flex items-center gap-2 px-5 h-11 bg-[#1F3F8F] hover:bg-[#16307A] border-b-4 border-[#0F2D4D] text-white font-display uppercase text-[13px] tracking-wide rounded-[6px]"><!-- icon: Atlas --><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 20 3 17V4l6 3m0 13 6-3m-6 3V7m6 10 6 3V7l-6-3m0 13V4"/></svg>Explore the map</a>
+                <a href="freight-atlas-data.html" class="inline-flex items-center gap-2 px-5 h-11 bg-white hover:bg-slate-50 border border-[#1F3F8F] text-[#1F3F8F] font-proxima text-[13.5px] font-semibold rounded-[6px]">Browse &amp; download the data</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═════════ § 01 · EXPLORE THE ATLAS (direct users) ═════════ -->
+          <div class="w-full bg-[#ECEEF2] py-12" data-dms-group="content">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8" data-dms-section="explore">
+              <div class="flex items-center gap-2 mb-6"><span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">// 01</span><h2 class="font-display font-medium text-[22px] leading-[1.2] text-[#0F1722]">Explore the Atlas.</h2></div>
+              <div class="grid grid-cols-12 gap-6">
+
+                <!-- Freight Atlas (map) — feature card -->
+                <a href="freight-atlas-map.html" class="col-span-12 lg:col-span-6 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden hover:border-[#37576B] transition-colors flex flex-col sm:flex-row">
+                  <div class="sm:w-40 h-28 sm:h-auto tny-map flex-shrink-0"></div>
+                  <div class="p-5 flex-1">
+                    <div class="flex items-center gap-2 mb-1"><span class="font-mono text-[10px] uppercase tracking-[0.18em] text-[#CA8A04]">interactive map</span><span class="font-mono text-[9.5px] uppercase tracking-wider text-slate-400">· 56 layers</span></div>
+                    <div class="font-display font-medium text-[20px] leading-[1.2] text-[#0f1722]">Freight Atlas</div>
+                    <p class="mt-1 font-proxima text-[12.5px] text-slate-600 leading-[1.55]">The flagship map — every mode and overlay on one canvas, with the 2021↔2050 vintage toggle, feature popups, and per-layer download.</p>
+                    <div class="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">open the map →</div>
+                  </div>
+                </a>
+
+                <!-- Data & Downloads — feature card -->
+                <a href="freight-atlas-data.html" class="col-span-12 lg:col-span-6 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden hover:border-[#37576B] transition-colors flex flex-col sm:flex-row">
+                  <div class="sm:w-40 h-28 sm:h-auto bg-[#0F2D4D] flex-shrink-0 flex items-center justify-center"><!-- icon: Download --><svg class="size-10 text-white/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg></div>
+                  <div class="p-5 flex-1">
+                    <div class="flex items-center gap-2 mb-1"><span class="font-mono text-[10px] uppercase tracking-[0.18em] text-[#CA8A04]">data &amp; downloads</span><span class="font-mono text-[9.5px] uppercase tracking-wider text-slate-400">· 24 datasets</span></div>
+                    <div class="font-display font-medium text-[20px] leading-[1.2] text-[#0f1722]">Data &amp; Downloads</div>
+                    <p class="mt-1 font-proxima text-[12.5px] text-slate-600 leading-[1.55]">The catalog — every layer to download in CSV, GeoJSON, Shapefile, or GeoPackage, with data dictionaries, vintages, and a Falcor API. No login.</p>
+                    <div class="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">browse the catalog →</div>
+                  </div>
+                </a>
+
+                <!-- Three smaller surface cards -->
+                <a href="freight-atlas-gallery.html" class="col-span-12 md:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 hover:border-[#37576B] transition-colors">
+                  <div class="size-10 rounded bg-[#1F3F8F]/10 flex items-center justify-center text-[#1F3F8F] mb-3"><!-- icon: Grid --><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg></div>
+                  <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0f1722]">Maps Gallery</div>
+                  <p class="mt-1 font-proxima text-[12.5px] text-slate-600 leading-[1.55]">Eight curated presets — Freight Network, Truck Parking, Flows, Bottlenecks, Equity — that open the map ready-made.</p>
+                  <div class="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">8 presets →</div>
+                </a>
+                <a href="freight-atlas-insights.html" class="col-span-12 md:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 hover:border-[#37576B] transition-colors">
+                  <div class="size-10 rounded bg-[#1F3F8F]/10 flex items-center justify-center text-[#1F3F8F] mb-3"><!-- icon: ChartLine --><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg></div>
+                  <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0f1722]">Freight Insights</div>
+                  <p class="mt-1 font-proxima text-[12.5px] text-slate-600 leading-[1.55]">Dashboards and data stories organized by the plan's six goals — reliability, the parking crisis, flows to 2050, climate &amp; equity.</p>
+                  <div class="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">6 goals →</div>
+                </a>
+                <a href="freight-atlas-about.html" class="col-span-12 md:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 hover:border-[#37576B] transition-colors">
+                  <div class="size-10 rounded bg-[#1F3F8F]/10 flex items-center justify-center text-[#1F3F8F] mb-3"><!-- icon: Book --><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></div>
+                  <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0f1722]">About &amp; The Plan</div>
+                  <p class="mt-1 font-proxima text-[12.5px] text-slate-600 leading-[1.55]">The six goals and 20 strategies, the full report library, what changed since 2019, and how to get involved.</p>
+                  <div class="mt-3 font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">read the plan →</div>
+                </a>
+              </div>
+            </div>
+          </div><!-- ═════════ § 02 · STANDOUT STATISTICS ═════════ -->
+          <div class="w-full bg-[#E4E8EE] border-b border-zinc-950/05 py-12" data-dms-group="content_tint">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8" data-dms-section="by-the-numbers">
+              <div class="flex items-end justify-between mb-6">
+                <div>
+                  <div class="flex items-center gap-2 mb-1"><span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">// 02</span><span class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500">New York freight · 2021 base year</span></div>
+                  <h2 class="font-display font-medium text-[22px] leading-[1.2] text-[#0F1722]">The system, by the numbers.</h2>
+                </div>
+                <a href="freight-atlas-insights.html" class="hidden sm:inline-flex font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#37576B] hover:text-[#1f3450] items-center gap-1">see all metrics <!-- icon: ChevronRight --><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg></a>
+              </div>
+
+              <!-- 3 standout hero KPIs -->
+              <div class="grid grid-cols-12 gap-6">
+                <div class="col-span-12 md:col-span-4" data-dms-section="kpi-tons">
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-6 h-full">
+                    <div class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500">Total freight moved</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.0] tabular-nums text-[#0F1722] mt-1">936.5<span class="text-[22px] font-medium text-slate-500 ml-1">M tons</span></div>
+                    <div class="mt-1 font-proxima text-[12.5px] text-slate-500">across all five modes · S&amp;P TRANSEARCH 2023</div>
+                    <div class="mt-4 pt-3 border-t border-zinc-950/05 inline-flex items-center gap-1 font-mono text-[12px] tabular-nums font-medium text-emerald-700">↑ +34% forecast to 2050</div>
+                  </div>
+                </div>
+                <div class="col-span-12 md:col-span-4" data-dms-section="kpi-value">
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-6 h-full">
+                    <div class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500">Goods value</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.0] tabular-nums text-[#0F1722] mt-1">$1.29<span class="text-[22px] font-medium text-slate-500 ml-1">trillion</span></div>
+                    <div class="mt-1 font-proxima text-[12.5px] text-slate-500">$1,293.7B · freight-reliant = &gt;18% of state GDP</div>
+                    <div class="mt-4 pt-3 border-t border-zinc-950/05 inline-flex items-center gap-1 font-mono text-[12px] tabular-nums font-medium text-emerald-700">↑ +57–67% forecast to 2050</div>
+                  </div>
+                </div>
+                <div class="col-span-12 md:col-span-4" data-dms-section="kpi-economy">
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-6 h-full">
+                    <div class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500">Of all NY jobs</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.0] tabular-nums text-[#0F1722] mt-1">25<span class="text-[22px] font-medium text-slate-500 ml-0.5">%</span></div>
+                    <div class="mt-1 font-proxima text-[12.5px] text-slate-500">are in freight-reliant industries · 3rd-largest state economy ($2.1T GDP)</div>
+                    <div class="mt-4 pt-3 border-t border-zinc-950/05 inline-flex items-center gap-1 font-mono text-[12px] uppercase tracking-wider text-slate-500">Economy goal</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mode split graph · tons vs value -->
+              <div class="mt-6 grid grid-cols-12 gap-6">
+                <div class="col-span-12 lg:col-span-8" data-dms-section="mode-split">
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden h-full">
+                    <div class="h-11 px-3 flex items-center gap-2 border-b border-zinc-950/10 bg-slate-50/60">
+                      <span class="font-display font-medium text-[14px] text-[#2D3E4C] flex-1">Mode share · tons vs value · 2021</span>
+                      <div class="flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500"><span class="inline-flex items-center gap-1.5"><span class="block w-4 h-2 rounded-sm bg-[#1F3F8F]"></span>tons</span><span class="inline-flex items-center gap-1.5"><span class="block w-4 h-2 rounded-sm bg-[#E5A646]"></span>value</span></div>
+                    </div>
+                    <div class="p-5 space-y-4">
+                      <!-- Truck -->
+                      <div class="grid grid-cols-[88px_1fr] items-center gap-3"><span class="font-proxima text-[13px] text-[#0f1722]">Truck</span>
+                        <div class="space-y-1"><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#1F3F8F]" style="width:68.6%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">68.6%</span></div><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#E5A646]" style="width:75.9%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">75.9%</span></div></div>
+                      </div>
+                      <!-- Water -->
+                      <div class="grid grid-cols-[88px_1fr] items-center gap-3"><span class="font-proxima text-[13px] text-[#0f1722]">Water</span>
+                        <div class="space-y-1"><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#1F3F8F]" style="width:17%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">17.0%</span></div><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#E5A646]" style="width:5.6%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">5.6%</span></div></div>
+                      </div>
+                      <!-- Rail -->
+                      <div class="grid grid-cols-[88px_1fr] items-center gap-3"><span class="font-proxima text-[13px] text-[#0f1722]">Rail</span>
+                        <div class="space-y-1"><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#1F3F8F]" style="width:10.7%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">10.7%</span></div><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#E5A646]" style="width:14.7%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">14.7%</span></div></div>
+                      </div>
+                      <!-- Pipeline -->
+                      <div class="grid grid-cols-[88px_1fr] items-center gap-3"><span class="font-proxima text-[13px] text-[#0f1722]">Pipeline</span>
+                        <div class="space-y-1"><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#1F3F8F]" style="width:3.2%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">3.2%</span></div><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#E5A646]" style="width:0.5%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">0.5%</span></div></div>
+                      </div>
+                      <!-- Air -->
+                      <div class="grid grid-cols-[88px_1fr] items-center gap-3"><span class="font-proxima text-[13px] text-[#0f1722]">Air</span>
+                        <div class="space-y-1"><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#1F3F8F]" style="width:1.2%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">0.3%</span></div><div class="flex items-center gap-2"><div class="h-3 rounded-sm bg-[#E5A646]" style="width:3%"></div><span class="font-mono text-[10.5px] tabular-nums text-slate-500">3.0%</span></div></div>
+                      </div>
+                      <p class="font-proxima text-[12px] text-slate-500 leading-[1.55] pt-1">Truck dominates both tonnage and value. Air carries just 0.3% of tons but 3.0% of value — and is the fastest-growing mode, projected above 68% growth by 2050.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Growth to 2050 mini -->
+                <div class="col-span-12 lg:col-span-4" data-dms-section="growth-2050">
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 h-full">
+                    <div class="font-display font-medium text-[15px] text-[#0f1722]">Growth to 2050</div>
+                    <div class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500 mb-4">2021 base → 2050 forecast</div>
+                    <!-- icon: Grid --><svg viewBox="0 0 260 150" class="w-full h-[150px]">
+                      <line x1="30" y1="120" x2="250" y2="120" stroke="#e2e8f0"/>
+                      <!-- volume -->
+                      <rect x="60" y="60" width="34" height="60" rx="2" fill="#cbd5e1"/>
+                      <rect x="98" y="30" width="34" height="90" rx="2" fill="#1F3F8F"/>
+                      <!-- value -->
+                      <rect x="160" y="78" width="34" height="42" rx="2" fill="#cbd5e1"/>
+                      <rect x="198" y="20" width="34" height="100" rx="2" fill="#E5A646"/>
+                      <g font-family="ui-monospace,monospace" font-size="9" fill="#64748b">
+                        <text x="63" y="134">'21</text><text x="101" y="134">'50</text>
+                        <text x="163" y="134">'21</text><text x="201" y="134">'50</text>
+                        <text x="60" y="22" fill="#1F3F8F">+34%</text>
+                        <text x="158" y="12" fill="#CA8A04">+62%</text>
+                      </g>
+                    </svg>
+                    <div class="mt-2 flex items-center justify-between font-mono text-[10.5px] uppercase tracking-wider text-slate-500"><span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-sm bg-[#1F3F8F]"></span>volume</span><span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-sm bg-[#E5A646]"></span>value</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- secondary stat strip -->
+              <div class="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" data-dms-section="stat-strip">
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4"><div class="font-display font-semibold text-[28px] tabular-nums text-[#0f1722] leading-none">56</div><div class="font-mono text-[10px] uppercase tracking-wider text-slate-500 mt-1">map layers</div></div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4"><div class="font-display font-semibold text-[28px] tabular-nums text-[#0f1722] leading-none">24</div><div class="font-mono text-[10px] uppercase tracking-wider text-slate-500 mt-1">datasets</div></div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4"><div class="font-display font-semibold text-[28px] tabular-nums text-[#0f1722] leading-none">1,145<span class="text-[13px] text-slate-500 ml-0.5">mi</span></div><div class="font-mono text-[10px] uppercase tracking-wider text-slate-500 mt-1">PHFS routes</div></div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4"><div class="font-display font-semibold text-[28px] tabular-nums text-[#0f1722] leading-none">263</div><div class="font-mono text-[10px] uppercase tracking-wider text-slate-500 mt-1">parking sites</div></div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4"><div class="font-display font-semibold text-[28px] tabular-nums text-[#0f1722] leading-none">37</div><div class="font-mono text-[10px] uppercase tracking-wider text-slate-500 mt-1">bottlenecks</div></div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4"><div class="font-display font-semibold text-[28px] tabular-nums text-[#0f1722] leading-none">$304<span class="text-[13px] text-slate-500 ml-0.5">M</span></div><div class="font-mono text-[10px] uppercase tracking-wider text-slate-500 mt-1">NHFP 24–28</div></div>
+              </div>
+              <!-- overlay themes (moved here from § 03 when the mode cards were retired) -->
+              <div class="mt-3 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">cross-cutting overlays</span>
+                <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-[#1F3F8F]"></span>Performance (TTTR · TED · IRI · crashes)</span>
+                <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-[#37576B]"></span>Commodity flows (2021 + 2050)</span>
+                <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-emerald-500"></span>Truck parking (216+47)</span>
+                <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-[#E5A646]"></span>Investment (NHFP · PFRAP)</span>
+                <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-rose-500"></span>Equity &amp; climate (ETC · CLCPA)</span>
+                <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-amber-500"></span>Geographies (REDC · MPO · county)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ═════════ § 03 · THE PROJECT PIPELINE ═════════ -->
+          <div class="w-full bg-[#ECEEF2] border-b border-zinc-950/05 py-12" data-dms-group="content">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8" data-dms-section="projects">
+              <div class="flex items-end justify-between mb-6">
+                <div>
+                  <div class="flex items-center gap-2 mb-1"><span class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#CA8A04]">// 03</span><span class="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-500">44 projects &middot; 10 REDCs &middot; SFY 2013&ndash;2031</span></div>
+                  <h2 class="font-display font-medium text-[22px] leading-[1.2] text-[#0F1722]">Projects in the freight program.</h2>
+                </div>
+                <a href="freight-atlas-about.html" class="hidden sm:inline-flex font-mono text-[10.5px] uppercase tracking-[0.18em] text-[#37576B] hover:text-[#1f3450] items-center gap-1">the investment plan <!-- icon: ChevronRight --><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg></a>
+              </div>
+
+              <!-- year spine · projects by SFY let -->
+              <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4">
+                <div class="flex items-end justify-between mb-3">
+                  <span class="font-display font-medium text-[15px] leading-[1.15] tracking-tight uppercase text-[#0F1722]">projects by SFY let</span>
+                  <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-500">38 let &middot; 5 ahead &middot; 1 no SFY</span>
+                </div>
+                <div class="flex items-end">
+                <div class="flex-[14] min-w-0 flex items-end gap-1.5">
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">1</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:11px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;13</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-300">0</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] border-b border-zinc-950/10"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;14</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-300">0</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] border-b border-zinc-950/10"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;15</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-300">0</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] border-b border-zinc-950/10"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;16</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">4</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:43px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;17</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">5</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:53px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;18</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">2</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:21px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;19</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">6</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:64px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;20</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">5</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:53px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;21</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">4</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:43px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;22</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">5</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:53px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;23</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">2</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:21px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;24</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">2</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:21px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;25</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">2</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:21px;background:#1F3F8F"></div></div><span class="font-mono text-[10px] tabular-nums text-slate-400">&rsquo;26</span></div>
+                </div>
+                <div class="shrink-0 flex flex-col items-center gap-1 px-2"><span class="font-mono text-[9px] uppercase tracking-[0.18em] text-[#CA8A04] whitespace-nowrap">now</span><div class="h-[64px] border-l border-dashed border-[#CA8A04]/60"></div><span class="font-mono text-[10px] text-transparent">&middot;</span></div>
+                <div class="flex-[5] min-w-0 flex items-end gap-1.5 rounded-[4px] bg-[#E5A646]/10 pt-1">
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">1</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:11px;background:#E5A646"></div></div><span class="font-mono text-[10px] tabular-nums text-[#8A6410]">&rsquo;27</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">3</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:32px;background:#E5A646"></div></div><span class="font-mono text-[10px] tabular-nums text-[#8A6410]">&rsquo;28</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-300">0</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] border-b border-zinc-950/10"></div></div><span class="font-mono text-[10px] tabular-nums text-[#8A6410]">&rsquo;29</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-300">0</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] border-b border-zinc-950/10"></div></div><span class="font-mono text-[10px] tabular-nums text-[#8A6410]">&rsquo;30</span></div>
+                <div class="flex-1 min-w-0 flex flex-col items-center gap-1"><span class="font-mono text-[10px] tabular-nums text-slate-500">1</span><div class="w-full h-[64px] flex items-end justify-center"><div class="w-full max-w-[52px] rounded-t-[2px]" style="height:11px;background:#E5A646"></div></div><span class="font-mono text-[10px] tabular-nums text-[#8A6410]">&rsquo;31</span></div>
+                </div>
+                </div>
+                <p class="font-proxima text-[11.5px] leading-[1.5] text-slate-500 mt-3">SFY Let = the NY State fiscal year (Apr 1 &ndash; Mar 31) the contract is let in, so SFY 2027 is the year underway. Years with no let projects &mdash; 2014&ndash;2016 and 2029&ndash;2030 &mdash; hold their place on the axis.</p>
+              </div>
+
+              <div class="mt-5 grid grid-cols-12 gap-6">
+                <!-- ahead of us -->
+                <div class="col-span-12 lg:col-span-7 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                  <div class="h-11 px-4 flex items-center gap-2 border-b border-zinc-950/10 bg-slate-50/60">
+                    <span class="font-display font-medium text-[15px] leading-[1.15] tracking-tight uppercase text-[#0F1722] flex-1">Still ahead &middot; let SFY 2027 and later</span>
+                    <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-500">5 ahead &middot; 1 no SFY</span>
+                  </div>
+                <div class="px-4 py-2.5 flex items-start gap-3 border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><span class="mt-px shrink-0 font-mono text-[9.5px] uppercase tabular-nums tracking-[0.18em] text-slate-400 w-[30px]">2027</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">FREEWAY INCIDENT MANAGEMENT SYSTEM, PHASES V AND VI</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mt-1">Central NY · reg 03</div></div></div>
+                <div class="px-4 py-2.5 flex items-start gap-3 border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><span class="mt-px shrink-0 font-mono text-[9.5px] uppercase tabular-nums tracking-[0.18em] text-slate-400 w-[30px]">2028</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-87 Exit 16 Interchange Improvements and Bridge Repair or Replacement, BIN 1033370</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mt-1">Capital District · reg 01</div></div></div>
+                <div class="px-4 py-2.5 flex items-start gap-3 border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><span class="mt-px shrink-0 font-mono text-[9.5px] uppercase tabular-nums tracking-[0.18em] text-slate-400 w-[30px]">2028</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 342 / I81</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mt-1">North Country · reg 07</div></div></div>
+                <div class="px-4 py-2.5 flex items-start gap-3 border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><span class="mt-px shrink-0 font-mono text-[9.5px] uppercase tabular-nums tracking-[0.18em] text-slate-400 w-[30px]">2028</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 8 SAFETY IMPROVEMENTS</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mt-1">Southern Tier · reg 09</div></div></div>
+                <div class="px-4 py-2.5 flex items-start gap-3 border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><span class="mt-px shrink-0 font-mono text-[9.5px] uppercase tabular-nums tracking-[0.18em] text-slate-400 w-[30px]">2031</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 298 BRIDGE OVER I-90, TN OF DEWITT, ONON CO</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mt-1">Central NY · reg 03</div></div></div>
+                <div class="px-4 py-2.5 flex items-start gap-3 border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><span class="mt-px shrink-0 font-mono text-[9.5px] uppercase tabular-nums tracking-[0.18em] text-slate-400 w-[30px]">&mdash;</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I81 VIADUCT, CITY OF SYRACUSE, ONONDAGA COUNTY</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mt-1">Central NY · reg 03</div></div></div>
+                  <div class="px-4 py-1.5 font-mono text-[10px] uppercase tracking-wide text-slate-500 bg-slate-50/40">
+                    Source &middot; <a class="text-[#1F3F8F] hover:text-[#16307A]" href="freight-atlas-about.html">2024 NYS Freight Plan &middot; Appendix F project list</a>
+                  </div>
+                </div>
+
+                <!-- by REDC -->
+                <div class="col-span-12 lg:col-span-5 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                  <div class="h-11 px-4 flex items-center gap-2 border-b border-zinc-950/10 bg-slate-50/60">
+                    <span class="font-display font-medium text-[15px] leading-[1.15] tracking-tight uppercase text-[#0F1722] flex-1">Where they are</span>
+                    <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-500">10 REDCs</span>
+                  </div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Mohawk Valley</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:100%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">6</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Southern Tier</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:100%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">6</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Finger Lakes</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:83%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">5</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">New York City</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:83%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">5</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Capital District</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:67%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">4</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Central NY</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:67%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">4</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Mid-Hudson</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:67%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">4</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">North Country</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:67%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">4</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Western NY</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:67%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">4</span></div>
+                <div class="px-4 py-[7px] flex items-center gap-3 border-b border-zinc-950/05"><span class="w-[104px] shrink-0 font-proxima text-[12.5px] leading-[1.55] text-slate-600 truncate">Long Island</span><div class="relative flex-1 min-w-0 h-3 rounded-[3px] bg-slate-100 overflow-hidden"><div class="absolute inset-y-0 left-0 rounded-[3px] bg-[#1F3F8F]" style="width:50%"></div></div><span class="shrink-0 font-mono text-[10.5px] uppercase tabular-nums tracking-[0.18em] text-slate-500">3</span></div>
+                  <div class="px-4 py-1.5 font-mono text-[10px] uppercase tracking-wide text-slate-500 bg-slate-50/40">
+                    counts total 45 &mdash; I-88 truck parking spans two REDCs
+                  </div>
+                </div>
+              </div>
+
+              <!-- already let -->
+              <div class="mt-5 rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                <div class="h-11 px-4 flex items-center gap-2 border-b border-zinc-950/10 bg-slate-50/60">
+                  <span class="font-display font-medium text-[15px] leading-[1.15] tracking-tight uppercase text-[#0F1722] flex-1">Already let &middot; SFY 2013&ndash;2026</span>
+                  <span class="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-500">38 projects</span>
+                </div>
+                <div class="px-4 py-2 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6">
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;26</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">North Genesee St. Gateway Bridge and Multi-Modal Connector Project</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mohawk Valley · reg 02</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;26</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">OVER HEIGHT VEHICLE SAFETY PROJECT, YOUNG ST/ CSX RAILROAD BR (BIN 7046540)</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Western NY · reg 05</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;25</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">NY 179 (MILESTRIP) FREIGHT CORRIDOR; NY 5 - I-90</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Western NY · reg 05</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;25</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 11 BRIDGES (3)</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">North Country · reg 07</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;24</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">CROSS BRONX EXPRESSWAY ACTIVE TRAFFIC MANAGEMENT</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">New York City · reg 11</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;24</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I88 - REST AREA TRUCK PARKING EXPANSION</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mohawk Valley + Southern Tier · reg 09</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;23</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-490 over Genesee River Preventive Maintenance (BIN 4050129)</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Finger Lakes · reg 04</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;23</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-490 over the Erie Canal and over Kreag Rd (BINS 4443429 and 1048989)</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Finger Lakes · reg 04</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;23</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-81 OVER LOUGHLIN ROAD, PILE RETROFIT</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Southern Tier · reg 09</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;23</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I81 OVER 990G, GENERAL BRIDGE REPAIRS, BROOME COUNTY</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Southern Tier · reg 09</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;23</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">ROUTE 22 RESURFACING IN DUTCHESS AND PUTNAM</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mid-Hudson · reg 08</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;22</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">HUNTS POINT INTERSTATE ACCESS IMPROVEMENT PROJECT, CONTRACT 3</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">New York City · reg 11</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;22</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">ROUTE 5S CORRIDOR IMPROVEMENTS</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mohawk Valley · reg 02</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;22</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">ROUTE 9 @ NYS THRUWAY I87/I287 SB &amp; EB INT IMPROVEMENTS</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mid-Hudson · reg 08</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;22</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 17 INTERCHANGE 105 RECONSTRUCTION AND RT 42 IMPROVEMENTS</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mid-Hudson · reg 09</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;21</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I495/Crooked Hill Rd Interchange Const</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Long Island · reg 10</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;21</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">MOBILITY IMPROVEMENT ON EB LIE B/W CVE &amp; SPRINGFIELD BLVD &amp; REPLACEMENT OF OCEANIA ST. BR</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">New York City · reg 11</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;21</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">NY 78 (TRANSIT RD); FRENCH RD - WEHRLE DRIVE</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Western NY · reg 05</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;21</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">NY347 Reconst Gibbs Pond Rd to Hallock Rd</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Long Island · reg 10</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;21</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 67 NS INTERMODAL FACILITY ACCESS IMPROVEMENTS, STILLWATER</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Capital District · reg 01</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;20</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-90 OVER FULLER RD, DECK REPLACE, ALBANY CITY, BIN 1034479</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Capital District · reg 01</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;20</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">OBPA TIGER GRANT PAINTING PROJECT</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">North Country · reg 07</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;20</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">OHIO ST &amp; MICHIGAN AVE LIFT BRIDGES; BRIDGE REPAIRS</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Western NY · reg 05</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;20</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 30A/29 SAFETY PROJECT, PHASE 2</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mohawk Valley · reg 02</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;20</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 635 (THOMPSON RD) BRIDGES OVER I690 AND CSX RR/PEAT ST</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Central NY · reg 03</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;20</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 8 BRIDGE REPLACE @ 5, 8 &amp; 12 INTERCH. T/N.HARTFORD, UTICA</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mohawk Valley · reg 02</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;19</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">D&amp;H / I-87 (REMOVAL)</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">North Country · reg 07</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;19</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-86/TRIB TO COHOCTON RIVER BRIDGE REP, BIN 1096320, BATH</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Southern Tier · reg 06</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;18</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">CR 56 /I-86 BRIDGE REHAB, BIN 1061290</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Southern Tier · reg 06</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;18</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-87: EXIT 4, AIRPORT CONNECTOR, PART2</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Capital District · reg 01</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;18</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">MOUNT READ BLVD (RTE 940K) FROM NY 33 TO NY 31</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Finger Lakes · reg 04</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;18</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">NY112 Recons I495 to Granny Rd</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Long Island · reg 10</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;18</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 30A:RT 29-TOWNSEND AVE SAFETY IMPROVE PROJECT, C/JOHNTOWN</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mohawk Valley · reg 02</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;17</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I-684 RESURFACING: HARDSCRABBLE ROAD - I-84</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Mid-Hudson · reg 08</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;17</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">I390 INTERCHANGE IMPROVEMENTS @ I490 (STAGE 2 - LYELL RAMPS)</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Finger Lakes · reg 04</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;17</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">REHAB 3 BRIDGES ALONG CROSS BRONX EPWY HIGH-BR INTERCHANGE</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">New York City · reg 11</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;17</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">RT 21 OVER NYS THRUWAY BRDG REPLACEMENT</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">Finger Lakes · reg 04</div></div></div>
+                <div class="flex items-start gap-2 py-[5px] border-b border-zinc-950/05"><span class="shrink-0 w-[22px] font-mono text-[9.5px] uppercase tracking-[0.18em] tabular-nums text-slate-400">&rsquo;13</span><div class="min-w-0 flex-1"><div class="font-proxima text-[12.5px] leading-[1.55] text-slate-600">REPL K-BR OVER NEWTOWN CR-CONT 1. KGS &amp; QNS COS, NYC</div><div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">New York City · reg 11</div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="_app-menu.js"></script>
+<script src="../ds-nav.js"></script>
+</body>
+</html>

@@ -49,7 +49,16 @@ const Layout = ({
                 }) => {
 
     const {theme: defaultTheme} = React.useContext(ThemeContext);
-    const {sideNav = {}, topNav = {}, activeStyle} = cloneDeep(defaultTheme?.layout.options) || {}
+    const {sideNav = {}, topNav = {}, activeStyle, headerPosition} = cloneDeep(defaultTheme?.layout.options) || {}
+    // Where the page's `header` bands (headerChildren) go (design_to_live_page_round_2.md, P1):
+    //   'below_nav'  between the site nav and the content: under the top nav, or at the top of the content
+    //                column beside a side nav. The library default (Layout.theme.jsx), so a site whose pattern
+    //                takes its layout options from its theme gets it.
+    //   anything else ('above_nav', or unset: a pattern that stored its layout options before this option
+    //                existed) — the old order, above every wrapper and the nav, full-bleed. The lab's sites with
+    //                header bands (MitigateNY, WCDB, TransportNY) keep it.
+    const headerBelowNav = headerPosition === 'below_nav'
+    const topNavShown = topNav.size !== 'none'
     const theme = getComponentTheme(defaultTheme, 'layout', activeStyleForLayout || activeStyle)
     // A page's "Page Background" setting (settingsPane.jsx) is stored at item.theme.page.container
     // and merged into defaultTheme.page.container per-page. It overrides the layout style's
@@ -74,13 +83,18 @@ const Layout = ({
 
     // console.log('Layout', topNav, navs[topNav?.nav])
     return (
-        <div className={outerWrapper}>
-            {headerChildren}
+        // data-dms-topnav / data-dms-sidenav say which navs the layout draws, so a theme class can follow them:
+        // a band capped and left-aligned to hug a side nav (`mr-auto`) adds `in-data-[dms-sidenav=none]:ml-auto`
+        // to centre when there is none (otherwise it leaves an empty strip on the right).
+        <div className={outerWrapper}
+             data-dms-topnav={topNavShown ? 'shown' : 'none'}
+             data-dms-sidenav={sideNav.size !== 'none' ? 'shown' : 'none'}>
+            {headerBelowNav ? null : headerChildren}
             <div className={theme?.wrapper}>
                 <div className={theme?.wrapper2}>
                     {/* data-dms-chrome marks the site's navigation for the PDF exporter, which hides it.
                         display: contents keeps the wrapper out of layout, so the page renders as before. */}
-                    {topNav.size !== 'none' && (
+                    {topNavShown && (
                         <div data-dms-chrome="topnav" style={{ display: 'contents' }}>
                             <TopNav
                                 activeStyle={topNavActiveStyle || topNav?.activeStyle}
@@ -90,6 +104,7 @@ const Layout = ({
                             />
                         </div>
                     )}
+                    {headerBelowNav && topNavShown ? headerChildren : null}
                     {/* No top nav, but a side nav: below the desktop breakpoint the rail is hidden, so its phone menu
                         (a bar and a drawer) takes the top nav's place, above the rail/page row. */}
                     {topNav.size === 'none' && sideNav.size !== 'none' && (
@@ -114,6 +129,7 @@ const Layout = ({
                             </div>
                         )}
                         <div className={`${theme?.childWrapper}`}>
+                            {headerBelowNav && !topNavShown ? headerChildren : null}
                             {children}
                         </div>
                     </div>

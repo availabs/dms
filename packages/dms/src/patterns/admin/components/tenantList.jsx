@@ -58,7 +58,8 @@ export function TenantList({
 
 	// We are on the root domain here, so the host is the base domain.
 	const host = window.location.host;
-	const protocol = host.includes('localhost') ? 'http' : 'https';
+	// the page's own protocol: a local app on http://127.0.0.1 (not only `localhost`) got https:// links
+	const protocol = window.location.protocol.replace(':', '');
 
 	const columns = [
 		{

@@ -270,8 +270,10 @@ async function main() {
     assert.strictEqual(pubStranger?.id, 'no-access');
     assert.deepStrictEqual(pubStranger?.public, PUBLIC);
     assert.strictEqual(pubStranger?.settings, undefined);
-    assert.strictEqual(pubStranger?.dmsEnvId, undefined);
   });
+  // a datasets pattern's sources are judged on its env row: a user granted there but not on the pattern
+  // needs the env row's id from the stub to find them
+  t('the stub names the env row (dmsEnvId)', () => assert.strictEqual(pubStranger?.dmsEnvId, 7));
   const pubAnon = await readPub(anon);
   t('anonymous gets the same public settings', () => assert.deepStrictEqual(pubAnon?.public, PUBLIC));
   const pubAdmin = await readPub(admin);

@@ -35,6 +35,7 @@ Options:
   --host <addr>  address to listen on (default: HOST, else 127.0.0.1; 0.0.0.0 opens it to the network)
   --dir <path>   the app folder (default: the current folder)
   --no-ssr       serve the API only, even in an app folder
+  --production   serve the app's build (dist/), as NODE_ENV=production does; the same on every system
   --help         show this help
 
 dms-server formats
@@ -84,6 +85,7 @@ function parseArgs(argv) {
     else if (a === '--apply') out.apply = true;
     else if (a === '--app') out.app = value();
     else if (a === '--no-ssr') out.ssr = false;
+    else if (a === '--production') out.production = true;
     else if (a === '--port') out.port = value();
     else if (a === '--host') out.host = value();
     else if (a === '--dir') out.dir = value();
@@ -312,6 +314,7 @@ function main() {
   if (args.command === 'formats') return formats(dir, args);
   if (args.command === 'user') return user(dir, args);
 
+  if (args.production) process.env.NODE_ENV = 'production';
   const info = prepare(dir, process.env, args);
   const port = process.env.PORT || '3001';
 
@@ -323,11 +326,17 @@ function main() {
   if (info.created.length) console.log(`  created    ${info.created.join(', ')}`);
   console.log('');
 
-  // A child process, so Node gets the header-size flag the server's own start script uses.
-  const child = spawn(process.execPath, ['--max-http-header-size=1048576', path.join(__dirname, '../src/index.js')], {
-    cwd: dir, env: process.env, stdio: 'inherit',
-  });
-  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
+  // A child process, so Node gets the header-size flag the server's own start script uses. The IPC channel and
+  // exit_with_launcher.js end the server when this process goes, however it goes (a killed `npm run dev`, a
+  // closed terminal): otherwise the server would keep the port.
+  const child = spawn(process.execPath, [
+    '--max-http-header-size=1048576', '--require', path.join(__dirname, 'exit_with_launcher.js'), path.join(__dirname, '../src/index.js'),
+  ], { cwd: dir, env: process.env, stdio: ['inherit', 'inherit', 'inherit', 'ipc'] });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
+  // `npm run dev` runs this under `sh -c`; killing npm ends npm and the shell but not this process, which would
+  // keep the server running on its port. So when whatever started this goes away (the parent changes), stop.
+  const parent = process.ppid;
+  setInterval(() => { if (process.ppid !== parent) child.kill('SIGTERM'); }, 1000).unref();
   child.on('exit', (code, signal) => process.exit(signal ? 1 : code ?? 0));
 }
 

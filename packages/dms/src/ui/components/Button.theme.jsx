@@ -152,6 +152,9 @@ export const buttonTheme = {
     },
     {
       name:'plain',
+      // `page: true`: a page button style, one an author (or the connector's section_types) may put on a page.
+      // The others are UI-internal (modal, drawer, nav, row tools). design_to_live_page_round_2.md contract.
+      page: true,
       button: `cursor-pointer relative isolate inline-flex items-center justify-center gap-x-2 rounded-lg border text-base/6 font-semibold  sm:text-sm/6 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:opacity-50 [&>[data-slot=icon]]:-mx-0.5 [&>[data-slot=icon]]:my-0.5 [&>[data-slot=icon]]:size-5 [&>[data-slot=icon]]:shrink-0 [&>[data-slot=icon]]:text-[--btn-icon] [&>[data-slot=icon]]:sm:my-1 [&>[data-slot=icon]]:sm:size-4 forced-colors:[--btn-icon:ButtonText] forced-colors:hover:[--btn-icon:ButtonText] border-transparent text-zinc-950 active:bg-zinc-950/5 hover:bg-zinc-950/5 dark:text-white dark:active:bg-white/10 dark:hover:bg-white/10 [--btn-icon:theme(colors.zinc.500)] active:[--btn-icon:theme(colors.zinc.700)] hover:[--btn-icon:theme(colors.zinc.700)] dark:[--btn-icon:theme(colors.zinc.500)] dark:active:[--btn-icon:theme(colors.zinc.400)] dark:hover:[--btn-icon:theme(colors.zinc.400)] cursor-default
       rounded-lg
       px-[calc(theme(spacing[3.5])-1px)] py-[calc(theme(spacing[2.5])-1px)] sm:px-[calc(theme(spacing.3)-1px)] sm:py-[calc(theme(spacing[1.5])-1px)]
@@ -169,8 +172,8 @@ export const buttonTheme = {
     },
     // ── named styles (2026-10-13) — the v6 looks defined at the top of this file; pick with activeStyle='<name>'.
     // Appended after 'plain' / 'active' so stored style indices don't move.
-    { name: 'primary',        button: PRIMARY },
-    { name: 'action',         button: ACTION },
+    { name: 'primary',        button: PRIMARY, page: true },
+    { name: 'action',         button: ACTION,  page: true },
     { name: 'danger',         button: DANGER },
     { name: 'dangerSolid',    button: DANGER_SOLID },
     { name: 'small',          button: SMALL },

@@ -2,7 +2,7 @@
  * Accounts with a known password, and forgotten passwords:
  *  - `/user/create` (`create-user`) and `/user/password/set` (`set-user-password`): each its own site verb,
  *    neither implied by `auth-users`, neither let through by a blank site row
- *    (planning/tasks/current/auth-create-user-and-set-password-verbs.md);
+ *    (planning/tasks/completed/auth-create-user-and-set-password-verbs.md);
  *  - `/password/reset` mails a code and changes nothing; `/password/reset/confirm` changes the password
  *    (planning/tasks/current/auth-password-reset-by-code.md).
  * Real SQLite auth database (temp file); the site row's grants and the mail transport are injected.

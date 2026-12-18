@@ -21,7 +21,7 @@ and the voice does no work there. Voice is plain markdown that no module imports
 - Voice belongs to a **brand**, which can span themes. A single-theme brand keeps it in `<theme>/voice/`.
 - **Library default:** `src/dms/voice/writing_style.md` holds the **tool** register (admin and editor UI).
   A brand with its own `## Register: tool` section replaces it whole. There is no library editorial default.
-- Discovery: `src/dms/skills/writing-site-copy.md` (brand-folder table and the lookup), an index entry, and
+- Discovery: `src/dms/packages/dms-skills/writing-site-copy.md` (brand-folder table and the lookup), an index entry, and
   pointers in the root `CLAUDE.md` and `src/themes/CLAUDE.md`.
 
 ## Done

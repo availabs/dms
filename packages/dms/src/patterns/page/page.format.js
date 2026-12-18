@@ -89,6 +89,14 @@ export const cmsSection = {
       type: "text",
       required: false
     },
+    // The section's anchor (design_to_live_page_round_2.md): lowercase letters, digits, `_` and `-`, unique on
+    // the page. Rendered as the id of the section's outer element (sectionArray.jsx), so `[Visit](#visit)`
+    // scrolls to it. Without one the outer element keeps its row id. Checked in utils/sectionAnchor.js.
+    {
+      key: "anchor",
+      type: "text",
+      required: false
+    },
       {
           "key": "is_draft",
           "type": "switch",

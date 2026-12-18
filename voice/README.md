@@ -22,7 +22,7 @@ brand folder sits inside it.
 1. Find the theme the page's pattern uses.
 2. If `src/themes/<theme>/voice/README.md` exists, read it. It names its registers and may point to a
    shared brand folder with `Brand: ../../lab_brand/`.
-3. Otherwise check the brand table in [`skills/writing-site-copy.md`](../skills/writing-site-copy.md). It
+3. Otherwise check the brand table in [`skills/writing-site-copy.md`](../packages/dms-skills/writing-site-copy.md). It
    lists the shared brand folders and the themes each one covers.
 4. Nothing found: use this folder's tool register for admin text, and ask before inventing an
    editorial voice.
@@ -55,4 +55,4 @@ station_admin → tool
 wcdb_main     → editorial
 ```
 
-Skill: [`src/dms/skills/writing-site-copy.md`](../skills/writing-site-copy.md).
+Skill: [`src/dms/packages/dms-skills/writing-site-copy.md`](../packages/dms-skills/writing-site-copy.md).

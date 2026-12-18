@@ -1,6 +1,6 @@
 # Starter app: first-hour fix pass
 
-**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** next · **Created by:** amuro@albany.edu · **Edited by:** rdubowsky@albany.edu
+**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** rdubowsky@albany.edu, amuro@albany.edu
 
 **Project:** DMS library (`src/dms` submodule) · **Topic:** create-dms-app + dms + dms-server · **Filed:** 2026-12-11
 
@@ -57,11 +57,14 @@ So the fix is deletion, not a mode check:
       Cost: a site still on `log` loses a warning that is true for it until `log` is removed.
       `siteConfig.jsx` and `defaultTheme.js` had another session's uncommitted edits on 2026-12-11 (the
       access pages); make this change after those land.
-- [ ] Nothing a starter user reads names the mode. Checked 2026-12-11: the template's `AGENTS.md` and
+- [x] Nothing a starter user reads names the mode. Checked again 2026-12-16 (template `AGENTS.md`, README, the
+      package READMEs, `dms-server --help`): only "permissions are enforced". One place still shows it: the
+      server's own startup log lists every `DMS_*` variable, so `DMS_AUTH_MODE=enforce` scrolls past under
+      "Environment". Left: it goes when the server drops the mode. Checked 2026-12-11: the template's `AGENTS.md` and
       README, both package READMEs and the launcher's `--help` already say only that permissions are
       enforced. The launcher's startup lines don't print it. Keep it that way; no `DMS_AUTH_MODE` line in
       the new app's `.env`.
-- [ ] The launcher keeps setting `DMS_AUTH_MODE=enforce` when it is unset (`bin/dms-server.js`), because
+- [x] (A standing rule, kept 2026-12-16.) The launcher keeps setting `DMS_AUTH_MODE=enforce` when it is unset (`bin/dms-server.js`), because
       the server's own default is still `log` (`routes/auth/settings.js`). That line and its test go when
       the server drops the mode.
 - Not this task: removing `log` from the server (the default in `settings.js`, the blank-row pass in
@@ -209,12 +212,23 @@ call path turning a thrown `Sign in to do this` / `Not authorized: …` into a g
       Tests: `tests/test-falcor-refusals.js` (6, in `npm test`); source-auth 27, auth-access 13, push 14,
       falcor-limit 12 still pass.
 - [ ] **Auth routes still answer HTTP 200 with `{ error }`** (owner's call, 2026-12-11: data writes now, auth
-      routes later). A status there needs `callAuthServer` changed in the same step, and an un-rebuilt
-      client would then show "There was a network problem." for a wrong password.
-- [ ] What the library's client does with the new status: **read, not run.** avl-falcor's transport
-      (`falcor-http-datasource/src/request.js`) hands the response body to the same error path for 401 / 403
-      as for 500: no retry, no sign-out. The sync write path already answered with `e.status`
-      (`routes/sync/sync.js`). Not exercised in a browser, on the starter or on dms-template.
+      routes later). Left as the owner decided. **Groundwork done 2026-12-16:** the client's `callAuthServer`
+      (both copies in `patterns/auth/api.js`) now reads a 401 / 403 whose body is JSON `{ error }` the same as
+      a 200 with `{ error }`; anything else non-2xx still throws "There was a network problem.". No server
+      change, so nothing behaves differently today; a client built from now on will not show "network problem"
+      for a wrong password when the auth routes move to statuses.
+- [x] What the library's client does with the new status: **run 2026-12-16** in headless Chrome on a starter
+      app from the packed packages. A second user with `create-note` opens `/notes`, the grant is taken away,
+      and a minute later "Post note" is refused 403 by the server. avl-falcor's transport makes
+      `new Error(<parsed body>)`, so the Notes page showed **"Couldn't post the note: [object Object]"**: the
+      server's message was lost for every refused write in every component. No retry, no sign-out (as read).
+      **Fixed:** `utils/falcorRefusals.js` `readRefusals(model)`, applied where the client makes its models
+      (`render/dmsPageFactory.jsx`, the one components use; `render/spa/dmsSiteFactory.jsx`): a write (POST:
+      call or set) asks the transport for text, which it parses the same way on success and puts in the
+      Error's message on failure, and the data source turns that back into the server's words. Reads are
+      untouched. Now: "Couldn't post the note: Not authorized: missing create-note; …". A permitted post as
+      the admin still works (200, shown). Tests: `packages/dms/tests/falcorRefusals.test.js` (6). Not run on
+      dms-template in a browser; its SSR check (below) loads pages, which are reads.
 
 ### D. What `AGENTS.md` has to say — DONE (2026-12-11)
 
@@ -229,7 +243,7 @@ one example each, checked against a running app:
 - [x] Editing a row (`apiUpdate` with the row's `id`) and the props a route component receives.
 - [x] Unreadable rows arrive as `{ id: 'no-access' }` placeholders with the true total.
 - [x] How a component asks "may this user do this?": `can(op, row)`, the one check
-      ([auth-allow-one-client-check.md](./auth-allow-one-client-check.md), done the same day).
+      ([auth-allow-one-client-check.md](../completed/auth-allow-one-client-check.md), done the same day).
 - [x] The example Notes plugin shows an edit and a permission-gated button, so the doc points at working code.
 
 This is the first slice of Stage 2 (guides in the packages). It stays in `AGENTS.md` for now; moving it into
@@ -285,7 +299,7 @@ Reproduce each; fix if small, otherwise file it and link it here.
 
 ## Out of scope
 
-- Creating users and setting passwords: [auth-create-user-and-set-password-verbs.md](./auth-create-user-and-set-password-verbs.md), in progress.
+- Creating users and setting passwords: [auth-create-user-and-set-password-verbs.md](../completed/auth-create-user-and-set-password-verbs.md), done 2026-12-16.
 - "Reset password" claiming an email was sent with no mail configured: that task covers it (`emailSent`).
 - The remaining hydration warning on signed-in `/list`, Yjs double-import and `placeHolder` warnings, and the
   16 `npm audit` warnings: note them in [create-dms-app-starter.md](./create-dms-app-starter.md) if seen
@@ -311,11 +325,17 @@ Reproduce each; fix if small, otherwise file it and link it here.
 
 ## Testing
 
-- [ ] Release test (`npm run smoke:npm`) gains: `/` on a new database returns the setup form, not "404";
-      a signed-out create through `/graph` returns 401.
-- [ ] `packages/dms-server` tests: launcher, formats, auth suites pass.
-- [ ] dms-template: one server-rendered site and the admin load with the changes (dev server only; no build
-      into `dist/`).
+- [x] Release test (`npm run smoke:npm`) gains: `/` on a new database returns the setup form, not "404";
+      a signed-out create through `/graph` returns 401 (added 2026-12-16, with a POST to a page address → 405).
+      Passed in development and production.
+- [x] `packages/dms-server` tests: the whole `npm test` passed 2026-12-16 (1201 checks), the launcher (12),
+      formats (13), user-passwords (40), falcor-refusals (6) and the new extract-zip (2) again after the last
+      changes.
+- [x] dms-template: one server-rendered site and the admin load with the changes (2026-12-16; dev server, new
+      local SQLite database, every host overridden to localhost and checked: no request to availabs.org). `/`
+      redirects to the setup form, the site is made, `/` and `/list` render on the server with no hydration
+      message, `/no/such/page` is a 404 page, `POST /auth/login` is 405. Client and SSR builds pass (into a
+      scratch folder, not `dist/`).
 - [x] A second fresh-agent run on an app made from the working tree's packed packages, same brief as 2026-12-10. Done when it finishes
       without reading `node_modules` for anything in section D and reports none of sections A–C.
 
@@ -354,16 +374,69 @@ Fixed the same day:
       format's attributes, the `UI` list, that a saved grant can take a minute, and a recipe for "reading
       needs a sign-in". The sign-in command is written from the route's shape and still has to be run.
 
-Reported, not looked at:
-- [ ] `npm run formats` (dry run) lists format names with no diff of rules, and the first apply writes all 23.
-- [ ] Adding the first group on a pattern's Access tab also adds the acting admin with `*`.
-- [ ] The Access tab: an unlabelled chevron opens the permission list; "Normal / Only people named here" and
-      "Use access from above" are unexplained; the "+ group" menu is clipped at 1280px wide.
-- [ ] The admin's pattern table links a base URL as `https://` on an http-only server.
-- [ ] React console error on a pattern's admin page: unknown `customTheme` prop on a DOM element.
-- [ ] Hydration attribute mismatch on `/list` and on a plugin's page when signed in.
-- [ ] Write responses carry `created_at: null, updated_at: null` for a row just written.
-- [ ] `POST /auth/login` answers 200 with the app shell.
-- [ ] Killing `npm run dev` left the server's node process listening.
-- [ ] `/favicon.ico` 404; two "imported but never used" notices in the build.
+Reported by that run, looked at 2026-12-16 (an app from the packed packages, headless Chrome):
+- [x] `npm run formats` (dry run) lists format names with no diff of rules. **Fixed:** for a changed row it now
+      prints each rule that changes, before → after (`note.ops.create: ["create-note"] → {"blank":true}`), and
+      on a database with nothing registered says so ("every row is new"); the first apply writing all rows is
+      expected there (`dms-server/src/scripts/register-formats.js`).
+- [ ] Adding the first group on a pattern's Access tab also adds the acting admin with `*`. **By design, as
+      read:** `ui/components/Permissions.jsx` `applyChanges` adds the editor with `*` when a change would leave
+      them out, so nobody locks themselves out. For a `<app> Admin` member it is redundant (admins pass every
+      check). Not this session's code (`ui`); a question for the owner below.
+- [ ] The Access tab: an unlabelled chevron, unexplained "Normal / Only people named here" and "Use access
+      from above", the "+ group" menu clipped at 1280px. Not looked at: `ui/components/Permissions.jsx` and the
+      admin pattern, outside this pass's files.
+- [x] The admin's pattern table links a base URL as `https://` on an http-only server. **Reproduced:**
+      `/list` on `http://127.0.0.1:5300` links `https://127.0.0.1:5300/notes`. **Fixed 2026-12-16:** the link is
+      built in `patterns/admin/pages/editSite.jsx` (and the same in `components/tenantList.jsx`), which chose
+      `http` only for a host containing `localhost`; both now use the page's own protocol. Checked on
+      `http://127.0.0.1:5320/list`: the links are `http://127.0.0.1:5320/…`.
+- [x] React console error on a pattern's admin page: unknown `customTheme` prop on a DOM element. **Fixed
+      2026-12-16:** `ui/components/FieldSet.jsx` gave each control every key of its entry, `customTheme` (meant
+      for the field wrapper) included; it is now kept off the control. `/list/manage_pattern/13` logs nothing.
+      **Reproduced** on `/list/manage_pattern/<id>` ("React does not recognize the customTheme prop"). The
+      admin pattern editor passes it down (`patternEditor/default/settings.jsx`, `filterEditor.jsx` or
+      `ui/components/FieldSet.jsx` are the files that name it). Not changed here.
+- [x] Hydration attribute mismatch on `/list` when signed in. **Fixed 2026-12-16:** the `Table` and its
+      `TableHeaderCell` read the table theme from context only; a context theme with no `table` gave every class
+      `undefined`. Both now start from the local `tableTheme` (the chosen style) and lay the context's over it, as
+      themed components do. `/list` signed in as the admin logs no hydration message. **Traced:** the admin pattern list's `Table`
+      renders the table theme's classes on the server and `undefined` on the first client render
+      (`className="undefined undefined"`, `bg-white` for `bg-[var(--t-well)]`); see finding 23 in
+      `npm-packages-install-and-run.md`. Admin pattern / `ui` Table; not changed here.
+- [x] Write responses carry `created_at: null, updated_at: null` for a row just written. **Fixed:** on SQLite
+      the `RETURNING CAST(created_at AS TEXT)` columns came back under the expression's name; they are aliased
+      now (`dms.controller.js`, seven create/edit statements). A create's response now carries both times.
+- [x] `POST /auth/login` answers 200 with the app shell. **Fixed:** with server render on, a method other than
+      GET / HEAD that no API route took is answered 405 with `{ error }` and `Allow: GET, HEAD`
+      (`dms-server/src/index.js`; no DMS route has a server action). In the release test.
+- [x] Killing `npm run dev` left the server's node process listening. **Reproduced:** `kill <npm pid>` ends npm
+      and the `sh -c` under it, not the launcher, so the server kept the port. **Fixed:** the launcher stops
+      the server when its parent changes, and the server stops when the launcher's IPC channel closes
+      (`bin/exit_with_launcher.js`, so a killed launcher leaves nothing behind). Checked: after `kill <npm pid>`
+      the port is free within seconds. Test in `test-launcher.js`.
+- [x] `/favicon.ico` 404: the template's `index.html` now names an empty icon, so the browser asks for none.
+- [x] Two "imported but never used" notices in the build (**removed 2026-12-16**): `Fragment` in five page-pattern files
+      (`ComplexFilters.jsx`, `editPane/*.jsx`) and `group` from `d3-array` in `ui/components/graph_new/`
+      (`SunburstGraph.jsx`, `TreemapGraph.jsx`). Page pattern and `ui`, other owners; not changed here.
 
+Also found and fixed on the way:
+- `dms raw update --set key=<list>` merged the list into the stored one, so a grant could not be taken away
+  (`[]` kept `["create-note"]`). The value given for a path now replaces it (`dms-cli` `mergeForSet`, raw and
+  page update; test in `test/run.js`; docs/README.md says so).
+- Responses carried `Access-Control-Allow-Origin: undefined` when the request had no `Origin`; the header is
+  now set only when there is one.
+
+## Questions for the owner
+
+- **The self-lockout `*` on the Access tab** (above): keep adding the acting editor with `*` when they are an
+  `<app> Admin` member, who passes every check anyway? Skipping it for admins removes the surprise.
+- **The startup log** prints `DMS_AUTH_MODE=enforce` among the `DMS_*` variables. Leave it until `log` is
+  removed, or hide that line now?
+
+## Progress log (continued)
+
+- 2026-12-16 — A and C items closed or reduced to the owner's deferral; testing rows done; the second run's
+  list worked through: formats diff, `created_at`, POST to a page (405), the orphaned server, favicon fixed;
+  the admin-pattern items reproduced and traced, left for that code's owner. Refused writes in the browser
+  showed "[object Object]"; fixed in the client.

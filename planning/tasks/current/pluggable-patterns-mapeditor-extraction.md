@@ -282,7 +282,7 @@ both read it inside one pattern.
   `MapEditorContext` is absent (`routecreation/comp.jsx:46-52`, `macroview/comp.jsx:130-135`).
 
 **Docs that cite these paths:**
-- `src/dms/skills/editing-map-symbologies.md`, `creating-a-map-section.md:342-344` and
+- `src/dms/packages/dms-skills/editing-map-symbologies.md`, `creating-a-map-section.md:342-344` and
   `creating-pages-from-a-design-pattern.md:178`
 - `PMAP/settings/README.md`, `ui/components/map/README.md` and `packages/dms/CLAUDE.md:3`
 - `planning/research/map-stack-architecture.md`
@@ -733,7 +733,7 @@ pattern.
     in fixture data), and the dms-server one-off scripts that query stored `|symbology` rows.
 - [x] **Docs:**
   - New **`src/dms/documentation/pattern-registry.md`** (reference) and
-    **`src/dms/skills/registering-a-pattern-type.md`** (how-to, indexed in `skills/README.md`).
+    **`src/dms/packages/dms-skills/registering-a-pattern-type.md`** (how-to, indexed in `skills/README.md`).
   - Updated to the new paths or model: `skills/creating-a-map-section.md`,
     `skills/editing-map-symbologies.md`, `skills/creating-page-section-components.md` (which now covers
     `pageComponents`, `derivePageVariables` and `deriveSectionPageVariables`),
@@ -925,7 +925,7 @@ pattern.
    plugins must keep working, and the API may change. The pattern exports `registerMapPlugins(map)`,
    which projects call in `App.jsx`, the same way page components are registered. The `DmsSite` prop is
    removed.
-9. ~~**Where do the map skills live?**~~ **Resolved 2026-10-08 (owner):** keep them in `src/dms/skills/`
+9. ~~**Where do the map skills live?**~~ **Resolved 2026-10-08 (owner):** keep them in `src/dms/packages/dms-skills/`
    (they're DMS authoring how-tos), with paths into dms-template.
 
 10. ~~**Should `theme.mapPlugins` move to `theme.mapeditor.mapPlugins`?**~~ **Resolved 2026-10-08

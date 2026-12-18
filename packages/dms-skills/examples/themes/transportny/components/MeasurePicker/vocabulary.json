@@ -1,0 +1,927 @@
+{
+  "_provenance": "Originated 2026-07-20 from scripts/npmrds-reports/convert_old_reports.py (TEMPLATE_SPECS' generative ingredients) and a live avl_graph_template dump (TMC_IDENTIFICATION_JOIN) -- a one-time extraction, not an ongoing generation step. THIS FILE IS NOW THE SOURCE OF TRUTH: convert_old_reports_lib/expressions.py reads its constants straight back out of this same JSON (e.g. SPEED_EXPR_TRUCK = GRAPH_VOCAB['measures']['speedTruck']['expr']), so there is no separate Python original to regenerate from or diff against for the expression text itself. Hand-editing an expr string here (e.g. the 2026-08-20 fix disambiguating speed/speedTruck's and the four CO2 variants' colliding trailing SQL aliases) is the correct way to change it. Still run the byte-diff snapshot check documented in src/dms/planning/tasks/current/report-graph-vocabulary-picker.md / this directory's README.md afterward -- it catches drift in anything DERIVED from these constants (TEMPLATE_SPECS, GRAPH_TEMPLATE_MAP), which is a real risk even though the base strings themselves have nowhere else to drift from.",
+  "measures": {
+    "speed": {
+      "label": "Speed (mph)",
+      "units": "mph",
+      "titlePhrase": "average speed",
+      "expr": "(arraySum(mapValues(maxMap(map(ds.tmc, table1.miles)))) * 3600) / arraySum(mapValues(avgMapIf(map(ds.tmc, toFloat64(ds.travel_time_all_vehicles)), ds.travel_time_all_vehicles != 0))) as speed",
+      "fn": "exempt",
+      "requiresJoin": [
+        "META_JOIN"
+      ],
+      "reverseColors": false
+    },
+    "speedTruck": {
+      "label": "Truck Speed (mph)",
+      "units": "mph",
+      "titlePhrase": "average truck speed",
+      "expr": "(arraySum(mapValues(maxMap(map(ds.tmc, table1.miles)))) * 3600) / arraySum(mapValues(avgMapIf(map(ds.tmc, toFloat64(ds.travel_time_freight_trucks)), ds.travel_time_freight_trucks != 0))) as speed_truck",
+      "fn": "exempt",
+      "requiresJoin": [
+        "META_JOIN"
+      ],
+      "reverseColors": false
+    },
+    "length": {
+      "label": "Length (mi)",
+      "units": "mi",
+      "titlePhrase": "route length",
+      "expr": "arraySum(mapValues(maxMap(map(ds.tmc, table1.miles)))) as length",
+      "fn": "exempt",
+      "requiresJoin": [
+        "META_JOIN"
+      ],
+      "reverseColors": false
+    },
+    "aadt": {
+      "label": "AADT",
+      "units": "vehicles/day",
+      "titlePhrase": "AADT",
+      "expr": "arrayAvg(mapValues(maxMap(map(ds.tmc, table1.aadt)))) as aadt",
+      "fn": "exempt",
+      "requiresJoin": [
+        "META_JOIN"
+      ],
+      "reverseColors": false
+    },
+    "travelTime": {
+      "label": "Travel Time (min)",
+      "units": "min",
+      "titlePhrase": "average travel time",
+      "expr": "arraySum(mapValues(avgMapIf(map(tmc, toFloat64(travel_time_all_vehicles)), travel_time_all_vehicles != 0))) / 60 as travel_time_all_vehicles",
+      "fn": "exempt",
+      "requiresJoin": [],
+      "reverseColors": true
+    },
+    "freeflowTravelTime": {
+      "label": "Free-Flow Travel Time (min)",
+      "units": "min",
+      "titlePhrase": "free-flow travel time",
+      "expr": "arraySum(mapValues(maxMapIf(map(ds.tmc, toFloat64(coalesce(pm3ff.miles, 0)) * 3600 / toFloat64(coalesce(pm3ff.speed_pctl_85, 0))), ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0))) / 60 as freeflow_travel_time",
+      "fn": "exempt",
+      "requiresJoin": [
+        "PM3_FREEFLOW_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "percentile95TravelTime": {
+      "label": "95th Percentile Travel Time (min)",
+      "units": "min",
+      "titlePhrase": "95th percentile travel time",
+      "expr": "arraySum(mapValues(quantileExactMapIf(0.95)(map(ds.tmc, toFloat64(ds.travel_time_all_vehicles)), ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0))) / 60 as percentile_95_travel_time",
+      "fn": "exempt",
+      "requiresJoin": [
+        "PM3_FREEFLOW_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "travelTimeIndex": {
+      "label": "Travel Time Index",
+      "units": "index",
+      "titlePhrase": "travel time index",
+      "expr": "arraySum(mapValues(avgMapIf(map(ds.tmc, toFloat64(ds.travel_time_all_vehicles) * toFloat64(coalesce(pm3ff.speed_pctl_85, 0)) / 3600), ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0))) / nullIf(arraySum(mapValues(maxMapIf(map(ds.tmc, toFloat64(coalesce(pm3ff.miles, 0))), ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0))), 0) as travel_time_index",
+      "fn": "exempt",
+      "requiresJoin": [
+        "PM3_FREEFLOW_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "planningTimeIndex": {
+      "label": "Planning Time Index",
+      "units": "index",
+      "titlePhrase": "planning time index",
+      "expr": "arraySum(mapValues(quantileExactMapIf(0.95)(map(ds.tmc, toFloat64(ds.travel_time_all_vehicles) * toFloat64(coalesce(pm3ff.speed_pctl_85, 0)) / 3600), ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0))) / nullIf(arraySum(mapValues(maxMapIf(map(ds.tmc, toFloat64(coalesce(pm3ff.miles, 0))), ds.travel_time_all_vehicles > 0 AND coalesce(pm3ff.speed_pctl_85, 0) > 0 AND coalesce(pm3ff.miles, 0) > 0))), 0) as planning_time_index",
+      "fn": "exempt",
+      "requiresJoin": [
+        "PM3_FREEFLOW_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "hoursOfDelay": {
+      "label": "Hours of Delay",
+      "units": "hours",
+      "titlePhrase": "total hours of delay",
+      "expr": "(greatest(0, nullIf(ds.travel_time_all_vehicles, 0) - ((table1.miles / greatest(20, table1.avg_speedlimit * 0.6)) * 3600)) / 3600) * (nullIf(table1.aadt, 0) / (if(table1.faciltype > 1, 2, 1))) * arrayElement(table2.distributions, ds.epoch + 1) as hours_of_delay",
+      "fn": "sum",
+      "requiresJoin": [
+        "META_JOIN",
+        "AADT_DIST_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "avgHoursOfDelay": {
+      "label": "Avg. Hours of Delay",
+      "units": "hours",
+      "titlePhrase": "average hours of delay",
+      "expr": "(sum((greatest(0, nullIf(ds.travel_time_all_vehicles, 0) - ((table1.miles / greatest(20, table1.avg_speedlimit * 0.6)) * 3600)) / 3600) * (nullIf(table1.aadt, 0) / (if(table1.faciltype > 1, 2, 1))) * arrayElement(table2.distributions, ds.epoch + 1)) / count(DISTINCT ds.date)) as avg_hours_of_delay",
+      "fn": "exempt",
+      "requiresJoin": [
+        "META_JOIN",
+        "AADT_DIST_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "co2Emissions_passenger": {
+      "label": "CO2 Emissions (tonnes) — Passenger",
+      "units": "tonnes",
+      "titlePhrase": "total CO₂ emissions — passenger",
+      "expr": "((multiIf((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 5, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -335.3) + 2756, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 10, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -83.73) + 1498, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 15, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -28.08) + 942, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 20, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -14.25) + 734, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 25, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -9.466) + 639, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 30, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -8.471) + 614, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 35, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -3.775) + 473, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 40, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -2.259) + 420, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 45, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -1.685) + 397, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 50, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -1.131) + 372, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 55, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -0.473) + 339, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 60, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 0.0686) + 309, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 65, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 0.7814) + 267, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 70, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 2.3722) + 163, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 3.7348) + 68)) * (((table1.aadt - (table1.aadt_singl + table1.aadt_combi)) / if(table1.faciltype > 1, 2, 1) * arrayElement(table2.distributions, ds.epoch + 1)) * nullIf(table1.miles, 0)) / 1000000) as co2_emissions_passenger",
+      "fn": "sum",
+      "requiresJoin": [
+        "META_JOIN",
+        "AADT_DIST_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "avgCo2Emissions_passenger": {
+      "label": "Avg. CO2 Emissions (tonnes) — Passenger",
+      "units": "tonnes",
+      "titlePhrase": "average CO₂ emissions — passenger",
+      "expr": "((multiIf((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 5, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -335.3) + 2756, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 10, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -83.73) + 1498, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 15, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -28.08) + 942, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 20, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -14.25) + 734, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 25, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -9.466) + 639, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 30, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -8.471) + 614, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 35, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -3.775) + 473, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 40, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -2.259) + 420, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 45, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -1.685) + 397, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 50, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -1.131) + 372, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 55, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -0.473) + 339, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 60, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 0.0686) + 309, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 65, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 0.7814) + 267, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 70, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 2.3722) + 163, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_passenger_vehicles, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 3.7348) + 68)) * (((table1.aadt - (table1.aadt_singl + table1.aadt_combi)) / if(table1.faciltype > 1, 2, 1) * arrayElement(table2.distributions, ds.epoch + 1)) * nullIf(table1.miles, 0)) / 1000000) as avg_co2_emissions_passenger",
+      "fn": "avg",
+      "requiresJoin": [
+        "META_JOIN",
+        "AADT_DIST_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "co2Emissions_truck": {
+      "label": "CO2 Emissions (tonnes) — Truck",
+      "units": "tonnes",
+      "titlePhrase": "total CO₂ emissions — truck",
+      "expr": "((multiIf((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 5, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -1508.86) + 11551.62, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 10, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -312) + 5567.34, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 15, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -78.35) + 3230.75, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 20, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -56.38) + 2901.32, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 25, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -34.75) + 2468.71, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 30, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -12.02) + 1900.28, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 35, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -48.01) + 2980.11, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 40, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -13.48) + 1771.60, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 45, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -10.71) + 1660.88, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 50, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -13.84) + 1801.47, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 55, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -12.68) + 1743.63, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 60, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 7.60) + 1464.06, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 65, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 11.17) + 337.87, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 70, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 10.35) + 391.40, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 15.37) + 40.07)) * (((table1.aadt_singl + table1.aadt_combi) / if(table1.faciltype > 1, 2, 1) * arrayElement(table2.distributions, ds.epoch + 1)) * nullIf(table1.miles, 0)) / 1000000) as co2_emissions_truck",
+      "fn": "sum",
+      "requiresJoin": [
+        "META_JOIN",
+        "AADT_DIST_JOIN"
+      ],
+      "reverseColors": true
+    },
+    "avgCo2Emissions_truck": {
+      "label": "Avg. CO2 Emissions (tonnes) — Truck",
+      "units": "tonnes",
+      "titlePhrase": "average CO₂ emissions — truck",
+      "expr": "((multiIf((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 5, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -1508.86) + 11551.62, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 10, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -312) + 5567.34, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 15, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -78.35) + 3230.75, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 20, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -56.38) + 2901.32, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 25, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -34.75) + 2468.71, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 30, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -12.02) + 1900.28, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 35, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -48.01) + 2980.11, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 40, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -13.48) + 1771.60, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 45, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -10.71) + 1660.88, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 50, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -13.84) + 1801.47, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 55, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * -12.68) + 1743.63, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 60, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 7.60) + 1464.06, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 65, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 11.17) + 337.87, (table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) < 70, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 10.35) + 391.40, ((table1.miles * (3600.0 / coalesce(nullIf(ds.travel_time_freight_trucks, 0), nullIf(ds.travel_time_all_vehicles, 0)))) * 15.37) + 40.07)) * (((table1.aadt_singl + table1.aadt_combi) / if(table1.faciltype > 1, 2, 1) * arrayElement(table2.distributions, ds.epoch + 1)) * nullIf(table1.miles, 0)) / 1000000) as avg_co2_emissions_truck",
+      "fn": "avg",
+      "requiresJoin": [
+        "META_JOIN",
+        "AADT_DIST_JOIN"
+      ],
+      "reverseColors": true
+    }
+  },
+  "baseSource": {
+    "source": 583,
+    "view": 982,
+    "sourceInfo": {
+      "name": "NPMRDS Production V6",
+      "source_id": 583,
+      "env": "npmrds2",
+      "srcEnv": "npmrds2",
+      "isDms": false,
+      "baseUrl": "",
+      "type": "npmrds_production_v6",
+      "view_id": 982,
+      "columns": [
+        {
+          "desc": null,
+          "name": "tmc",
+          "type": "string",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "date",
+          "type": "date",
+          "dataType": "date",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "epoch",
+          "type": "integer",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "travel_time_all_vehicles",
+          "type": "number",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "travel_time_passenger_vehicles",
+          "type": "number",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "travel_time_freight_trucks",
+          "type": "number",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "data_density_all_vehicles",
+          "type": "string",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "data_density_passenger_vehicles",
+          "type": "string",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "data_density_freight_trucks",
+          "type": "string",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "state",
+          "type": "string",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "view_id",
+          "type": "integer",
+          "source_id": 583
+        },
+        {
+          "name": "MAX(date) AS latest_date",
+          "origin": "calculated-column",
+          "display": "data-variable",
+          "source_id": 583
+        },
+        {
+          "name": "MIN(date) AS earliest_date",
+          "origin": "calculated-column",
+          "display": "data-variable",
+          "source_id": 583
+        },
+        {
+          "name": "toYear(date) AS year",
+          "origin": "calculated-column",
+          "display": "data-variable",
+          "source_id": 583
+        },
+        {
+          "name": "toMonth(date) AS month",
+          "origin": "calculated-column",
+          "display": "data-variable",
+          "source_id": 583
+        },
+        {
+          "desc": null,
+          "name": "tmc",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "road",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "direction",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "intersection",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "state",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "county",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "zip",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "start_latitude",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "start_longitude",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "end_latitude",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "end_longitude",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "miles",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "road_order",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "timezone_name",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "type",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "country",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "tmclinear",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "frc",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "border_set",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "f_system",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "urban_code",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "faciltype",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "structype",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "thrulanes",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "route_numb",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "route_sign",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "route_qual",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "altrtename",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "aadt",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "aadt_singl",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "aadt_combi",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "nhs",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "nhs_pct",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "strhnt_typ",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "strhnt_pct",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "truck",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "isprimary",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "active_start_date",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "active_end_date",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "thrulanes_unidir",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "aadt_unidir",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "aadt_singl_unidir",
+          "type": "string",
+          "source_id": 455
+        },
+        {
+          "desc": null,
+          "name": "aadt_combi_unidir",
+          "type": "string",
+          "source_id": 455
+        }
+      ]
+    }
+  },
+  "joins": {
+    "META_JOIN": {
+      "joinColumns": [
+        {
+          "dsColumn": "tmc",
+          "joinSourceColumn": "tmc"
+        },
+        {
+          "dsColumn": "toYear(ds.date) as meta_year",
+          "joinSourceColumn": "year"
+        }
+      ],
+      "mergeStrategy": "join",
+      "source": 582,
+      "sourceInfo": {
+        "baseUrl": "",
+        "columns": [
+          {
+            "name": "tmc",
+            "type": "string"
+          },
+          {
+            "name": "road",
+            "type": "string"
+          },
+          {
+            "name": "direction",
+            "type": "string"
+          },
+          {
+            "name": "intersection",
+            "type": "string"
+          },
+          {
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "name": "county",
+            "type": "string"
+          },
+          {
+            "name": "zip",
+            "type": "string"
+          },
+          {
+            "name": "start_latitude",
+            "type": "string"
+          },
+          {
+            "name": "start_longitude",
+            "type": "string"
+          },
+          {
+            "name": "end_latitude",
+            "type": "string"
+          },
+          {
+            "name": "end_longitude",
+            "type": "string"
+          },
+          {
+            "name": "miles",
+            "type": "string"
+          },
+          {
+            "name": "road_order",
+            "type": "string"
+          },
+          {
+            "name": "timezone_name",
+            "type": "string"
+          },
+          {
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "name": "country",
+            "type": "string"
+          },
+          {
+            "name": "tmclinear",
+            "type": "string"
+          },
+          {
+            "name": "frc",
+            "type": "string"
+          },
+          {
+            "name": "border_set",
+            "type": "string"
+          },
+          {
+            "name": "f_system",
+            "type": "string"
+          },
+          {
+            "name": "urban_code",
+            "type": "string"
+          },
+          {
+            "name": "faciltype",
+            "type": "string"
+          },
+          {
+            "name": "structype",
+            "type": "string"
+          },
+          {
+            "name": "thrulanes",
+            "type": "string"
+          },
+          {
+            "name": "route_numb",
+            "type": "string"
+          },
+          {
+            "name": "route_sign",
+            "type": "string"
+          },
+          {
+            "name": "route_qual",
+            "type": "string"
+          },
+          {
+            "name": "altrtename",
+            "type": "string"
+          },
+          {
+            "name": "aadt",
+            "type": "string"
+          },
+          {
+            "name": "aadt_singl",
+            "type": "string"
+          },
+          {
+            "name": "aadt_combi",
+            "type": "string"
+          },
+          {
+            "name": "nhs",
+            "type": "string"
+          },
+          {
+            "name": "nhs_pct",
+            "type": "string"
+          },
+          {
+            "name": "strhnt_typ",
+            "type": "string"
+          },
+          {
+            "name": "strhnt_pct",
+            "type": "string"
+          },
+          {
+            "name": "truck",
+            "type": "string"
+          },
+          {
+            "name": "isprimary",
+            "type": "string"
+          },
+          {
+            "name": "active_start_date",
+            "type": "string"
+          },
+          {
+            "name": "active_end_date",
+            "type": "string"
+          },
+          {
+            "name": "thrulanes_unidir",
+            "type": "string"
+          },
+          {
+            "name": "aadt_unidir",
+            "type": "string"
+          },
+          {
+            "name": "aadt_singl_unidir",
+            "type": "string"
+          },
+          {
+            "name": "aadt_combi_unidir",
+            "type": "string"
+          },
+          {
+            "name": "congestion_level",
+            "type": "string"
+          },
+          {
+            "name": "year",
+            "type": "string"
+          },
+          {
+            "name": "avg_speedlimit",
+            "type": "string"
+          },
+          {
+            "name": "directionality",
+            "type": "string"
+          },
+          {
+            "name": "avg_vehicle_occupancy",
+            "type": "string"
+          },
+          {
+            "name": "state_code",
+            "type": "string"
+          },
+          {
+            "name": "county_code",
+            "type": "string"
+          },
+          {
+            "name": "region_code",
+            "type": "string"
+          },
+          {
+            "name": "mpo_code",
+            "type": "string"
+          },
+          {
+            "name": "ua_code",
+            "type": "string"
+          },
+          {
+            "name": "state_name",
+            "type": "string"
+          },
+          {
+            "name": "county_name",
+            "type": "string"
+          },
+          {
+            "name": "ua_name",
+            "type": "string"
+          },
+          {
+            "name": "is_interstate",
+            "type": "string"
+          },
+          {
+            "name": "wkb_geometry",
+            "type": "string"
+          }
+        ],
+        "env": "npmrds2",
+        "isDms": false,
+        "name": "NPMRDS_V6_tmc_meta",
+        "source_id": 582,
+        "srcEnv": "npmrds2",
+        "type": "NPMRDS_V6_tmc_meta",
+        "view_id": 983
+      },
+      "type": "left",
+      "view": 983
+    },
+    "AADT_DIST_JOIN": {
+      "joinColumns": [
+        {
+          "dsColumn": "if(toDayOfWeek(ds.date, 2) IN (6,7), concat('WEEKEND_', if(table1.f_system < 3, 'FREEWAY', 'NONFREEWAY')), concat('WEEKDAY_', table1.congestion_level, '_', table1.directionality, '_', if(table1.f_system < 3, 'FREEWAY', 'NONFREEWAY'))) as dist_key",
+          "joinSourceColumn": "key"
+        }
+      ],
+      "mergeStrategy": "join",
+      "source": 2056,
+      "sourceInfo": {
+        "baseUrl": "",
+        "columns": [
+          {
+            "name": "key",
+            "type": "string"
+          },
+          {
+            "name": "distributions",
+            "type": "array"
+          }
+        ],
+        "env": "npmrds2",
+        "isDms": false,
+        "name": "aadt_distributions",
+        "source_id": 2056,
+        "srcEnv": "npmrds2",
+        "type": "aadt_distributions",
+        "view_id": 3524
+      },
+      "type": "left",
+      "view": 3524
+    },
+    "PM3_FREEFLOW_JOIN": {
+      "alias": "pm3ff",
+      "pgFederated": {
+        "pgEnv": "npmrds2",
+        "schema": "pm3",
+        "table": "s2135_v3741_pm3_v6_all_years"
+      },
+      "joinColumns": [
+        {
+          "dsColumn": "tmc",
+          "joinSourceColumn": "tmc"
+        },
+        {
+          "dsColumn": "toYear(ds.date) as pm3ff_year",
+          "joinSourceColumn": "year"
+        }
+      ],
+      "mergeStrategy": "join",
+      "type": "left"
+    }
+  },
+  "resolutions": {
+    "5-minutes": {
+      "xAxis": {
+        "type": "plain",
+        "column": "epoch",
+        "epochMinutesPerUnit": 5
+      }
+    },
+    "15-minutes": {
+      "xAxis": {
+        "type": "calculated",
+        "expr": "intDiv(epoch, 3) as quarter_hour",
+        "target": "xAxis",
+        "group": true,
+        "sort": "asc",
+        "epochMinutesPerUnit": 15
+      }
+    },
+    "hour": {
+      "xAxis": {
+        "type": "calculated",
+        "expr": "intDiv(epoch, 12) as hour",
+        "target": "xAxis",
+        "group": true,
+        "sort": "asc",
+        "epochMinutesPerUnit": 60
+      }
+    },
+    "day": {
+      "xAxis": {
+        "type": "plain",
+        "column": "date"
+      }
+    },
+    "weekday": {
+      "xAxis": {
+        "type": "calculated",
+        "expr": "toDayOfWeek(date, 1) as weekday",
+        "target": "xAxis",
+        "group": true,
+        "sort": "asc"
+      }
+    },
+    "month": {
+      "xAxis": {
+        "type": "calculated",
+        "expr": "toStartOfMonth(date) as month",
+        "target": "xAxis",
+        "group": true,
+        "sort": "asc"
+      }
+    },
+    "summary": {
+      "xAxis": {
+        "type": "series",
+        "group": true
+      }
+    }
+  },
+  "comparisonModes": {
+    "plain": {},
+    "difference": {
+      "comparisonSeriesCombine": {
+        "mode": "difference"
+      },
+      "defaultColorRange": [
+        "#d7191c",
+        "#fdae61",
+        "#ffffbf",
+        "#a6d96a",
+        "#1a9641"
+      ]
+    }
+  }
+}

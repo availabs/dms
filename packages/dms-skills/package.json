@@ -1,0 +1,25 @@
+{
+  "name": "@availabs/dms-skills",
+  "version": "0.1.0-next.0",
+  "description": "The DMS how-to guides (skills) and their worked examples, for an agent building a DMS app: read in node_modules or through the dms connector (docs_list, docs_read). README.md is the index.",
+  "files": [
+    "*.md",
+    "examples",
+    "index.js"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.17"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "next"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/availabs/dms.git",
+    "directory": "packages/dms-skills"
+  }
+}

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>QA tickets</title>
+<!-- light/dark, skin and mapping overlay before first paint -->
+<script>(function(){try{var r=document.documentElement,t=localStorage.getItem("t6-theme");if(t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches))r.setAttribute("data-theme","dark");if(localStorage.getItem("qa-skin")==="tny")r.setAttribute("data-qa-skin","tny");if(localStorage.getItem("qa-map")==="1")r.classList.add("qa-map")}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Oswald:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    paper:"var(--t-paper)", panel:"var(--t-panel)", well:"var(--t-well)",
+    ink:"var(--t-ink)", graphite:"var(--t-graphite)", pencil:"var(--t-pencil)",
+    rule:"var(--t-rule)", ruleStrong:"var(--t-rule-strong)",
+    cobalt:"var(--t-cobalt)", cobaltDeep:"var(--t-cobalt-deep)", cobaltSoft:"var(--t-cobalt-soft)", accentInk:"var(--t-accent-ink)",
+    go:"var(--t-go)", goSoft:"var(--t-go-soft)", amber:"var(--t-amber)", amberSoft:"var(--t-amber-soft)",
+    brick:"var(--t-brick)", brickSoft:"var(--t-brick-soft)",
+    board:"var(--t-board)", chalk:"var(--t-chalk)", chalkDim:"var(--t-chalk-dim)", scrim:"var(--t-scrim)",
+    sevBlocker:"var(--qa-sev-blocker)", sevBlockerSoft:"var(--qa-sev-blocker-soft)",
+    sevMajor:"var(--qa-sev-major)", sevMajorSoft:"var(--qa-sev-major-soft)",
+    sevMinor:"var(--qa-sev-minor)", sevPolish:"var(--qa-sev-polish)", sevFeature:"var(--qa-sev-feature)",
+    kindTriage:"var(--qa-kind-triage)", kindActive:"var(--qa-kind-active)", kindWaiting:"var(--qa-kind-waiting)",
+    kindDone:"var(--qa-kind-done)", kindCanceled:"var(--qa-kind-canceled)",
+    stProposed:"var(--qa-stage-proposed)", stDesign:"var(--qa-stage-design)", stImplemented:"var(--qa-stage-implemented)", stQa:"var(--qa-stage-qa)", stDev:"var(--qa-stage-dev)", stClient:"var(--qa-stage-client)",
+    storyProposed:"var(--qa-story-proposed)", storyAccepted:"var(--qa-story-accepted)", storyVerified:"var(--qa-story-verified)", tixDone:"var(--qa-tix-done)", tixOpen:"var(--qa-tix-open)",
+    prioNow:"var(--qa-prio-now)", prioNext:"var(--qa-prio-next)", prioLater:"var(--qa-prio-later)",
+  },
+  fontFamily: {
+    display:['"IBM Plex Sans"',"system-ui","sans-serif"], sans:['"IBM Plex Sans"',"system-ui","sans-serif"],
+    mono:['"IBM Plex Mono"',"ui-monospace","monospace"],
+  },
+  boxShadow: { lift:"var(--t-shadow-lift)", drag:"var(--t-shadow-drag)" },
+  maxWidth: { content:"1200px", measure:"640px" },
+}}};
+</script>
+<link rel="stylesheet" href="../_shared.css"/>
+<link rel="stylesheet" href="_qa.css"/>
+</head>
+
+<!-- QA install `QA` (row 126, /qa) on qa_test · Tickets page.
+     Real data: the install's six tickets as they stand on 2026-10-05.
+     Review bar: "tickets" flips the All / Open / Closed shortcut. -->
+<body class="bg-paper text-ink font-sans">
+
+<div class="qa-review" role="region" aria-label="Design review controls">
+  <b>QA design</b>
+  <nav aria-label="Mockups"><a href="qa-overview.html">Overview</a><a href="qa-tickets.html" aria-current="page">Tickets</a><a href="qa-ticket.html">Ticket</a><a href="qa-page.html">Page QA</a><a href="qa-configure.html">Configure</a><a href="qa-report-issue.html">Report</a></nav>
+  <span class="qa-spacer"></span>
+  <span class="qa-legend" aria-label="Mapping legend">
+    <span><i style="background:#1F8A4C"></i>reuse</span><span><i style="background:#0A46D8"></i>QA-only style</span><span><i style="background:#B45309"></i>small core change</span><span><i style="background:#6B6F78"></i>planned</span><span><i style="background:#50545C"></i>host site</span>
+  </span>
+  <span class="qa-lbl">tickets</span>
+  <span class="qa-seg" data-ctl="filters"><button type="button" data-v="all">all</button><button type="button" data-v="open">open</button><button type="button" data-v="closed">closed</button><button type="button" data-v="none">no matches</button></span>
+  <span class="qa-lbl">skin</span>
+  <span class="qa-seg" data-ctl="skin"><button type="button" data-v="tessera">Tessera v6</button><button type="button" data-v="tny">TransportNY</button></span>
+  <span class="qa-lbl">DMS map</span>
+  <span class="qa-seg" data-ctl="map"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span>
+</div>
+
+<div data-dms-layout="app" class="min-h-screen lg:flex">
+
+  <!-- ═══ Host layout: the site's own SideNav. Not part of QA. ═══ -->
+  <aside class="hidden lg:flex w-56 flex-none flex-col border-r border-rule" data-map="host site · SideNav (not QA)" data-map-kind="host">
+    <div class="h-14 flex items-center gap-2.5 px-4 border-b border-rule">
+      <!-- icon: Tile -->
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 text-cobalt" aria-hidden="true"><path d="M8 2.5v19M16 2.5v19M2.5 8h19M2.5 16h19" opacity="0.45"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-8 12 12)"/></svg>
+      <span class="t-displaySM">qa_test</span>
+    </div>
+    <nav class="flex-1 py-4 px-2" aria-label="QA">
+      <div class="t-metaXS text-pencil px-3 pb-1.5">qa</div>
+      <a href="#" class="flex items-center gap-2.5 pl-3 pr-2 py-1.5 border-l-2 border-transparent text-graphite hover:text-ink hover:border-ruleStrong t-metaMD">
+        <!-- icon: Home -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M4.5 11L12 4.5 19.5 11"/><path d="M6.5 9.5v10h11v-10"/></svg>
+        overview</a>
+      <a href="qa-tickets.html" class="flex items-center gap-2.5 pl-3 pr-2 py-1.5 border-l-2 border-cobalt bg-cobaltSoft text-cobalt t-metaMD" aria-current="page">
+        <!-- icon: Bug -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><circle cx="12" cy="13.5" r="5"/><path d="M9.5 9.5C9.5 8 10.5 6.5 12 6.5s2.5 1.5 2.5 3"/><path d="M7 13.5H3.5M20.5 13.5H17M8.2 10.2L5.5 7.5M15.8 10.2l2.7-2.7M8.2 16.8L5.5 19.5M15.8 16.8l2.7 2.7M12 8.5v10"/></svg>
+        tickets</a>
+    </nav>
+    <div class="border-t border-rule px-4 py-3 flex items-center gap-2">
+      <span class="w-6 h-6 rounded-md bg-cobalt text-accentInk flex items-center justify-center t-metaXS">r</span>
+      <span class="t-metaSM text-graphite truncate flex-1">qa_test admin</span>
+      <button type="button" data-theme-toggle aria-label="Toggle dark mode" class="w-7 h-7 rounded-md border border-rule flex items-center justify-center text-graphite hover:text-ink hover:border-ruleStrong">
+        <span class="t6-when-light"><!-- icon: Moon --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span>
+        <span class="t6-when-dark"><!-- icon: Sun --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M21 12h-2M5 12H3M18.4 5.6L17 7M7 17l-1.4 1.4M18.4 18.4L17 17M7 7L5.6 5.6"/></svg></span>
+      </button>
+    </div>
+  </aside>
+  <header class="lg:hidden h-12 border-b border-rule flex items-center gap-2.5 px-4">
+    <!-- icon: Tile -->
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-cobalt" aria-hidden="true"><path d="M8 2.5v19M16 2.5v19M2.5 8h19M2.5 16h19" opacity="0.45"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-8 12 12)"/></svg>
+    <span class="t-displaySM">qa_test</span>
+    <span class="flex-1"></span>
+    <button type="button" data-theme-toggle aria-label="Toggle dark mode" class="w-7 h-7 rounded-md border border-rule flex items-center justify-center text-graphite">
+      <span class="t6-when-light"><!-- icon: Moon --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span>
+      <span class="t6-when-dark"><!-- icon: Sun --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M21 12h-2M5 12H3M18.4 5.6L17 7M7 17l-1.4 1.4M18.4 18.4L17 17M7 7L5.6 5.6"/></svg></span>
+    </button>
+  </header>
+
+  <main class="flex-1 min-w-0">
+
+    <!-- ═══ LayoutGroup: header (panel band) ═══ -->
+    <div data-dms-group="tickets_header" class="border-b border-rule bg-panel">
+      <div class="max-w-content mx-auto px-4 sm:px-6 lg:px-10 py-5">
+        <section data-dms-section="qa_tickets_header" class="flex flex-col gap-3" data-map="Card · cardStyle qa_header (crumb + title + count + action)" data-map-kind="qa">
+          <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 t-metaMD text-pencil">
+            <a href="#" class="hover:text-ink">QA</a><span aria-hidden="true">/</span><span class="text-graphite">Tickets</span>
+          </nav>
+          <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
+            <h1 class="t-displayMD">Tickets</h1>
+            <p class="t-proseSM text-graphite pb-0.5"><span class="tabular-nums text-ink font-medium">6</span> tickets · <span class="tabular-nums text-ink font-medium">4</span> open</p>
+            <span class="flex-1"></span>
+            <a href="#" class="inline-flex items-center gap-1.5 t-proseSM font-medium border border-ruleStrong bg-panel text-ink rounded-md px-3 py-1.5 hover:border-ink" data-map="static link cell · valueFontStyle button (reuse) · shown when a Datasets pattern lists the install's environment" data-map-kind="reuse">
+              <!-- icon: Plus -->
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              add ticket</a>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ═══ LayoutGroup: summary ═══ -->
+    <div data-dms-group="tickets_summary" class="max-w-content mx-auto px-4 sm:px-6 lg:px-10 pt-6">
+      <div class="grid grid-cols-12 gap-5">
+
+        <section data-dms-section="qa_tickets_summary" class="col-span-12 bg-panel border border-rule rounded-lg" data-map="Card · cardStyle qa_summary (one card, three bands)" data-map-kind="qa">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-3">
+            <h2 class="t-displaySM">Where tickets stand</h2>
+            <span class="t-metaXS text-pencil">filed → resolved</span>
+          </div>
+
+          <!-- status flow: one step per status, waiting statuses beside it -->
+          <div class="px-5 pb-4 flex flex-col xl:flex-row xl:items-stretch gap-3">
+            <ol class="flex-1 min-w-0 grid grid-cols-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-stretch gap-2" data-map="flow_step column type (reuse) · 4 cells + connectors" data-map-kind="reuse">
+              <li class="flex items-center gap-2 rounded-md border border-rule px-3 py-2.5 min-w-0">
+                <span class="w-2 h-2 flex-none rounded-full border-[1.5px] border-kindTriage" aria-hidden="true"></span>
+                <span class="t-proseSM text-graphite truncate">Triage</span>
+                <span class="ml-auto t-displaySM tabular-nums">1</span>
+              </li>
+              <li class="hidden md:flex items-center text-pencil" aria-hidden="true"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M9.5 6l6 6-6 6"/></svg></li>
+              <li class="flex items-center gap-2 rounded-md border border-rule px-3 py-2.5 min-w-0">
+                <span class="w-2 h-2 flex-none rounded-full bg-kindActive" aria-hidden="true"></span>
+                <span class="t-proseSM text-graphite truncate">In progress</span>
+                <span class="ml-auto t-displaySM tabular-nums">1</span>
+              </li>
+              <li class="hidden md:flex items-center text-pencil" aria-hidden="true"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M9.5 6l6 6-6 6"/></svg></li>
+              <li class="flex items-center gap-2 rounded-md border border-rule px-3 py-2.5 min-w-0">
+                <span class="w-2 h-2 flex-none rounded-full border border-kindActive bg-[linear-gradient(90deg,var(--qa-kind-active)_50%,transparent_50%)]" aria-hidden="true"></span>
+                <span class="t-proseSM text-graphite truncate">In review</span>
+                <span class="ml-auto t-displaySM tabular-nums">2</span>
+              </li>
+              <li class="hidden md:flex items-center text-pencil" aria-hidden="true"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5"><path d="M9.5 6l6 6-6 6"/></svg></li>
+              <li class="flex items-center gap-2 rounded-md border border-transparent bg-goSoft px-3 py-2.5 min-w-0">
+                <span class="w-2 h-2 flex-none rounded-full bg-kindDone" aria-hidden="true"></span>
+                <span class="t-proseSM text-graphite truncate">Resolved / closed</span>
+                <span class="ml-auto t-displaySM tabular-nums">2</span>
+              </li>
+            </ol>
+            <div class="flex items-center gap-2 rounded-md border border-dashed border-ruleStrong px-3 py-2.5 xl:w-56" data-map="flow_step cell (reuse) · counts the waiting kind, missing from today's strip" data-map-kind="reuse">
+              <span class="w-2 h-2 flex-none rounded-full border-[1.5px] border-kindWaiting" aria-hidden="true"></span>
+              <span class="min-w-0"><span class="block t-proseSM text-graphite">Waiting</span><span class="block t-proseXS text-pencil">needs a decision or data</span></span>
+              <span class="ml-auto t-displaySM tabular-nums text-graphite">0</span>
+            </div>
+          </div>
+
+          <!-- three figures -->
+          <div class="border-t border-rule grid md:grid-cols-[1fr_1.35fr_1fr] md:divide-x divide-rule">
+            <div class="px-5 py-4" data-map="stat_value + data_bar column types (reuse)" data-map-kind="reuse">
+              <p class="t-metaXS text-pencil">resolved</p>
+              <p class="mt-1 flex items-baseline gap-2"><span class="t-displayLG tabular-nums">33%</span><span class="t-proseXS text-pencil">weighted by severity</span></p>
+              <div class="mt-3 h-1.5 rounded-full bg-well overflow-hidden" role="img" aria-label="33 percent resolved"><div class="h-full w-1/3 rounded-full bg-cobalt"></div></div>
+              <p class="mt-2 t-proseXS text-graphite"><span class="tabular-nums">4</span> open · <span class="tabular-nums">2</span> done</p>
+            </div>
+
+            <div class="px-5 py-4 border-t md:border-t-0 border-rule" data-map="5 cells · status_pill marker + data_bar (reuse) · bar max = open total" data-map-kind="reuse">
+              <p class="t-metaXS text-pencil mb-2">open by severity</p>
+              <ul class="space-y-1.5">
+                <li class="grid grid-cols-[84px_minmax(0,1fr)_20px] items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevBlocker" aria-hidden="true"></span>Blocker</span>
+                  <span class="h-1.5 rounded-full bg-well overflow-hidden"><span class="block h-full w-1/4 bg-sevBlocker rounded-full"></span></span>
+                  <span class="t-proseXS tabular-nums text-right">1</span>
+                </li>
+                <li class="grid grid-cols-[84px_minmax(0,1fr)_20px] items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevMajor" aria-hidden="true"></span>Major</span>
+                  <span class="h-1.5 rounded-full bg-well overflow-hidden"><span class="block h-full w-1/4 bg-sevMajor rounded-full"></span></span>
+                  <span class="t-proseXS tabular-nums text-right">1</span>
+                </li>
+                <li class="grid grid-cols-[84px_minmax(0,1fr)_20px] items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5 t-proseXS text-graphite"><span class="w-2 h-2 rounded-[2px] bg-sevMinor" aria-hidden="true"></span>Minor</span>
+                  <span class="h-1.5 rounded-full bg-well"></span>
+                  <span class="t-proseXS tabular-nums text-right text-pencil">0</span>
+                </li>
+                <li class="grid grid-cols-[84px_minmax(0,1fr)_20px] items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-[2px] border border-sevPolish" aria-hidden="true"></span>Polish</span>
+                  <span class="h-1.5 rounded-full bg-well overflow-hidden"><span class="block h-full w-1/4 bg-sevPolish rounded-full"></span></span>
+                  <span class="t-proseXS tabular-nums text-right">1</span>
+                </li>
+                <li class="grid grid-cols-[84px_minmax(0,1fr)_20px] items-center gap-3">
+                  <span class="inline-flex items-center gap-1.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevFeature" aria-hidden="true"></span>Feature</span>
+                  <span class="h-1.5 rounded-full bg-well overflow-hidden"><span class="block h-full w-1/4 bg-sevFeature rounded-full"></span></span>
+                  <span class="t-proseXS tabular-nums text-right">1</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="px-5 py-4 border-t md:border-t-0 border-rule" data-map="stacked_bar column type (reuse, built 2026-07-08)" data-map-kind="reuse">
+              <p class="t-metaXS text-pencil mb-2">found by</p>
+              <div class="flex h-2 rounded-full overflow-hidden gap-[2px]" role="img" aria-label="AI 1, Dev 3, Client 2 of 6 tickets">
+                <span class="bg-cobalt" style="width:16.7%"></span><span class="bg-graphite" style="width:50%"></span><span class="bg-amber" style="width:33.3%"></span>
+              </div>
+              <ul class="mt-3 space-y-1.5">
+                <li class="flex items-center gap-2 t-proseXS"><span class="w-2 h-2 rounded-[2px] bg-cobalt" aria-hidden="true"></span>
+                  <!-- icon: Sparkle --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 text-pencil" aria-hidden="true"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8L12 4Z"/><path d="M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z"/></svg>
+                  AI <span class="ml-auto tabular-nums">1</span></li>
+                <li class="flex items-center gap-2 t-proseXS"><span class="w-2 h-2 rounded-[2px] bg-graphite" aria-hidden="true"></span>
+                  <!-- icon: Wrench --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 text-pencil" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 1 5-1.4l-3 3 .4 3 3 .4 3-3a4 4 0 0 1-5.6 5.1L9 21.9a2 2 0 0 1-2.8-2.8l8.3-7.6a4 4 0 0 1 0-5Z"/></svg>
+                  Dev <span class="ml-auto tabular-nums">3</span></li>
+                <li class="flex items-center gap-2 t-proseXS"><span class="w-2 h-2 rounded-[2px] bg-amber" aria-hidden="true"></span>
+                  <!-- icon: User --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5 text-pencil" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.2-3 3.8-4.5 7-4.5s5.8 1.5 7 4.5"/></svg>
+                  Client <span class="ml-auto tabular-nums">2</span></li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- per-day charts: thin bars on a 14-day time axis, one tick label every 2 days -->
+        <section data-dms-section="qa_tickets_opened_chart" class="col-span-12 md:col-span-6 bg-panel border border-rule rounded-lg px-5 pt-4 pb-3" data-map="AVL Graph · BarGraph (reuse) · tick labels repeat today (time-axis bug)" data-map-kind="reuse">
+          <div class="flex items-baseline justify-between"><h2 class="t-proseSM font-medium">Opened per day</h2><span class="t-metaXS text-pencil">last 14 days</span></div>
+          <svg viewBox="0 0 520 150" class="mt-2 w-full h-auto" role="img" aria-label="Tickets opened per day: one each on 9/22, 9/23, 9/24, 9/26, 9/29 and 9/30">
+            <g class="stroke-rule" stroke-width="1"><line x1="28" y1="10" x2="512" y2="10"/><line x1="28" y1="69" x2="512" y2="69"/></g>
+            <line x1="28" y1="128" x2="512" y2="128" class="stroke-ruleStrong" stroke-width="1"/>
+            <g class="fill-pencil" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" text-anchor="end"><text x="21" y="131">0</text><text x="21" y="72">1</text><text x="21" y="13">2</text></g>
+            <g class="fill-cobalt">
+              <rect x="38.3" y="69" width="14" height="59" rx="1.5"/><rect x="72.9" y="69" width="14" height="59" rx="1.5"/><rect x="107.4" y="69" width="14" height="59" rx="1.5"/>
+              <rect x="176.6" y="69" width="14" height="59" rx="1.5"/><rect x="280.3" y="69" width="14" height="59" rx="1.5"/><rect x="314.9" y="69" width="14" height="59" rx="1.5"/>
+            </g>
+            <g class="fill-pencil" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" text-anchor="middle">
+              <text x="45.3" y="144">9/22</text><text x="114.4" y="144">9/24</text><text x="183.6" y="144">9/26</text><text x="252.7" y="144">9/28</text><text x="321.9" y="144">9/30</text><text x="391" y="144">10/2</text><text x="460.1" y="144">10/4</text>
+            </g>
+          </svg>
+        </section>
+        <section data-dms-section="qa_tickets_resolved_chart" class="col-span-12 md:col-span-6 bg-panel border border-rule rounded-lg px-5 pt-4 pb-3" data-map="AVL Graph · BarGraph (reuse)" data-map-kind="reuse">
+          <div class="flex items-baseline justify-between"><h2 class="t-proseSM font-medium">Done per day</h2><span class="t-metaXS text-pencil">last 14 days</span></div>
+          <svg viewBox="0 0 520 150" class="mt-2 w-full h-auto" role="img" aria-label="Tickets resolved or closed per day: one each on 9/25 and 9/27">
+            <g class="stroke-rule" stroke-width="1"><line x1="28" y1="10" x2="512" y2="10"/><line x1="28" y1="69" x2="512" y2="69"/></g>
+            <line x1="28" y1="128" x2="512" y2="128" class="stroke-ruleStrong" stroke-width="1"/>
+            <g class="fill-pencil" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" text-anchor="end"><text x="21" y="131">0</text><text x="21" y="72">1</text><text x="21" y="13">2</text></g>
+            <g class="fill-go"><rect x="142" y="69" width="14" height="59" rx="1.5"/><rect x="211.1" y="69" width="14" height="59" rx="1.5"/></g>
+            <g class="fill-pencil" font-family="IBM Plex Mono, ui-monospace, monospace" font-size="10" text-anchor="middle">
+              <text x="45.3" y="144">9/22</text><text x="114.4" y="144">9/24</text><text x="183.6" y="144">9/26</text><text x="252.7" y="144">9/28</text><text x="321.9" y="144">9/30</text><text x="391" y="144">10/2</text><text x="460.1" y="144">10/4</text>
+            </g>
+          </svg>
+        </section>
+      </div>
+    </div>
+
+    <!-- ═══ LayoutGroup: tickets (filter bar + table) ═══ -->
+    <div data-dms-group="tickets_table" class="max-w-content mx-auto px-4 sm:px-6 lg:px-10 pt-6 pb-12">
+
+      <!-- filter bar: one row, every control 32px tall -->
+      <div class="flex flex-wrap items-center gap-2 mb-3">
+        <div class="inline-flex rounded-md bg-well border border-rule p-0.5" role="group" aria-label="Show" data-map="Card · 3 link cells · activeOnSearchParam + cellActive (reuse)" data-map-kind="reuse">
+          <button type="button" data-seg="all" data-set="filters:all" class="h-7 rounded px-2.5 t-proseSM text-graphite hover:text-ink">All <span class="tabular-nums text-pencil">6</span></button>
+          <button type="button" data-seg="open" data-set="filters:open" class="h-7 rounded px-2.5 t-proseSM text-graphite hover:text-ink">Open <span class="tabular-nums text-pencil">4</span></button>
+          <button type="button" data-seg="closed" data-set="filters:closed" class="h-7 rounded px-2.5 t-proseSM text-graphite hover:text-ink">Closed <span class="tabular-nums text-pencil">2</span></button>
+        </div>
+
+        <label class="relative flex-1 min-w-[180px] max-w-xs" data-map="Filter · like on title · filterStyle qa_search (QA-only)" data-map-kind="qa">
+          <span class="sr-only">Search tickets</span>
+          <!-- icon: Search -->
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-pencil pointer-events-none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15.5 15.5L20 20"/></svg>
+          <input id="f-search" type="search" placeholder="Search titles" class="w-full h-8 t-proseSM bg-panel border border-ruleStrong rounded-md pl-8 pr-3 text-ink placeholder:text-pencil focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobaltSoft"/>
+        </label>
+
+        <div class="relative" data-map="Filter · multiselect · filterStyle qa_chips (QA-only, after TransportNY's chip)" data-map-kind="qa">
+          <button type="button" data-toggle="m-f-status" aria-haspopup="listbox" aria-expanded="false" class="qa-chip-status inline-flex items-center gap-1.5 h-8 rounded-md border border-rule bg-panel pl-2.5 pr-2 t-proseSM text-graphite hover:border-ruleStrong hover:text-ink">
+            <span class="qa-when-filters-all">Status</span>
+            <span class="qa-when-filters-open">Status · 5</span>
+            <span class="qa-when-filters-closed">Status · 2</span>
+            <!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+          </button>
+          <div id="m-f-status" data-popover hidden role="listbox" aria-multiselectable="true" class="absolute z-20 left-0 mt-1 w-60 bg-panel border border-rule rounded-md shadow-drag p-1">
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full border-[1.5px] border-kindTriage" aria-hidden="true"></span>Triage<span class="ml-auto t-proseXS tabular-nums text-pencil">1</span></label>
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full bg-kindActive" aria-hidden="true"></span>In progress<span class="ml-auto t-proseXS tabular-nums text-pencil">1</span></label>
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full border border-kindActive bg-[linear-gradient(90deg,var(--qa-kind-active)_50%,transparent_50%)]" aria-hidden="true"></span>In review<span class="ml-auto t-proseXS tabular-nums text-pencil">2</span></label>
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full border-[1.5px] border-kindWaiting" aria-hidden="true"></span>Needs decision<span class="ml-auto t-proseXS tabular-nums text-pencil">0</span></label>
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full border-[1.5px] border-kindWaiting" aria-hidden="true"></span>Needs data<span class="ml-auto t-proseXS tabular-nums text-pencil">0</span></label>
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full bg-kindDone" aria-hidden="true"></span>Resolved<span class="ml-auto t-proseXS tabular-nums text-pencil">1</span></label>
+            <label class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-well t-proseSM cursor-pointer"><input type="checkbox" class="w-3.5 h-3.5 accent-[var(--t-cobalt)]"/><span class="w-2 h-2 rounded-full bg-kindCanceled" aria-hidden="true"></span>Closed<span class="ml-auto t-proseXS tabular-nums text-pencil">1</span></label>
+          </div>
+        </div>
+        <button type="button" class="inline-flex items-center gap-1.5 h-8 rounded-md border border-rule bg-panel pl-2.5 pr-2 t-proseSM text-graphite hover:border-ruleStrong hover:text-ink">Severity
+          <!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+        <button type="button" class="inline-flex items-center gap-1.5 h-8 rounded-md border border-rule bg-panel pl-2.5 pr-2 t-proseSM text-graphite hover:border-ruleStrong hover:text-ink">Source
+          <!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+        <button type="button" class="inline-flex items-center gap-1.5 h-8 rounded-md border border-rule bg-panel pl-2.5 pr-2 t-proseSM text-graphite hover:border-ruleStrong hover:text-ink">Site
+          <!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+
+        <button type="button" data-set="filters:all" class="qa-when-filtered h-8 px-2 t-proseSM text-cobalt hover:underline">clear</button>
+      </div>
+
+      <section data-dms-section="qa_tickets_table" class="bg-panel border border-rule rounded-lg overflow-hidden" data-map="Spreadsheet · tableStyle qa_list (QA-only) · pills via pillColors" data-map-kind="qa">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[860px] border-collapse">
+            <thead>
+              <tr class="border-b border-rule bg-well">
+                <th scope="col" class="t-metaXS text-pencil text-right font-medium px-3 py-2 w-16">#</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2">ticket</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-28">severity</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-32">status</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-28">site</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-32">page</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-24">source</th>
+                <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-28">updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-row-kind="closed" class="border-b border-rule last:border-0 hover:bg-well">
+                <td class="px-3 py-2.5 text-right"><a href="#" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#106</a></td>
+                <td class="px-3 py-2.5"><a href="#" class="t-proseSM font-medium text-ink hover:text-cobalt">Duplicate section after publishing</a></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-rule bg-sevMajorSoft px-2 py-0.5 t-proseXS font-medium text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevMajor" aria-hidden="true"></span>Major</span></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-graphite"><span class="w-2 h-2 rounded-full bg-kindCanceled" aria-hidden="true"></span>Closed</span></td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">BetaPage</td>
+                <td class="px-3 py-2.5 t-proseSM text-graphite">Page 1</td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">Dev</td>
+                <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/27/2026</td>
+              </tr>
+              <tr data-row-kind="open" class="border-b border-rule last:border-0 hover:bg-well">
+                <td class="px-3 py-2.5 text-right"><a href="#" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#105</a></td>
+                <td class="px-3 py-2.5"><a href="#" class="t-proseSM font-medium text-ink hover:text-cobalt">Add a download button to the table</a></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-rule bg-panel px-2 py-0.5 t-proseXS font-medium text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevFeature" aria-hidden="true"></span>Feature</span></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-full border-[1.5px] border-kindTriage" aria-hidden="true"></span>Triage</span></td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">BetaPage</td>
+                <td class="px-3 py-2.5 t-proseSM text-graphite">dup no chart</td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">Client</td>
+                <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/30/2026</td>
+              </tr>
+              <tr data-row-kind="open" class="border-b border-rule last:border-0 hover:bg-well">
+                <td class="px-3 py-2.5 text-right"><a href="#" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#104</a></td>
+                <td class="px-3 py-2.5"><a href="#" class="t-proseSM font-medium text-ink hover:text-cobalt">Page title uses the wrong heading size</a></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-rule bg-panel px-2 py-0.5 t-proseXS font-medium text-ink"><span class="w-2 h-2 rounded-[2px] border border-sevPolish" aria-hidden="true"></span>Polish</span></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-full border border-kindActive bg-[linear-gradient(90deg,var(--qa-kind-active)_50%,transparent_50%)]" aria-hidden="true"></span>In review</span></td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">BetaPage</td>
+                <td class="px-3 py-2.5 t-proseSM text-graphite">Page 1</td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">Dev</td>
+                <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/26/2026</td>
+              </tr>
+              <tr data-row-kind="closed" class="border-b border-rule last:border-0 hover:bg-well">
+                <td class="px-3 py-2.5 text-right"><a href="#" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#103</a></td>
+                <td class="px-3 py-2.5"><a href="#" class="t-proseSM font-medium text-ink hover:text-cobalt">Footer link points at the old URL</a></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-rule bg-panel px-2 py-0.5 t-proseXS font-medium text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevMinor" aria-hidden="true"></span>Minor</span></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-full bg-kindDone" aria-hidden="true"></span>Resolved</span></td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">AlphaPage</td>
+                <td class="px-3 py-2.5 t-proseSM text-graphite">Blank</td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">Dev</td>
+                <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/25/2026</td>
+              </tr>
+              <tr data-row-kind="open" class="border-b border-rule last:border-0 hover:bg-well">
+                <td class="px-3 py-2.5 text-right"><a href="#" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#102</a></td>
+                <td class="px-3 py-2.5"><a href="#" class="t-proseSM font-medium text-ink hover:text-cobalt">Chart shows no data for the last week</a></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-transparent bg-sevBlockerSoft px-2 py-0.5 t-proseXS font-medium text-sevBlocker"><span class="w-2 h-2 rounded-[2px] bg-sevBlocker" aria-hidden="true"></span>Blocker</span></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-full border border-kindActive bg-[linear-gradient(90deg,var(--qa-kind-active)_50%,transparent_50%)]" aria-hidden="true"></span>In review</span></td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">BetaPage</td>
+                <td class="px-3 py-2.5 t-proseSM text-graphite">child chart</td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">AI</td>
+                <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/29/2026</td>
+              </tr>
+              <tr data-row-kind="open" class="border-b border-rule last:border-0 hover:bg-well">
+                <td class="px-3 py-2.5 text-right"><a href="qa-ticket.html" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#101</a></td>
+                <td class="px-3 py-2.5"><a href="qa-ticket.html" class="t-proseSM font-medium text-ink hover:text-cobalt">Intro text overflows its card on narrow screens</a></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-rule bg-sevMajorSoft px-2 py-0.5 t-proseXS font-medium text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevMajor" aria-hidden="true"></span>Major</span></td>
+                <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink"><span class="w-2 h-2 rounded-full bg-kindActive" aria-hidden="true"></span>In progress</span></td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">AlphaPage</td>
+                <td class="px-3 py-2.5 t-proseSM text-graphite">Page 1</td>
+                <td class="px-3 py-2.5 t-proseXS text-graphite">Client</td>
+                <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/24/2026</td>
+              </tr>
+              <tr class="qa-when-filters-none">
+                <td colspan="8" class="px-3 py-12 text-center" data-map="Spreadsheet empty state (qa_list key) · copy per section" data-map-kind="qa">
+                  <p class="t-proseSM text-ink font-medium">No tickets match these filters</p>
+                  <p class="t-proseXS text-graphite mt-1">Try a different status or site, or <button type="button" data-set="filters:all" class="text-cobalt hover:underline">clear the filters</button>.</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="flex items-center gap-3 border-t border-rule px-3 py-2">
+          <span class="t-proseXS text-graphite">
+            <span class="qa-when-filters-all qa-unless-none">6 of 6 tickets</span><span class="qa-when-filters-none">0 of 6 tickets</span><span class="qa-when-filters-open">4 of 6 tickets</span><span class="qa-when-filters-closed">2 of 6 tickets</span>
+          </span>
+          <span class="flex-1"></span>
+          <button type="button" class="inline-flex items-center gap-1.5 t-proseXS font-medium text-cobalt rounded-md px-2 py-1 hover:bg-cobaltSoft" data-map="allowDownload (reuse)" data-map-kind="reuse">
+            <!-- icon: Download --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M12 4.5V15M8 11.5l4 4 4-4"/><path d="M4.5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-3"/></svg>
+            download CSV</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="_qa-review.js"></script>
+<script src="../ds-nav.js"></script>
+</body>
+</html>

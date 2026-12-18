@@ -1,0 +1,249 @@
+{
+  "title": "Bi-directional",
+  "dynamicReport": true,
+  "description": "This report is designed to look at the behavior of two directions of a bi-directional corridor. It is set up to show yearly averages for each year of the NPMRDS.",
+  "tags": [
+    "category:behavioral",
+    "difficulty:intermediate"
+  ],
+  "difficulty": "intermediate",
+  "_note": "Reconstructed via --from-page 2210700, but --from-page could only recover graphType (this page predates _measurePick entirely — every AVL Graph section's measure/resolution/comparisonMode was unrecoverable, flagged _needsReview). Cross-referenced the snap row's route_comps->graphIds (dead elsewhere, but the ONLY routing signal available for this page) against each section's trackingId to determine ground truth: 2 directions (NB=route_slot_group $0, SB=$1) x 7 literal years (2016-2022) x ~2 BarGraphs (Hours of Delay, Travel Time, both 5-minute time-of-day profiles) + 2 RouteCompare + 3 Maps + 2 InfoBox + 2 span('2022-2016') day-resolution bars. Used apply_today_relative_patches.py's own REPORTS[2210700] comp_patches dict as ground truth for the intended date reduction (already-live comp-1/2/11-16 (2016-2019) had already been deleted along with their dedicated 2016 InfoBox/Map sections in an earlier round -- delete_sections succeeded even though comp_patches silently failed, consistent with the split-row dms-raw-update no-op root cause). Reduced 2020/2021/2022 to 2 Years Ago/1 Year Ago/Current Year (yearof/year-1year->1year/year-2year->1year) and the 2022-2016 span route to Trailing 3 Years (year-2year->3year), matching Year Over Year's exact formulas, now split per direction. Two legacy-data issues found and NOT preserved: (1) 'Route Map, Speed' (g3) was fed by ONLY the dropped comp-1 (2016 NB) -- a stale single-comp reference; merged into one real NB speed map fed by all 4 kept NB comps, absorbing the separate '2022, Speed' NB map (g11) which had the same problem in miniature. Same merge for SB (g10 absorbed). (2) The NB Travel Time BarGraph's live graphIds included one SB comp (comp-24) alongside all the NB ones -- the exact 'duplicate label' symptom this page's title already showed literally ('...2021, 2022, 2022'), predating the comparisonSeries-duplicate-label-collapse fix; dropped that stray inclusion, kept the graph NB-only.",
+  "graphs": [
+    {
+      "key": "bar_delay_nb",
+      "title": "Hours of delay - %n",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "5-minute hours-of-delay time-of-day profile, Current/1/2 Years Ago overlaid, NB — reduced from the original 7 literal years."
+    },
+    {
+      "key": "bar_delay_sb",
+      "title": "Hours of delay - %n",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "Same as bar_delay_nb, SB direction."
+    },
+    {
+      "key": "bar_tt_nb",
+      "title": "Travel time - %n",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "5-minute travel-time time-of-day profile, Current/1/2 Years Ago overlaid, NB."
+    },
+    {
+      "key": "bar_tt_sb",
+      "title": "Travel time - %n",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "Same as bar_tt_nb, SB direction."
+    },
+    {
+      "key": "routecompare_nb",
+      "title": "Route compare component - %n",
+      "graphType": "RouteCompare",
+      "measure": "speed",
+      "why": "Speed %-vs-anchor across all 4 NB periods."
+    },
+    {
+      "key": "routecompare_sb",
+      "title": "Route compare component - %n",
+      "graphType": "RouteCompare",
+      "measure": "speed",
+      "why": "Same as routecompare_nb, SB direction."
+    },
+    {
+      "key": "map_speed_nb",
+      "title": "Route map, speed - %n",
+      "graphType": "Map",
+      "measure": "speed",
+      "why": "Every NB period's speed choropleth on one Map — consolidates the 2 legacy single-comp NB maps (2016-only, 2022-only) into full 4-period coverage."
+    },
+    {
+      "key": "map_speed_sb",
+      "title": "Route map, speed - %n",
+      "graphType": "Map",
+      "measure": "speed",
+      "why": "Same as map_speed_nb, SB direction — consolidates the legacy 2022-only SB map."
+    },
+    {
+      "key": "infobox_nb",
+      "title": "TMC info box - %n",
+      "graphType": "InfoBox",
+      "measure": "length",
+      "grain": "tmc",
+      "why": "Per-TMC length for the current year, NB — matches the live page's single-comp InfoBox panel (was 2022, now Current Year)."
+    },
+    {
+      "key": "infobox_sb",
+      "title": "TMC info box - %n",
+      "graphType": "InfoBox",
+      "measure": "length",
+      "grain": "tmc",
+      "why": "Same as infobox_nb, SB direction."
+    },
+    {
+      "key": "bar_delay_trailing_nb",
+      "title": "Trailing 3 years - by day, hours of delay - %n",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay across the trailing-3-years window, NB — re-pointed from the old 2016-2022 span comp."
+    },
+    {
+      "key": "bar_delay_trailing_sb",
+      "title": "Trailing 3 years - by day, hours of delay - %n",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Same as bar_delay_trailing_nb, SB direction."
+    },
+    {
+      "key": "bar_tt_trailing_nb",
+      "title": "Trailing 3 years - by day, travel time - %n",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "day",
+      "why": "Daily travel-time across the trailing-3-years window, NB."
+    },
+    {
+      "key": "bar_tt_trailing_sb",
+      "title": "Trailing 3 years - by day, travel time - %n",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "day",
+      "why": "Same as bar_tt_trailing_nb, SB direction."
+    }
+  ],
+  "routes": [
+    {
+      "id": "current_nb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#7a05ca",
+      "graphs": [
+        "bar_delay_nb",
+        "bar_tt_nb",
+        "routecompare_nb",
+        "map_speed_nb",
+        "infobox_nb"
+      ]
+    },
+    {
+      "id": "y1ago_nb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>year-1year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#005eff",
+      "graphs": [
+        "bar_delay_nb",
+        "bar_tt_nb",
+        "routecompare_nb",
+        "map_speed_nb"
+      ]
+    },
+    {
+      "id": "y2ago_nb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>year-2year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#03a5a1",
+      "graphs": [
+        "bar_delay_nb",
+        "bar_tt_nb",
+        "routecompare_nb",
+        "map_speed_nb"
+      ]
+    },
+    {
+      "id": "trailing_nb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>year-2year->3year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#999999",
+      "graphs": [
+        "routecompare_nb",
+        "map_speed_nb",
+        "bar_delay_trailing_nb",
+        "bar_tt_trailing_nb"
+      ]
+    },
+    {
+      "id": "current_sb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$1",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#9015ef",
+      "graphs": [
+        "bar_delay_sb",
+        "bar_tt_sb",
+        "routecompare_sb",
+        "map_speed_sb",
+        "infobox_sb"
+      ]
+    },
+    {
+      "id": "y1ago_sb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$1",
+      "dateFormula": "startDate=>year-1year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#5677fb",
+      "graphs": [
+        "bar_delay_sb",
+        "bar_tt_sb",
+        "routecompare_sb",
+        "map_speed_sb"
+      ]
+    },
+    {
+      "id": "y2ago_sb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$1",
+      "dateFormula": "startDate=>year-2year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#55f4fc",
+      "graphs": [
+        "bar_delay_sb",
+        "bar_tt_sb",
+        "routecompare_sb",
+        "map_speed_sb"
+      ]
+    },
+    {
+      "id": "trailing_sb",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$1",
+      "dateFormula": "startDate=>year-2year->3year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#f781bf",
+      "graphs": [
+        "routecompare_sb",
+        "map_speed_sb",
+        "bar_delay_trailing_sb",
+        "bar_tt_trailing_sb"
+      ]
+    }
+  ]
+}

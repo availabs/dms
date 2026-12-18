@@ -10,7 +10,7 @@ const { sendEmail, buildEmailHtml } = require('../utils/email');
 const { checkPassword, createAccount, setAccountPassword } = require('../utils/accounts');
 const {
   AUTH_USERS, CREATE_USER, SET_USER_PASSWORD, authority, authScope, holdsOnSite, canManageGroup, canManageGroupIn,
-  coversProjects, groupProjects, allSitesAuthority, holdsNamed, ALL_SITES,
+  groupProjects, allSitesAuthority, holdsNamed, ALL_SITES,
 } = require('../utils/permissions');
 
 // Task permissions-auth-users-and-signup: each check runs in transition form, `auth-users` on the
@@ -187,8 +187,7 @@ async function getUsersByProject(db, body, ctx) {
 
   const groupOk = {};
   for (const g of new Set(people.flatMap(p => p.groups))) {
-    groupOk[g] = (a.byPermission && await canManageGroupIn(db, a.user, g, a.scope))
-      || await coversProjects(db, userData, ctx, await groupProjects(db, g), AUTH_USERS);
+    groupOk[g] = a.byPermission && await canManageGroupIn(db, a.user, g, a.scope);
   }
   const users = people.map(u => ({ ...u, manageable: u.groups.every(g => groupOk[g]) }));
   // what else the caller may do from the People page, so it offers only what the routes would allow
@@ -242,26 +241,7 @@ async function deleteUser(db, body, ctx) {
     }
   }
 
-  // Level rule: ≥ the target's level in every project they're in. A user in no project is left to the
-  // platform (an empty list used to let any signed-in user delete them).
-  const { rows: [targetHasProject] } = await db.query(
-    `SELECT count(1) AS count FROM users_in_groups AS uig
-     INNER JOIN groups_in_projects AS gip ON uig.group_name = gip.group_name
-     WHERE uig.user_email = $1`,
-    [user_email]
-  );
-  // `auth-users` in EVERY project the target belongs to: deleting a user reaches into all of them.
-  const targetProjects = (await db.query(
-    `SELECT DISTINCT gip.project_name FROM users_in_groups AS uig
-     INNER JOIN groups_in_projects AS gip ON uig.group_name = gip.group_name
-     WHERE uig.user_email = $1`, [user_email])).rows.map(r => r.project_name);
-  if (!+(targetHasProject?.count || 0)
-    || !(await coversProjects(db, userData, ctx, targetProjects, AUTH_USERS))) {
-    throw new Error(`You do not have the authority to delete user ${user_email}.`);
-  }
-
-  await q.deleteUser(db, user_email);
-  return `Deleted user ${user_email}.`;
+  throw new Error(`You do not have the authority to delete user ${user_email}.`);
 }
 
 /**
@@ -291,8 +271,7 @@ async function planUserLeavesSite(db, body, ctx) {
   if (!groupRows.length) throw new Error(`${user_email} is not a member of ${a.project}.`);
   const groups = groupRows.map(r => r.group_name);
   for (const g of groups) {
-    const ok = (a.byPermission && await canManageGroupIn(db, a.user, g, a.scope))
-      || await coversProjects(db, userData, ctx, await groupProjects(db, g), AUTH_USERS);
+    const ok = a.byPermission && await canManageGroupIn(db, a.user, g, a.scope);
     if (!ok) throw new Error(`You do not have the authority to remove ${user_email} from ${a.project}.`);
   }
 
@@ -416,8 +395,7 @@ async function getUsersPreferences(db, body, ctx) {
   const results = [];
   for (const email of (userEmails || [])) {
     const visible = email === userData.email
-      || (a.byPermission && await inProject(db, email, a.project))
-      || await coversProjects(db, userData, ctx, await userProjectNames(db, email), AUTH_USERS);
+      || (a.byPermission && await inProject(db, email, a.project));
     if (!visible) continue;
     const { rows } = await db.query(
       'SELECT user_email, preferences FROM user_preferences WHERE user_email = $1',
@@ -439,7 +417,7 @@ async function getUsersPreferences(db, body, ctx) {
 // ---------------------------------------------------------------------------
 
 
-// ---- Accounts with a known password (planning/tasks/current/auth-create-user-and-set-password-verbs.md)
+// ---- Accounts with a known password (planning/tasks/completed/auth-create-user-and-set-password-verbs.md)
 
 /**
  * POST /user/create — create an account with the caller's choice of password, in a group of this site.
@@ -539,8 +517,6 @@ async function setPassword(db, body, ctx) {
 async function checkGroupAuthority(db, userData, group_name, body, ctx) {
   const a = await usersAuthority(db, userData, body, ctx, Infinity);
   if (a.byPermission && await canManageGroupIn(db, a.user, group_name, a.scope)) return;
-  // or `auth-users` in every project the group belongs to
-  if (await coversProjects(db, userData, ctx, await groupProjects(db, group_name), AUTH_USERS)) return;
   throw new Error(`You do not have the authority to manage group ${group_name}.`);
 }
 

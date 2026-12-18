@@ -10,7 +10,7 @@ command runs the whole app.
 
 ```bash
 npx dms-server            # in an app made by `npm create dms-app@next`
-npx dms-server --help     # --port, --host, --dir, --no-ssr
+npx dms-server --help     # --port, --host, --dir, --no-ssr, --production
 npx dms-server formats    # what the app's *.format.js files would change in the database; --apply writes it
 npx dms-server user add <email>       # a user with a password, in this folder's database; --apply writes it
 npx dms-server user password <email>  # set a user's password; --apply writes it (typed at a prompt, or --password-stdin)
@@ -24,7 +24,8 @@ With nothing configured it:
 
 Settings come from `.env` in the current folder; `.env.example` in this package lists them.
 
-Needs Node 22.12 or newer.
+Needs Node 22.12 or newer. When `better-sqlite3` has no prebuilt binary for your Node version, `npm install`
+compiles it, which needs Python, `make` and a C++ compiler.
 
 ## Optional features
 

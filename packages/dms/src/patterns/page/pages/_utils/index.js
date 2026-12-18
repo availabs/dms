@@ -8,6 +8,7 @@ import { getRegisteredComponents } from '../../components/sections/componentRegi
 // convertToUrlParams, timeAgo and parseIfJSON live in ./basics.js, which imports nothing: the islands browser
 // entry and the UI primitives that need only those must not pull this module's section registry in with them.
 import { convertToUrlParams, parseIfJSON } from './basics.js'
+import { scrollToElement } from '../../../../utils/sectionAnchor'
 export { convertToUrlParams, timeAgo, parseIfJSON } from './basics.js'
 
 /**
@@ -235,18 +236,19 @@ export function getInPageNav(item, theme, edit) {
 
     //console.log('test 123', theme)
 
-    const menuItems = (Array.isArray(sections) ? sections : []).reduce((acc, {title, element, level: levelFromProp, navLabel, anchorId, ...props}) => {
+    const menuItems = (Array.isArray(sections) ? sections : []).reduce((acc, {title, element, level: levelFromProp, navLabel, anchorId, anchor, ...props}) => {
         if(!element) return acc;
 
         // ── NEW: explicit opt-in via `navLabel` ──
         // Decoupled from title/level/element-type, so empty-title `h2`-headed
         // sections (e.g. the MAP-21 §-headers) can participate in the rail.
         if(navLabel) {
-            const id = anchorId || slugifyAnchor(navLabel);
+            // a section's own `anchor` (the id of its outer element) serves the rail too
+            const id = anchorId || anchor || slugifyAnchor(navLabel);
             acc.push({
                 name: navLabel,
                 anchorId: id,
-                onClick: () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }),
+                onClick: () => scrollToElement(document.getElementById(id)),
             });
             return acc;
         }
@@ -272,7 +274,7 @@ export function getInPageNav(item, theme, edit) {
                                     [...window.document.querySelectorAll(tag)]
                                         .find(headerElement => headerElement?.children[0]?.innerHTML === children[0]?.text);
                                 // .__lexicalKey_cgviu
-                                elmntToView?.scrollIntoView({ behavior: "smooth"});
+                                scrollToElement(elmntToView);
                             },
                             // className: `pl-2 pr-4 pb-1 text-sm text-slate-400 hover:text-slate-700 cursor-pointer border-r-2 mr-4
                             // ${
@@ -293,7 +295,7 @@ export function getInPageNav(item, theme, edit) {
                 name: title,
                 onClick: (e) => {
                     const elmntToView = window.document.getElementById(`#${title?.replace(/ /g, '_')}`);
-                    elmntToView?.scrollIntoView({ behavior: "smooth" });
+                    scrollToElement(elmntToView);
                 },
                 // className: theme?.levelClasses?.[level]
             },

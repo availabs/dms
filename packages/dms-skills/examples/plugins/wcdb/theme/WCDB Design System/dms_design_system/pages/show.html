@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-density="cozy">
+<head>
+  <meta charset="utf-8">
+  <title>WCDB · B3nson Radio</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+
+<!-- ============================================================
+     LAYOUT · default — single-column variant.
+     childWrapper is `flex-1 flex flex-col md:grid md:grid-cols-2`
+     but with only a `content` LayoutGroup, the grid collapses
+     to a single column (1 cell on a 2-col grid stretches full
+     width when wrapped this way).
+     ============================================================ -->
+<div data-dms-layout="default"
+     class="bg-[var(--page-bg)] text-[color:var(--ink-1)] font-[family-name:var(--font-sans)]">
+
+  <!-- ============================================================
+       TOPNAV · theme.topnav.styles[0] "wcdb" — A NOTCH, NOT A BAR.
+       layoutContainer1 is `fixed top-0 z-50` with NO width, so the whole
+       nav shrink-wraps to its content. The page background is carried by
+       each MENU container, never by the header — that is what lets the
+       hero card sit beside the bar and cut up underneath it. The right
+       menu closes the notch with `lg:rounded-br-[28px]`.
+  
+       The two 20x20 curve widgets mask the joins. They position against
+       this FIXED container (no menu container is `relative`), which is
+       why left-[7px]/top-[56px] lands just below the bar on the left and
+       -right-[20px]/top-[8px] lands just past its right end.
+       Source: wcdb_theme.js layout.options.topNav + widgets.jsx.
+       ============================================================ -->
+  <header class="fixed top-0 z-50">
+    <div class="w-full">
+      <div class="w-full h-14 flex items-center">
+        <div class="flex items-center w-full h-full">
+
+          <!-- leftMenuContainer · [NavLeftStyleWidget, Logo] -->
+          <div class="flex items-center bg-[var(--page-bg)] h-14">
+            <!-- NavLeftStyleWidget -->
+            <div class="absolute left-[7px] top-[56px]">
+              <!-- decorative -->
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M0 0L0 20C0 8.95431 8.95431 0 20 0L0 0Z" fill="var(--page-bg)"/></svg>
+            </div>
+            <a href="./home.html" class="items-center flex pt-1 pl-4">
+              <!-- theme.logo — live theme serves /themes/wcdb/logo_white.svg -->
+              <img src="../assets/logo_white.svg" alt="WCDB 90.9 FM" class="h-12 wcdb-logo-img">
+            </a>
+          </div>
+
+          <!-- centerMenuContainer -->
+          <div class="hidden lg:flex items-center flex-1 h-full overflow-visible gap-1 px-2 bg-[var(--page-bg)]">
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./schedule.html">Schedule</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./events.html">Events</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./station-info.html">Station Info</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./djs.html">DJs</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./airwaves.html">Airwaves</a>
+          </div>
+
+          <!-- rightMenuContainer · [UserMenu, ThemeModeToggle, NavRightStyleWidget]
+               NOTE: wcdb_theme.js lists the toggle FIRST in its default
+               rightMenu array; live wcdb.fm renders sign-in first. The site
+               overrides the order, and production is what we mirror here. -->
+          <div class="hidden md:flex h-full items-center pr-4 gap-2 bg-[var(--page-bg)] lg:rounded-br-[28px]">
+            <!-- UserMenu — signed-out state -->
+            <a href="./login.html" aria-label="Sign in" title="Sign in"
+               class="inline-flex items-center justify-center size-8 rounded-full text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+              <!-- icon: SignIn -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M11 8l4 4-4 4M15 12H7"/></svg>
+            </a>
+            <!-- ThemeModeToggle — renders Moon while data-mode="dark" (the default) -->
+            <button type="button" data-mockup-theme-toggle aria-label="Light mode" title="Light mode"
+                    class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+              <!-- icon: Moon -->
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <!-- NavRightStyleWidget -->
+            <div class="absolute -right-[20px] top-[8px]">
+              <!-- decorative -->
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M0 0L0 20C0 8.95431 8.95431 0 20 0L0 0Z" fill="var(--page-bg)"/></svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="relative isolate flex min-h-svh w-full max-lg:flex-col">
+    <div class="flex-1 flex items-start flex-col items-stretch max-w-full min-h-screen">
+
+      <div class="flex flex-1 items-start">
+        <div class="flex-1 flex flex-col md:grid md:grid-cols-2">
+
+          <!-- ============================================================
+               LAYOUTGROUP · header — THE LIVE RAIL
+               The same sticky panel every main page carries, so "what is
+               on air / what is playing" follows the reader around the site
+               instead of living only on the home page.
+               GENERATED from home.html, which is the canonical copy — edit
+               it there and re-run scripts/sync-rail.mjs, never here.
+               Below md the grid collapses and this scrolls above the feed.
+               ============================================================ -->
+          <div data-dms-group="header"
+               class="w-full p-2 md:sticky md:top-0 md:h-screen">
+            <div class="overflow-hidden rounded-[18px] bg-[var(--card-bg)] text-[color:var(--ink-1)] md:h-full relative">
+
+              <!-- ============================================================
+                   TWO components live in this panel, and they answer two
+                   different questions. Previously they were one continuous
+                   run of rows over a gradient, which made them hard to tell
+                   apart and spent the whole panel on decoration:
+
+                     1. ON AIR   — "what show is on right now?"  A show
+                        photograph, full bleed, with the show's identity set
+                        over it. This is the block that carries the image.
+                     2. LISTEN LIVE — "what song is playing, and how do I
+                        hear it?"  A distinct tinted band with its own
+                        eyebrow, a large cover-art slot, and the play button.
+
+                   The theme gives this LayoutGroup ONE rounded card
+                   (layoutGroup.styles[1].wrapper2), so the separation is done
+                   with surface tone + a hairline rather than two cards.
+                   ============================================================ -->
+              <section data-dms-section="card:on-air" class="h-full flex flex-col">
+
+                <!-- ── 1 · ON AIR ────────────────────────────────────────
+                     portrait_banner: a real show photo from the station's
+                     picture library (see assets/photos/README.md), scrimmed
+                     so the show identity reads over it. The genre rides a
+                     NOTCH CHIP at the bottom-left — the brand's other use of
+                     the TopNav's cut-corner join (patterns.html §A). -->
+                <div class="relative flex-1 min-h-[300px] overflow-hidden">
+                  <!-- `data-mockup-photo` — mockup.js swaps this among the five
+                       photos in assets/photos on each load, so the panel gets
+                       exercised against varied real content rather than one
+                       lucky crop. On the live site the image comes from the
+                       show record. -->
+                  <img data-mockup-photo src="../assets/photos/live-spring-show-2024.jpg" alt="WCDB Spring Show 2024"
+                       class="absolute inset-0 w-full h-full object-cover object-center">
+
+                  <!-- Scrim. Fixed dark in BOTH modes, and so is every value set
+                       over it: this block is a photograph, and a photo does not
+                       become light because the page did. Using --ink-1 here
+                       would turn the show title black-on-black in light mode. -->
+                  <div class="absolute inset-0 bg-gradient-to-t from-[rgba(10,10,10,0.94)] via-[rgba(10,10,10,0.58)] to-[rgba(10,10,10,0.12)]"></div>
+
+                  <!-- Show identity, pinned to the bottom of the photo. `pb-14`
+                       keeps it clear of the notch chip, which owns the corner. -->
+                  <div class="absolute inset-x-0 bottom-0 px-6 pb-14 pt-10">
+
+                    <!-- Slot line. Carries real weight — after "is it live?",
+                         "when is this on?" is the question this panel answers. -->
+                    <div class="flex items-center gap-2.5 mb-3">
+                      <!-- now_indicator column type -->
+                      <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--on-air-soft)] text-[var(--on-air)]"
+                            style="padding:4px 10px;">
+                        <span class="wcdb-on-air-dot"></span>
+                        <span class="font-[family-name:var(--font-mono)] uppercase tracking-[0.14em] font-semibold" style="font-size:10px">On Air</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[13px] tracking-[0.10em] uppercase font-medium text-[#f5f5f5]">
+                        Thu · 11 pm – 1 am
+                      </span>
+                    </div>
+
+                    <h2 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[clamp(32px,3.4vw,44px)] leading-[0.95] tracking-[-0.005em] text-[#f5f5f5] m-0">
+                      Late Modernism
+                    </h2>
+
+                    <!-- The DJ is a name, so it gets the display voice rather
+                         than a mono caption — second in the hierarchy after the
+                         show itself, ahead of the genre. -->
+                    <div class="mt-1.5 flex items-baseline justify-between gap-6">
+                      <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] text-[rgba(245,245,245,0.86)]">
+                        w/ DJ Halftone
+                      </span>
+                      <span class="hidden lg:block font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[rgba(245,245,245,0.5)] shrink-0">
+                        Krautrock, drones, long winters
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- The chip takes the LISTEN LIVE band's tone, not the card's: it is the
+                       surface directly beneath it, so the chip reads as that band
+                       pushing up into the photo. -->
+                  <span class="wcdb-chip wcdb-chip--bl" style="--chip: var(--bg-2)">Metal/Hardcore</span>
+                </div>
+
+                <!-- ── 2 · LISTEN LIVE ──────────────────────────────────
+                     Its own surface tone (bg-2), so it reads as a separate
+                     instrument rather than more rows of the show block.
+
+                     The header row is the block's LABEL ROW: what this is
+                     ("Now playing"), when it started, and the two things you
+                     can do about it — see how many others are on, or open the
+                     full history. Nothing here says "Listen live · 90.9 FM":
+                     the play button says that, and the rail is on every page,
+                     so the station never needed re-announcing at this size.
+                     No duration or progress: the stream reports a title, not
+                     a length, so a progress bar would be inventing a number. -->
+                <div class="shrink-0 bg-[var(--bg-2)]">
+                  <div class="px-6 pt-4 pb-5">
+
+                    <div class="flex items-center justify-between gap-4 mb-4">
+                      <div class="flex items-baseline gap-2.5 min-w-0">
+                        <!-- The on-air accent, the same signal the show's
+                             on-air pill uses, so the page's two live claims
+                             match. -->
+                        <span class="inline-flex items-center rounded-full bg-[var(--on-air-soft)] text-[var(--on-air)]
+                                     font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase font-semibold shrink-0"
+                              style="padding:3px 8px;">
+                          Now playing
+                        </span>
+                        <span class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] tabular-nums">11:47 pm</span>
+                      </div>
+
+                      <div class="flex items-center gap-4 shrink-0">
+                        <span class="hidden sm:inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">
+                          <span class="wcdb-eq"><span></span><span></span><span></span><span></span></span>
+                          184 listening
+                        </span>
+                        <a href="./spins.html"
+                           class="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] border-b border-[var(--line-2)] hover:border-[var(--line-3)] pb-0.5 transition-colors">
+                          Full playlist
+                          <!-- icon: ArrowRight -->
+                          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                        </a>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-5">
+                      <!-- Cover art — the big slot. Sized for the playlist
+                           dataset's album thumbnails; gradient placeholder
+                           until that source is wired (assets/photos/README.md). -->
+                      <div class="size-[104px] shrink-0 rounded-[10px] wcdb-art wcdb-art--ember overflow-hidden relative">
+                        <span class="absolute inset-x-0 bottom-0 text-center font-[family-name:var(--font-mono)] uppercase tracking-[0.10em] text-[color:var(--ink-3)] bg-[rgba(10,10,10,0.45)]"
+                              style="font-size:8px; padding:2px 0;">cover art</span>
+                      </div>
+
+                      <!-- The track is the content; with the label row lifted
+                           out there is room to set it at something close to a
+                           headline. -->
+                      <div class="flex-1 min-w-0">
+                        <div class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[30px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] truncate">
+                          Sowiesoso
+                        </div>
+                        <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)] mt-1 truncate">
+                          Cluster
+                        </div>
+                        <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-4)] mt-1.5 truncate">
+                          Sowiesoso · 1976 · Sky Records
+                        </div>
+                      </div>
+
+                      <!-- stream_player column type · round play button -->
+                      <button aria-label="Play live stream"
+                              class="shrink-0 size-[60px] rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)]
+                                     grid place-items-center transition-transform hover:scale-105 active:scale-100">
+                        <!-- icon: Play -->
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </section>
+
+            </div>
+          </div>
+
+          <!-- ============================================================
+               LAYOUTGROUP · content — single column scrolling feed
+               ============================================================ -->
+          <div data-dms-group="content"
+               class="w-full flex-1 flex flex-row p-2">
+            <div class="flex flex-1 w-full flex-col relative text-[color:var(--ink-1)] text-md font-normal leading-7 px-4 pt-4 min-h-[200px]">
+
+              <!-- ============================================================
+                   SECTION · breadcrumb (bare lexical)
+                   ============================================================ -->
+              <section data-dms-section="lexical:breadcrumb" class="pt-6 pb-4">
+                <nav class="flex items-center gap-2">
+                  <!-- There is no shows index in the nav (Schedule · Events ·
+                       Station Info · DJs); a show is reached from the schedule. -->
+                  <a href="./schedule.html" class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)]">Schedule</a>
+                  <span class="font-[family-name:var(--font-mono)] text-[11px] uppercase text-[color:var(--ink-4)]">/</span>
+                  <span class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)]">B3nson Radio</span>
+                </nav>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · show-hero (CARDED · 2-col: photo + sidebar)
+                   One card for the show: who it is, when it airs, and what is on
+                   record. "When it airs" used to be its own band below; merged
+                   2026-11-08 so the page opens on one block that answers "what is
+                   this show and when can I hear it".
+                   DATA · shows(9) LEFT JOIN djs(8) ON dj_id, filtered by the
+                   page variable ?show_id= (page.filters, useSearchParams):
+                     name · department · description · djs.on_air_name · image
+                   `image` is the DJ's photo (filled from djs.photo 2026-11-08 for
+                   every show whose DJ has one); the station photo is the fallback.
+                   The airing lines come from schedule(10, live version) where
+                   show_id = ?show_id — day 0 = MONDAY; end '00:00' = midnight.
+                   The stats are counts over the show-tagged play log
+                   (now_playing.show_id = this show): distinct airing dates, spins,
+                   and the first tagged spin. No "listeners" figure.
+                   There is no Subscribe: nothing behind it (removed 2026-11-08).
+                   ============================================================ -->
+              <section data-dms-section="card:show-hero" class="mb-3">
+                <div class="rounded-[18px] bg-[var(--card-bg)] p-8">
+                  <div class="grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-8 items-stretch">
+
+                    <!-- Left · the show's photo. Stretches to the sidebar's height
+                         (no aspect-ratio: on a stretched grid cell the row height
+                         becomes the width and blows the card open). The
+                         department rides the notch chip, as on the rail. -->
+                    <div class="rounded-[14px] min-h-[380px] relative min-w-0 overflow-hidden bg-[var(--bg-3)]">
+                      <img src="https://availabs-bucket.files.availabs.org/dms-wcdb_env-data_env_s-1969589/v-1969632/508.avif"
+                           alt="" class="absolute inset-0 w-full h-full object-cover object-center">
+                      <span class="wcdb-chip wcdb-chip--bl" style="--chip: var(--card-bg)">Rock</span>
+                    </div>
+
+                    <!-- Right · identity, airing, record -->
+                    <div class="flex flex-col">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-4">
+                        Show · Rock
+                      </div>
+                      <h1 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[40px] leading-[0.95] tracking-[0.005em] text-[color:var(--ink-1)] m-0 mb-3">
+                        B3nson Radio
+                      </h1>
+                      <!-- djs.on_air_name — the DJ record's public name -->
+                      <a href="#host" class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[19px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)] mb-4 block hover:text-[color:var(--ink-1)] transition-colors">
+                        w/ Alex
+                      </a>
+                      <!-- shows.description — one line for most shows -->
+                      <p class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.4] tracking-[-0.01em] text-[color:var(--ink-2)] max-w-[420px] m-0">
+                        Local-Centric Indie Music.
+                      </p>
+
+                      <!-- When it airs — one row per airing (batcave has two), then
+                           the next instant the show is on, derived from the airing
+                           + station clock. -->
+                      <div class="mt-6 py-4 border-t border-[var(--line-1)] flex flex-col gap-2">
+                        <div class="grid grid-cols-[110px_minmax(0,1fr)] items-baseline gap-3">
+                          <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)]">When it airs</span>
+                          <span class="flex flex-wrap items-baseline gap-x-3">
+                            <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)]">Mondays</span>
+                            <span class="font-[family-name:var(--font-mono)] text-[12px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] tabular-nums whitespace-nowrap">12:00 – 2:00 pm</span>
+                          </span>
+                        </div>
+                        <div class="grid grid-cols-[110px_minmax(0,1fr)] items-baseline gap-3">
+                          <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-4)]">Next on air</span>
+                          <span class="font-[family-name:var(--font-mono)] text-[12px] tracking-[0.08em] uppercase text-[color:var(--ink-1)] tabular-nums">Mon, Sep 21 · 12:00 pm</span>
+                        </div>
+                      </div>
+
+                      <!-- On record — counts over the show-tagged play log -->
+                      <div class="py-3 border-t border-[var(--line-1)]">
+                        <div class="flex items-baseline gap-3 py-1"><span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] tabular-nums w-[80px]">18</span><span class="font-[family-name:var(--font-mono)] text-[11px] uppercase text-[color:var(--ink-3)] tracking-[0.10em]">Airings on record</span></div>
+                        <div class="flex items-baseline gap-3 py-1"><span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] tabular-nums w-[80px]">563</span><span class="font-[family-name:var(--font-mono)] text-[11px] uppercase text-[color:var(--ink-3)] tracking-[0.10em]">Spins logged</span></div>
+                        <div class="flex items-baseline gap-3 py-1"><span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] w-[80px] whitespace-nowrap">May ’26</span><span class="font-[family-name:var(--font-mono)] text-[11px] uppercase text-[color:var(--ink-3)] tracking-[0.10em]">Logged since</span></div>
+                      </div>
+
+                      <div class="flex flex-wrap items-center gap-x-5 gap-y-3 mt-auto pt-4">
+                        <a href="#playlists" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full
+                                       border border-[var(--line-3)] text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)]
+                                       font-[family-name:var(--font-sans)] text-[13px] font-medium">
+                          Playlists
+                          <!-- icon: ArrowDown -->
+                          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M6 14l6 6 6-6"/></svg>
+                        </a>
+                        <a href="./schedule.html" class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] inline-flex items-center gap-1.5">
+                          Full schedule
+                          <!-- icon: ArrowRight -->
+                          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                        </a>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </section>
+
+              <!-- Host card
+                   DATA · djs(8) via shows.dj_id, plus shows(9) for the DJ's
+                   other shows. Only columns the dataset carries today:
+                     header   on_air_name · started (→ year + years on air,
+                              in quarter-years as the old page did) ·
+                              department · updated_at · email (only when
+                              show_email) · other shows where dj_id = this DJ
+                     lead     bio (the old site's "Characteristics")
+                     Interests & personality  when_not_dj · notes (Comments)
+                     Favorites                first_song · fav_artist · fav_song
+                   Like the old DJProfiles.aspx page, an empty row is not
+                   rendered and a group with no answers drops its heading.
+                   Coverage among the 87 current DJs is partial (30 bios, 54
+                   first songs, 51 favourite artists, 39 "when not DJing").
+                   OPEN: `notes` is admin-only in the admin design, but the old
+                   site showed Comments publicly — decide before it ships.
+                   The rest of the legacy profile (photo, twitter, about me,
+                   hometown, TV/movies/books… — 14 fields) was dropped at
+                   migration; re-adding it is a separate task. -->
+              <section id="host" data-dms-section="card:host" class="mb-3">
+                <div class="rounded-[18px] bg-[var(--card-bg)] p-8">
+                  <div class="flex items-baseline justify-between gap-4 mb-4">
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)]">Host</div>
+                    <!-- djs.updated_at -->
+                    <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">Profile updated Dec 1, 2023</div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-x-5 gap-y-4 mb-6">
+                    <!-- djs.photo — re-hosted 2026-10-20 (build-wcdb-show-page.md
+                         Phase 1: the legacy picture library uploaded through the
+                         file_upload route; the server re-encodes to AVIF). This
+                         URL is DJ 508 (Alex), the host of show 183.
+                         When photo is null — most alumni, and every DJ the old
+                         site served only its 1x1 placeholder for — the gradient
+                         disc stands in:
+                         <div class="size-[96px] rounded-full wcdb-art wcdb-art--cool shrink-0"></div> -->
+                    <img
+                      src="https://availabs-bucket.files.availabs.org/dms-wcdb_env-data_env_s-1969589/v-1969632/508.avif"
+                      alt="Alex"
+                      class="size-[96px] rounded-full object-cover object-top shrink-0 bg-[var(--bg-3)]" />
+                    <div class="min-w-0 flex-1">
+                      <div class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)]">Alex</div>
+                      <!-- djs.started → year started + years on air; djs.department -->
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mt-1">DJ since 2004 · 22¼ years on air · Rock</div>
+                      <!-- djs.email, rendered only when show_email is true; and
+                           "Also hosts" = shows(9) where dj_id = this DJ, minus
+                           this show. Neither applies to 508, so live this line
+                           is absent; shown dimmed here so it stays in the design. -->
+                      <div data-mockup-empty class="flex flex-wrap gap-x-4 gap-y-1 mt-2 opacity-60 font-[family-name:var(--font-sans)] italic text-[13px] text-[color:var(--ink-4)]">
+                        <span>Email · not shared</span>
+                        <span>Also hosts · no other shows</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- djs.bio (legacy "Characteristics") — the one-liner, set as the lead -->
+                  <p class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[19px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] m-0 mb-2 max-w-[640px]">
+                    “I am a hobo.”
+                  </p>
+                  <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-1 mt-6">Interests &amp; personality</div>
+                  <dl class="m-0">
+                    <!-- djs.when_not_dj -->
+                    <div class="grid grid-cols-[140px_1fr] gap-4 py-3 border-t border-[var(--line-1)]">
+                      <dt class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] leading-[1.6] m-0">When not DJing</dt>
+                      <dd class="font-[family-name:var(--font-sans)] text-[14px] leading-[1.45] tracking-[-0.01em] text-[color:var(--ink-2)] m-0">Writing songs, playing shows, catching freight.</dd>
+                    </div>
+                    <!-- djs.notes -->
+                    <div class="grid grid-cols-[140px_1fr] gap-4 py-3 border-t border-[var(--line-1)]">
+                      <dt class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] leading-[1.6] m-0">Comments</dt>
+                      <dd class="font-[family-name:var(--font-sans)] text-[14px] leading-[1.45] tracking-[-0.01em] text-[color:var(--ink-2)] m-0">You have to give more than you take away.</dd>
+                    </div>
+                  </dl>
+                  <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-1 mt-6">Favorites</div>
+                  <dl class="m-0">
+                    <!-- djs.first_song -->
+                    <div class="grid grid-cols-[140px_1fr] gap-4 py-3 border-t border-[var(--line-1)]">
+                      <dt class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] leading-[1.6] m-0">First song played on WCDB</dt>
+                      <dd class="font-[family-name:var(--font-sans)] text-[14px] leading-[1.45] tracking-[-0.01em] text-[color:var(--ink-2)] m-0">Napolean Solo — At the Drive-In</dd>
+                    </div>
+                    <!-- djs.fav_artist -->
+                    <div class="grid grid-cols-[140px_1fr] gap-4 py-3 border-t border-[var(--line-1)]">
+                      <dt class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] leading-[1.6] m-0">Favorite artists</dt>
+                      <dd class="font-[family-name:var(--font-sans)] text-[14px] leading-[1.45] tracking-[-0.01em] text-[color:var(--ink-2)] m-0">At the Drive-In, Les Savy Fav, Neutral Milk Hotel, Proost!, MyFriendPeter, Sgt Dunbar and the Hobo Banned</dd>
+                    </div>
+                    <!-- djs.fav_song -->
+                    <div class="grid grid-cols-[140px_1fr] gap-4 py-3 border-t border-[var(--line-1)]">
+                      <dt class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] leading-[1.6] m-0">Favorite songs</dt>
+                      <dd class="font-[family-name:var(--font-sans)] text-[14px] leading-[1.45] tracking-[-0.01em] text-[color:var(--ink-2)] m-0">We Don’t Like Romance — The Promise Ring · Song Against Sex — Neutral Milk Hotel · The Glowing Part — The Microphones</dd>
+                    </div>
+                  </dl>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · show-playlists (FUSED CARD · picker + log)
+                   This replaces the invented "Episodes" list. A show has no
+                   episode records — what it has is the play log, and since
+                   2026-04-30 every detection carries the show that was on air
+                   (now_playing.show_id, resolved from the schedule at ingest by
+                   src/plugins/wcdb/now_playing/showResolver.js). One AIRING = the
+                   tagged spins on one station-local date, so "all the playlists
+                   on record for this show" is `select distinct date … where
+                   show_id = ?` — 18 for this show, newest first.
+
+                   The old site did exactly this (DJProfiles.aspx › Show
+                   Playlist): a date dropdown over a two-column Artist / Song
+                   table. Same idea, one control: the dropdown picks the airing,
+                   the arrows step through it, and the URL carries the choice
+                   (?show_id=183&airing=2026-09-14) so a playlist is linkable.
+                   Runtime: a `filter_control` cell (controlOp 'filter') writing
+                   an `airing` page variable, and a rows Card filtered on
+                   show_id + that date — or a ShowBlockNav-style theme section
+                   if the arrows are wanted. Both write ONLY through
+                   updatePageStateFilters; the page owns the URL.
+
+                   Columns are the detection's own: received_at (station time),
+                   album_cover, artist_name, title, album · release_date · label.
+                   No duration and no progress — the stream reports a title, not
+                   a length. No match score in public: that is the admin's.
+                   ============================================================ -->
+              <section id="playlists" data-dms-section="card:show-playlists" class="mb-3">
+                <div class="rounded-[18px] bg-[var(--card-bg)] overflow-hidden">
+
+                  <!-- Title row: what this is, which airing is open, and the picker -->
+                  <div class="px-8 pt-8 pb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+                    <div class="min-w-0">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        Playlists · 18 airings on record
+                      </div>
+                      <h2 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[34px] leading-[0.95] tracking-[0.005em] text-[color:var(--ink-1)] m-0">
+                        Monday, September 14.
+                      </h2>
+                      <div class="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)]">
+                        <span class="tabular-nums">12:05 – 1:57 pm</span>
+                        <span class="tabular-nums">27 spins</span>
+                        <span class="text-[color:var(--ink-4)]">Logged automatically off the stream</span>
+                      </div>
+                    </div>
+
+                    <!-- THE PICKER. A real <select> — the whole list is the point,
+                         and 18 (later 60+) dates want a native list, not a
+                         segmented control. Prev/next step through the same list
+                         so a reader can flip week to week without opening it.
+                         The pill shape is the admin version-bar control
+                         (admin/schedule.html · card:version-bar). -->
+                    <div class="flex items-center gap-2 shrink-0">
+                      <button type="button" aria-label="Previous airing" title="Mon, Sep 7"
+                              class="inline-flex items-center justify-center size-10 rounded-full border border-[var(--line-2)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] hover:border-[var(--line-3)] transition-colors">
+                        <!-- icon: ChevronLeft -->
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+                      </button>
+                      <label class="relative inline-flex items-center rounded-full bg-[var(--bg-2)] border border-[var(--line-2)] hover:border-[var(--line-3)] transition-colors pl-4 pr-3 h-10 cursor-pointer">
+                        <span class="font-[family-name:var(--font-mono)] text-[9px] tracking-[0.14em] uppercase text-[color:var(--ink-4)] mr-3">Airing</span>
+                        <select data-mockup-airing aria-label="Choose an airing"
+                                class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] appearance-none bg-transparent border-0 outline-none pr-6 text-[16px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] cursor-pointer">
+                          <option value="2026-09-14" selected>Mon, Sep 14, 2026 · 27 spins</option>
+                          <option value="2026-09-07">Mon, Sep 7, 2026 · 33 spins</option>
+                          <option value="2026-08-31">Mon, Aug 31, 2026 · 33 spins</option>
+                          <option value="2026-08-24">Mon, Aug 24, 2026 · 8 spins</option>
+                          <option value="2026-08-17">Mon, Aug 17, 2026 · 24 spins</option>
+                          <option value="2026-08-14">Fri, Aug 14, 2026 · 86 spins</option>
+                          <option value="2026-07-20">Mon, Jul 20, 2026 · 33 spins</option>
+                          <option value="2026-07-13">Mon, Jul 13, 2026 · 27 spins</option>
+                          <option value="2026-07-06">Mon, Jul 6, 2026 · 36 spins</option>
+                          <option value="2026-06-29">Mon, Jun 29, 2026 · 31 spins</option>
+                          <option value="2026-06-22">Mon, Jun 22, 2026 · 27 spins</option>
+                          <option value="2026-06-15">Mon, Jun 15, 2026 · 30 spins</option>
+                          <option value="2026-06-08">Mon, Jun 8, 2026 · 25 spins</option>
+                          <option value="2026-06-01">Mon, Jun 1, 2026 · 29 spins</option>
+                          <option value="2026-05-25">Mon, May 25, 2026 · 27 spins</option>
+                          <option value="2026-05-18">Mon, May 18, 2026 · 31 spins</option>
+                          <option value="2026-05-11">Mon, May 11, 2026 · 28 spins</option>
+                          <option value="2026-05-04">Mon, May 4, 2026 · 28 spins</option>
+                        </select>
+                        <!-- icon: ChevronDown -->
+                        <svg class="pointer-events-none absolute right-3 text-[color:var(--ink-2)]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                      </label>
+                      <button type="button" aria-label="Next airing" disabled
+                              class="inline-flex items-center justify-center size-10 rounded-full border border-[var(--line-1)] text-[color:var(--ink-4)] disabled:cursor-not-allowed">
+                        <!-- icon: ChevronRight -->
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Header strip -->
+                  <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 px-6 border-b border-[var(--line-2)]">
+                    <div class="font-[family-name:var(--font-mono)] uppercase tracking-[0.12em] text-[11px] py-3 text-[color:var(--ink-3)]">Time</div>
+                    <div></div>
+                    <div class="font-[family-name:var(--font-mono)] uppercase tracking-[0.12em] text-[11px] py-3 text-[color:var(--ink-3)]">Artist</div>
+                    <div class="font-[family-name:var(--font-mono)] uppercase tracking-[0.12em] text-[11px] py-3 text-[color:var(--ink-3)]">Track</div>
+                    <div class="hidden min-[1800px]:block font-[family-name:var(--font-mono)] uppercase tracking-[0.12em] text-[11px] py-3 text-[color:var(--ink-3)]">Album · Year · Label</div>
+                  </div>
+
+                  <!-- Rows · the real Sep 14 2026 airing, oldest first: a playlist
+                       reads in air order, unlike the station log (newest first). -->
+                  <div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:05 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--ember"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Tracy Bonham</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Dear God, Should I Hit Send?</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Sky Too Wide · 2025 · A Woody Hollow</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:12 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--cool"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">This Is Lorelei</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">The Kid With the Crown</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">The Kid With the Crown · 2026 · Matador</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:16 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--violet"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Charlotte Cornfield</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Hurts Like Hell</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Hurts Like Hell · 2026 · Merge Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:21 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--mono"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Microphones</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">II. Solar System</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Mount Eerie · 2003 · P.W. Elverum &amp; Sun</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:24 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art "></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">The War On Drugs</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Who's That</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Who's That · 2026 · Super High Quality Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:30 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--ember"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Panda Bear / Cindy Lee</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Defense</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Defense · 2024 · Domino Recording Co</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:34 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--cool"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Squirrel Flower</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Say a Prayer to the Gods of Getting Going</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Say a Prayer to the Gods of Getting Going · 2026 · Polyvinyl Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:37 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--violet"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">THAO, Neko Case</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Catch As Catch Can</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Show Me · 2026 · Kill Rock Stars</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:42 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--mono"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Greg Freeman</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Cahokia</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">All Set The Bone · 2026 · Transgressive Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:46 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art "></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Lily Seabird</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Election Day</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Election Day · 2026 · Lame-O Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:51 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--ember"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">hey, nothing</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Arteries</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Arteries · 2026 · Music Soup</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:56 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--cool"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Mac DeMarco</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">20260321</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">The View From Tian Tan · 2026 · Mac's Record Label</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">12:59 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--violet"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Lex Walton</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">For Thee I Sing</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">For Thee I Sing · 2026 · Sub Pop</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:01 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--mono"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Nina Winder-Lind</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Girls</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Wild Love · 2026 · Transgressive Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:05 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art "></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Improvement Movement</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Still Cold</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Still Cold · 2026 · ATO</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:10 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--ember"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">The Parlor</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Hsps Don't You Ever Get Numb</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Hsps Don't You Ever Get Numb · 2026 · Electric Milk</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:13 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--cool"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">The Olivia Tremor Control</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">The Same Place</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">The Same Place [single] · 2026 · Elephant 6 Recording Co</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:16 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--violet"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Modest Mouse</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Heart Cooks Brain</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">The Lonesome Crowded West · 1997 · Glacial Pace</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:20 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--mono"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Friendship</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Love Vape</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Caveman Wakes Up · 2025 · Merge Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:24 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art "></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Ryan Davis &amp; the Roadhouse Band</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Free From the Guillotine</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Dancing on the Edge · 2023 · Sophomore Lounge</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:32 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--ember"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Cass McCombs</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Priestess</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Priestess · 2025 · Domino Recording Co</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:38 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--cool"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Bear Grass</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Shake Me</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Shake Me · 2026 · 6541819 Records DK2</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:40 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--violet"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Aldous Harding</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">One Stop</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">One Stop · 2026 · 4AD</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:44 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--mono"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Saintseneca</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Sweet Nothing</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Sweet Nothing · 2025 · Lame-O Records</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:47 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art "></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Frog</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Bad Time to Fall in Love Again</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Frog For Sale · 2026 · tapewormies</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:50 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--ember"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">villagerrr</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Carousel</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Carousel · 2026 · Winspear</div>
+                    </div>
+                    <div class="grid grid-cols-[72px_40px_1.1fr_1.3fr] min-[1800px]:grid-cols-[72px_40px_1.1fr_1.3fr_1.4fr] gap-4 items-center px-6 py-3 border-t border-[var(--line-1)] hover:bg-[var(--bg-2)] transition-colors">
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">1:57 pm</div>
+                      <div class="size-10 rounded-[6px] wcdb-art wcdb-art--cool"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Bill Callahan</div>
+                      <div class="font-[family-name:var(--font-sans)] text-[15px] leading-[1.35] tracking-[-0.01em] text-[color:var(--ink-1)] min-w-0 truncate">Lonely City</div>
+                      <div class="hidden min-[1800px]:block font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-3)] min-w-0 truncate">Lonely City · 2025 · Drag City</div>
+                    </div>
+                  </div>
+
+                  <!-- Foot: the escape hatch to the full log for this hour, and
+                       the provenance line. Corrections a DJ makes in the admin
+                       review queue land here too (provenance 'dj' / 'corrected'). -->
+                  <div class="px-6 py-4 border-t border-[var(--line-2)] flex flex-wrap items-center justify-between gap-3">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">
+                      Matched off the stream · DJ corrections appear here
+                    </span>
+                    <a href="./spins.html" class="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] border-b border-[var(--line-2)] hover:border-[var(--line-3)] pb-0.5 transition-colors">
+                      Open this airing on the full playlist
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                    </a>
+                  </div>
+                </div>
+              </section>
+              <!-- ============================================================
+                   SECTION · related shows (CARDED · 3-col)
+                   DATA · shows in the same department with an airing on the live
+                   schedule (schedule ⋈ shows ⋈ djs, department = this show's,
+                   show_id <> this one). 17 Rock airings this fall; the card
+                   takes the first three WITH a description, since a card with
+                   only a name says nothing. "If you like X" needs taste data
+                   nobody has — the department is the honest grouping.
+                   ============================================================ -->
+              <section data-dms-section="card:related-shows" class="mb-12">
+                <div class="rounded-[18px] bg-[var(--card-bg)] p-8">
+                  <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                    Also in Rock
+                  </div>
+                  <h2 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] m-0 mb-6">
+                    More from the department.
+                  </h2>
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <a href="./show.html" class="rounded-[14px] bg-[var(--card-bg-soft)] p-5 hover:bg-[var(--bg-3)] transition-colors block">
+                      <div class="aspect-[4/3] rounded-[10px] wcdb-art wcdb-art--violet mb-4"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[19px] leading-[1.15] tracking-[0.01em]">batcave</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-1 mb-3">w/ DJ Gabe · Mon 4 pm · Fri 10 pm</div>
+                      <p class="font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-2)] m-0">gothic rock, post-punk, and dark wave</p>
+                    </a>
+                    <a href="./show.html" class="rounded-[14px] bg-[var(--card-bg-soft)] p-5 hover:bg-[var(--bg-3)] transition-colors block">
+                      <div class="aspect-[4/3] rounded-[10px] wcdb-art wcdb-art--cool mb-4"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[19px] leading-[1.15] tracking-[0.01em]">The Cut Up</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-1 mb-3">w/ DJ E Sharp · Tue 5 – 7 pm</div>
+                      <p class="font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-2)] m-0">Themed shows based on whatever I feel like that week!</p>
+                    </a>
+                    <a href="./show.html" class="rounded-[14px] bg-[var(--card-bg-soft)] p-5 hover:bg-[var(--bg-3)] transition-colors block">
+                      <div class="aspect-[4/3] rounded-[10px] wcdb-art wcdb-art--mono mb-4"></div>
+                      <div class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[19px] leading-[1.15] tracking-[0.01em]">Gold Soundz</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-1 mb-3">w/ DJ Diplomatic · Thu 11 am</div>
+                      <p class="font-[family-name:var(--font-sans)] text-[13px] leading-[1.4] text-[color:var(--ink-2)] m-0">All the best left of the dial for the last 50 years</p>
+                    </a>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · Footer (INVERTED CARD)
+                   ============================================================ -->
+              <section data-dms-section="card:footer">
+                <div class="wcdb-card-inv p-10">
+                  <div class="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-10">
+                  <!-- No mailing-list signup. It was drawn here through v0.3
+                       and is removed 2026-08-21: the station is not launching a
+                       newsletter, and a form with nowhere to post is worse than
+                       no form — it collects an address and drops it.
+
+                       That left the column without a subject, because the
+                       eyebrow, the headline and the paragraph were ALL the
+                       newsletter pitch. Rather than delete the column and let
+                       the link lists float, it now carries what a station
+                       footer should: who is broadcasting, from where, and the
+                       number to call. Every value here is on `station-info`,
+                       so nothing is invented.
+
+                       If a newsletter does launch, this is where it goes back —
+                       and it needs a destination decided first. -->
+                  <div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[#4a4a4a] mb-4">On air since 1977</div>
+                    <h2 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[44px] leading-[0.95] tracking-[-0.005em] text-[color:var(--inv-ink)] m-0 mb-4">
+                      WCDB Albany 90.9FM
+                    </h2>
+                    <p class="text-[15px] leading-[1.5] max-w-[440px] text-[#4a4a4a]">
+                      Student-run radio from SUNY Albany, broadcasting from
+                      Campus Center 316, 1400 Washington Avenue, Albany NY 12222.
+                    </p>
+                    <div class="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-2 font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[#4a4a4a]">
+                      <span>Request line <span class="text-[color:var(--inv-ink)]">(518) 442-4242</span></span>
+                      <a href="./station-info.html" class="text-[color:var(--inv-ink)] border-b border-[rgba(10,10,10,0.2)] hover:border-[color:var(--inv-ink)] pb-0.5 transition-colors">Station info &rarr;</a>
+                    </div>
+                  </div>
+
+                    <div class="grid grid-cols-2 gap-6">
+                      <div>
+                        <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[#4a4a4a] mb-3">Listen</div>
+                        <ul class="space-y-2 text-[13px] text-[color:var(--inv-ink)]">
+                          <li>Schedule</li><li>Recent spins</li>
+                        </ul>
+                      </div>
+                      <div>
+                        <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[#4a4a4a] mb-3">Station</div>
+                        <ul class="space-y-2 text-[13px] text-[color:var(--inv-ink)]">
+                          <li>Station info</li><li><a href="./admin/playlist.html">DJ login</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  <hr class="wcdb-hairline my-8" style="background:rgba(10,10,10,0.10)"/>
+
+                  <div class="flex flex-wrap items-center justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[#4a4a4a]">
+                    <span>WCDB · 90.9 FM · SUNY Albany</span>
+                    <span>© 1977–2026 · A student broadcast</span>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mockup runtime (theme toggle + on-air photo rotation). Dev scaffolding only. -->
+<script src="../mockup.js"></script>
+
+<!-- Shared, section-contextual nav widget (skill §7.0.2). Dev scaffolding only. -->
+<script src="../ds-nav.js"></script>
+
+</body>
+</html>

@@ -28,6 +28,7 @@ import useModal from "../hooks/useModal";
 import { ThemeContext, getComponentTheme } from "../../../../useTheme";
 import { resolveSubdomainPath } from "../../../../../utils/subdomainPath";
 import { resolveMountPath } from "../../../../../utils/mountPath";
+import { scrollToAnchor } from "../../../../../utils/sectionAnchor";
 import { MountContext } from "../../../../mountContext";
 import { usePageActionsContext } from "../context/usePageActionsContext";
 
@@ -115,6 +116,13 @@ function ButtonComponent({nodeKey, linkText, path, keepSearchParams, style, acti
       return;
     }
     if (!linkPath) return;
+    // An in-page anchor (`[Visit us](#visit){button}`): scroll to the section whose `anchor` is `visit`
+    // (utils/sectionAnchor.js), as Card's `#` links do, without a router navigation that could drop the page's
+    // search params. The path is read as written: a mount base must not be glued to a bare `#visit`.
+    if (typeof path === 'string' && path.startsWith('#')) {
+      scrollToAnchor(path);
+      return;
+    }
     // Author-set "Is External" wins: new tab when on, same tab when off. Unset
     // (buttons saved before the toggle existed) falls through to the old
     // behaviour below, which the dialog also pre-selects via defaultIsExternal.

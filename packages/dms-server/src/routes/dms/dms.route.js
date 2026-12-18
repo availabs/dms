@@ -121,6 +121,10 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
                 authPermissions: row.data?.authPermissions,
                 name: row.data?.name,
                 theme: row.data?.theme,
+                // The env row a pattern's datasets live under: a pattern's sources are judged on that row's
+                // grants, not the pattern's, so a user granted on the env but not on the pattern still
+                // finds them. An id only; the env row is read under its own rule.
+                dmsEnvId: row.data?.dmsEnvId,
                 // A pattern's `public` settings: what its type chooses to show everyone, whether or not
                 // they're granted on the row (e.g. where a nav widget files reports). Whatever the row
                 // holds there is readable by anyone who can load the site, signed out included; the

@@ -17,6 +17,7 @@ import * as stack from '../src/commands/stack.js';
 import * as plugin from '../src/commands/plugin.js';
 import * as staticApp from '../src/commands/app.js';
 import * as publishing from '../src/commands/publish.js';
+import * as people from '../src/commands/people.js';
 import { pathToFileURL } from 'url';
 import { readFileSync } from 'fs';
 import { makeClient, resolvePattern, parseData, fetchById } from '../src/utils/data.js';
@@ -113,7 +114,7 @@ rawCmd
 rawCmd
   .command('create <app> <type>')
   .description('Create a new item')
-  .option('--data <json>', 'JSON data for the item')
+  .option('--data <json>', 'JSON data for the item: inline, a file path, or - (stdin)')
   .action(async (app, type, options, cmd) => {
     const config = getConfig(cmd);
     validateConfig(config);
@@ -156,6 +157,17 @@ siteCmd
     const config = getConfig(cmd);
     validateConfig(config, ['host', 'app', 'type']);
     await site.show(config, getOutputOptions(cmd));
+  });
+
+siteCmd
+  .command('set-name <name>')
+  .description("Set the site's name: its site_name, and the title beside the logo on its pages patterns (instead of \"Admin\"), as the admin's Pattern Editor → Theme → logo → title does")
+  .option('--pattern <name-or-id>', 'Only this pages pattern\'s logo (default: every pages pattern)')
+  .option('--logo-link <path>', 'Where the logo links: a site path (/crumb) or a full URL (default /)')
+  .action(async (name, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app', 'type']);
+    await site.setName(name, config, { ...getOutputOptions(cmd), pattern: options.pattern, logoLink: options.logoLink });
   });
 
 siteCmd
@@ -464,10 +476,11 @@ sectionCmd
   .command('create <page-id-or-slug>')
   .description('Create a section and attach to a page')
   .option('--pattern <name-or-id>', 'Use a specific pattern for type resolution')
-  .option('--element-type <element-type>', 'Section element type (e.g., lexical, Card)')
-  .option('--title <title>', 'Section title')
-  .option('--level <level>', 'Section level')
-  .option('--data <json>', 'Full JSON data')
+  .option('--element-type <element-type>', "Section element type (lexical, Card, ...): written as data.element['element-type']")
+  .option('--title <title>', 'Section title (the header shown above the section)')
+  .option('--level <level>', "Section title's heading level")
+  .option('--data <json>', 'The section as JSON, a file or - (stdin): { element: { "element-type", "element-data" }, group, ... }; the flags override its keys')
+  .option('--anchor <anchor>', 'Name the section for in-page links: rendered as its id, so [Visit](#visit) goes to it (lowercase letters, digits, _ and -; unique on the page)')
   .action(async (pageIdOrSlug, options, cmd) => {
     const config = getConfig(cmd);
     validateConfig(config, ['host', 'app', 'type']);
@@ -479,6 +492,7 @@ sectionCmd
   .description('Update a section')
   .option('--data <json>', 'JSON data (sent as-is for full replacement)')
   .option('--set <key=value>', 'Set a field with read-modify-write (repeatable)', collectSet)
+  .option('--anchor <anchor>', 'Set the section\'s anchor (its id on the page, for #links); "" clears it')
   .action(async (sectionId, options, cmd) => {
     const config = getConfig(cmd);
     validateConfig(config);
@@ -579,6 +593,63 @@ datasetCmd
     const config = getConfig(cmd);
     validateConfig(config, ['host', 'app', 'type']);
     await dataset.update(sourceId, rowId, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+datasetCmd
+  .command('grant <source-id-or-name>')
+  .description("Set or remove one group's or user's permissions on a source (needs edit-source-permissions)")
+  .option('--pg-env <name>', "A pgEnv source: the pgEnv it lives in (the source is then named by its id)")
+  .option('--pattern <name-or-id>', 'An internal source: the datasets pattern to resolve it in')
+  .option('--group <name>', 'The group to grant')
+  .option('--user <id>', 'The user (id) to grant')
+  .option('--perms <list>', "Comma-separated permissions: the grantee's whole list afterwards, e.g. view-source,update-source")
+  .option('--remove', 'Remove the grantee from the source')
+  .action(async (sourceId, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await dataset.grant(sourceId, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+// ============================================================================
+// GROUPS AND USERS - the site's people, through dms-server's auth routes (src/commands/people.js)
+// ============================================================================
+
+const groupCmd = program
+  .command('group')
+  .description("A site's groups (needs auth-groups / auth-users on the site row)");
+
+groupCmd
+  .command('create <name>')
+  .description('Create a group and link it to the site (--app)')
+  .option('--level <n>', 'Its auth level on the site (levels decide nothing now; kept for old readers)', '0')
+  .action(async (name, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await people.groupCreate(name, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+groupCmd
+  .command('add-user <group> <email>')
+  .description('Add an existing user to a group of the site')
+  .action(async (group, email, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await people.groupAddUser(group, email, config, { ...getOutputOptions(cmd), ...options });
+  });
+
+const userCmd = program
+  .command('user')
+  .description("A site's users (needs create-user on the site row)");
+
+userCmd
+  .command('create <email>')
+  .description('Create an account with a password, in a group of the site')
+  .option('--group <name>', 'The group it joins (required)')
+  .option('--password-file <file>', 'A file holding the password (keep it 0600), or - for stdin; never on the command line')
+  .action(async (email, options, cmd) => {
+    const config = getConfig(cmd);
+    validateConfig(config, ['host', 'app']);
+    await people.userCreate(email, config, { ...getOutputOptions(cmd), ...options });
   });
 
 // ============================================================================

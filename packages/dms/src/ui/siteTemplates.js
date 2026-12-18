@@ -38,6 +38,8 @@ export const defaultSiteTemplates = [
         sources: [{
           name: 'dataset',
           source_type: 'internal_table',
+          // a category, so the datasets list shows it (uncategorized sources wait behind "Show all")
+          categories: [['Examples']],
           config: {
             attributes: [
               { name: 'label',    display_name: 'Label',    type: 'text',   required: true,  options: null },

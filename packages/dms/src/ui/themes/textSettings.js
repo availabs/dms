@@ -58,6 +58,9 @@ export const textSettingsTheme = {
     bodySmall: 'font-sans text-sm font-normal leading-relaxed text-[var(--t-ink)]',
     caption: 'font-sans text-xs font-normal text-[var(--t-graphite)]',
     label: 'font-sans text-sm font-medium text-[var(--t-ink)]',
+    // A small label above a heading. Rich text places it as `{style=eyebrow} …` (Markdown through dms-mcp) or the
+    // editor's /Style: eyebrow; a theme restyles it here.
+    eyebrow: 't-metaSM text-[var(--t-graphite)]',
 
     button: '',
   }]

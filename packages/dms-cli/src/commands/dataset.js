@@ -462,4 +462,81 @@ export async function update(sourceIdOrName, rowId, config, options = {}) {
   }
 }
 
-export default { list, show, views, dump, query, update };
+/**
+ * A source's grants: one group's or user's permissions on it, read-modify-write of `auth_permissions` through
+ * the `uda.sources.update` call (what the datasets Access page writes). A pgEnv source names its pgEnv
+ * (`--pg-env`) and is addressed by its id there; an internal source resolves like the other commands. The
+ * server asks `edit-source-permissions` of the caller. `--perms` is the grantee's whole list afterwards;
+ * `--remove` drops the grantee.
+ */
+export async function grant(sourceIdOrName, config, options = {}) {
+  try {
+    if (!config.app) {
+      outputError('dataset grant requires --app (or DMS_APP / .dmsrc)');
+      return;
+    }
+    const who = options.group != null ? ['groups', String(options.group)]
+      : options.user != null ? ['users', String(options.user)] : null;
+    if (!who || (options.group != null && options.user != null)) {
+      outputError('Name one grantee: --group <name> or --user <id>');
+      return;
+    }
+    if (!options.remove && options.perms == null) {
+      outputError('Give --perms <a,b> (the grantee\'s list afterwards) or --remove');
+      return;
+    }
+    const falcor = makeClient(config);
+    let env, sourceId;
+    if (options.pgEnv) {
+      if (!/^\d+$/.test(String(sourceIdOrName))) {
+        outputError('A pgEnv source is named by its id');
+        return;
+      }
+      env = options.pgEnv;
+      sourceId = parseInt(sourceIdOrName, 10);
+    } else {
+      const pattern = await resolveDatasetPattern(falcor, config, options.pattern);
+      const { sources } = await loadSourcesViaDmsEnv(falcor, config, pattern);
+      const source = await resolveSource(falcor, config, sources, sourceIdOrName);
+      env = `${config.app}+${source.type}`;
+      sourceId = parseInt(source.id, 10);
+    }
+
+    const path = ['uda', env, 'sources', 'byId', sourceId, 'auth_permissions'];
+    const read = async () => {
+      falcor.invalidate();
+      await falcor.get(path);
+      const raw = falcor.getCache()?.uda?.[env]?.sources?.byId?.[sourceId]?.auth_permissions;
+      const v = parseData(raw?.$type === 'atom' ? raw.value : raw);
+      return v && typeof v === 'object' ? v : {};
+    };
+    const stored = await read();
+    // A reader without the editor verbs gets a trimmed list (sourceRedaction.js): writing it back would drop
+    // everyone else's grants.
+    if (stored.groups && Object.prototype.hasOwnProperty.call(stored.groups, '(hidden)')) {
+      outputError(`You can't see every grant on source ${sourceId} (it needs edit-source-permissions), so the CLI won't rewrite them.`);
+      return;
+    }
+    const before = { groups: { ...(stored.groups || {}) }, users: { ...(stored.users || {}) } };
+    const next = { ...stored, groups: { ...before.groups }, users: { ...before.users } };
+    const [kind, name] = who;
+    if (options.remove) delete next[kind][name];
+    else next[kind][name] = String(options.perms).split(',').map((p) => p.trim()).filter(Boolean);
+
+    await falcor.call(['uda', 'sources', 'update'], [env, sourceId, { auth_permissions: JSON.stringify(next) }]);
+    const now = await read();   // what the server holds now, not what was sent
+    output({
+      env,
+      source_id: sourceId,
+      [kind === 'groups' ? 'group' : 'user']: name,
+      before: before[kind][name] || null,
+      after: options.remove ? null : next[kind][name],
+      auth_permissions: now,
+      message: 'Source grants updated',
+    }, options);
+  } catch (error) {
+    outputError(error);
+  }
+}
+
+export default { list, show, views, dump, query, update, grant };

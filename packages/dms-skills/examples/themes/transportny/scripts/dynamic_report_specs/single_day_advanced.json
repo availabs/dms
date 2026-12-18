@@ -1,0 +1,160 @@
+{
+  "title": "Single Day (Advanced)",
+  "dynamicReport": true,
+  "description": "Choose a route and enter the date of an incident. Compare against the next week and the year. Three per-segment grids carry the queue growth.",
+  "tags": [
+    "category:events",
+    "difficulty:advanced"
+  ],
+  "difficulty": "advanced",
+  "_note": "Reconstructed via --from-page 2210482. PARTIAL fix found live: the 6 derived comps correctly carried real dateFormula/derivedFromRoute, but pointed at 'Incident Day' itself (a sibling comp), which in turn was still a frozen literal (Aug 5, 2024) with no formula at all — the base itself was never repointed to __TODAY__, contradicting the archive's own documented design ('Incident Day + its 6 derived comps, all repointed straight at __TODAY__ instead of chaining through Incident Day'). Fixed for real here: Incident Day now derives from __TODAY__ (startDate=>day+0day->1day, so the viewer picks the actual date via the entry gate's 'Viewing as of' field, defaulting to today) and all 6 formerly-Incident-Day-derived comps repointed to derive from __TODAY__ directly (single-hop rule) — same formula strings, since 'N days/weeks/months after Incident Day' and 'N days/weeks/months after Today' are the same computation once Incident Day IS Today by default. One graph (bar_delay) had an orphaned routeId (comp-12, not in the live route array) and was re-pointed at the Current Year comp per its own title.",
+  "graphs": [
+    {
+      "key": "line_all",
+      "graphType": "LineGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "Overlays every comp's 5-minute speed profile across the day."
+    },
+    {
+      "key": "map_all",
+      "title": "Route map, speed",
+      "graphType": "Map",
+      "measure": "speed",
+      "why": "Every comp's speed choropleth on one Map."
+    },
+    {
+      "key": "grid_incident",
+      "title": "Incident day, speed",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the incident day itself."
+    },
+    {
+      "key": "grid_year_avg",
+      "title": "Current year avg day",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the current-year baseline, to compare against the incident day."
+    },
+    {
+      "key": "grid_diff",
+      "title": "TMC difference grid, speed — incident vs. current year avg day",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "difference",
+      "anchor": "incident",
+      "why": "Recovered directly from the live section's own comparisonSeries.combine.invert bit (anchor was the 2nd-position arm) — shows how the incident day's speed differed from the typical current-year day."
+    },
+    {
+      "key": "bar_delay",
+      "title": "Current year by day, hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay across the current year — re-pointed at the Current Year comp (its original routeId is an orphaned comp id, gone from the live route array)."
+    }
+  ],
+  "routes": [
+    {
+      "id": "incident",
+      "slot": true,
+      "name": "Incident Day",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "startDate=>day+0day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#e80c0c",
+      "graphs": [
+        "line_all",
+        "map_all",
+        "grid_incident",
+        "grid_diff"
+      ]
+    },
+    {
+      "id": "days7",
+      "slot": true,
+      "name": "7 Days After",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "endDate=>day+7day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#0c9ef0",
+      "graphs": [
+        "line_all",
+        "map_all"
+      ]
+    },
+    {
+      "id": "incident_week",
+      "slot": true,
+      "name": "Incident Week",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "startDate=>weekof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#ce4b2a",
+      "graphs": [
+        "line_all",
+        "map_all"
+      ]
+    },
+    {
+      "id": "week_after",
+      "slot": true,
+      "name": "Week After",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "endDate=>week+1week->1week",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#2e94c2",
+      "graphs": [
+        "line_all",
+        "map_all"
+      ]
+    },
+    {
+      "id": "incident_month",
+      "slot": true,
+      "name": "Incident Month",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "startDate=>monthof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#f19794",
+      "graphs": [
+        "line_all",
+        "map_all"
+      ]
+    },
+    {
+      "id": "month_after",
+      "slot": true,
+      "name": "Month After",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "endDate=>month+1month->1month",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#6accf8",
+      "graphs": [
+        "line_all",
+        "map_all"
+      ]
+    },
+    {
+      "id": "year",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "synthetic:120P05853_120+05854",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#f6a612",
+      "graphs": [
+        "line_all",
+        "map_all",
+        "grid_year_avg",
+        "grid_diff",
+        "bar_delay"
+      ]
+    }
+  ]
+}

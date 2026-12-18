@@ -33,7 +33,8 @@ export default function FieldSetComp ({ components, className, activeStyle }) {
           let Comp = typeof c.type === 'function' ? c.type : (componentRegistry[c.type] || Input);
           // labelAccessory is a FieldComp concern (a node rendered alongside the
           // label, e.g. an inline "Forgot?" link) — keep it off the input element.
-          const { labelAccessory, ...compProps } = c;
+          // customTheme styles the field (FieldComp), not the control: passed on, it reached the DOM as an attribute
+          const { labelAccessory, customTheme, ...compProps } = c;
 
           return (
             <FieldComp key={i} {...c} activeStyle={activeStyle}>

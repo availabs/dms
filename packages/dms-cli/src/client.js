@@ -69,9 +69,11 @@ function mergeIntoCache(cache, graph) {
  * @param {string} [authToken] - Optional auth token
  * @param {Object} [options]
  * @param {string} [options.via='cli'] - How writes are marked in change history: 'cli' or 'agent'
+ * @param {string} [options.app] - The site the requests come from, sent as `X-DMS-App` (the browser's `dms_app`):
+ *   how the server finds the site's env row for a pgEnv source
  * @returns {Object} - Falcor-compatible client with get(), call(), getCache(), invalidate()
  */
-export function createFalcorClient(host, authToken, { via = 'cli' } = {}) {
+export function createFalcorClient(host, authToken, { via = 'cli', app = null } = {}) {
   // Internal cache to store fetched data
   let cache = {};
 
@@ -87,6 +89,8 @@ export function createFalcorClient(host, authToken, { via = 'cli' } = {}) {
       // config's `via` says otherwise (e.g. 'agent', set by a host app's commands)
       'X-DMS-Via': via,
     };
+
+    if (app) headers['X-DMS-App'] = app;
 
     if (authToken) {
       headers['Authorization'] = `Bearer ${authToken}`;

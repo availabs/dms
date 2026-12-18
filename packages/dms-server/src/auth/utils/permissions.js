@@ -84,6 +84,9 @@ const authUser = (userData, groups = []) => ({ id: userData.id, email: userData.
  * when the request names no usable site (then nothing passes).
  */
 async function authScope(authDb, userData, { project, app } = {}, ctx = {}) {
+  // A request names its site by `app` or `project`; either is enough (a site governs the project of its name).
+  app = app || project;
+  project = project || app;
   const { rows } = project ? await q.getUserGroups(authDb, userData.email, project) : { rows: [] };
   const scope = ctx.siteAuth
     ? await ctx.siteAuth.siteScope({ app, project, subdomain: ctx.subdomain || '' })
@@ -138,11 +141,11 @@ function canManageGroup(user, groupName, scope) {
  * @returns {{ user, scope, project, byPermission: boolean }}
  */
 async function authority(authDb, userData, { project, app } = {}, ctx = {}, { perm } = {}) {
-  // Routes that name no project (membership, delete) are governed by the named app's project.
-  const proj = project || app;
-  const { user, scope } = await authScope(authDb, userData, { project: proj, app }, ctx);
+  // A route that names no project (membership, delete) is governed by the named app's project, and one that
+  // names only the project by the site of that name (authScope).
+  const { user, scope } = await authScope(authDb, userData, { project, app }, ctx);
   const byPermission = user.groups.length > 0 && [].concat(perm).some(p => can(user, p, scope));
-  return { user, scope, project: proj, byPermission };
+  return { user, scope, project: project || app, byPermission };
 }
 
 /** The projects a group is linked to. */
@@ -175,33 +178,14 @@ async function canManageGroupIn(authDb, user, groupName, scope) {
 async function allSitesAuthority(authDb, userData, body = {}, ctx = {}) {
   const site = body.project || body.app;
   if (!site) return false;
-  const { user, scope } = await authScope(authDb, userData, { project: site, app: site }, ctx);
+  const { user, scope } = await authScope(authDb, userData, { project: site }, ctx);
   return !scope.error && user.groups.length > 0 && holdsNamed(user, scope.grants, ALL_SITES);
-}
-
-/**
- * Does the caller hold `perm` in EVERY project named.
- *
- * The protection: you may not act on a user or a group that also belongs to projects you do not
- * administer (`test-auth-users.js`: "deletes a plain member; not one also in another project's group").
- *
- * One `authority()` per project, which is a query each. The sets are small (a user's projects, a group's
- * projects) and these are administrative routes, not read paths.
- */
-async function coversProjects(authDb, userData, ctx, projects, perm) {
-  const names = [...new Set((projects || []).filter(Boolean))];
-  if (!names.length) return false;
-  for (const project of names) {
-    const a = await authority(authDb, userData, { project }, ctx, { perm });
-    if (!a.byPermission) return false;
-  }
-  return true;
 }
 
 module.exports = {
   AUTH_USERS, AUTH_GROUPS, VIEW_AS, CREATE_USER, SET_USER_PASSWORD, PROTECTED_PERMISSIONS,
   createSiteAuth, authScope, authUser, can, holdsOnSite,
   canManageGroup, isProtectedGroup, hasGrants,
-  authority, groupProjects, canManageGroupIn, coversProjects,
+  authority, groupProjects, canManageGroupIn,
   ALL_SITES, allSitesAuthority, holdsNamed,
 };

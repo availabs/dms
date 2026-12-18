@@ -52,7 +52,7 @@ already on has no address in it. The mail carries no link at all.
 - "Reset password" on a person's page is now "Send a reset code" (`access/dialogs.jsx`), and says the
   password has not changed.
 - Both say so when the server has no mail, and point to "Set password" where the caller may use it
-  (`auth-create-user-and-set-password-verbs.md`).
+  (`../completed/auth-create-user-and-set-password-verbs.md`).
 
 ## Limits, stated
 

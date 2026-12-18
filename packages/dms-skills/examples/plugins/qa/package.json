@@ -1,0 +1,14 @@
+{
+  "name": "@availabs/dms-plugin-qa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "description": "DMS plugin: the Tickets pattern: delivery QA and help desk",
+  "dms": {
+    "api": "^1.0",
+    "activation": "default-on",
+    "contributes": { "patterns": ["qa"] },
+    "entries": { "client": "./plugin.js", "ssr": "./plugin.js" }
+  }
+}

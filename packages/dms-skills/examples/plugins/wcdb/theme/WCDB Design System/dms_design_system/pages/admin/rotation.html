@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-density="cozy">
+<head>
+  <meta charset="utf-8">
+  <title>WCDB Admin · Rotation</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../../_shared.css">
+</head>
+<body>
+
+<!-- ============================================================
+     ADMIN · Rotation — the music director's page.
+     Phase 3 of planning/wcdb/tasks/current/on-air-logging-and-rotation.md.
+     Who: `wcdb Music Director` (the music director and every genre director,
+     equal access), `wcdb Admin`. DJs read it; only directors change it.
+     What it is for: deciding what is in rotation in each department and until
+     when. A release LEAVES on its own on its end date (default: release date +
+     4 months, owner 2026-12-14), and rotation writes LibreTime's tag so
+     automation follows. Built from playlist.html's parts.
+     ============================================================ -->
+<div data-dms-layout="app"
+     class="bg-[var(--page-bg)] text-[color:var(--ink-1)] font-[family-name:var(--font-sans)]">
+
+  <div class="lg:pl-48">
+
+    <div class="fixed inset-y-0 left-0 w-48 max-lg:hidden z-40">
+      <div class="flex flex-col w-48 h-full bg-[var(--bg-0)] border-r border-[var(--line-1)]">
+
+        <div class="flex items-center h-14 px-3 pt-2">
+          <a href="../home.html" class="flex items-center">
+            <img src="../../assets/logo_white.svg" alt="WCDB 90.9 FM" class="h-9 wcdb-logo-img">
+          </a>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-2 py-5">
+          <div class="px-3 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.16em] uppercase text-[color:var(--ink-4)]">Station admin</div>
+          <div class="flex flex-1 flex-col gap-0.5 mt-1">
+            <a href="./playlist.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Note --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="15" r="2.5"/><path d="M9.5 18V6l10-2v11"/></svg></span>
+              Playlist
+            </a>
+            <a href="./rotation.html" data-active="true" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-1)] bg-[var(--accent-soft)] cursor-pointer">
+              <span class="text-[color:var(--ink-1)]"><!-- icon: Refresh --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></span>
+              Rotation
+            </a>
+            <a href="./new-music.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Waveform --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l3-7 2 14 3-7h4"/></svg></span>
+              New music
+            </a>
+            <a href="./schedule.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Calendar --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
+              Schedule
+            </a>
+            <a href="./djs.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: User --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg></span>
+              DJs
+            </a>
+            <a href="./events.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Star --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span>
+              Events
+            </a>
+            <a href="./airwaves.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Newspaper --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v15H5a1 1 0 0 1-1-1z"/><path d="M17 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg></span>
+              Airwaves
+            </a>
+          </div>
+
+          <div class="my-5 border-t border-[var(--line-1)]"></div>
+          <div class="px-3 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.16em] uppercase text-[color:var(--ink-4)]">Public site</div>
+          <a href="../home.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors">
+            <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: ViewPage --><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+            View site
+          </a>
+        </div>
+
+        <div class="mt-auto border-t border-[var(--line-1)] px-3 py-3 flex items-center gap-2">
+          <span class="inline-flex items-center justify-center size-8 rounded-full bg-[var(--bg-3)] font-[family-name:var(--font-mono)] text-[10px] tracking-[0.06em] uppercase text-[color:var(--ink-2)] shrink-0">AM</span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-[family-name:var(--font-sans)] text-[13px] text-[color:var(--ink-1)] truncate">Alex Muro</span>
+            <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">Music director</span>
+          </span>
+          <button type="button" data-mockup-theme-toggle aria-label="Light mode" title="Light mode"
+                  class="shrink-0 inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+            <!-- icon: Moon --><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="lg:hidden w-full h-14 flex items-center px-4 bg-[var(--bg-0)] border-b border-[var(--line-1)] sticky top-0 z-40">
+      <a href="../home.html" class="flex items-center">
+        <img src="../../assets/logo_white.svg" alt="WCDB" class="h-9 wcdb-logo-img">
+      </a>
+      <span class="ml-3 pl-3 border-l border-[var(--line-2)] font-[family-name:var(--font-mono)] text-[10px] tracking-[0.16em] uppercase text-[color:var(--ink-3)]">Admin</span>
+      <div class="ml-auto flex items-center gap-2">
+        <button type="button" data-mockup-theme-toggle aria-label="Light mode"
+                class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)]">
+          <!-- icon: Moon --><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)]" aria-label="Menu">
+          <!-- icon: Menu --><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative isolate flex min-h-svh w-full">
+      <div class="flex-1 flex items-start flex-col items-stretch max-w-full min-h-screen min-w-0">
+        <div class="flex flex-1 items-start w-full min-w-0">
+          <div class="flex-1 flex flex-col min-w-0">
+            <div data-dms-group="content" class="w-full flex-1 flex flex-row p-2 min-w-0">
+              <div class="flex flex-1 w-full flex-col relative text-[color:var(--ink-1)] px-4 pt-3 min-h-[200px] min-w-0 mr-auto">
+
+              <section data-dms-section="lexical:page-header" class="pt-1 pb-5">
+                <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 flex-wrap font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase mb-4">
+                  <a href="./playlist.html" class="text-[color:var(--ink-4)] hover:text-[color:var(--ink-2)] transition-colors">Admin</a>
+                  <span class="text-[color:var(--ink-4)]"><!-- icon: ChevronRight --><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="text-[color:var(--ink-2)]" aria-current="page">Rotation</span>
+                </nav>
+                <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <div class="flex flex-wrap items-baseline gap-4">
+                    <h1 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[clamp(30px,3.2vw,42px)] leading-[0.95] tracking-[-0.005em] text-[color:var(--ink-1)] m-0">Rotation.</h1>
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)]">251 releases &middot; 271 tracks</span>
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">Alt Rock 126 &middot; Metal 125 &middot; Hip Hop 0 &middot; Electronic 0</span>
+                  </div>
+                  <button type="button" data-mockup-dialog-open="add-rotation" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity">
+                    <!-- icon: Plus --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg>
+                    Add a release
+                  </button>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · card:desk — the music director's queue.
+                   Same anatomy as the playlist's review-queue card, because it
+                   is the same job: the page leads with what needs a person.
+                   The live data (2026-12-14) is what the chips say: the 251
+                   imported releases all have NO END DATE (only one even has a
+                   release date), and nothing was added to rotation after
+                   23 Mar 2026. Attention is set in INK (an inverted pill), not
+                   red: red is reserved for "live" across the brand.
+                   ============================================================ -->
+              <section data-dms-section="card:desk" class="mb-3">
+                <div class="rounded-[18px] bg-[var(--card-bg)] px-6 py-5">
+                  <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="grid place-items-center size-[34px] rounded-full bg-[var(--bg-3)] text-[color:var(--ink-2)] shrink-0"><!-- icon: Refresh --><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></span>
+                      <div class="min-w-0">
+                        <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)]">Music director's desk</div>
+                        <div class="font-[family-name:var(--font-sans)] text-[13px] text-[color:var(--ink-2)] mt-0.5">A release leaves rotation on its own 4 months after it came out. These need a decision.</div>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 ml-auto">
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase font-semibold"><!-- icon: Clock --><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> No end date &middot; 250</button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors"><!-- icon: Alert --><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg> Overdue &middot; 1</button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors"><!-- icon: Heart --><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.35-7-9.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 7 2.5C19 15.65 12 20 12 20z"/></svg> Recommended &middot; 3</button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">All &middot; 251</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · card:recommended — what DJs put forward from
+                   New music. A director adds it (department and end date in
+                   the modal) or passes. A pass is kept on the release, so the
+                   same recommendation does not come back next week.
+                   ILLUSTRATIVE rows: no review exists yet (the feature went
+                   live 2026-12-14); the releases are real November uploads.
+                   ============================================================ -->
+              <section data-dms-section="card:recommended" class="mb-3">
+                <div class="rounded-[18px] bg-[var(--card-bg)] px-7 pt-6 pb-4">
+                  <div class="flex flex-wrap items-baseline justify-between gap-4 mb-2">
+                    <div class="flex items-baseline gap-3">
+                      <h2 class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] m-0">Recommended by DJs</h2>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">3 waiting &middot; newest first</span>
+                    </div>
+                    <a href="./new-music.html" class="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] border-b border-transparent hover:border-[var(--line-3)] pb-0.5 transition-colors">New music <!-- icon: ArrowRight --><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
+                  </div>
+                  <div class="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-2.5 mt-3 mb-2">
+                    <article class="flex gap-3 rounded-[14px] bg-[var(--bg-2)] p-2.5 hover:bg-[var(--card-bg-soft)] transition-colors">
+                      <div class="relative size-[92px] shrink-0 rounded-[8px] overflow-hidden bg-[var(--bg-3)]"><img src="../../assets/covers/release-999.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"></div>
+                      <div class="min-w-0 flex-1 flex flex-col">
+                        <a href="./release.html" class="min-w-0">
+                          <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[14px] leading-[1.15] text-[color:var(--ink-1)] truncate">Ricochet</span>
+                          <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate mt-0.5">Snail Mail &middot; Single &middot; 12 Nov 2026</span>
+                        </a>
+                        <div class="flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] mt-1"><span class="inline-flex items-center gap-1 text-[color:var(--ink-1)] font-semibold"><!-- icon: Heart --><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.35-7-9.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 7 2.5C19 15.65 12 20 12 20z"/></svg> 2</span><span class="inline-flex items-center gap-[2px]" aria-label="4 of 5"><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-4)] opacity-50"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span></span><span>&middot; Alt Rock</span></div>
+                        <p class="font-[family-name:var(--font-sans)] text-[12px] leading-[1.3] text-[color:var(--ink-2)] mt-1 line-clamp-2">&ldquo;Huge chorus, clean intro for a set opener. Play it before 8.&rdquo; <span class="text-[color:var(--ink-4)]">&mdash; B3nson Radio</span></p>
+                        <div class="mt-auto pt-1.5 flex items-center justify-end gap-1.5">
+                          <button type="button" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors !px-2.5 !py-1">Pass</button>
+                          <button type="button" data-mockup-dialog-open="add-rotation" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[11px] font-medium"><!-- icon: Plus --><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg> Add</button>
+                        </div>
+                      </div>
+                    </article>
+                    <article class="flex gap-3 rounded-[14px] bg-[var(--bg-2)] p-2.5 hover:bg-[var(--card-bg-soft)] transition-colors">
+                      <div class="relative size-[92px] shrink-0 rounded-[8px] overflow-hidden bg-[var(--bg-3)]"><img src="../../assets/covers/release-1104.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"></div>
+                      <div class="min-w-0 flex-1 flex flex-col">
+                        <a href="./release.html" class="min-w-0">
+                          <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[14px] leading-[1.15] text-[color:var(--ink-1)] truncate">Juggling Moves (Beginner)</span>
+                          <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate mt-0.5">TTNG (This Town Needs Guns) &middot; Single &middot; 12 Nov 2026</span>
+                        </a>
+                        <div class="flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] mt-1"><span class="inline-flex items-center gap-1 text-[color:var(--ink-1)] font-semibold"><!-- icon: Heart --><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.35-7-9.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 7 2.5C19 15.65 12 20 12 20z"/></svg> 1</span><span class="inline-flex items-center gap-[2px]" aria-label="4 of 5"><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-4)] opacity-50"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span></span><span>&middot; Alt Rock</span></div>
+                        <p class="font-[family-name:var(--font-sans)] text-[12px] leading-[1.3] text-[color:var(--ink-2)] mt-1 line-clamp-2">&ldquo;Math rock that still swings. Radio edit is fine as is.&rdquo; <span class="text-[color:var(--ink-4)]">&mdash; batcave</span></p>
+                        <div class="mt-auto pt-1.5 flex items-center justify-end gap-1.5">
+                          <button type="button" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors !px-2.5 !py-1">Pass</button>
+                          <button type="button" data-mockup-dialog-open="add-rotation" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[11px] font-medium"><!-- icon: Plus --><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg> Add</button>
+                        </div>
+                      </div>
+                    </article>
+                    <article class="flex gap-3 rounded-[14px] bg-[var(--bg-2)] p-2.5 hover:bg-[var(--card-bg-soft)] transition-colors">
+                      <div class="relative size-[92px] shrink-0 rounded-[8px] overflow-hidden bg-[var(--bg-3)]"><img src="../../assets/covers/release-735.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"></div>
+                      <div class="min-w-0 flex-1 flex flex-col">
+                        <a href="./release.html" class="min-w-0">
+                          <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[14px] leading-[1.15] text-[color:var(--ink-1)] truncate">Nothing's About to Happen to Me</span>
+                          <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate mt-0.5">Mitski &middot; Single &middot; 12 Nov 2026</span>
+                        </a>
+                        <div class="flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] mt-1"><span class="inline-flex items-center gap-1 text-[color:var(--ink-1)] font-semibold"><!-- icon: Heart --><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.35-7-9.5A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 7 2.5C19 15.65 12 20 12 20z"/></svg> 1</span><span class="inline-flex items-center gap-[2px]" aria-label="5 of 5"><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span><span class="text-[color:var(--ink-1)]"><!-- icon: Star --><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span></span><span>&middot; Alt Rock</span></div>
+                        <p class="font-[family-name:var(--font-sans)] text-[12px] leading-[1.3] text-[color:var(--ink-2)] mt-1 line-clamp-2">&ldquo;Already requested twice this week.&rdquo; <span class="text-[color:var(--ink-4)]">&mdash; DJ Nikolo</span></p>
+                        <div class="mt-auto pt-1.5 flex items-center justify-end gap-1.5">
+                          <button type="button" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors !px-2.5 !py-1">Pass</button>
+                          <button type="button" data-mockup-dialog-open="add-rotation" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[11px] font-medium"><!-- icon: Plus --><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg> Add</button>
+                        </div>
+                      </div>
+                    </article>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · card:in-rotation — one department at a time, chosen
+                   by the department chips (the counts argue for the default:
+                   Alt Rock 126, Metal 125, Hip Hop 0, Electronic 0).
+                   Columns are the facts a director decides on:
+                     Released    the RELEASE date, which sets the end date, with
+                                 where it came from (MusicBrainz / year only)
+                     In since    the add date; "Estimated" on the 251 imports,
+                                 whose start is the file's upload date
+                     Until       the end date, or "No end date · Set"
+                     LibreTime   the tag automation selects on, and how many of
+                                 the release's tracks carry it: rotation in
+                                 LibreTime is PER TRACK (Love, Darla: 1 of 8)
+                   Select rows for the bulk bar: 250 releases need an end date,
+                   and setting them one at a time is the job nobody does.
+                   ============================================================ -->
+              <section data-dms-section="card:in-rotation" class="mb-6">
+                <div class="rounded-[18px] bg-[var(--card-bg)] px-7 pt-6 pb-5">
+                  <div class="flex flex-wrap items-center gap-2 mb-4">
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase font-semibold">Alt Rock <span class="opacity-60 tabular-nums">126</span></button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Hip Hop <span class="opacity-60 tabular-nums">0</span></button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Metal <span class="opacity-60 tabular-nums">125</span></button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Electronic <span class="opacity-60 tabular-nums">0</span></button>
+                      <button type="button" class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">History</button>
+                  </div>
+
+                  <!-- bulk bar: appears when rows are selected -->
+                  <div class="flex flex-wrap items-center gap-3 rounded-[12px] bg-[var(--bg-2)] px-4 py-3 mb-2">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-1)] font-semibold">2 selected</span>
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">of 126 in Alt Rock</span>
+                    <span class="ml-auto flex items-center gap-2">
+                      <button type="button" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">Select all 126</button>
+                      <button type="button" data-mockup-dialog-open="set-end" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-3)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors"><!-- icon: Calendar --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg> Set end date</button>
+                      <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-3)] px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors"><!-- icon: XMark --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6L6 18"/></svg> Take out</button>
+                    </span>
+                  </div>
+
+                  <div class="grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-2.5 mt-4">
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square wcdb-art wcdb-art--ember" title="no artwork in the file"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Elks Lodge"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Elks Lodge" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Elks Lodge</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Stella and the Reptilians</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2026 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">23 Mar 2026 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors ring-2 ring-[color:var(--ink-1)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-917.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)]  transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" checked aria-label="Select Two Wheels Move the Soul"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Two Wheels Move the Soul" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Two Wheels Move the Soul</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Robber Robber</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2026 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">17 Mar 2026 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">3 of 3</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square wcdb-art wcdb-art--mono" title="no artwork in the file"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Americans Eating Hotdogs"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Americans Eating Hotdogs" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Americans Eating Hotdogs</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Pink Lady</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2 Feb 2026 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2 of 2</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-576.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Rocking Band"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Rocking Band" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Rocking Band</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Joe Taurone</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2026 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">28 Jan 2026 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 9</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-240.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Big Brain Watering Hole"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Big Brain Watering Hole" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Big Brain Watering Hole</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Dan Carr and the Cure for Asthma</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">27 Jan 2026 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2 of 4</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors ring-2 ring-[color:var(--ink-1)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-649.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)]  transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" checked aria-label="Select Love, Darla"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Love, Darla" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Love, Darla</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Laveda</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">27 Jan 2026 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 8</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-107.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Double Infinity"></label><span class="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] px-2 py-0.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase font-semibold"><!-- icon: Alert --><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg> Overdue</span><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Double Infinity" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Double Infinity</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Big Thief</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">4 Jun 2025</span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-1)] font-semibold truncate tabular-nums">Ended 4 Oct 25</span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-171.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Heavy Metal"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Heavy Metal" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Heavy Metal</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Cameron Winter</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-186.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Interior Life Oak"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Interior Life Oak" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Interior Life Oak</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Cass McCombs</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-435.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select The COunty"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit The COunty" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">The COunty</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Frog, Daniel Bateman</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-445.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Taxes"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Taxes" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Taxes</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Geese</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-469.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select The Burnover"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit The Burnover" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">The Burnover</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Greg Freeman</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-484.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Blue Reminder"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Blue Reminder" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Blue Reminder</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Hand Habits</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-820.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Sinister Grift"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Sinister Grift" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Sinister Grift</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Panda Bear</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-962.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Planting by the Signs"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Planting by the Signs" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Planting by the Signs</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">S.G. Goodman</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-1156.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Bleeds"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Bleeds" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Bleeds</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Wednesday</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2025 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">22 Sep 2025 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">3 of 3</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-96.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Scream from New York, NY"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Scream from New York, NY" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Scream from New York, NY</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Been Stellar</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">26 Aug 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-185.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select My Light, My Destroyer"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit My Light, My Destroyer" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">My Light, My Destroyer</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Cassandra Jenkins</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">26 Aug 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-225.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select The Gloss"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit The Gloss" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">The Gloss</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Cola</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">26 Aug 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-479.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Dreamachine"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Dreamachine" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Dreamachine</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Habibi</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">26 Aug 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-641.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Poppies"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Poppies" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Poppies</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">La Luz</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">26 Aug 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-16.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Three Days"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Three Days" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Three Days</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Adam Remnant</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">11 Jun 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-751.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Vintage"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Vintage" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Vintage</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Moses Sumney</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">11 Jun 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square wcdb-art wcdb-art--violet" title="no artwork in the file"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select New Morse Code"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit New Morse Code" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">New Morse Code</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Zan & The Winter Folk</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">11 Jun 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-809.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Success"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Success" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Success</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Oneida</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2022 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">10 Jun 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 6</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-149.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Follow The Light"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Follow The Light" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Follow The Light</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Broadcast</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">14 Apr 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-218.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Diamond Jubilee"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Diamond Jubilee" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Diamond Jubilee</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Cindy Lee</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">14 Apr 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-363.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Still Can't Believe"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Still Can't Believe" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Still Can't Believe</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Dr. Dog</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">14 Apr 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-464.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select GIFTED KIDS"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit GIFTED KIDS" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">GIFTED KIDS</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Great Mutations</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">14 Apr 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                    <article class="group relative flex flex-col rounded-[14px] bg-[var(--bg-2)] overflow-hidden transition-colors hover:bg-[var(--card-bg-soft)]">
+                      <div class="relative aspect-square bg-[var(--bg-3)]"><img src="../../assets/covers/release-700.jpg" alt="" loading="lazy" class="absolute inset-0 size-full object-cover"><label class="absolute top-2 left-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] opacity-0 group-hover:opacity-100 transition-opacity"><input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" aria-label="Select Eight Pointed Star"></label><button type="button" data-mockup-dialog-open="edit-rotation" aria-label="Edit Eight Pointed Star" class="absolute bottom-2 right-2 grid place-items-center size-7 rounded-full bg-[var(--card-bg)] text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] opacity-0 group-hover:opacity-100 transition-opacity"><!-- icon: EditPage --><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20h4l11-11-4-4L4 16zM14 6l4 4"/></svg></button></div>
+                      <a href="./release.html" class="block px-2.5 pt-2 pb-2.5 space-y-[3px]">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[13px] leading-[1.15] text-[color:var(--ink-1)] truncate">Eight Pointed Star</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase text-[color:var(--ink-3)] truncate pb-1">Marina Allen</span>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Released</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">2024 <span class="text-[color:var(--ink-4)]">yr</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Since</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">14 Apr 2024 <span class="text-[color:var(--ink-4)]">est</span></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Until</span><span class="text-[color:var(--ink-2)] truncate tabular-nums"><button type="button" data-mockup-dialog-open="set-end" class="underline underline-offset-2 decoration-[var(--line-3)] hover:text-[color:var(--ink-1)]">Set</button></span></div>
+                        <div class="flex items-baseline justify-between gap-2 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.06em] uppercase"><span class="text-[color:var(--ink-4)]">Tagged</span><span class="text-[color:var(--ink-2)] truncate tabular-nums">1 of 1</span></div>
+                      </a>
+                    </article>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-4 pt-5 mt-2 border-t border-[var(--line-1)]">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">Showing 30 of 126 &middot; newest add first &middot; sort: Added / Released / A&ndash;Z</span>
+                    <button class="inline-flex items-center gap-2 rounded-full border border-[var(--line-2)] px-4 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] hover:border-[var(--line-3)] transition-colors">Show more <!-- icon: ChevronDown --><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 9l6 6 6-6"/></svg></button>
+                  </div>
+                </div>
+              </section>
+
+              <!-- MODAL · add-rotation ================================================= -->
+              <div data-mockup-dialog="add-rotation" aria-hidden="true"
+                   class="fixed inset-0 z-[9998] bg-[rgba(10,10,10,0.72)] flex items-start justify-center overflow-y-auto p-6">
+                <div class="w-full max-w-[560px] rounded-[18px] bg-[var(--card-bg)] border border-[var(--line-2)] shadow-[0_24px_60px_rgba(0,0,0,0.5)] mt-[8vh] mb-10" role="dialog" aria-modal="true" aria-label="Add to rotation">
+                  <div class="flex items-start justify-between gap-4 px-7 pt-6 pb-2">
+                    <div>
+                      <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase text-[color:var(--ink-3)] mb-2">Laveda &middot; Love, Darla &middot; Album &middot; 8 tracks</div>
+                      <h3 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] m-0">Add to rotation.</h3>
+                    </div>
+                    <button type="button" data-mockup-dialog-close aria-label="Close"
+                            class="shrink-0 size-8 rounded-full grid place-items-center text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+                      <!-- icon: XMark --><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                  <div class="px-7 pt-5 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Department</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">writes &ldquo;rock rotation&rdquo;</span></span>
+                      <select class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors"><option selected>Alt Rock</option><option>Hip Hop</option><option>Metal</option><option>Electronic</option></select>
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Starts</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">today</span></span>
+                      <input type="date" value="2026-12-15" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Ends</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">4 months after release</span></span>
+                      <input type="date" value="2027-03-12" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Released</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">MusicBrainz</span></span>
+                      <input type="text" value="12 Nov 2026" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors" readonly>
+                    </label>
+                  </div>
+                  <div class="px-7 pt-3">
+                    <div class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Tracks in rotation</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">2 of 8 &middot; a single goes in whole</span></div>
+                    <div class="rounded-[10px] border border-[var(--line-2)] p-1.5 space-y-0.5">
+                      <label class="flex items-center gap-3 px-3 py-2 rounded-[8px] bg-[var(--accent-soft)]">
+                        <input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" checked>
+                        <span class="flex-1 font-[family-name:var(--font-sans)] text-[14px] text-[color:var(--ink-1)] truncate">Cellphone</span>
+                        <span class="font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">2:37</span>
+                      </label>
+                      <label class="flex items-center gap-3 px-3 py-2 rounded-[8px] ">
+                        <input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]">
+                        <span class="flex-1 font-[family-name:var(--font-sans)] text-[14px] text-[color:var(--ink-1)] truncate">I Wish</span>
+                        <span class="font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">3:00</span>
+                      </label>
+                      <label class="flex items-center gap-3 px-3 py-2 rounded-[8px] bg-[var(--accent-soft)]">
+                        <input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]" checked>
+                        <span class="flex-1 font-[family-name:var(--font-sans)] text-[14px] text-[color:var(--ink-1)] truncate">Dig Me Out</span>
+                        <span class="font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">3:12</span>
+                      </label>
+                      <label class="flex items-center gap-3 px-3 py-2 rounded-[8px] ">
+                        <input type="checkbox" class="size-4 rounded-[4px] border border-[var(--line-3)] bg-transparent accent-[color:var(--ink-1)]">
+                        <span class="flex-1 font-[family-name:var(--font-sans)] text-[14px] text-[color:var(--ink-1)] truncate">Heaven</span>
+                        <span class="font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] tabular-nums">3:01</span>
+                      </label>
+                      <div class="px-3 py-1.5 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)]">+ 4 more</div>
+                    </div>
+                  </div>
+                  <div class="px-7 pt-4">
+                    <div class="rounded-[10px] bg-[var(--bg-2)] p-3 flex items-start gap-3">
+                      <span class="mt-0.5 text-[color:var(--ink-4)] shrink-0"><!-- icon: Alert --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></span>
+                      <p class="font-[family-name:var(--font-mono)] text-[10px] leading-[1.6] tracking-[0.04em] uppercase text-[color:var(--ink-4)] m-0">Adding writes the tag <em class="not-italic text-[color:var(--ink-2)]">rock rotation</em> on the 2 chosen tracks in LibreTime. Automation&rsquo;s rotation blocks pick tracks by that tag. On the end date the tag is cleared and the release moves to History.</p>
+                    </div>
+                  </div>
+                  <div class="pb-5"></div>
+                  <div class="flex items-center justify-between gap-4 px-7 py-5 border-t border-[var(--line-1)] bg-[var(--bg-2)] rounded-b-[18px]">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">Recommended by 2 DJs</span>
+                    <div class="flex items-center gap-3">
+                      <button type="button" data-mockup-dialog-close class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Cancel</button>
+                      <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity"><!-- icon: Check --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12l5 5 9-11"/></svg> Add to rotation</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MODAL · set-end ================================================= -->
+              <div data-mockup-dialog="set-end" aria-hidden="true"
+                   class="fixed inset-0 z-[9998] bg-[rgba(10,10,10,0.72)] flex items-start justify-center overflow-y-auto p-6">
+                <div class="w-full max-w-[560px] rounded-[18px] bg-[var(--card-bg)] border border-[var(--line-2)] shadow-[0_24px_60px_rgba(0,0,0,0.5)] mt-[8vh] mb-10" role="dialog" aria-modal="true" aria-label="Set an end date">
+                  <div class="flex items-start justify-between gap-4 px-7 pt-6 pb-2">
+                    <div>
+                      <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase text-[color:var(--ink-3)] mb-2">2 selected &middot; Alt Rock</div>
+                      <h3 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] m-0">Set an end date.</h3>
+                    </div>
+                    <button type="button" data-mockup-dialog-close aria-label="Close"
+                            class="shrink-0 size-8 rounded-full grid place-items-center text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+                      <!-- icon: XMark --><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                  <div class="px-7 pt-5 space-y-2">
+                    <label class="flex items-start gap-3 rounded-[10px] border border-[var(--line-3)] bg-[var(--accent-soft)] p-3">
+                      <input type="radio" name="end" checked class="mt-1 accent-[color:var(--ink-1)]">
+                      <span><span class="block font-[family-name:var(--font-sans)] text-[14px] text-[color:var(--ink-1)]">4 months after each release date</span>
+                      <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-1">1 of the 2 has a release date. The other keeps no end date until it gets one.</span></span>
+                    </label>
+                    <label class="flex items-start gap-3 rounded-[10px] border border-[var(--line-2)] p-3">
+                      <input type="radio" name="end" class="mt-1 accent-[color:var(--ink-1)]">
+                      <span class="flex-1"><span class="block font-[family-name:var(--font-sans)] text-[14px] text-[color:var(--ink-1)]">One date for all</span>
+                      <input type="date" value="2027-01-31" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors mt-2"></span>
+                    </label>
+                  </div>
+                  <div class="px-7 pt-4">
+                    <div class="rounded-[10px] bg-[var(--bg-2)] p-3 flex items-start gap-3">
+                      <span class="mt-0.5 text-[color:var(--ink-4)] shrink-0"><!-- icon: Alert --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></span>
+                      <p class="font-[family-name:var(--font-mono)] text-[10px] leading-[1.6] tracking-[0.04em] uppercase text-[color:var(--ink-4)] m-0">A date already past takes the release out within the hour and clears its tag in LibreTime. Robber Robber, Two Wheels Move the Soul would leave now.</p>
+                    </div>
+                  </div>
+                  <div class="pb-5"></div>
+                  <div class="flex items-center justify-between gap-4 px-7 py-5 border-t border-[var(--line-1)] bg-[var(--bg-2)] rounded-b-[18px]">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">Each change is logged on the release</span>
+                    <div class="flex items-center gap-3">
+                      <button type="button" data-mockup-dialog-close class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Cancel</button>
+                      <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity"><!-- icon: Check --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12l5 5 9-11"/></svg> Save dates</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MODAL · edit-rotation ================================================= -->
+              <div data-mockup-dialog="edit-rotation" aria-hidden="true"
+                   class="fixed inset-0 z-[9998] bg-[rgba(10,10,10,0.72)] flex items-start justify-center overflow-y-auto p-6">
+                <div class="w-full max-w-[560px] rounded-[18px] bg-[var(--card-bg)] border border-[var(--line-2)] shadow-[0_24px_60px_rgba(0,0,0,0.5)] mt-[8vh] mb-10" role="dialog" aria-modal="true" aria-label="Edit rotation">
+                  <div class="flex items-start justify-between gap-4 px-7 pt-6 pb-2">
+                    <div>
+                      <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase text-[color:var(--ink-3)] mb-2">Laveda &middot; Love, Darla &middot; 1 of 8 tracks tagged</div>
+                      <h3 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] m-0">Edit rotation.</h3>
+                    </div>
+                    <button type="button" data-mockup-dialog-close aria-label="Close"
+                            class="shrink-0 size-8 rounded-full grid place-items-center text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+                      <!-- icon: XMark --><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                  <div class="px-7 pt-5 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Department</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">moving retags the tracks</span></span>
+                      <select class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors"><option selected>Alt Rock</option><option>Hip Hop</option><option>Metal</option><option>Electronic</option></select>
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Ends</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">no release date yet</span></span>
+                      <input type="date" value="" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>In since</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">estimated</span></span>
+                      <input type="text" value="27 Jan 2026" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors" readonly>
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2"><span>Released</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">year only &middot; file tag</span></span>
+                      <input type="text" value="2025" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                  </div>
+                  <div class="pb-5"></div>
+                  <div class="flex items-center justify-between gap-4 px-7 py-5 border-t border-[var(--line-1)] bg-[var(--bg-2)] rounded-b-[18px]">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]"><button type="button" class="inline-flex items-center gap-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)] transition-colors"><!-- icon: XMark --><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6L6 18"/></svg> Take out now</button></span>
+                    <div class="flex items-center gap-3">
+                      <button type="button" data-mockup-dialog-close class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Cancel</button>
+                      <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity"><!-- icon: Check --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 12l5 5 9-11"/></svg> Save</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mockup runtime (theme toggle, dialogs). Dev scaffolding only. -->
+<script src="../../mockup.js"></script>
+
+<!-- Shared, section-contextual nav widget (skill §7.0.2). Dev scaffolding only. -->
+<script src="../../ds-nav.js"></script>
+
+</body>
+</html>

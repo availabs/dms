@@ -242,6 +242,10 @@ function installRelease(dir, { name, version = '1.0.0', serverFile, manifest }) 
     const t = await h['tables.create'](PG_ENV, { name, columns: [{ name: 'k', type: 'text', primaryKey: true }, { name: 'v', type: 'text' }] });
     assert(t.table_name === `plugin_iso_probe__${name}`, JSON.stringify(t));
     const v = await h['metadata.createDamaView']({ source_id: own.source.source_id }, PG_ENV);
+    // before its table is made, a query says so (409) instead of failing in the adapter (a logged "no such table")
+    let early = null;
+    try { await h['sources.query'](PG_ENV, { view_id: v.view_id, limit: 1 }); } catch (e) { early = e; }
+    assert(early && early.status === 409 && /has no table yet/.test(early.message), `query before the table: ${early && early.message}`);
     await h['metadata.updateDamaView']({ view_id: v.view_id, table_schema: t.table_schema, table_name: t.table_name, data_table: `${t.table_schema}.${t.table_name}` }, PG_ENV);
     const ins = await h['sources.insert'](PG_ENV, { view_id: v.view_id, rows: [{ k: 'a', v: '1' }] });
     assert(ins.inserted === 1, JSON.stringify(ins));

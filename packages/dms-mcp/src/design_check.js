@@ -1,11 +1,12 @@
 /**
  * design_check: the mechanical done criteria of a design system (dms planning/tasks/current/
- * agent-design-systems-full-method.md, P4; the client package's docs/design-system/done.md), read from the static
+ * agent-design-systems-full-method.md, P4; skills/designing-a-dms-design-system.md §10), read from the static
  * app's files. Pass or fail per criterion, each failure with the file and the fix. It reads files only: it runs no
  * script of the app (ds-nav.js's page list is read as data).
  *
- * The markers it reads: ./design_starter/spec.js, and docs/design-system/files.md ("Markers").
+ * The markers it reads: ./design_starter/spec.js, and skills/designing-a-dms-design-system.md §8.0.8 ("Markers").
  */
+import { readNextPages } from './docs.js';
 import { CONTRACT_FILES, PRIMITIVES, GRID, readNavSections, starterFiles, readDirection, DIRECTION_DOC } from './design_starter/index.js';
 
 // ---- a small HTML reader: elements with their attributes and parent, comments and script bodies dropped --------
@@ -65,7 +66,7 @@ export function resolveRef(from, ref) {
   return { path: p };
 }
 
-// ---- class checks (docs/design-system/files.md, "Every class uses a token") ----------------------------------
+// ---- class checks (skills/designing-a-dms-design-system.md §8.0.6) ----------------------------------
 
 const ARBITRARY = /(?:^|\s)((?:[\w-]+:)*!?-?([a-z][\w-]*?)-\[([^\]\s]+)\])/g;
 const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(|var\(--color-/i;
@@ -131,7 +132,7 @@ export function checkDesignFiles(files, { name } = {}) {
   {
     const problems = [];
     for (const f of CONTRACT_FILES) {
-      if (!byPath.has(f)) problems.push({ file: f, problem: 'missing', fix: `Write ${f} (docs_read dms/docs/design-system/files.md). design_create writes a starter of every contract file.` });
+      if (!byPath.has(f)) problems.push({ file: f, problem: 'missing', fix: `Write ${f} (docs_read skills/designing-a-dms-design-system.md, §7 and §8). design_create writes a starter of every contract file.` });
     }
     if (!htmlFiles.some((p) => p.startsWith('pages/'))) problems.push({ file: 'pages/', problem: 'no example page', fix: 'Add at least one pages/<name>.html built only from the primitives and patterns, and add it to SECTIONS in ds-nav.js.' });
     criterion('contract_files', 'Every file of the contract exists', problems);
@@ -172,7 +173,7 @@ export function checkDesignFiles(files, { name } = {}) {
   {
     const problems = [];
     const nav = byPath.get('ds-nav.js');
-    if (nav == null) problems.push({ file: 'ds-nav.js', problem: 'missing', fix: 'Write ds-nav.js (docs_read dms/docs/design-system/navigation.md; design_create\'s starter has one).' });
+    if (nav == null) problems.push({ file: 'ds-nav.js', problem: 'missing', fix: 'Write ds-nav.js (docs_read skills/designing-a-dms-design-system.md, §7.0.2; design_create\'s starter has one).' });
     else {
       const { sections, error } = readNavSections(nav);
       if (error) problems.push({ file: 'ds-nav.js', problem: error, fix: 'Declare the pages as var SECTIONS = [{ label, dir, pages: [{ f, t }] }], plain values only.' });
@@ -271,7 +272,7 @@ export function checkDesignFiles(files, { name } = {}) {
     else {
       const shown = new Set(compTags.map((t) => t.attrs['data-primitive']).filter(Boolean));
       for (const p of PRIMITIVES) {
-        if (!shown.has(p.key)) problems.push({ file: 'design-system/components.html', problem: `no ${p.name} (theme key ${p.key})`, fix: `Add a section marked data-primitive="${p.key}" showing ${p.name} in the brand (docs_read dms/docs/design-system/components_page.md).` });
+        if (!shown.has(p.key)) problems.push({ file: 'design-system/components.html', problem: `no ${p.name} (theme key ${p.key})`, fix: `Add a section marked data-primitive="${p.key}" showing ${p.name} in the brand (docs_read skills/designing-a-dms-design-system.md, §7.5).` });
       }
     }
     criterion('primitives', 'Every primitive appears in components.html', problems);
@@ -501,8 +502,12 @@ export async function checkDesign(config, pattern) {
     ...result,
     criteria: [...result.criteria, looked],
     summary: (result.ok
-      ? `All ${result.passed} criteria pass. design_check judges only what a script can; look at every page, then review with the user (docs_read dms/docs/design-system/done.md).`
+      ? `All ${result.passed} criteria pass. design_check judges only what a script can; look at every page, then review with the user (docs_read skills/designing-a-dms-design-system.md, §10).`
       : `${result.failed} of ${result.criteria.length} criteria fail: ${result.criteria.filter((c) => !c.ok).map((c) => c.id).join(', ')}.`)
       + (unlooked ? ` Advisory (looked_at): ${unlooked} page(s) not screenshotted since their last change.` : ' Every page was screenshotted after its last change.'),
+    // what to read after the design and its theme: the pages (design_to_live_page_round_2.md, P7)
+    ...readNextPages(result.ok
+      ? 'Next the theme (docs_read skills/translating-design-system-to-dms-theme.md), then the live pages.'
+      : 'Fix the failing criteria first; after the design and its theme come the live pages.'),
   };
 }

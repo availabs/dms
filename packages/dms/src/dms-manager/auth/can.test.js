@@ -159,3 +159,24 @@ describe('can: a dataset (`:data`) row under a variant of the `data` rule', () =
     expect(can({ user: ann, app: 'smoke', rule: VARIANT, owners, op: 'edit', row: { id: 1, player_user_id: 2 } }).allow).toBe(true)
   })
 })
+
+describe('can: `when: [{ key, value }]`, one value of a field (gap 13)', () => {
+  const GM = ['run-game'], PLAY = ['create-character']
+  const SOFT = {
+    owner: 'ancestor:pattern',
+    ops: { edit: { fieldsFrom: 'rule', when: [{ key: 'deleted_at', value: null, perms: GM }], default: { anyOf: [{ perms: GM }, { perms: PLAY, user: 'player_user_id' }] } } },
+  }
+  const owners = { 'ancestor:pattern': { groups: { players: PLAY, gms: GM } } }
+  const gm = { id: 9, authed: true, groups: ['gms'] }
+  const player = { id: 1, authed: true, groups: ['players'] }
+  const row = { id: 1, player_user_id: 1, deleted_at: '2026-12-16' }
+  const ask = (user, keys, patch) => can({ user, app: 'smoke', rule: SOFT, owners, op: 'edit', row, keys, patch }).allow
+  it('a player soft-deletes their own row but only the GM clears deleted_at', () => {
+    expect(ask(player, ['deleted_at'], { deleted_at: '2026-12-17' })).toBe(true)
+    expect(ask(player, ['deleted_at'], { deleted_at: null })).toBe(false)
+    expect(ask(player, ['deleted_at'], {})).toBe(false)
+    expect(ask(player, ['deleted_at'], { deleted_at: '' })).toBe(false)
+    expect(ask(player, ['hp'], { hp: 3 })).toBe(true)
+    expect(ask(gm, ['deleted_at'], { deleted_at: null })).toBe(true)
+  })
+})

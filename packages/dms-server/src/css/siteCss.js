@@ -272,10 +272,18 @@ async function pluginsOf(app) {
 // key `${manifestFile}|${app}+${type}` -> { current: sheet | null, building: Promise | null, dirty: bool }
 const sheets = new Map();
 const byApp = new Map();       // app -> Set of sheet keys
-function dirty(app) {
-  for (const k of byApp.get(app) || []) { const r = sheets.get(k); if (r) r.dirty = true; }
+// `choice`: the site's theme or plugins changed (not only its content). The sheet being served then lacks the new
+// theme's classes, so the next page waits for the rebuild instead of being painted unstyled
+// (design_to_live_page_round_2.md, P5: the first visit after site_use_theme).
+function dirty(app, { choice = false } = {}) {
+  for (const k of byApp.get(app) || []) {
+    const r = sheets.get(k);
+    if (r) { r.dirty = true; if (choice) r.choiceGen++; }
+  }
   for (const [k, v] of siteThemes) if (k.startsWith(`${app}+`)) v.fresh = false;
 }
+// how long a page waits for the rebuild after a theme or plugin change before it takes the sheet it has
+const CHOICE_WAIT_MS = 15000;
 
 async function compileSheet(entry, app, type) {
   const content = contentOf(app, entry);
@@ -314,26 +322,41 @@ async function sheetFor({ app, type, manifestFile }) {
   const key = `${manifestFile}|${app}+${type}`;
   let rec = sheets.get(key);
   if (!rec) {
-    rec = { current: null, building: null, dirty: true };
+    // choiceGen counts theme / plugin changes, builtGen the last one the current sheet includes
+    rec = { current: null, building: null, dirty: true, choiceGen: 0, builtGen: 0 };
     sheets.set(key, rec);
     if (!byApp.has(app)) byApp.set(app, new Set());
     byApp.get(app).add(key);
   }
-  const contentDone = contentOf(app, entry).done;
-  const stale = rec.dirty || !rec.current || (rec.current.partial && contentDone);
-  if (stale && !rec.building) {
+  const start = () => {
     rec.dirty = false;
     const before = rec.current;
+    const gen = rec.choiceGen;
     rec.building = compileSheet(entry, app, type)
       .then(next => {
         rec.current = next;
+        rec.builtGen = Math.max(rec.builtGen, gen);
         if (!before || before.hash !== next.hash) {
           log(`${app}+${type}: ${next.hash} (${(next.css.length / 1024).toFixed(0)} KB${next.partial ? ', content scan not finished' : ''}; themes ${next.themes.join(', ') || 'none'}; plugins ${next.plugins.join(', ') || 'none'})`);
         }
         return next;
       })
-      .catch(e => { console.warn('[site-css] compile failed', app, type, e.message); rec.dirty = true; return rec.current; })
+      .catch(e => { console.warn('[site-css] compile failed', app, type, e.message); rec.dirty = true; rec.builtGen = Math.max(rec.builtGen, gen); return rec.current; })
       .finally(() => { rec.building = null; });
+  };
+  const contentDone = contentOf(app, entry).done;
+  const stale = rec.dirty || !rec.current || (rec.current.partial && contentDone);
+  if (stale && !rec.building) start();
+  // A theme or plugin change since the sheet was built: wait for a build that includes it (one started before the
+  // change doesn't), rather than serve a sheet without the new theme's classes. A content change doesn't wait.
+  if (rec.current && rec.builtGen < rec.choiceGen) {
+    const deadline = Date.now() + CHOICE_WAIT_MS;
+    while (rec.builtGen < rec.choiceGen && Date.now() < deadline) {
+      if (!rec.building) start();
+      let timer;
+      await Promise.race([rec.building, new Promise(r => { timer = setTimeout(r, Math.max(0, deadline - Date.now())); timer.unref?.(); })]);
+      clearTimeout(timer);
+    }
   }
   return rec.current || rec.building;
 }
@@ -385,10 +408,10 @@ function noteChange(app, msg) {
   const item = msg && msg.item;
   if (!item) return;
   const kind = String(item.type || '').split('|').pop();
-  if (/:(pattern|theme|site|plugin_activation)$/.test(kind) || /^(pattern|theme|site)$/.test(kind)) dirty(app);   // theme or plugin choice may change
+  if (/:(pattern|theme|site|plugin_activation)$/.test(kind) || /^(pattern|theme|site)$/.test(kind)) dirty(app, { choice: true });   // theme or plugin choice may change
   // a `plugin` row (the hub's record of an install or a new current version) changes what any site's version-less
   // activation resolves to
-  if (/:plugin$/.test(kind)) for (const a of byApp.keys()) dirty(a);
+  if (/:plugin$/.test(kind)) for (const a of byApp.keys()) dirty(a, { choice: true });
   if (!state || !state.done || item.data == null) return;
   if (msg.revision) state.revision = Math.max(state.revision, Number(msg.revision) || 0);
   let added = 0;

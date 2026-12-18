@@ -3,6 +3,7 @@ import {Link} from "react-router";
 import {getComponentTheme, ThemeContext} from '../useTheme';
 import {MountContext} from '../mountContext';
 import {resolveMountPath} from '../../utils/mountPath';
+import {scrollToAnchor} from '../../utils/sectionAnchor';
 import ColumnTypes from "../columnTypes";
 import NavigableMenu from "./navigableMenu";
 import CardColumnPicker from './CardColumnPicker';
@@ -695,7 +696,7 @@ const CardColumnField = ({
                                       // the page's search params on the way.
                                       onClick={typeof location === 'string' && location.startsWith('#') ? (e) => {
                                           e.preventDefault();
-                                          document.getElementById(location.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                          scrollToAnchor(location);
                                       } : undefined}>
                                     <CompWrapper attribute={attr}
                                                  value={linkText || valueFormattedForDisplay}

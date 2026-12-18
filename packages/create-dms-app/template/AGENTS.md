@@ -3,9 +3,26 @@
 This is a DMS app: a site built on `@availabs/dms` (the React library) and `@availabs/dms-server` (the API,
 database and page rendering). Both are in `node_modules`, with their source.
 
+## Skills: how to do things in DMS
+
+The DMS skills are step-by-step guides (designing a design system, turning it into a theme, building pages
+and sections, cards, static apps, permission rules), with worked examples. Read the matching one before
+starting such a task. Start at the index.
+
+- In this folder: `node_modules/@availabs/dms-skills/`. The index is its `README.md`; each skill is a `.md` file
+  beside it. Links inside a skill are relative and resolve there.
+- Through the dms connector: `docs_list` lists every skill, `docs_read` reads one (the index is `skills/README.md`). A link
+  `./examples/x` in a skill is the id `skills/examples/x`; `docs_list { folder: "skills/examples/..." }` lists
+  an example's files.
+- Each skill opens with a **CLI / connector** table: every main step's `dms` command and connector tool, and
+  "not through the connector" where a step needs the CLI, the repo or a person.
+
 ## Run and check
 
 - `npm run dev` starts everything on one port and prints the address. It listens on this computer only.
+- To run it in the background and stop it later, keep its process id: `npm run dev > dev.log 2>&1 & echo $! > .dms/dev.pid`, then
+  stop it with `kill $(cat .dms/dev.pid)`. Never stop servers by name (`pkill -f dms-server`, `killall node`):
+  that also stops other people's DMS servers on the same computer.
 - A new database has no site: the first page is a form that creates the site and its first admin.
 - `npm run build` must pass before you call a change done. It builds the browser bundle and the server bundle.
 
@@ -87,7 +104,12 @@ So "signed-in users may post" is the rule `create: ['create-note']` plus a grant
     field moves the right, so make that field editable only by someone like a GM (a `byKey` entry).
   - `{ blank: true }`: nobody has been granted anything on the owner yet.
   - `{ anyOf: [ ... ] }`: any one of the forms above.
-- `ops.edit` is `{ default: <one of the forms above> }`.
+- `ops.edit` is `{ default: <one of the forms above> }`. To judge some fields differently, add
+  `fieldsFrom: 'rule'` and:
+  - `byKey: { player_user_id: ['run-game'] }`: changing that field needs this instead of the default.
+  - `when: [{ key: 'deleted_at', value: null, perms: ['run-game'] }]`: changing the field TO that value needs
+    this. `value: null` means cleared (set to `null` or `''`, or removed); any other value matches exactly.
+    `valueNot: x` is the reverse. Example: a player soft-deletes their own character, only the GM restores it.
 - `noChange`: what a save that changes no field needs.
 - Leave `read` out and every row of the kind is readable by everyone.
 

@@ -20,6 +20,7 @@ try {
   const pkg = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
   assert.strictEqual(pkg.name, 'my-app');
   assert.strictEqual(pkg.scripts.dev, 'dms-server');
+  assert.ok(!/NODE_ENV=/.test(pkg.scripts.start), 'npm start sets nothing in POSIX syntax (Windows)');
   assert.strictEqual(pkg.dependencies['@availabs/dms'], 'next');
 
   assert.throws(() => createApp(target), /isn't empty/);

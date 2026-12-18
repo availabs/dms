@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>QA page · Page 1</title>
+<!-- light/dark, skin and mapping overlay before first paint -->
+<script>(function(){try{var r=document.documentElement,t=localStorage.getItem("t6-theme");if(t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches))r.setAttribute("data-theme","dark");if(localStorage.getItem("qa-skin")==="tny")r.setAttribute("data-qa-skin","tny");if(localStorage.getItem("qa-map")==="1")r.classList.add("qa-map")}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Oswald:wght@400;500;600&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: {
+  colors: {
+    paper:"var(--t-paper)", panel:"var(--t-panel)", well:"var(--t-well)",
+    ink:"var(--t-ink)", graphite:"var(--t-graphite)", pencil:"var(--t-pencil)",
+    rule:"var(--t-rule)", ruleStrong:"var(--t-rule-strong)",
+    cobalt:"var(--t-cobalt)", cobaltDeep:"var(--t-cobalt-deep)", cobaltSoft:"var(--t-cobalt-soft)", accentInk:"var(--t-accent-ink)",
+    go:"var(--t-go)", goSoft:"var(--t-go-soft)", amber:"var(--t-amber)", amberSoft:"var(--t-amber-soft)",
+    brick:"var(--t-brick)", brickSoft:"var(--t-brick-soft)",
+    board:"var(--t-board)", chalk:"var(--t-chalk)", chalkDim:"var(--t-chalk-dim)", scrim:"var(--t-scrim)",
+    sevBlocker:"var(--qa-sev-blocker)", sevBlockerSoft:"var(--qa-sev-blocker-soft)",
+    sevMajor:"var(--qa-sev-major)", sevMajorSoft:"var(--qa-sev-major-soft)",
+    sevMinor:"var(--qa-sev-minor)", sevPolish:"var(--qa-sev-polish)", sevFeature:"var(--qa-sev-feature)",
+    kindTriage:"var(--qa-kind-triage)", kindActive:"var(--qa-kind-active)", kindWaiting:"var(--qa-kind-waiting)",
+    kindDone:"var(--qa-kind-done)", kindCanceled:"var(--qa-kind-canceled)",
+    stProposed:"var(--qa-stage-proposed)", stDesign:"var(--qa-stage-design)", stImplemented:"var(--qa-stage-implemented)", stQa:"var(--qa-stage-qa)", stDev:"var(--qa-stage-dev)", stClient:"var(--qa-stage-client)",
+    storyProposed:"var(--qa-story-proposed)", storyAccepted:"var(--qa-story-accepted)", storyVerified:"var(--qa-story-verified)", tixDone:"var(--qa-tix-done)", tixOpen:"var(--qa-tix-open)",
+    prioNow:"var(--qa-prio-now)", prioNext:"var(--qa-prio-next)", prioLater:"var(--qa-prio-later)",
+  },
+  fontFamily: {
+    display:['"IBM Plex Sans"',"system-ui","sans-serif"], sans:['"IBM Plex Sans"',"system-ui","sans-serif"],
+    mono:['"IBM Plex Mono"',"ui-monospace","monospace"],
+  },
+  boxShadow: { lift:"var(--t-shadow-lift)", drag:"var(--t-shadow-drag)" },
+  maxWidth: { content:"1200px", measure:"640px" },
+}}};
+</script>
+<link rel="stylesheet" href="../_shared.css"/>
+<link rel="stylesheet" href="_qa.css"/>
+</head>
+
+<!-- QA install `QA` (row 126, /qa) on qa_test · Page QA (`page?key=alphapage:page_1`).
+     Real data as of 2026-10-05: the page's three stories, ticket #101, its
+     facts. Review bar: "add ticket" opens the New ticket modal. -->
+<body class="bg-paper text-ink font-sans">
+
+<div class="qa-review" role="region" aria-label="Design review controls">
+  <b>QA design</b>
+  <nav aria-label="Mockups"><a href="qa-overview.html">Overview</a><a href="qa-tickets.html">Tickets</a><a href="qa-ticket.html">Ticket</a><a href="qa-page.html" aria-current="page">Page QA</a><a href="qa-configure.html">Configure</a><a href="qa-report-issue.html">Report</a></nav>
+  <span class="qa-spacer"></span>
+  <span class="qa-legend" aria-label="Mapping legend">
+    <span><i style="background:#1F8A4C"></i>reuse</span><span><i style="background:#0A46D8"></i>QA-only style</span><span><i style="background:#B45309"></i>small core change</span><span><i style="background:#6B6F78"></i>planned</span><span><i style="background:#50545C"></i>host site</span>
+  </span>
+  <span class="qa-lbl">add ticket</span>
+  <span class="qa-seg" data-ctl="modal"><button type="button" data-v="closed">closed</button><button type="button" data-v="open">open</button></span>
+  <span class="qa-lbl">skin</span>
+  <span class="qa-seg" data-ctl="skin"><button type="button" data-v="tessera">Tessera v6</button><button type="button" data-v="tny">TransportNY</button></span>
+  <span class="qa-lbl">DMS map</span>
+  <span class="qa-seg" data-ctl="map"><button type="button" data-v="0">off</button><button type="button" data-v="1">on</button></span>
+</div>
+
+<div data-dms-layout="app" class="min-h-screen lg:flex">
+
+  <!-- ═══ Host layout: the site's own SideNav. Not part of QA. ═══ -->
+  <aside class="hidden lg:flex w-56 flex-none flex-col border-r border-rule" data-map="host site · SideNav (not QA)" data-map-kind="host">
+    <div class="h-14 flex items-center gap-2.5 px-4 border-b border-rule">
+      <!-- icon: Tile -->
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 text-cobalt" aria-hidden="true"><path d="M8 2.5v19M16 2.5v19M2.5 8h19M2.5 16h19" opacity="0.45"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-8 12 12)"/></svg>
+      <span class="t-displaySM">qa_test</span>
+    </div>
+    <nav class="flex-1 py-4 px-2" aria-label="QA">
+      <div class="t-metaXS text-pencil px-3 pb-1.5">qa</div>
+      <a href="qa-overview.html" class="flex items-center gap-2.5 pl-3 pr-2 py-1.5 border-l-2 border-cobalt bg-cobaltSoft text-cobalt t-metaMD">
+        <!-- icon: Home -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M4.5 11L12 4.5 19.5 11"/><path d="M6.5 9.5v10h11v-10"/></svg>
+        overview</a>
+      <a href="qa-tickets.html" class="flex items-center gap-2.5 pl-3 pr-2 py-1.5 border-l-2 border-transparent text-graphite hover:text-ink hover:border-ruleStrong t-metaMD">
+        <!-- icon: Bug -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><circle cx="12" cy="13.5" r="5"/><path d="M9.5 9.5C9.5 8 10.5 6.5 12 6.5s2.5 1.5 2.5 3"/><path d="M7 13.5H3.5M20.5 13.5H17M8.2 10.2L5.5 7.5M15.8 10.2l2.7-2.7M8.2 16.8L5.5 19.5M15.8 16.8l2.7 2.7M12 8.5v10"/></svg>
+        tickets</a>
+    </nav>
+    <div class="border-t border-rule px-4 py-3 flex items-center gap-2">
+      <span class="w-6 h-6 rounded-md bg-cobalt text-accentInk flex items-center justify-center t-metaXS">r</span>
+      <span class="t-metaSM text-graphite truncate flex-1">qa_test admin</span>
+      <button type="button" data-theme-toggle aria-label="Toggle dark mode" class="w-7 h-7 rounded-md border border-rule flex items-center justify-center text-graphite hover:text-ink hover:border-ruleStrong">
+        <span class="t6-when-light"><!-- icon: Moon --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg></span>
+        <span class="t6-when-dark"><!-- icon: Sun --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M21 12h-2M5 12H3M18.4 5.6L17 7M7 17l-1.4 1.4M18.4 18.4L17 17M7 7L5.6 5.6"/></svg></span>
+      </button>
+    </div>
+  </aside>
+  <header class="lg:hidden h-12 border-b border-rule flex items-center gap-2.5 px-4">
+    <!-- icon: Tile -->
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 text-cobalt" aria-hidden="true"><path d="M8 2.5v19M16 2.5v19M2.5 8h19M2.5 16h19" opacity="0.45"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-8 12 12)"/></svg>
+    <span class="t-displaySM">qa_test</span>
+  </header>
+
+  <main class="flex-1 min-w-0">
+
+    <!-- ═══ LayoutGroup: header (panel band) ═══ -->
+    <div data-dms-group="page_header" class="border-b border-rule bg-panel">
+      <div class="max-w-content mx-auto px-4 sm:px-6 lg:px-10 py-5">
+        <section data-dms-section="qa_page_header" class="flex flex-col gap-3" data-map="Card · cardStyle qa_header" data-map-kind="qa">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 t-metaMD text-pencil">
+              <a href="qa-overview.html" class="hover:text-ink">QA</a><span aria-hidden="true">/</span>
+              <a href="qa-overview.html" class="hover:text-ink">AlphaPage</a><span aria-hidden="true">/</span>
+              <span class="text-graphite">Page 1</span>
+            </nav>
+            <span class="flex-1"></span>
+            <a href="qa-report-issue.html" class="inline-flex items-center gap-1.5 t-metaSM text-graphite border border-rule rounded-md px-2.5 py-1 hover:text-ink hover:border-ruleStrong" data-map="link cell · url, opens in a new tab (reuse)" data-map-kind="reuse">
+              open page
+              <!-- icon: ArrowUpRight --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M6.5 17.5l11-11M8.5 6.5h9v9"/></svg>
+            </a>
+          </div>
+          <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div class="min-w-0">
+              <h1 class="t-displayMD">Page 1</h1>
+              <p class="t-proseSM text-graphite mt-1">Intro text and a summary chart.</p>
+            </div>
+            <span class="flex-1"></span>
+            <button type="button" data-set="modal:open" class="inline-flex items-center gap-1.5 t-proseSM font-medium bg-cobalt text-accentInk rounded-md px-3.5 py-1.5 hover:bg-cobaltDeep" data-map="static cell · valueFontStyle button · click_publish opens the modal (reuse)" data-map-kind="reuse">
+              <!-- icon: Plus --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              add ticket</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ═══ content band (8) + Page status rail (4, the page's right sidebar) ═══ -->
+    <div class="max-w-content mx-auto px-4 sm:px-6 lg:px-10 pt-6 pb-12">
+      <div class="grid grid-cols-12 gap-5 items-start">
+
+        <div data-dms-group="page_main" class="col-span-12 lg:col-span-8 flex flex-col gap-5">
+          <section data-dms-section="qa_page_stories" class="bg-panel border border-rule rounded-lg overflow-hidden" data-map="Spreadsheet · tableStyle qa_list · story status editable (reuse pill edit)" data-map-kind="qa">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-4 pb-3">
+              <h2 class="t-displaySM">Stories</h2>
+              <span class="t-proseXS text-graphite"><span class="tabular-nums text-ink font-medium">1</span> of 3 verified</span>
+              <span class="flex-1"></span>
+              <span class="flex h-1.5 w-28 rounded-full overflow-hidden gap-[2px]" role="img" aria-label="1 verified, 1 accepted, 1 proposed">
+                <span class="bg-storyVerified" style="width:33.4%"></span><span class="bg-storyAccepted" style="width:33.3%"></span><span class="bg-rule" style="width:33.3%"></span>
+              </span>
+            </div>
+            <ul class="border-t border-rule">
+              <li class="flex items-center gap-4 px-5 py-2.5 border-b border-rule last:border-0">
+                <p class="flex-1 min-w-0 t-proseSM text-ink">A visitor can read the intro text without scrolling sideways</p>
+                <button type="button" class="group flex-none inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink hover:border-ruleStrong"><span class="w-2 h-2 rounded-full border border-storyAccepted bg-[linear-gradient(90deg,var(--qa-story-accepted)_50%,transparent_50%)]" aria-hidden="true"></span>accepted<!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 text-pencil opacity-0 group-hover:opacity-100" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+              </li>
+              <li class="flex items-center gap-4 px-5 py-2.5 border-b border-rule last:border-0">
+                <p class="flex-1 min-w-0 t-proseSM text-ink">The summary chart shows the latest week of data</p>
+                <button type="button" class="group flex-none inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink hover:border-ruleStrong"><span class="w-2 h-2 rounded-full border-[1.5px] border-storyProposed" aria-hidden="true"></span>proposed<!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 text-pencil opacity-0 group-hover:opacity-100" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+              </li>
+              <li class="flex items-center gap-4 px-5 py-2.5 border-b border-rule last:border-0">
+                <p class="flex-1 min-w-0 t-proseSM text-ink">Every link on the page opens the right target</p>
+                <button type="button" class="group flex-none inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink hover:border-ruleStrong"><span class="w-2 h-2 rounded-full bg-storyVerified" aria-hidden="true"></span>verified<!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 text-pencil opacity-0 group-hover:opacity-100" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+              </li>
+            </ul>
+          </section>
+
+          <section data-dms-section="qa_page_tickets" class="bg-panel border border-rule rounded-lg overflow-hidden" data-map="Spreadsheet · tableStyle qa_list · status editable, stamps resolved_date (reuse)" data-map-kind="qa">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-4 pb-3">
+              <h2 class="t-displaySM">Tickets</h2>
+              <span class="t-proseXS text-graphite"><span class="tabular-nums text-ink font-medium">1</span> open · <span class="tabular-nums">0</span> done</span>
+              <span class="flex-1"></span>
+              <button type="button" data-set="modal:open" class="inline-flex items-center gap-1 t-proseXS font-medium text-cobalt rounded-md px-2 py-1 hover:bg-cobaltSoft">
+                <!-- icon: Plus --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3.5 h-3.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                add ticket</button>
+            </div>
+            <div class="overflow-x-auto border-t border-rule">
+              <table class="w-full min-w-[640px] border-collapse">
+                <thead><tr class="border-b border-rule bg-well">
+                  <th scope="col" class="t-metaXS text-pencil text-right font-medium px-3 py-2 w-16">#</th>
+                  <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2">ticket</th>
+                  <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-28">severity</th>
+                  <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-36">status</th>
+                  <th scope="col" class="t-metaXS text-pencil text-left font-medium px-3 py-2 w-28">opened</th>
+                </tr></thead>
+                <tbody>
+                  <tr class="border-b border-rule last:border-0 hover:bg-well">
+                    <td class="px-3 py-2.5 text-right"><a href="qa-ticket.html" class="t-metaSM normal-case tracking-normal tabular-nums text-pencil hover:text-cobalt">#101</a></td>
+                    <td class="px-3 py-2.5"><a href="qa-ticket.html" class="t-proseSM font-medium text-ink hover:text-cobalt">Intro text overflows its card on narrow screens</a><span class="block t-proseXS text-graphite">Client found</span></td>
+                    <td class="px-3 py-2.5"><span class="inline-flex items-center gap-1.5 rounded-md border border-rule bg-sevMajorSoft px-2 py-0.5 t-proseXS font-medium text-ink"><span class="w-2 h-2 rounded-[2px] bg-sevMajor" aria-hidden="true"></span>Major</span></td>
+                    <td class="px-3 py-2.5"><button type="button" class="group inline-flex items-center gap-1.5 rounded-full border border-rule bg-panel px-2 py-0.5 t-proseXS text-ink hover:border-ruleStrong"><span class="w-2 h-2 rounded-full bg-kindActive" aria-hidden="true"></span>In progress<!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3 text-pencil opacity-0 group-hover:opacity-100" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></td>
+                    <td class="px-3 py-2.5 t-metaSM normal-case tracking-normal tabular-nums text-pencil">09/24/2026</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- the Page status rail -->
+        <aside data-dms-group="page_status" class="col-span-12 lg:col-span-4 bg-panel border border-rule rounded-lg" data-map="sidebar group (railHost, reuse) · Cards with cardStyle qa_rail" data-map-kind="qa">
+          <div class="px-4 pt-4 pb-3 border-b border-rule"><h2 class="t-displaySM">Page status</h2></div>
+
+          <fieldset class="px-4 pt-3 pb-4 border-b border-rule" data-map="radio column type (exists) needs theme keys + named styles + per-option markers (core) · QA style qa_steps · fallback: today's select" data-map-kind="core">
+            <legend class="sr-only">Stage</legend>
+            <div class="flex items-baseline justify-between mb-2"><span class="t-metaXS text-pencil">stage</span><span class="t-metaXS text-pencil">4 of 6</span></div>
+            <ol class="flex flex-col">
+              <li><label class="flex items-center gap-3 rounded-md px-2 py-1.5 -mx-2 cursor-pointer hover:bg-well"><input type="radio" name="stage" class="sr-only"/><span class="w-4 h-4 rounded-full bg-stProposed text-accentInk flex items-center justify-center flex-none" aria-hidden="true"><!-- icon: Check --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-2.5 h-2.5"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span><span class="t-proseSM text-graphite">Proposed</span></label></li>
+              <li><label class="flex items-center gap-3 rounded-md px-2 py-1.5 -mx-2 cursor-pointer hover:bg-well"><input type="radio" name="stage" class="sr-only"/><span class="w-4 h-4 rounded-full bg-stDesign text-accentInk flex items-center justify-center flex-none" aria-hidden="true"><!-- icon: Check --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-2.5 h-2.5"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span><span class="t-proseSM text-graphite">Design</span></label></li>
+              <li><label class="flex items-center gap-3 rounded-md px-2 py-1.5 -mx-2 cursor-pointer hover:bg-well"><input type="radio" name="stage" class="sr-only"/><span class="w-4 h-4 rounded-full bg-stImplemented text-accentInk flex items-center justify-center flex-none" aria-hidden="true"><!-- icon: Check --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="w-2.5 h-2.5"><path d="M4.5 12.5l5 5L19.5 7"/></svg></span><span class="t-proseSM text-graphite">Implemented</span></label></li>
+              <li><label class="flex items-center gap-3 rounded-md px-2 py-1.5 -mx-2 cursor-pointer bg-cobaltSoft"><input type="radio" name="stage" checked class="sr-only"/><span class="w-4 h-4 rounded-full bg-stQa ring-4 ring-cobaltSoft flex-none" aria-hidden="true"></span><span class="t-proseSM text-ink font-medium">QA</span><span class="ml-auto t-metaXS text-cobalt">current</span></label></li>
+              <li><label class="flex items-center gap-3 rounded-md px-2 py-1.5 -mx-2 cursor-pointer hover:bg-well"><input type="radio" name="stage" class="sr-only"/><span class="w-4 h-4 rounded-full border-[1.5px] border-ruleStrong flex-none" aria-hidden="true"></span><span class="t-proseSM text-pencil">Dev Acceptance</span></label></li>
+              <li><label class="flex items-center gap-3 rounded-md px-2 py-1.5 -mx-2 cursor-pointer hover:bg-well"><input type="radio" name="stage" class="sr-only"/><span class="w-4 h-4 rounded-full border-[1.5px] border-ruleStrong flex-none" aria-hidden="true"></span><span class="t-proseSM text-pencil">Client Acceptance</span></label></li>
+            </ol>
+          </fieldset>
+
+          <dl class="px-4 py-2 border-b border-rule" data-map="Card · headerValueLayout row · qa_rail (reuse fields)" data-map-kind="reuse">
+            <div class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 py-1"><dt class="t-proseXS text-graphite">Site</dt><dd class="t-proseSM px-2 py-1">AlphaPage</dd></div>
+            <div class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 py-1"><dt class="t-proseXS text-graphite">Route</dt><dd class="t-metaSM normal-case tracking-normal px-2 py-1">/page_1</dd></div>
+            <div class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 py-1"><dt class="t-proseXS text-graphite">Owner</dt><dd class="t-proseSM px-2 py-1">QA Test Admin</dd></div>
+            <div class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 py-1"><dt class="t-proseXS text-graphite">Updated</dt><dd class="t-metaSM normal-case tracking-normal tabular-nums text-graphite px-2 py-1">09/30/2026</dd></div>
+            <div class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 py-1"><dt class="t-proseXS text-graphite">Build</dt><dd class="px-2 py-1"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule px-2 py-0.5 t-proseXS"><span class="w-2 h-2 rounded-full bg-go" aria-hidden="true"></span>Published</span></dd></div>
+            <div class="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-2 py-1"><dt class="t-proseXS text-graphite">Data</dt><dd class="px-2 py-1"><span class="inline-flex items-center gap-1.5 rounded-full border border-rule px-2 py-0.5 t-proseXS"><span class="w-2 h-2 rounded-full border border-amber bg-[linear-gradient(90deg,var(--t-amber)_50%,transparent_50%)]" aria-hidden="true"></span>Partial</span></dd></div>
+          </dl>
+
+          <div class="px-4 pt-3 pb-4" data-map="stat_value + data_bar (reuse) · weighted by severity" data-map-kind="reuse">
+            <p class="t-metaXS text-pencil">work completed</p>
+            <p class="mt-1 flex items-baseline gap-2"><span class="t-displayMD tabular-nums">0%</span><span class="t-proseXS text-pencil">weighted by severity</span></p>
+            <div class="mt-2 h-1.5 rounded-full bg-well overflow-hidden" role="img" aria-label="0 percent of the page's ticket work is done"></div>
+            <p class="mt-2 t-proseXS text-graphite"><span class="tabular-nums">0</span> closed · <span class="tabular-nums">1</span> open</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ═══ the New ticket modal (an add-new Card in a modal group) ═══ -->
+<div class="qa-when-modal qa-drawer fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-scrim px-4 py-10 overflow-y-auto" data-map="modal group · Modal theme (reuse)" data-map-kind="reuse">
+  <form class="w-full max-w-[560px] bg-panel border border-rule rounded-lg shadow-drag" role="dialog" aria-modal="true" aria-labelledby="nt-title" onsubmit="return false" data-map="Card · allowAdddNew · cardStyle qa_form (QA-only)" data-map-kind="qa">
+    <div class="flex items-start gap-3 px-6 pt-5 pb-4 border-b border-rule">
+      <div class="min-w-0">
+        <h2 id="nt-title" class="t-displaySM">New ticket</h2>
+        <p class="t-proseXS text-graphite mt-0.5">on <span class="text-ink font-medium">AlphaPage / Page 1</span></p>
+      </div>
+      <button type="button" data-set="modal:closed" aria-label="Close" class="ml-auto w-8 h-8 flex-none rounded-md flex items-center justify-center text-graphite hover:bg-well hover:text-ink">
+        <!-- icon: XMark --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="px-6 py-5 flex flex-col gap-5">
+      <div>
+        <label for="nt-sum" class="t-proseSM font-medium block mb-1.5">Title</label>
+        <input id="nt-sum" type="text" placeholder="Short, specific summary" class="w-full t-proseSM bg-panel border border-ruleStrong rounded-md px-3 py-1.5 text-ink placeholder:text-pencil focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobaltSoft"/>
+      </div>
+      <fieldset>
+        <legend class="t-proseSM font-medium mb-1.5">Severity</legend>
+        <div class="flex flex-wrap gap-1.5" data-map="radio column type, same core change · QA style qa_choice · fallback: a select" data-map-kind="core">
+          <label class="inline-flex items-center gap-1.5 rounded-md border border-rule px-2.5 py-1 cursor-pointer t-proseSM hover:border-ruleStrong has-[:checked]:border-cobalt has-[:checked]:bg-cobaltSoft"><input type="radio" name="nt-sev" class="sr-only"/><span class="w-2 h-2 rounded-[2px] bg-sevBlocker" aria-hidden="true"></span>Blocker</label>
+          <label class="inline-flex items-center gap-1.5 rounded-md border border-rule px-2.5 py-1 cursor-pointer t-proseSM hover:border-ruleStrong has-[:checked]:border-cobalt has-[:checked]:bg-cobaltSoft"><input type="radio" name="nt-sev" class="sr-only"/><span class="w-2 h-2 rounded-[2px] bg-sevMajor" aria-hidden="true"></span>Major</label>
+          <label class="inline-flex items-center gap-1.5 rounded-md border border-rule px-2.5 py-1 cursor-pointer t-proseSM hover:border-ruleStrong has-[:checked]:border-cobalt has-[:checked]:bg-cobaltSoft"><input type="radio" name="nt-sev" checked class="sr-only"/><span class="w-2 h-2 rounded-[2px] bg-sevMinor" aria-hidden="true"></span>Minor</label>
+          <label class="inline-flex items-center gap-1.5 rounded-md border border-rule px-2.5 py-1 cursor-pointer t-proseSM hover:border-ruleStrong has-[:checked]:border-cobalt has-[:checked]:bg-cobaltSoft"><input type="radio" name="nt-sev" class="sr-only"/><span class="w-2 h-2 rounded-[2px] border border-sevPolish" aria-hidden="true"></span>Polish</label>
+          <label class="inline-flex items-center gap-1.5 rounded-md border border-rule px-2.5 py-1 cursor-pointer t-proseSM hover:border-ruleStrong has-[:checked]:border-cobalt has-[:checked]:bg-cobaltSoft"><input type="radio" name="nt-sev" class="sr-only"/><span class="w-2 h-2 rounded-[2px] bg-sevFeature" aria-hidden="true"></span>Feature</label>
+        </div>
+      </fieldset>
+      <div>
+        <label for="nt-desc" class="t-proseSM font-medium block mb-1.5">Description</label>
+        <textarea id="nt-desc" rows="4" placeholder="What happened? What did you expect?" class="w-full t-proseSM bg-panel border border-ruleStrong rounded-md px-3 py-2 text-ink placeholder:text-pencil focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobaltSoft"></textarea>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 px-6 py-3 border-t border-rule">
+      <p class="flex-1 min-w-0 t-proseXS text-pencil">Numbered automatically and starts in Triage.</p>
+      <button type="button" data-set="modal:closed" class="t-proseSM font-medium text-cobalt rounded-md px-3.5 py-1.5 hover:bg-cobaltSoft">cancel</button>
+      <button type="submit" data-set="modal:closed" class="t-proseSM font-medium bg-cobalt text-accentInk rounded-md px-3.5 py-1.5 hover:bg-cobaltDeep" data-map="formAddButton key on dataCard (exists, unset today)" data-map-kind="reuse">add ticket</button>
+    </div>
+  </form>
+</div>
+
+<script src="_qa-review.js"></script>
+<script src="../ds-nav.js"></script>
+</body>
+</html>

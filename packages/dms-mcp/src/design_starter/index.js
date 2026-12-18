@@ -1,8 +1,8 @@
 /**
  * The files of a new design system (design_create): a static_app laid out as the file contract in
- * dms planning/tasks/current/agent-design-systems-full-method.md, every page shaped as a real DMS page and every
+ * dms planning/tasks/completed/agent-design-systems-full-method.md, every page shaped as a real DMS page and every
  * UI primitive already present in a neutral, token-only style, so an agent restyles rather than invents.
- * Guide: the client package's docs/design-system/ (entry: docs/design-systems.md).
+ * Guide: skills/designing-a-dms-design-system.md (entry: the client package's docs/design-systems.md).
  *
  * Every page loads tokens.js (the ONE `@theme` block, as <style type="text/tailwindcss" id="dms-tokens">), then
  * Tailwind's in-browser compiler from the content origin (/_app/_dms/tailwind.js; a CDN is refused there), then

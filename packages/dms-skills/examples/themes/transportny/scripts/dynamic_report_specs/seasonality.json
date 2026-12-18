@@ -1,0 +1,228 @@
+{
+  "title": "Seasonality",
+  "dynamicReport": true,
+  "description": "Speed and delay patterns across the four seasons, compared against the current year's average.",
+  "tags": [
+    "category:behavioral",
+    "difficulty:intermediate"
+  ],
+  "difficulty": "intermediate",
+  "_note": "Reconstructed via --from-page 2210658. Dates already correctly live from the earlier working round (calendar: formulas, including Winter's year-wrap). Two real fixes found: (1) the 4 'Speed in <season> Compared to Year Average' difference graphs were CURRENTLY BROKEN — their year-average anchor referenced a dead comp (comp-10, distinct from the live 'Current Year' comp-9), leaving each with only 1 real arm; re-pointed the anchor at the live Current Year route, restoring the comparison. (2) 3 of 4 'Avg. Hours of Delay by Weekday' per-season graphs referenced dead season-specific 'Weekday' sub-routes (comp-17/19/20 — only Winter's, comp-18, survives); rather than drop that capability, added ONE consolidated graph overlaying all 4 seasons' weekday breakdown using the live Avg Day routes directly (weekday filtering is graph-level now, no dead sub-routes needed) — kept the original Winter-only graph too since it already works, some overlap is harmless. Dropped 1 graph ('Avg. Hours of Delay by Season', mismatched Current-Year+Winter-Weekday routes even before considering the measure) — needs the avgHoursOfDelay+summary combo, still guarded/unbuilt — THIRD real template needing it now (after Single Route and This Month vs. Last Month vs. Last Year), worth building for real once the sweep is done.",
+  "graphs": [
+    {
+      "key": "daily_delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for the current year."
+    },
+    {
+      "key": "line_season_delay",
+      "title": "Avg. hours of delay per season by 5-min",
+      "graphType": "LineGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "Overlays all 4 seasons' 5-minute avg-hours-of-delay profile."
+    },
+    {
+      "key": "line_season_speed",
+      "title": "Average speed by season",
+      "graphType": "LineGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "Overlays all 4 seasons' 5-minute speed profile — same shape as line_season_delay."
+    },
+    {
+      "key": "grid_summer",
+      "title": "Summer average day - speed",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the summer average day."
+    },
+    {
+      "key": "grid_winter",
+      "title": "Winter average day - speed",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the winter average day."
+    },
+    {
+      "key": "grid_spring",
+      "title": "Spring average day - speed",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the spring average day."
+    },
+    {
+      "key": "grid_fall",
+      "title": "Fall average day - speed",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the fall average day."
+    },
+    {
+      "key": "diff_winter",
+      "title": "Speed in winter compared to year average",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "difference",
+      "anchor": "current_year",
+      "why": "Fixed: anchor re-pointed at the live Current Year route (was a dead comp) — winter vs. the year-round average."
+    },
+    {
+      "key": "diff_spring",
+      "title": "Speed in spring compared to year average",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "difference",
+      "anchor": "current_year",
+      "why": "Same fix as diff_winter, for spring."
+    },
+    {
+      "key": "diff_summer",
+      "title": "Speed in summer compared to year average",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "difference",
+      "anchor": "current_year",
+      "why": "Same fix as diff_winter, for summer."
+    },
+    {
+      "key": "diff_fall",
+      "title": "Speed in fall compared to year average",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "difference",
+      "anchor": "current_year",
+      "why": "Same fix as diff_winter, for fall."
+    },
+    {
+      "key": "bar_summary_speed",
+      "title": "Average speed by season",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "summary",
+      "why": "One bar per season — compares all 4 at a glance."
+    },
+    {
+      "key": "bar_summary_delay",
+      "title": "Hours of delay by season",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "summary",
+      "why": "One bar per season, hours of delay — same shape as bar_summary_speed."
+    },
+    {
+      "key": "bar_weekday_winter",
+      "title": "Avg. hours of delay by weekday (winter)",
+      "graphType": "BarGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "weekday",
+      "why": "Winter's own weekday breakdown. 2026-09-08: repointed from the now-deleted dedicated winter_weekday route (its only consumer) onto the shared winter route — same cleanup bar_weekday_allseasons already applied to Spring/Summer/Fall; winter_weekday was the last of the 4 leftover single-purpose weekday routes."
+    },
+    {
+      "key": "bar_weekday_allseasons",
+      "title": "Avg. hours of delay by weekday (all seasons)",
+      "graphType": "BarGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "weekday",
+      "why": "Restores the missing Spring/Summer/Fall weekday breakdowns (their dedicated sub-routes are gone) by applying weekday resolution directly to the live Avg Day routes — no dead routes needed. Some overlap with bar_weekday_winter is harmless."
+    }
+  ],
+  "routes": [
+    {
+      "id": "current_year",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "daily_delay",
+        "diff_winter",
+        "diff_spring",
+        "diff_summer",
+        "diff_fall"
+      ]
+    },
+    {
+      "id": "winter",
+      "slot": true,
+      "name": "Winter",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:12-19..3-19",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "line_season_delay",
+        "line_season_speed",
+        "grid_winter",
+        "diff_winter",
+        "bar_summary_speed",
+        "bar_summary_delay",
+        "bar_weekday_allseasons",
+        "bar_weekday_winter"
+      ]
+    },
+    {
+      "id": "spring",
+      "slot": true,
+      "name": "Spring",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:3-20..6-19",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "line_season_delay",
+        "line_season_speed",
+        "grid_spring",
+        "diff_spring",
+        "bar_summary_speed",
+        "bar_summary_delay",
+        "bar_weekday_allseasons"
+      ]
+    },
+    {
+      "id": "summer",
+      "slot": true,
+      "name": "Summer",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:6-20..9-19",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "line_season_delay",
+        "line_season_speed",
+        "grid_summer",
+        "diff_summer",
+        "bar_summary_speed",
+        "bar_summary_delay",
+        "bar_weekday_allseasons"
+      ]
+    },
+    {
+      "id": "fall",
+      "slot": true,
+      "name": "Fall",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:9-20..12-19",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "line_season_delay",
+        "line_season_speed",
+        "grid_fall",
+        "diff_fall",
+        "bar_summary_speed",
+        "bar_summary_delay",
+        "bar_weekday_allseasons"
+      ]
+    }
+  ]
+}

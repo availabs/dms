@@ -1,0 +1,270 @@
+{
+  "title": "Year Over Year",
+  "dynamicReport": true,
+  "description": "Compare year-over-year performance for a route or corridor across speed, travel time, and delay.",
+  "tags": [
+    "category:change_over_time",
+    "difficulty:beginner"
+  ],
+  "difficulty": "beginner",
+  "_note": "Reconstructed via --from-page 2210500. This is the template the whole 'no fixed dates, ever' round's status claim turned out false for most directly: the archive says 6 individual-year comps + 24 orphaned sections were deleted and the survivors repointed to Current Year/1-2 Years Ago/Trailing 3 Years — but the live route array still had all 10 original frozen-year routes (2016-2024 + a 2016-2022 span), zero dateFormula anywhere, and graph_count/counts_label were stale (said '21 graphs', the live page has 9 real ones). SOME section cleanup evidently did happen (9 real sections survive, not 21+), but the route-level fix never did. Applied the real 4-comp reduction here, matching the archive's own documented target exactly (Current Year / 1 Year Ago / 2 Years Ago / Trailing 3 Years, formula year-2year->3year for the trailing window) — every AVL Graph/Map/InfoBox/RouteCompare panel re-pointed at whichever of the 4 comps its own title names; two graphs referencing the old 7-year span (comp-8, itself already orphaned on the live page before this pass) re-pointed at Trailing 3 Years as the closest equivalent.",
+  "graphs": [
+    {
+      "key": "map_traveltime",
+      "title": "Route map, travel time",
+      "graphType": "Map",
+      "measure": "travelTime",
+      "routeWindows": {
+        "y1ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "y2ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "trailing": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Every comp's travel-time choropleth on one Map. 2026-08-14 routeWindows migration: y1ago/y2ago/trailing's weekend exclusion moved here from routes[] — it had been silently dropped on this graph (and routecompare_speed/line_traveltime_all/map_speed_all, which share the same 4 routes) since Current Year (unrestricted) disagreed with it under the old scalar mechanism."
+    },
+    {
+      "key": "infobox_length",
+      "title": "TMC info box, length",
+      "graphType": "InfoBox",
+      "measure": "length",
+      "grain": "tmc",
+      "why": "Per-TMC length summary for the current year, matching the live page's single-comp InfoBox panel."
+    },
+    {
+      "key": "routecompare_speed",
+      "title": "Route compare component, speed",
+      "graphType": "RouteCompare",
+      "measure": "speed",
+      "routeWindows": {
+        "y1ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "y2ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "trailing": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Speed %-vs-anchor for every comp — RouteCompare's anchor/rows are order-based (whichever route is first), matching its live behavior regardless of which specific years feed it. Same 2026-08-14 routeWindows fix as map_traveltime."
+    },
+    {
+      "key": "bar_delay_trailing",
+      "title": "Trailing 3 years - by day, hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "Daily hours-of-delay across the trailing-3-years window — re-pointed at Trailing 3 Years (its original routeId referenced the old 7-year span concept, already orphaned on the live page). Single-route graph, so the weekend exclusion moves here as a plain graph-level default, no routeWindows needed."
+    },
+    {
+      "key": "bar_avgdelay_2yr",
+      "title": "2 years ago, avg. hours of delay",
+      "graphType": "BarGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "5-minutes",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "5-minute avg-hours-of-delay profile for the 2-years-ago comp. Single-route graph, same plain graph-level weekend-exclusion default."
+    },
+    {
+      "key": "bar_traveltime_2yr",
+      "title": "2 years ago, travel time",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "5-minute travel-time profile for the 2-years-ago comp. Single-route graph, same plain graph-level weekend-exclusion default."
+    },
+    {
+      "key": "line_traveltime_all",
+      "title": "Route line graph, travel time",
+      "graphType": "LineGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "routeWindows": {
+        "y1ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "y2ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "trailing": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Overlays every comp's 5-minute travel-time profile across the day. Same 2026-08-14 routeWindows fix as map_traveltime."
+    },
+    {
+      "key": "map_speed_all",
+      "title": "Route map, speed",
+      "graphType": "Map",
+      "measure": "speed",
+      "routeWindows": {
+        "y1ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "y2ago": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "trailing": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Every comp's speed choropleth on a second Map, matching the live page's own second Map panel. Same 2026-08-14 routeWindows fix as map_traveltime."
+    },
+    {
+      "key": "bar_traveltime_trailing",
+      "title": "Trailing 3 years - by day, travel time",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "day",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "Daily travel-time across the trailing-3-years window — same re-pointing as bar_delay_trailing. Single-route graph, same plain graph-level weekend-exclusion default."
+    }
+  ],
+  "routes": [
+    {
+      "id": "current",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#666666",
+      "graphs": [
+        "map_traveltime",
+        "infobox_length",
+        "routecompare_speed",
+        "line_traveltime_all",
+        "map_speed_all"
+      ]
+    },
+    {
+      "id": "y1ago",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>year-1year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#1b9e77",
+      "graphs": [
+        "map_traveltime",
+        "routecompare_speed",
+        "line_traveltime_all",
+        "map_speed_all"
+      ]
+    },
+    {
+      "id": "y2ago",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>year-2year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#666666",
+      "graphs": [
+        "map_traveltime",
+        "routecompare_speed",
+        "bar_avgdelay_2yr",
+        "bar_traveltime_2yr",
+        "line_traveltime_all",
+        "map_speed_all"
+      ]
+    },
+    {
+      "id": "trailing",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>year-2year->3year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#a6761d",
+      "graphs": [
+        "map_traveltime",
+        "routecompare_speed",
+        "bar_delay_trailing",
+        "line_traveltime_all",
+        "map_speed_all",
+        "bar_traveltime_trailing"
+      ]
+    }
+  ]
+}

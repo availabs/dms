@@ -79,7 +79,7 @@ export default function Lexicals ({value, hideControls, hideFloatingToolbar = fa
   // Pass the brand's textSettings tokens through so StyledParagraphNode can
   // resolve a styleKey (e.g. 'proseLG', 'metaSM upper') to its class string.
   // This is the backbone for the slash menu's named-style options — see
-  // src/dms/skills/translating-design-system-to-dms-theme.md §3.1.4
+  // src/dms/packages/dms-skills/translating-design-system-to-dms-theme.md §3.1.4
   // (Approach B). Reads textSettings's currently active style.
   const tsStyles = theme?.textSettings?.styles;
   if (Array.isArray(tsStyles) && tsStyles.length) {

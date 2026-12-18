@@ -27,7 +27,8 @@ export async function processNewData (dataCache, activeIdsIntOrStr, stopFullData
         d.app === app &&
         (d.type === type || activeIds.includes(+d.id))
     ))
-    const attrHash = format.attributes.reduce((out,curr) => {
+    // a format may name no attributes (a caller asking for columns through filter.attributes)
+    const attrHash = (format?.attributes || []).reduce((out,curr) => {
         out[curr.key] = curr;
         return out
     },{})

@@ -6,7 +6,7 @@
  * data migration needed.
  *
  * This is the backbone for Approach B in
- * `src/dms/skills/translating-design-system-to-dms-theme.md` §3.1.4:
+ * `src/dms/packages/dms-skills/translating-design-system-to-dms-theme.md` §3.1.4:
  * the slash menu auto-generates one option per textSettings key, each
  * `$setBlocksType`-ing the current paragraph to a StyledParagraphNode with
  * the chosen key.

@@ -344,7 +344,9 @@ export default function Table ({
     const data = localFilteredData || unFilteredData;
 
     const { theme: themeFromContext = {table: tableTheme}} = React.useContext(ThemeContext) || {};
-    const tableStyle = getComponentTheme(themeFromContext,'table', activeStyle);
+    // the local default first: a context theme with no `table` (the admin's on its first client render) otherwise
+    // left every class undefined and the page failed to hydrate (/list)
+    const tableStyle = { ...getComponentTheme({ table: tableTheme }, 'table', activeStyle), ...getComponentTheme(themeFromContext,'table', activeStyle) };
     const textSettingsStyle = getComponentTheme(themeFromContext, 'textSettings', 0);
     // textSettings provides typography defaults; table style wins on key conflicts.
     const theme = { ...textSettingsStyle, ...tableStyle };

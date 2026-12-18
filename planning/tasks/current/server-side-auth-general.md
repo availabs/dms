@@ -814,7 +814,7 @@ const mergeAuthChain = (chain) =>
 | first grant in a chain, no ancestor mention | lands |
 
 Phase A ships this as `mergeAuth.js` beside `routes/dms/auth.js` with these cases as its test, and
-**Phase D documents the five rules in `src/dms/skills/registering-a-pattern-type.md`** — they are
+**Phase D documents the five rules in `src/dms/packages/dms-skills/registering-a-pattern-type.md`** — they are
 rules pattern authors have to follow, not an implementation detail.
 
 ## Verb analysis — do client verbs collapse into read/edit? (2026-10-27)

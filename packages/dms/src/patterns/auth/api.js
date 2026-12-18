@@ -98,6 +98,19 @@ export const setAuthRequestScope = ({ app } = {}) => {
 };
 const withAuthScope = (body) => ({ ...authRequestScope, ...body });
 
+// The auth routes answer a refusal with HTTP 200 and `{ error }` today. A refusal answered 401 / 403 with a JSON
+// `{ error }` (as the data routes do, starter-first-hour-fixes.md § C) is read the same way, so moving the auth
+// routes to those statuses later does not turn a wrong password into "There was a network problem." on a client
+// built now. Any other failure (no answer, a 404 from an older server, a body that isn't JSON) still throws.
+const refusalOrJson = async (r) => {
+    if (r.ok) return r.json();
+    if (r.status === 401 || r.status === 403) {
+        const body = await r.json().catch(() => null);
+        if (body && typeof body.error === 'string') return { ...body, status: r.status };
+    }
+    throw new Error("There was a network problem.");
+};
+
 export const callAuthServer = (url, body, options = {}) =>
     fetch(url, {
         method: "POST",
@@ -108,12 +121,7 @@ export const callAuthServer = (url, body, options = {}) =>
         body: JSON.stringify(withAuthScope(body)),
         ...options
     })
-        .then(r => {
-            if (r.ok) {
-                return r.json();
-            }
-            throw new Error("There was a network problem.")
-        });
+        .then(refusalOrJson);
 
 export const getGroups = async ({user={}, AUTH_HOST, PROJECT_NAME}) => {
     return callAuthServer(`${AUTH_HOST}/groups/byproject`, {
@@ -165,12 +173,7 @@ export const getAPI = ({AUTH_HOST, PROJECT_NAME}) => {
         body: JSON.stringify(withAuthScope(body)),
         ...options
       })
-        .then(r => {
-          if (r.ok) {
-            return r.json();
-          }
-          throw new Error("There was a network problem.")
-        });
+        .then(refusalOrJson);
     },
     getGroups: async ({ user = {} }) => {
       const groups = await callAuthServer(`${AUTH_HOST}/groups/byproject`, {

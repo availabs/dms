@@ -165,7 +165,7 @@ computed-style check (needs a running site).
 - `packages/dms/src/ui/components/Card.theme.jsx` (default dataCard theme) — 3, 5
 - `src/themes/transportny*, landbank` — 3 parity
 - `packages/dms/src/patterns/.../dataWrapper/getData.js` — pageSize default (follow-up)
-- `src/dms/skills/card-layout.md` — 8
+- `src/dms/packages/dms-skills/card-layout.md` — 8
 
 ## Testing checklist
 

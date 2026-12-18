@@ -7,11 +7,10 @@
  * provides the instance via `patternInstance(row)`.
  */
 
-import { merge, cloneDeep } from 'lodash-es';
 import {
   makeClient, fetchAll, fetchById, fetchByIds, resolveIdOrSlug,
   resolvePattern, findPatternByKind,
-  parseData, parseSetPairs, readFileOrJson,
+  parseData, parseSetPairs, mergeForSet, readFileOrJson,
 } from '../utils/data.js';
 import { pageTypeFor, componentTypeFor, patternInstance } from '../utils/types.js';
 import { pathToFileURL } from 'url';
@@ -262,7 +261,7 @@ export async function update(idOrSlug, config, options = {}) {
     if (options.set || options.title || options.slug) {
       const current = await fetchById(falcor, config.app, id, ['id', 'data']);
       const currentData = current ? parseData(current.data) : {};
-      data = merge(cloneDeep(currentData), data);
+      data = mergeForSet(currentData, data, options.set);
     }
 
     await falcor.call(['dms', 'data', 'edit'], [config.app, id, data]);

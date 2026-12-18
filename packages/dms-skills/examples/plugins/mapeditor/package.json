@@ -1,0 +1,14 @@
+{
+  "name": "@availabs/dms-plugin-mapeditor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "description": "DMS plugin: the map editor pattern (symbologies) and the page pattern's Map section",
+  "dms": {
+    "api": "^1.0",
+    "activation": "default-on",
+    "contributes": { "patterns": ["mapeditor"] },
+    "entries": { "client": "./plugin.js", "ssr": "./plugin.js" }
+  }
+}

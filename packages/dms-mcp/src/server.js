@@ -12,7 +12,7 @@ import {
   startDeviceLogin, waitForDeviceLogin, whoami, logout, readSession, sessionPath,
 } from '@availabs/dms-cli/src/session.js';
 import { currentConfig } from './config.js';
-import { listDocs, readDoc } from './docs.js';
+import { listDocs, readDoc, NEXT_PAGES } from './docs.js';
 import {
   siteAndPatterns, describePattern, findStaticApp, listFiles, readFile, writeFile, deleteFile, pushDir,
   appUrls, checkApp, listRecords, getRecord, createStaticApp, releaseCall, hostSite,
@@ -20,11 +20,11 @@ import {
 import { getInstance } from '@availabs/dms/src/utils/type-utils.js';
 import { createDesignSystem } from './site.js';
 import { checkDesign } from './design_check.js';
-import { writeDraft, readDraft, checkDraft, previewDraft, publishDraft, useTheme } from './themes.js';
+import { writeDraft, readDraft, checkDraft, previewDraft, publishDraft, useTheme, setSiteName } from './themes.js';
 import { uploadLink, importFile, copyFiles } from './files.js';
 import { pageScreenshot } from './screenshot.js';
 import {
-  createPagePattern, sectionTypes, createPage, readPage, addSection, updateSection, removeSection, publishPage, pageUrl,
+  createPagePattern, sectionTypes, createPage, updatePage, readPage, addSection, updateSection, removeSection, removeBand, publishPage, pageUrl,
 } from './pages.js';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -141,15 +141,31 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
 
   server.registerTool('docs_list', {
     title: 'List the DMS guides',
-    description: 'The guides the installed DMS packages ship (READMEs, docs/), and the app\'s AGENTS.md. Read one with docs_read.',
-    inputSchema: {},
-  }, tool(async () => listDocs().map(({ id, title, bytes }) => ({ id, title, bytes }))));
+    description: 'The guides the installed DMS packages ship (READMEs, docs/), the app\'s AGENTS.md, and the skills: '
+      + 'the step-by-step how-to guides (skills/<name>.md; start at skills/README.md, the index) and the index of their '
+      + 'worked examples (skills/examples/README.md). The example files are too many to list here: pass folder '
+      + '(e.g. "skills/examples/themes") to list the files under it, images and fonts marked binary. Read one with docs_read.',
+    inputSchema: {
+      folder: z.string().optional().describe('A folder under the skills, e.g. "skills/examples/themes/wcdb": list its files instead'),
+    },
+  }, tool(async ({ folder }) => {
+    const r = listDocs({ folder });
+    return Array.isArray(r) ? r.map(({ id, title, bytes }) => ({ id, title, bytes })) : r;
+  }));
 
   server.registerTool('docs_read', {
     title: 'Read a DMS guide',
-    description: 'One guide by its id from docs_list, in lines from offset (400 at a time by default).',
-    inputSchema: { id: z.string(), offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(2000).optional() },
-  }, tool(async ({ id, offset, limit }) => readDoc(id, { offset, limit })));
+    description: 'One guide by its id from docs_list, in lines from offset (400 at a time by default). Any text file '
+      + 'under the skills reads by skills/<path>: a link a skill writes as ./examples/themes/x.js is the id '
+      + 'skills/examples/themes/x.js (or pass the link as id with from: the skill it is in, e.g. a link ../card-layout.md '
+      + 'from skills/examples/README.md). Binary files (images, fonts, map tiles) are listed by docs_list, not read.',
+    inputSchema: {
+      id: z.string(),
+      from: z.string().optional().describe('The skill a relative link (./x, ../x) was found in, e.g. "skills/card-layout.md"'),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(2000).optional(),
+    },
+  }, tool(async ({ id, from, offset, limit }) => readDoc(id, { offset, limit, from })));
 
   // ---- site reads ---------------------------------------------------------------------------------------
 
@@ -349,11 +365,11 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
       + 'as a DMS page (Layout, LayoutGroups, sections on the column grid) but drawn as a grey wireframe with neutral copy: '
       + 'a skeleton to redesign from the direction, not a look to recolor. Before calling it, write the direction (the central '
       + 'idea in one sentence, three to five signature details, type and color intent, two or three references, what the brand '
-      + 'is not), show it to the user and wait for their reply: docs_read dms/docs/design-system/direction.md. It refuses '
+      + 'is not), show it to the user and wait for their reply: docs_read skills/designing-a-dms-design-system.md (§0.5). It refuses '
       + 'without one. Then change files with static_app_write_file, mark each signature detail where it shows '
       + '(data-signature="<slug>"), look at each page with page_screenshot and fix what is wrong, get fonts and the logo in with '
       + 'file_import or upload_link, and run design_check before calling it done. Needs the rights to change the site\'s '
-      + 'pattern list. How to write one: docs_read dms/docs/design-systems.md.',
+      + 'pattern list. How to write one: docs_read skills/designing-a-dms-design-system.md.',
     inputSchema: {
       name: z.string().describe('The brand or design system name, e.g. "Harbor"'),
       base_url: z.string().optional().describe('Its address on the site, e.g. /design'),
@@ -382,10 +398,12 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
       + '(1280 px) and on a phone (390 px) by default. path: a page of the site ("/home", "/bakery/about"); or app (a static '
       + 'app, e.g. the design system) with file ("design-system/components.html"; default its entry). A static app shows '
       + 'its working files (what you just wrote) when you may edit it; source "live" shows what visitors see. Signed out by '
-      + 'default (what a visitor sees); as_user: true renders a site page as you. full_page: the whole page, cut at a few '
+      + 'default (what a visitor sees); as_user: true renders a site page as you. A page never published is rendered from its '
+      + 'draft, signed in as you, when you may edit it (rendered: "draft" in the result; the editor\'s own controls may show); '
+      + 'draft: true renders a published page\'s unpublished changes the same way, draft: false what visitors see. full_page: the whole page, cut at a few '
       + 'thousand px (tall pages come back small: look at the top with the default window, and lower parts with y). Use '
       + 'it after building each design page and the live page: list what is wrong against DIRECTION.md, fix it, and '
-      + 'screenshot again (docs_read dms/docs/design-system/looking.md). Only this site\'s own pages; a few per minute.',
+      + 'screenshot again (docs_read skills/designing-a-dms-design-system.md (§8.2)). Only this site\'s own pages; a few per minute.',
     inputSchema: {
       path: z.string().optional().describe('A page of the site, e.g. "/home"'),
       app: z.string().optional().describe('A static app (name, slug or id) instead of path'),
@@ -395,6 +413,7 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
       full_page: z.boolean().optional(),
       y: z.number().int().min(0).optional().describe('Without full_page: px from the top of the page to start the window at'),
       as_user: z.boolean().optional().describe('A site page rendered signed in as you'),
+      draft: z.boolean().optional().describe('A site page\'s draft (default: only for a page never published)'),
     },
   }, async (args, extra) => {
     try {
@@ -406,7 +425,7 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
   // ---- themes (agent-themes-from-chat.md, P4) -------------------------------------------------------------
 
   const themeName = z.string().describe('The theme\'s name: lowercase letters, digits and underscores, e.g. "harbor"');
-  const themeGuide = ' How to write a theme (shape, class strings, fonts, the publish steps): docs_read dms/docs/themes.md.';
+  const themeGuide = ' How to write a theme (shape, class strings, fonts, the publish steps): docs_read skills/translating-design-system-to-dms-theme.md.';
 
   server.registerTool('theme_draft_write', {
     title: 'Write a theme draft',
@@ -452,12 +471,14 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
       + 'Versions never change; sites already on the theme keep their version until site_use_theme switches them. '
       + 'version: optional x.y.z, else the next one. With a design system on the site (design, or the only one), it '
       + 'refuses while the theme leaves a key the design shows at the library default (theme_check lists them): write '
-      + 'them, or name in keep_default the ones whose default you checked and that suit the brand. Needs manage-themes on the site.',
+      + 'them, or name in keep_default each one whose default you checked, with the reason: what in the design matches '
+      + 'the default, or why the site never shows it. The reasons come back in the result: tell the user. Needs manage-themes on the site.',
     inputSchema: {
       name: themeName,
       version: z.string().optional(),
       design: z.string().optional().describe('The design system\'s static app (name, slug or id)'),
-      keep_default: z.array(z.string()).optional().describe('Theme keys left at the library default on purpose, e.g. ["map"]'),
+      keep_default: z.union([z.record(z.string(), z.string()), z.array(z.string())]).optional()
+        .describe('Theme keys left at the library default on purpose, each with its reason, e.g. { "map": "the site has no map sections" }'),
     },
   }, tool(async (args, config) => publishDraft(config, args)));
 
@@ -467,6 +488,20 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
       + 'pattern. Visitors then see it, signed out too. Needs activate-plugins on the site and edit-pattern on the pattern.',
     inputSchema: { name: themeName, version: z.string().optional(), pattern: z.string().optional() },
   }, tool(async ({ name, version, pattern }, config) => useTheme(config, { name, version, pattern })));
+
+  server.registerTool('site_set_name', {
+    title: 'Name the site',
+    description: 'Set the site\'s name: the title beside the logo in the nav (a new site shows "Admin" there, the library '
+      + 'logo\'s default) and the site\'s own name in the admin. Writes what the admin does: the site\'s site_name, and '
+      + 'the logo title on each pages pattern (Pattern Editor → Theme → logo → title), so it shows whatever theme the '
+      + 'pattern uses. logo_link: where the logo goes (default "/"; e.g. "/crumb" for a pattern at /crumb). Takes effect '
+      + 'at once, with no publish. Needs the rights to edit the site and the patterns (a site admin).',
+    inputSchema: {
+      name: z.string().describe('The site\'s name, as visitors should read it ("Crumb Bakery")'),
+      pattern: z.string().optional().describe('Only this pages pattern\'s logo (name, slug or id); default: every pages pattern'),
+      logo_link: z.string().optional().describe('Where the logo links: a site path ("/crumb") or a full URL'),
+    },
+  }, tool(async ({ name, pattern, logo_link }, config) => setSiteName(config, { name, pattern, logo_link })));
 
   // ---- files in: uploads, imports, copies (agent-design-systems-full-method.md, P7) ------------------------
 
@@ -522,7 +557,10 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
 
   // ---- pages (agent-themes-from-chat.md, P4b) -------------------------------------------------------------
 
-  const pagesGuide = ' How to build a page (a landing page step by step, drafts and publishing): docs_read dms/docs/pages.md.';
+  const pagesGuide = ' How to build a page (bands, sections, a landing page, drafts and publishing): docs_read skills/creating-pages-from-a-design-pattern.md.';
+  // section_add's own: the pages skill and a finished page to copy from, before the first section (round 2, P7)
+  const pagesFirst = ` Before your first section, read the pages skill first (docs_read ${NEXT_PAGES.skill}, §2 and §5.7.2-§5.7.5: bands, `
+    + `buttons and their targets, eyebrows, anchors, the nav, the page's h1), then a finished landing page built with these tools (docs_read ${NEXT_PAGES.example}).`;
   const patternArg = z.string().optional().describe('The pages pattern (name, slug or id); optional when the site has one');
   const pageArg = z.union([z.string(), z.number()]).describe('The page: its id, or its url_slug within the pattern');
 
@@ -541,63 +579,115 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
 
   server.registerTool('section_types', {
     title: 'Section types for pages',
-    description: 'The section types an agent can add to a page, and the shape of each one\'s content. With pattern, '
-      + 'also the rich-text styles its theme offers.' + pagesGuide,
+    description: 'The section types an agent can add to a page (rich text, Card, Spreadsheet, Graph, Filter, and those the '
+      + 'app or theme adds) with the shape of each one\'s element_data, the bands (groups) a page has and how to add one, '
+      + 'and each section\'s options. With pattern: the sizes, padding steps, heights, card fills, band styles and rich-text '
+      + 'styles its theme offers, and the types already in use on it.' + pagesGuide,
     inputSchema: { pattern: patternArg },
   }, tool(async ({ pattern }, config) => sectionTypes(config, { pattern })));
 
   server.registerTool('page_create', {
     title: 'Add a page',
     description: 'Add a page to a pages pattern, as a draft: only editors see it until page_publish. The pattern\'s '
-      + 'first page is its home page (shown at the pattern\'s address). Returns its id, url_slug and addresses. '
+      + 'first page is its home page (shown at the pattern\'s address). The top nav lists the top-level pages that are '
+      + 'published and not hide_in_nav, by index, labelled by title: one page per nav link, or a link page (nav_link) for a '
+      + 'link to a section ("/#visit"). Returns its id, url_slug, addresses and the nav as it will read. '
       + 'Needs Create Page on the pattern.' + pagesGuide,
     inputSchema: {
       pattern: patternArg,
-      title: z.string(),
+      title: z.string().describe('Its title, which is also its label in the nav'),
       slug: z.string().optional().describe('Its url_slug; default: from the title (welcome_home)'),
-      index: z.number().int().min(0).optional().describe('Its place among its siblings; 0 is the home page'),
-      parent: z.union([z.string(), z.number()]).optional().describe('A page to put it under (id or url_slug)'),
+      index: z.number().int().min(0).optional().describe('Its place among its siblings, and in the nav; 0 is the home page'),
+      parent: z.union([z.string(), z.number()]).optional().describe('A page to put it under (id or url_slug); only top-level pages are in the top nav'),
+      hide_in_nav: z.boolean().optional().describe('Leave it out of the nav (e.g. the home page when the logo links home)'),
+      nav_link: z.string().optional().describe('Makes it a link page: it shows nothing, its nav entry goes here. Site-absolute: '
+        + '"/#visit" (a section of the home page, by its anchor), "/menu", "/<url_slug>#<anchor>"; or a full URL'),
     },
   }, tool(async (args, config) => createPage(config, args)));
 
+  server.registerTool('page_update', {
+    title: 'Change a page\'s own fields',
+    description: 'A page\'s title (its nav label), url_slug, index (its place in the nav), hide_in_nav and nav_link. '
+      + 'Takes effect at once (no page_publish). Returns the nav as it will read. Give the home page hide_in_nav: true, '
+      + 'or a short title such as "Home", when the logo already links home. Needs Edit Page.',
+    inputSchema: {
+      page: pageArg, pattern: patternArg,
+      title: z.string().optional(),
+      slug: z.string().optional(),
+      index: z.number().int().min(0).optional(),
+      hide_in_nav: z.boolean().optional(),
+      nav_link: z.string().optional().describe('As page_create; "" clears it'),
+    },
+  }, tool(async (args, config) => updatePage(config, args)));
+
   server.registerTool('page_read', {
     title: 'Read a page',
-    description: 'A page: title, address, draft or published, and its draft sections in order (id, type, style, '
-      + 'and rich text as Markdown).',
+    description: 'A page: title, address, draft or published, its bands (groups), and its draft sections in order (id, '
+      + 'element type, band and place in it, size, padding, height, card; rich text as Markdown, buttons and text styles in '
+      + 'section_add\'s syntax, any other type\'s element_data).',
     inputSchema: { page: pageArg, pattern: patternArg },
   }, tool(async ({ page, pattern }, config) => readPage(config, { page, pattern })));
 
   const sectionChrome = {
     size: z.string().optional().describe('The columns it spans: a size from section_types { pattern } (e.g. "4" of 12). Default: the theme\'s defaultSize'),
+    padding: z.union([z.string(), z.object({ top: z.string().optional(), right: z.string().optional(), bottom: z.string().optional(), left: z.string().optional() })])
+      .optional().describe('A padding step for every side (e.g. "0"), or per side { top: "6", bottom: "4" }; steps from section_types { pattern }'),
+    height: z.string().optional().describe('auto, or fill: as tall as its row (every card in a row of cards)'),
     bg: z.string().optional().describe('Its card fill: a background from section_types { pattern } (e.g. "tint")'),
     border: z.union([z.boolean(), z.array(z.enum(['top', 'right', 'bottom', 'left']))]).optional().describe('true, or the sides'),
     radius: z.boolean().optional().describe('true to round its card'),
+    shadow: z.string().optional().describe('Its card shadow: a shadow from section_types { pattern } (the theme\'s pages.sectionArray shadows, e.g. "md"); "none" clears it'),
+    anchor: z.string().optional().describe('A name a link can go to on the page: "visit" makes [Visit us](#visit){button} scroll to this section (its id). Lowercase letters, digits, _ and -; one section per anchor on a page; "" clears it'),
   };
+  const sectionShape = {
+    element_type: z.string().optional().describe('The section type: rich_text (default), Card, Spreadsheet, Graph, Filter, or another section_types { pattern } lists'),
+    element_data: z.union([z.record(z.string(), z.any()), z.string()]).optional()
+      .describe('The type\'s own settings (stored as element-data): an object, or its JSON text. section_types shows each type\'s shape'),
+    data: z.union([z.record(z.string(), z.any()), z.string()]).optional()
+      .describe('The whole section as dms section create --data writes it: { group, size, padding, height, bg, border, radius, shadow, anchor, element: { "element-type", "element-data" } }. Named options override it'),
+    group: z.string().optional().describe('Its band: "header" (top, full width: a hero), "content" (default), "footer" (bottom), "sidebar", or a band\'s name or displayName; a new name makes a new band'),
+    group_style: z.string().optional().describe('The band\'s style (a layoutGroup style of the theme, from section_types { pattern }); sets it on the band'),
+    group_position: z.enum(['top', 'content', 'bottom']).optional().describe('Where a NEW named band goes; default content'),
+    position: z.number().int().min(0).optional().describe('0-based place among the sections of its band; default last'),
+    ...sectionChrome,
+  };
+  const sectionHow = ' A page is bands (groups): group "header" puts a hero in a full-width top band, "footer" a bottom band, '
+    + 'a new name a new content band; a band the page lacks is made as the page editor makes it. size: the columns it spans '
+    + 'on the theme\'s grid, so sections sit side by side (three of a third make a row); padding and height (fill: equal-height '
+    + 'cards in a row); bg, border, radius, shadow: its card, as the editor\'s section menu sets them. Each is checked against the theme. '
+    + 'In rich text, [Order now](/order){button=primary} is a button in one of the theme\'s page button styles and {style=eyebrow} Text a paragraph '
+    + 'in a theme text style (section_types { pattern } lists both). anchor names the section, so a button on the page can go to it: '
+    + 'anchor "visit" on the Visit section, [Visit us](#visit){button=primary} in the hero.';
 
   server.registerTool('section_add', {
     title: 'Add a section',
-    description: 'Add a section to a page\'s draft. type: rich_text (section_types lists the types). content: '
-      + 'Markdown, stored as the page editor\'s rich text, so authors can edit it there. style: a rich-text style of '
-      + 'the theme (section_types { pattern }). size: the columns it spans on the theme\'s grid, so sections sit side '
-      + 'by side (three of a third make a row); bg, border, radius: its card, as the editor\'s section menu sets them. '
-      + 'position: 0-based place among the draft\'s sections; default last. '
-      + 'Needs Edit Page on the page.' + pagesGuide,
+    description: 'Add a section to a page\'s draft. Rich text: content as Markdown (with style, a rich-text style of the '
+      + 'theme), stored as the page editor\'s rich text so authors can edit it there. Any other section type (a Card of '
+      + 'static cells: images, links, buttons; a Spreadsheet or Graph over a dataset): element_type + element_data, or data '
+      + 'shaped like dms section create --data. section_types { pattern } lists the types, bands, sizes and styles.'
+      + sectionHow + ' Needs Edit Page on the page.' + pagesFirst,
     inputSchema: {
       page: pageArg,
       pattern: patternArg,
-      type: z.string().optional().describe('rich_text (default)'),
-      content: z.any().describe('Markdown text'),
-      style: z.string().optional(),
-      position: z.number().int().min(0).optional(),
-      ...sectionChrome,
+      type: z.string().optional().describe('Same as element_type (rich_text by default)'),
+      content: z.any().optional().describe('Markdown text, for a rich_text section'),
+      style: z.string().optional().describe('A rich-text style of the theme (rich_text only)'),
+      ...sectionShape,
     },
   }, tool(async (args, config) => addSection(config, args)));
 
   server.registerTool('section_update', {
     title: 'Change a section',
-    description: 'Replace a draft section\'s content (Markdown), its style, its size on the grid or its card (bg, '
-      + 'border, radius). Only sections on a page\'s draft; publish to show the change.',
-    inputSchema: { section: z.union([z.number().int(), z.string()]), content: z.any().optional(), style: z.string().optional(), ...sectionChrome },
+    description: 'Change a draft section: its content (Markdown) or style, its element (element_type, element_data, or data '
+      + 'shaped like dms section update --data), its band (group: moves it there, making the band if the page lacks it) and '
+      + 'place in the band (position), its size, padding, height or card (bg, border, radius, shadow), its anchor. Only sections on a page\'s '
+      + 'draft; publish to show the change.',
+    inputSchema: {
+      section: z.union([z.number().int(), z.string()]),
+      content: z.any().optional(),
+      style: z.string().optional(),
+      ...sectionShape,
+    },
   }, tool(async (args, config) => updateSection(config, args)));
 
   server.registerTool('section_remove', {
@@ -605,6 +695,19 @@ export function createDmsMcpServer({ getConfig = currentConfig, remote = false }
     description: 'Take a section off a page\'s draft and delete it. Publish to take it off the published page.',
     inputSchema: { section: z.union([z.number().int(), z.string()]) },
   }, tool(async ({ section }, config) => removeSection(config, { section })));
+
+  server.registerTool('band_remove', {
+    title: 'Remove a band',
+    description: 'Take a band (one of the page\'s groups, page_read lists them) off a page\'s draft. A band that still holds '
+      + 'sections is refused, naming them, unless with_sections: true, which deletes them too. Don\'t fill a band the '
+      + 'design doesn\'t have: remove it. Publish to take it off the published page. Needs Edit Page on the page.',
+    inputSchema: {
+      page: pageArg,
+      pattern: patternArg,
+      band: z.string().describe('The band\'s name or displayName, or header, footer, sidebar, content for the page\'s top, bottom, sidebar or main band'),
+      with_sections: z.boolean().optional().describe('Delete the band\'s sections too (default: refuse while it has any)'),
+    },
+  }, tool(async (args, config) => removeBand(config, args)));
 
   server.registerTool('page_publish', {
     title: 'Publish a page',

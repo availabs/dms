@@ -18,6 +18,7 @@ import {
 } from '../utils/types.js';
 import { getKind } from '@availabs/dms/src/utils/type-utils.js';
 import { output, outputError } from '../utils/output.js';
+import { setSiteName } from '../utils/site_name.js';
 
 /**
  * Show site info.
@@ -46,6 +47,17 @@ export async function show(config, options = {}) {
       pattern_count: (data.patterns || []).length,
       theme_refs_count: (data.theme_refs || []).length,
     }, options);
+  } catch (error) {
+    outputError(error);
+  }
+}
+
+/**
+ * Set the site's name: its site_name, and the logo title on its pages patterns (utils/site_name.js).
+ */
+export async function setName(name, config, options = {}) {
+  try {
+    output(await setSiteName(config, { name, pattern: options.pattern, logo_link: options.logoLink }), options);
   } catch (error) {
     outputError(error);
   }

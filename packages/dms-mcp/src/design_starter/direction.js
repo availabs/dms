@@ -1,9 +1,9 @@
 /**
- * The direction a design system starts from (dms planning/tasks/current/agent-design-systems-full-method.md, P9): one
+ * The direction a design system starts from (dms planning/tasks/completed/agent-design-systems-full-method.md, P9): one
  * central idea, three to five signature details that carry it, type and color intent, two or three references, and
  * what the brand is not. design_create takes it and writes DIRECTION.md; design_check reads DIRECTION.md back and
  * looks for each signature detail on a page (data-signature="<slug>"). Guide: the client package's
- * docs/design-system/direction.md.
+ * skills/designing-a-dms-design-system.md §0.5.
  *
  * DIRECTION.md:
  *   # Direction: <name>
@@ -14,7 +14,7 @@
  *   ## What it is not         a list or a paragraph
  */
 
-export const DIRECTION_DOC = 'dms/docs/design-system/direction.md';
+export const DIRECTION_DOC = 'skills/designing-a-dms-design-system.md, §0.5';
 
 export const SECTIONS = [
   { key: 'central_idea', heading: 'Central idea' },

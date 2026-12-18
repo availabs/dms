@@ -1,6 +1,6 @@
 # The three packages install and run from npm (`@availabs/dms`, `dms-server`, `dms-cli`)
 
-**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [plat_agent_built_apps](../../../../../planning/initiatives/plat_agent_built_apps.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** amuro@albany.edu
 
 **Topic:** project maintenance / packaging · **Started:** 2026-12-09
 
@@ -43,15 +43,15 @@ of its own (the repo's `.gitignore` is one level up, where npm doesn't look). A 
 | 6 | dms: `vite` and `express` are imported by the SSR setup only | **fixed**: optional peer dependencies |
 | 7 | cli: no licence, no `files` | **fixed** |
 | 8 | Licence fields said GPL-3.0-only (since 2026-09-25) | **fixed**: MIT (owner); `LICENSE.md` in each package |
-| 9 | dms-server: no `bin`; started as `node node_modules/@availabs/dms-server/src/index.js` | open |
-| 10 | dms-server: no zero-config start. Needed a config file plus `DMS_DB_CONFIG_DIRS`, `DMS_DB_ENV`, `DMS_AUTH_DB_ENV`; the fallback names `dms-sqlite` / `auth-sqlite` have no shipped config | open |
-| 11 | dms-server: the shipped test configs are auto-loaded: it initialised `dama-sqlite-test` and wrote a SQLite file inside `node_modules/@availabs/dms-server/src/db/data/` | open: don't ship test configs, or don't scan the built-in folder for dama envs |
-| 12 | dms-server: `JWT_SECRET` falls back to a fixed development string | open: generate one on first run |
+| 9 | dms-server: no `bin`; started as `node node_modules/@availabs/dms-server/src/index.js` | **fixed** (Phase 2): `dms-server` launcher |
+| 10 | dms-server: no zero-config start. Needed a config file plus `DMS_DB_CONFIG_DIRS`, `DMS_DB_ENV`, `DMS_AUTH_DB_ENV`; the fallback names `dms-sqlite` / `auth-sqlite` have no shipped config | **fixed** (Phase 2): SQLite in `.dms/` |
+| 11 | dms-server: the shipped test configs are auto-loaded: it initialised `dama-sqlite-test` and wrote a SQLite file inside `node_modules/@availabs/dms-server/src/db/data/` | **fixed** (Phase 2): test configs not shipped; the release test checks nothing is written in `node_modules` |
+| 12 | dms-server: `JWT_SECRET` falls back to a fixed development string | **fixed** (Phase 2): the launcher generates `.dms/secret` |
 | 13 | dms-server install: 491 MB, 80 s. `gdal-async` (optional) is 274 MB; `playwright-core` and `puppeteer-core` are regular dependencies | open: decide what a default install needs |
 | 14 | npm 11 does not run install scripts by default (`allow-scripts` warning for `better-sqlite3`, `sharp`, `gdal-async`). `better-sqlite3` still had its binary here; check on a machine with no prebuilt | open |
-| 15 | dms: the Lexical editor references icons at `/images/icons/*.svg`, and two theme files reference `/themes/…svg`; the host app is expected to serve them (dms-template's `public/`) | open: ship them in the package or the template |
-| 16 | No README in any of the three packages | open |
-| 17 | The app needs `@source "../node_modules/@availabs/dms/src";` in its CSS for Tailwind to see the library's classes; one 404 on first load (not yet identified, probably the favicon) | open: a Vite preset from the package (`@availabs/dms/vite`), or the template's files |
+| 15 | dms: the Lexical editor references icons at `/images/icons/*.svg`, and two theme files reference `/themes/…svg`; the host app is expected to serve them (dms-template's `public/`) | **mostly fixed** (`starter-first-hour-fixes.md` § E): the icons ship in the package. Left: the default logo mark `/themes/tessera/tessera-mark-v6.svg` (owner's call) and `scissors.svg` (exists nowhere) |
+| 16 | No README in any of the three packages | **fixed** (Phase 4) |
+| 17 | The app needs `@source "../node_modules/@availabs/dms/src";` in its CSS for Tailwind to see the library's classes; one 404 on first load (not yet identified, probably the favicon) | **fixed**: the preset and the template's CSS; the favicon 404 is gone (the template's `index.html` names an empty icon, 2026-12-16) |
 | 18 | Client bundle: a 2.27 MB main chunk without dms-template's `manualChunks` | open: move the chunking into the preset |
 | 19 | Not tried: SSR, the islands entry (`@dms-host/*` aliases), `falcor` / `avl-falcor` / `yjs` aliases dms-template sets for SSR, the CLI against the scratch server, Postgres | open |
 
@@ -106,15 +106,48 @@ Clean room, second run (tarballs, empty folder, one `package.json` with both pac
       the app made from the starter: a CSS edit reached the open page with no reload.
 - [x] Finding 24 (a 404 at `/auth/login` in production) was the test's own mistake: that build ran without
       `VITE_DMS_APP`. The starter writes it to `.env`; sign-in after a production build works.
-- [ ] **Finding 23:** a hydration mismatch is logged on the signed-in admin page in dev mode (not on the
-      sign-in page or the production build). Not yet traced.
-- [ ] **Finding 25:** the new site's first page is not readable signed out (the server sends `no-access`
-      fields). Not yet traced: an unpublished first page, or no public grant under `enforce`. Either way a new
-      "Simple Site" shows visitors nothing; the New site form or the starter should say so.
-- [ ] **Finding 26:** `npm install` of a new app reports 16 audit warnings (6 moderate, 10 high). Not yet
-      looked at.
-- [ ] Not run: the full `npm test`; a dms-template build; SSR in dms-template after the `index.js` edits (the
-      unset paths are by construction the old ones).
+- [x] **Finding 23, traced 2026-12-16, fixed the same day in the `ui` Table (`starter-first-hour-fixes.md`, second-run list):** signed in, `/list` logs "A tree hydrated
+      but some attributes of the server rendered HTML didn't match". The diff React prints is in the admin's pattern
+      list (`patterns/admin/components/patternList.jsx` → the UI `Table`): the server renders the table theme's
+      classes (`flex flex-col overflow-x-auto …`, `bg-[var(--t-well)]`, `sticky top-0 grid`) and the first client
+      render has none (`className="undefined undefined"`, `bg-white`). So the client's table theme is not the
+      server's at hydration. Belongs to the admin pattern / `ui` Table; filed for their owner in
+      `starter-first-hour-fixes.md` (second-run list). dms-template's own `/list` showed no hydration message on
+      the same day (local SSR check below), so it is the starter's theme set.
+- [x] **Finding 25:** fixed by `starter-first-hour-fixes.md` § E: new sites start public (the page type's
+      `defaultGrants`). Checked again 2026-12-16 in an app from the packed packages: a new Simple Site's `/` reads
+      signed out.
+- [x] **Finding 26, 2026-12-16:** `npm audit` in a new app (packed packages of the day) reported 18 (6 moderate,
+      11 high, 1 critical). Changed:
+      - **vite** (critical): the template pinned `~7.2.7` (dms-template's version); now `~7.3.8`, the fixed 7.3
+        patch, still Rollup. The app built with it.
+      - **nodemailer** 6 → `^10.6.7` and **sharp** 0.33 → `^0.35.6` (dms-server, optional dependencies; high).
+        Each was run in a scratch folder against the exact calls the server makes: `sendEmail` through the
+        server's own `auth/utils/email.js` to a local fake SMTP server (sent, subject seen); sharp's `metadata`,
+        SVG at a density, `resize` contain/inside, `extend`, `flatten`, `png`, `avif().toFile` (all as before).
+        Both need Node 20+; the images use 22.
+      - **extract-zip** (high, no fix exists): removed from dms-server. The GIS upload's `extractZip`
+        (`dama/upload/routes.js`) now reads with `yauzl` (what extract-zip wrapped, now a direct dependency),
+        never makes a symbolic link, and refuses an entry that lands outside the folder. Test:
+        `tests/test-extract-zip.js` (2, in `npm test`).
+      - **Not done: dms-server's `package-lock.json`** still names the old versions; this task may not run
+        `npm install` there. `npm install --package-lock-only` in `packages/dms-server` refreshes it; the Docker
+        builds run `npm install`, which follows `package.json`.
+
+      Left, and why:
+      - `exceljs` 4.4.0 (dms) → `archiver`, `archiver-utils`, `zip-stream`, `glob`, `rimraf`, `unzipper`, `uuid`:
+        exceljs is the latest and unmaintained; no fix. Replacing the Excel export is its own task.
+      - `@lexical/headless` 0.39 (dms) → `happy-dom`: fixed only in Lexical 0.54, which means moving all 17
+        Lexical packages and the editor with them. Not safe as a side change.
+      - `read-excel-file` 6.0.3 (dms-server) → `unzipper` 0.12.5: fixed in read-excel-file 9 (ESM, new parser);
+        the server's Excel reader has a workaround for 6.0.3's behaviour, so the move needs its own testing.
+      - `@availabs/dms`, `dms-server`, `dms-cli`, `dms-mcp` are listed only as depending on the above.
+      - dms-template's own `data-types/osm` and `npmrds_raw` still require `extract-zip` (named in the
+        Dockerfile); not library code.
+- [x] Run 2026-12-16: the full dms-server `npm test` (1201 checks, 0 failed, before the dependency changes; the
+      changed parts re-run after); a dms-template client build and SSR build (into a scratch folder, not `dist/`);
+      SSR in dms-template on a new local SQLite database (redirect to the setup form, site created, `/` and
+      `/list` server-rendered with no hydration message, `/no/such/page` 404, no request to a remote host).
 
 The design as proposed:
 
@@ -268,11 +301,18 @@ build the client; run before every publish. READMEs. One publish command, `next`
 
 - [x] `npm pack --dry-run` on each package lists no secrets, data or logs
 - [x] Clean-room install, build, site creation and sign-in (headless Chrome, scratch folder)
-- [ ] dms-template still builds and its graph sections render after the `lodash-es/<fn>` change (same modules
-      its alias resolved to; not run)
-- [ ] The library's test suite
-- [ ] SSR and the CLI from the tarballs
-- [ ] A machine with no prebuilt `better-sqlite3`
+- [x] dms-template still builds after the `lodash-es/<fn>` change (2026-12-16: client and SSR bundles, into a
+      scratch folder). Its graph sections were not opened in a browser: the local check had a new database with
+      no graph on it.
+- [x] The library's test suites: dms-server `npm test` all passed (above); dms-cli 46/46. The client package's
+      vitest run is the other session's (it touches the page pattern); not run here.
+- [x] SSR and the CLI from the tarballs (2026-12-16): the release test serves `/list` server-rendered in
+      development and production, and `npx dms` (the packed CLI) read the site, wrote grants and rows as two
+      different users in an app made from them.
+- [x] A machine with no prebuilt `better-sqlite3` (2026-12-16): installed with an empty npm cache on Node 24,
+      for which `better-sqlite3` 11.10 has no prebuilt binary: npm 11 warned about install scripts and still ran
+      them, and node-gyp compiled it (needs Python, make and a C++ compiler). Without a compiler the install would
+      fail; the dms-server README now says so.
 
 ## Progress log
 
@@ -280,3 +320,4 @@ build the client; run before every publish. READMEs. One publish command, `next`
 - 2026-12-09 — Phase 2 built after the owner's design review; second clean-room run passed with server render. The starter (`create-dms-app-starter.md`) then passed a third run from its packed tarball.
 - 2026-12-10 — `dms-server formats` added (0.1.0-next.1; details in `create-dms-app-starter.md`). `@availabs/dms` 0.2.0-next.1 now also ships `scripts/emit-formats.mjs` and declares `esbuild`. Release test passed with the new step. Not yet published: registry still shows `@availabs/dms` next = 0.2.0-next.0 and `create-dms-app` next = 0.1.0-next.1.
 - 2026-12-10 — published and checked from the registry: `@availabs/dms` 0.2.0-next.1, `@availabs/dms-server` 0.1.0-next.1, `create-dms-app` 0.1.0-next.2. A fresh `npm create dms-app@next` app installs them, `npm run formats` lists 21 rows to write, `npx dms` runs. Next release: `@availabs/dms` 0.2.0-next.2 (hydration fix above). `packages/dms` `npm test` points at a `test.js` that does not exist.
+- 2026-12-16 — findings 23 (traced), 25, 26 and the "Not run" checks done (see Phase 2 and the Testing checklist). Audit 18 → the exceljs / Lexical / read-excel-file chains left, with reasons. dms-server lockfile not refreshed.

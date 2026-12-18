@@ -1,0 +1,237 @@
+{
+  "title": "One Week Study",
+  "dynamicReport": true,
+  "description": "This template provides speed information for a route or corridor across a single week — the synthetic drive-through, at percentile speeds.",
+  "tags": [
+    "category:floating_car"
+  ],
+  "difficulty": "",
+  "_note": "Reconstructed via `--from-page 2210438` against the pre-existing convert_old_reports.py-built page, corrected by hand against the live section data. Adopted 2026-08-11 by deleting the old page and rebuilding fresh under the same slug, per Ryan's direction (no --update bootstrap capability built for that — see report-spec-and-build-script.md's Dynamic Report follow-on). Both Bar Graph Summary panels (daily_bar/avg_bar) added back 2026-08-11 once graphType:BarGraph resolution:summary was built (same doc) — this is now the full 7-panel page, nothing dropped. Route names ('Today', 'N Days Ago') are stale relative-to-real-wall-clock-today labels that don't reflect a viewer-picked base date — a known, flagged, not-yet-fixed issue, same doc.\n\nADDED 2026-08-13, Ryan's live hand-by-hand comparison against the old tool (template 276): added `weekday_info_box` (see below) — the 8th real graph (graph-idx-1 in the old template's gap log) that had never once been rebuilt into any spec, dropped rather than genuinely blocked. Confirmed the 2 Bar Graph Summary panels Ryan suspected were also missing are in fact both already live and correct (daily_bar: 5 bars, avg_bar: 3 bars) — verified directly against both the old and new pages side by side, nothing to fix there. This same rebuild also picks up every compose-layer fix made 2026-08-12 that this page had never been rebuilt to receive: the TMC_IDENTIFICATION_JOIN(3464)->META_JOIN(983) metadata-join unification, the GridGraph/single-route-BarGraph rdylgn color-scale fix (was showing the old ~20-swatch route-identity 'confetti' palette on year_grid), and the LineGraph tooltip fixes (getTooltipFormatFunc rounding, conditional Line Total) — none of those are spec changes, they're compose-time fixes in composeMeasureConfig.js/GraphComponent.jsx that only take effect on the next --publish.",
+  "graphs": [
+    {
+      "key": "weekday_info_box",
+      "title": "Route info box, speed, travel time",
+      "graphType": "InfoBox",
+      "measure": [
+        "speed",
+        "travelTime"
+      ],
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "Recovered 2026-08-13 (Ryan's call) — the old template's real Info Box (graph-idx-1, dropped from every spec build to date; gap log confirms it's the only graph never rebuilt), one row per weekday. The old panel also had Average-for-Week/Month/Year rows in the SAME table — that's the still-unbuilt mixed-resolution-in-one-table gap, so scoped down to the 5 weekday rows only, which need no new mechanism: each weekday is already its own distinct route (r1..r5), not one route reused, so this doesn't hit the per-route-multiple-times gap. Multi-measure Info Box (speed+travelTime) was built 2026-08-12 but never actually applied to the one template it was scoped around."
+    },
+    {
+      "key": "daily_line",
+      "title": "Route line graph, speed",
+      "graphType": "LineGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "Overlays each of the 5 daily comps (4/3/2 days ago, yesterday, today) as its own 5-minute speed profile across the day."
+    },
+    {
+      "key": "map_all",
+      "title": "One week study — speed",
+      "graphType": "Map",
+      "measure": "speed",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "Every comp (5 days + week/month/year averages) as its own choropleth layer, matching the old panel's per-comp Map fan-out."
+    },
+    {
+      "key": "daily_bar",
+      "title": "Bar graph summary, speed",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "summary",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "One bar per daily comp (4/3/2 days ago, yesterday, today) — the whole-window speed average for each, side by side, matching the old panel's shape."
+    },
+    {
+      "key": "avg_line",
+      "title": "Route line graph, speed (averages)",
+      "graphType": "LineGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "The week/month/year average comps as their own overlaid 5-minute profiles, same shape as daily_line."
+    },
+    {
+      "key": "avg_bar",
+      "title": "Bar graph summary, speed",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "summary",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "One bar per week/month/year-average comp — same shape as daily_bar, for the 3 longer-window comps."
+    },
+    {
+      "key": "year_grid",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "Per-TMC speed grid for the Average-for-Year comp only, matching the live page's single GridGraph assignment."
+    },
+    {
+      "key": "map_single",
+      "title": "Route map, speed",
+      "graphType": "Map",
+      "measure": "speed",
+      "weekdays": {
+        "sunday": false,
+        "saturday": false
+      },
+      "why": "A second, single Route Map fed by every comp — matches the live page's second Map section."
+    }
+  ],
+  "routes": [
+    {
+      "id": "r5",
+      "slot": true,
+      "name": "Today",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>day+0day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#019df4",
+      "graphs": [
+        "weekday_info_box",
+        "daily_line",
+        "map_all",
+        "daily_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r4",
+      "slot": true,
+      "name": "Yesterday",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>day-1day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#0fc811",
+      "graphs": [
+        "weekday_info_box",
+        "daily_line",
+        "map_all",
+        "daily_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r3",
+      "slot": true,
+      "name": "2 Days Ago",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>day-2day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#faf91e",
+      "graphs": [
+        "weekday_info_box",
+        "daily_line",
+        "map_all",
+        "daily_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r2",
+      "slot": true,
+      "name": "3 Days Ago",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>day-3day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#f4a218",
+      "graphs": [
+        "weekday_info_box",
+        "daily_line",
+        "map_all",
+        "daily_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r1",
+      "slot": true,
+      "name": "4 Days Ago",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>day-4day->1day",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#e14620",
+      "graphs": [
+        "weekday_info_box",
+        "daily_line",
+        "map_all",
+        "daily_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r6",
+      "slot": true,
+      "name": "Average for Week",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>weekof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#0405c8",
+      "graphs": [
+        "map_all",
+        "avg_line",
+        "avg_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r7",
+      "slot": true,
+      "name": "Average for Month",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>monthof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#bb16ed",
+      "graphs": [
+        "map_all",
+        "avg_line",
+        "avg_bar",
+        "map_single"
+      ]
+    },
+    {
+      "id": "r8",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#10030c",
+      "graphs": [
+        "map_all",
+        "avg_line",
+        "avg_bar",
+        "year_grid",
+        "map_single"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Patterns · TransportNY DMS Design System v2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="_shared.css"/>
+</head>
+<body class="tny-pane">
+
+
+<div class="bg-[#ECEEF2]" data-dms-layout="app">
+  <div class="relative isolate flex min-h-svh w-full max-lg:flex-col">
+    <div class="flex-1 flex flex-col items-stretch max-w-full min-h-screen lg:ml-60">
+      <div class="flex flex-1 items-start">
+
+        <aside class="fixed inset-y-0 left-0 w-60 max-lg:hidden z-30">
+          <div class="flex flex-col w-60 h-full bg-[#12181F] border-r border-[#2a3545]">
+            <div class="relative h-16 bg-[#0A0E13] border-b border-[#2a3545] flex items-center px-3">
+              <div class="w-10 h-10 flex items-center justify-center bg-[#1F3F8F] rounded text-white font-display font-bold text-[15px]">NY</div>
+              <span class="ml-3 font-display uppercase text-white text-[15px] tracking-wide flex-1">DESIGN SYSTEM</span>
+            </div>
+            <div class="px-4 py-2 font-mono text-[10px] font-semibold text-slate-500 uppercase tracking-[0.2em] mt-3">SYSTEM</div>
+            <div class="flex-1 py-1">
+              <a href="theme.html"      class="font-proxima text-[13.5px] flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent">Theme</a>
+              <a href="layouts.html"    class="font-proxima text-[13.5px] flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent">Layouts</a>
+              <a href="grid.html"       class="font-proxima text-[13.5px] flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent">Grid</a>
+              <a href="components.html" class="font-proxima text-[13.5px] flex items-center px-4 py-2.5 hover:bg-[#1e2530] text-slate-300 border-l-[3px] border-transparent">Components</a>
+              <a href="patterns.html"   class="font-proxima text-[13.5px] flex items-center px-4 py-2.5 bg-[#1e2530] text-white border-l-[3px] border-[#FACC15]">Patterns</a>
+            </div>
+          </div>
+        </aside>
+
+        <div class="flex-1 flex flex-col h-full bg-[#ECEEF2]">
+
+          <div class="w-full tny-hero-topo border-b border-zinc-950/10" data-dms-group="hero">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8 py-14 flex flex-col gap-5">
+              <div data-dms-section="page-intro">
+                <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">// 05 · compositions</span>
+                <h1 class="mt-3 font-display font-semibold text-[52px] leading-[1.02] tracking-tight text-[#0F1722]">Patterns<span class="text-[#CA8A04]">.</span></h1>
+                <p class="mt-3 font-proxima text-[15.5px] text-slate-600 max-w-[680px] leading-[1.65]">
+                  Multi-primitive compositions and the seven page archetypes
+                  TransportNY ships. Each archetype fixes a container, an alignment,
+                  and a section-padding scale — then composes them into a working
+                  surface. Examples in <a href="../pages/" class="tny-link">pages/</a>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="w-full bg-[#ECEEF2] py-12" data-dms-group="content">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8 grid grid-cols-[1fr_240px] gap-8">
+              <div class="min-w-0 grid grid-cols-12 gap-6">
+
+              <!-- ════════ Data section states (empty / loading / error / stale) ════════ -->
+              <div class="col-span-12" id="states" data-dms-section="states">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">01</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Data-section states</h2>
+                </div>
+                <div class="grid grid-cols-4 gap-4">
+                  <!-- Empty -->
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-6 flex flex-col items-center text-center gap-2 h-56">
+                    <div class="size-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mt-3"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M20 12C20 13.657 16.418 15 12 15"/></svg></div>
+                    <div class="font-display uppercase text-[13px] tracking-wide text-[#0F1722] mt-1">No segments</div>
+                    <p class="font-proxima text-[12.5px] text-slate-500 leading-[1.5]">No TMC segments match the current filters. Try widening the road class or year range.</p>
+                    <button class="mt-1 px-3 h-8 bg-[#1F3F8F] text-white font-display uppercase text-[11.5px] tracking-wide rounded-[6px]">Reset filters</button>
+                  </div>
+                  <!-- Loading -->
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-6 flex flex-col gap-3 h-56">
+                    <div class="font-display uppercase text-[12.5px] tracking-wide text-slate-500">LOADING…</div>
+                    <div class="space-y-2">
+                      <div class="h-3 rounded bg-slate-100 animate-pulse"></div>
+                      <div class="h-3 rounded bg-slate-100 animate-pulse" style="width:80%"></div>
+                      <div class="h-3 rounded bg-slate-100 animate-pulse" style="width:60%"></div>
+                    </div>
+                    <div class="h-12 rounded bg-slate-100 animate-pulse mt-1"></div>
+                  </div>
+                  <!-- Error -->
+                  <div class="rounded-[8px] border border-[#EF4444]/30 bg-rose-50/40 shadow-sm p-6 flex flex-col items-center text-center gap-2 h-56">
+                    <div class="size-12 rounded-full bg-rose-100 flex items-center justify-center text-rose-700 mt-3"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17v.01"/></svg></div>
+                    <div class="font-display uppercase text-[13px] tracking-wide text-rose-700 mt-1">Couldn't load</div>
+                    <p class="font-proxima text-[12.5px] text-slate-700 leading-[1.5]">The NPMRDS service didn't respond. Check the data status page or retry.</p>
+                    <button class="mt-1 px-3 h-8 border border-rose-300 bg-white text-rose-700 font-display uppercase text-[11.5px] tracking-wide rounded-[6px]">Retry</button>
+                  </div>
+                  <!-- Stale / Refresh hint -->
+                  <div class="rounded-[8px] border border-[#EAAD43]/30 bg-amber-50/30 shadow-sm p-6 flex flex-col gap-2 h-56">
+                    <div class="inline-flex items-center gap-1.5 text-[12px] text-amber-700"><span class="size-1.5 rounded-full bg-amber-400"></span>STALE</div>
+                    <div class="font-display uppercase text-[13px] tracking-wide text-[#0F1722]">Data is from 04:12 EST</div>
+                    <p class="font-proxima text-[12.5px] text-slate-700 leading-[1.55] flex-1">The current refresh cycle (4/4) completed 14 minutes ago. The next pull will land at 04:30 EST.</p>
+                    <button class="px-3 h-8 border border-amber-300 bg-white text-amber-800 font-display uppercase text-[11.5px] tracking-wide rounded-[6px] self-start inline-flex items-center gap-1.5"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v6h-6"/></svg>Refresh now</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ Data section with filters (size 12) ════════ -->
+              <div class="col-span-12 mt-4" id="data-section" data-dms-section="data-section">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">02</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Data section with filters + pagination</h2>
+                </div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                  <!-- header -->
+                  <div class="h-11 px-3 flex items-center gap-2 border-b border-zinc-950/10 bg-slate-50/60">
+                    <span class="font-display font-medium text-[14px] text-[#2D3E4C] flex-1">TMC segment leaderboard</span>
+                    <span class="font-mono text-[10.5px] uppercase tracking-wider text-slate-500">8,210 rows</span>
+                    <button class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded border border-zinc-950/10 bg-white text-slate-700 text-[12px]"><svg class="size-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8.86 12.5C6.37 10.65 4.6 8.6 3.63 7.45C3.33 7.09 3.23 6.83 3.17 6.37C2.97 4.8 2.87 4.01 3.33 3.51"/></svg>Filter <span class="h-4 px-1 rounded bg-[#1F3F8F] text-white text-[9.5px] font-mono tabular-nums">3</span></button>
+                    <button class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded border border-zinc-950/10 bg-white text-slate-700 text-[12px]"><svg class="size-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.5 11.5C16.5 11.5 13.19 16 12 16C10.81 16 7.5 11.5 7.5 11.5M12 15V3"/></svg>Export</button>
+                  </div>
+                  <!-- filter chip strip -->
+                  <div class="px-3 py-2 border-b border-zinc-950/05 bg-slate-50/40 flex flex-wrap gap-2 items-center">
+                    <span class="h-7 inline-flex items-center gap-1.5 rounded bg-[#0F1722] text-white pl-2 pr-1 text-[11.5px]"><span class="font-mono text-[10px] text-white/60">F-CLASS</span>Interstate <button class="text-white/70"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18 18 6M6 6l12 12"/></svg></button></span>
+                    <span class="h-7 inline-flex items-center gap-1.5 rounded bg-[#0F1722] text-white pl-2 pr-1 text-[11.5px]"><span class="font-mono text-[10px] text-white/60">REGION</span>3 <button class="text-white/70"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18 18 6M6 6l12 12"/></svg></button></span>
+                    <span class="h-7 inline-flex items-center gap-1.5 rounded bg-[#0F1722] text-white pl-2 pr-1 text-[11.5px]"><span class="font-mono text-[10px] text-white/60">YEAR</span>2025 <button class="text-white/70"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18 18 6M6 6l12 12"/></svg></button></span>
+                    <button class="h-7 ml-auto inline-flex items-center gap-1.5 px-3 rounded border border-zinc-950/10 bg-white hover:bg-slate-100 text-slate-700 text-[11.5px] font-mono uppercase tracking-wider"><svg class="size-3 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18 18 6M6 6l12 12"/></svg>Reset</button>
+                  </div>
+                  <!-- table -->
+                  <table class="w-full text-[13px] text-slate-700">
+                    <thead class="bg-white border-b border-zinc-950/10">
+                      <tr>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">TMC</th>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">Route</th>
+                        <th class="px-3 py-2 text-right font-display uppercase text-[11px] tracking-wide text-slate-600">LOTTR</th>
+                        <th class="px-3 py-2 text-right font-display uppercase text-[11px] tracking-wide text-slate-600">Δ vs target</th>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><td class="px-3 py-2 font-mono tabular-nums">120N04519</td><td class="px-3 py-2">I-87 NB · MM 12.4</td><td class="px-3 py-2 text-right font-mono tabular-nums">1.42</td><td class="px-3 py-2 text-right font-mono tabular-nums text-emerald-700">-0.08</td><td class="px-3 py-2"><span class="inline-flex items-center gap-1.5 text-[12px] text-emerald-700"><span class="size-1.5 rounded-full bg-emerald-500"></span>meets</span></td></tr>
+                      <tr class="border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><td class="px-3 py-2 font-mono tabular-nums">120N04520</td><td class="px-3 py-2">I-87 NB · MM 14.1</td><td class="px-3 py-2 text-right font-mono tabular-nums">1.46</td><td class="px-3 py-2 text-right font-mono tabular-nums text-emerald-700">-0.04</td><td class="px-3 py-2"><span class="inline-flex items-center gap-1.5 text-[12px] text-emerald-700"><span class="size-1.5 rounded-full bg-emerald-500"></span>meets</span></td></tr>
+                      <tr class="border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><td class="px-3 py-2 font-mono tabular-nums">120P04519</td><td class="px-3 py-2">I-87 SB · MM 12.4</td><td class="px-3 py-2 text-right font-mono tabular-nums">1.62</td><td class="px-3 py-2 text-right font-mono tabular-nums text-rose-700">+0.12</td><td class="px-3 py-2"><span class="inline-flex items-center gap-1.5 text-[12px] text-rose-700"><span class="size-1.5 rounded-full bg-rose-500"></span>below</span></td></tr>
+                      <tr class="border-b border-zinc-950/05 hover:bg-[#FFFBEB]"><td class="px-3 py-2 font-mono tabular-nums">120N04521</td><td class="px-3 py-2">I-87 NB · MM 16.0</td><td class="px-3 py-2 text-right font-mono tabular-nums">1.50</td><td class="px-3 py-2 text-right font-mono tabular-nums text-slate-500">+0.00</td><td class="px-3 py-2"><span class="inline-flex items-center gap-1.5 text-[12px] text-amber-700"><span class="size-1.5 rounded-full bg-amber-400"></span>watch</span></td></tr>
+                    </tbody>
+                  </table>
+                  <!-- pagination -->
+                  <div class="flex items-center justify-between px-3 h-10 border-t border-zinc-950/05 bg-slate-50/40">
+                    <span class="font-mono text-[11px] uppercase tracking-wider text-slate-500">1-25 of 8,210</span>
+                    <div class="flex items-center gap-1">
+                      <button class="h-7 w-7 inline-flex items-center justify-center rounded text-slate-400"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15.75 19.5 8.25 12l7.5-7.5"/></svg></button>
+                      <button class="h-7 min-w-7 px-2 inline-flex items-center justify-center text-[12px] text-[#0F1722] bg-white border border-zinc-950/10 rounded font-medium">1</button>
+                      <button class="h-7 min-w-7 px-2 inline-flex items-center justify-center text-[12px] text-slate-600 hover:bg-slate-100 rounded">2</button>
+                      <button class="h-7 min-w-7 px-2 inline-flex items-center justify-center text-[12px] text-slate-600 hover:bg-slate-100 rounded">3</button>
+                      <span class="text-[12px] text-slate-400">…</span>
+                      <button class="h-7 min-w-7 px-2 inline-flex items-center justify-center text-[12px] text-slate-600 hover:bg-slate-100 rounded">329</button>
+                      <button class="h-7 w-7 inline-flex items-center justify-center rounded text-slate-500 hover:bg-slate-100"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8.25 4.5 7.5 7.5-7.5 7.5"/></svg></button>
+                    </div>
+                  </div>
+                  <!-- attribution -->
+                  <div class="w-full px-3 py-1.5 flex gap-2 text-[11px] text-slate-500 font-mono uppercase tracking-wide border-t border-zinc-950/05 bg-slate-50/40">
+                    Source · <a class="text-[#1F3F8F] hover:text-[#16307A]" href="#">NPMRDS · TMC v2025-Q4</a> · refreshed 04:12 EST · cycle 4/4
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ KPI strip pattern (size 12) ════════ -->
+              <div class="col-span-12 mt-4" id="kpi-strip" data-dms-section="kpi-strip">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">03</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">KPI strip · 4-up with compliance</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">The KPI figure is <span class="tny-mono">statXL</span> — Oswald 52/600 with <span class="tny-mono">tabular-nums</span> — matching <a href="../pages/map-21.html" class="tny-link">map-21.html</a> § compliance exactly. <strong>It is not mono.</strong> An earlier revision of this pattern drew the figure as <span class="tny-mono">font-mono text-[40px]</span>, which resolved to no declared token and matched neither of its two consumers; the stat ladder is Oswald. Compact strips use <span class="tny-mono">statLG</span> (28) instead — see <a href="../pages/npmrds-home.html" class="tny-link">npmrds-home.html</a> § map21-glance.</p>
+                <div class="grid grid-cols-4 gap-4">
+                  <!-- compliance -->
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 flex flex-col gap-3">
+                    <span class="inline-flex items-center gap-1.5 text-[12px] text-emerald-700 self-start"><span class="size-1.5 rounded-full bg-emerald-500"></span>meets target</span>
+                    <div class="font-display font-medium text-[15px] text-[#0F1722] leading-tight">Interstate reliable</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.02] tracking-tight tabular-nums text-[#0F1722]">84.2%</div>
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-slate-500">target <span class="font-proxima normal-case tracking-normal text-[#0F1722] font-medium">80%</span></div>
+                    <div class="relative h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="absolute inset-y-0 left-0 bg-emerald-500" style="width:84.2%"></div>
+                      <div class="absolute top-0 bottom-0 w-px bg-[#0F1722]" style="left:80%"></div>
+                      <div class="absolute -top-1 size-3 rounded-full bg-white border-2 border-[#0F1722]" style="left:calc(80% - 6px)"></div>
+                    </div>
+                    <div class="inline-flex items-center gap-1 font-mono text-[11.5px] font-medium text-emerald-700">↑ +4.2</div>
+                    <div class="mt-auto pt-2 border-t border-zinc-950/05">
+                      <svg viewBox="0 0 200 32" preserveAspectRatio="none" class="w-full h-8 block"><path d="M 0 26 L 28 22 L 56 19 L 85 16 L 114 12 L 142 8 L 170 5 L 200 4 L 200 32 L 0 32 Z" fill="#10B98122"/><path d="M 0 26 L 28 22 L 56 19 L 85 16 L 114 12 L 142 8 L 170 5 L 200 4" fill="none" stroke="#10B981" stroke-width="1.5"/></svg>
+                    </div>
+                  </div>
+                  <!-- compliance bad -->
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 flex flex-col gap-3">
+                    <span class="inline-flex items-center gap-1.5 text-[12px] text-rose-700 self-start"><span class="size-1.5 rounded-full bg-rose-500"></span>below target</span>
+                    <div class="font-display font-medium text-[15px] text-[#0F1722] leading-tight">Non-Interstate NHS</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.02] tracking-tight tabular-nums text-[#0F1722]">73.8%</div>
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-slate-500">target <span class="font-proxima normal-case tracking-normal text-[#0F1722] font-medium">76%</span></div>
+                    <div class="relative h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="absolute inset-y-0 left-0 bg-red-500" style="width:73.8%"></div>
+                      <div class="absolute top-0 bottom-0 w-px bg-[#0F1722]" style="left:76%"></div>
+                      <div class="absolute -top-1 size-3 rounded-full bg-white border-2 border-[#0F1722]" style="left:calc(76% - 6px)"></div>
+                    </div>
+                    <div class="inline-flex items-center gap-1 font-mono text-[11.5px] font-medium text-rose-700">↓ -2.2</div>
+                    <div class="mt-auto pt-2 border-t border-zinc-950/05">
+                      <svg viewBox="0 0 200 32" preserveAspectRatio="none" class="w-full h-8 block"><path d="M 0 8 L 28 9 L 56 10 L 85 14 L 114 16 L 142 18 L 170 20 L 200 22 L 200 32 L 0 32 Z" fill="#EF444422"/><path d="M 0 8 L 28 9 L 56 10 L 85 14 L 114 16 L 142 18 L 170 20 L 200 22" fill="none" stroke="#EF4444" stroke-width="1.5"/></svg>
+                    </div>
+                  </div>
+                  <!-- compliance lower-is-better -->
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 flex flex-col gap-3">
+                    <span class="inline-flex items-center gap-1.5 text-[12px] text-emerald-700 self-start"><span class="size-1.5 rounded-full bg-emerald-500"></span>meets target</span>
+                    <div class="font-display font-medium text-[15px] text-[#0F1722] leading-tight">Truck TT reliability</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.02] tracking-tight tabular-nums text-[#0F1722]">1.42</div>
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-slate-500">target <span class="font-proxima normal-case tracking-normal text-[#0F1722] font-medium">≤ 1.55</span></div>
+                    <div class="inline-flex items-center gap-1 font-mono text-[11.5px] font-medium text-emerald-700">↓ -0.13</div>
+                    <div class="mt-auto pt-2 border-t border-zinc-950/05">
+                      <svg viewBox="0 0 200 32" preserveAspectRatio="none" class="w-full h-8 block"><path d="M 0 4 L 28 6 L 56 9 L 85 12 L 114 14 L 142 16 L 170 19 L 200 22" fill="none" stroke="#10B981" stroke-width="1.5"/></svg>
+                    </div>
+                  </div>
+                  <!-- KPI compact -->
+                  <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 flex flex-col gap-3">
+                    <div class="font-display font-medium text-[15px] text-[#0F1722] leading-tight">Peak-hour excessive delay</div>
+                    <div class="font-display font-semibold text-[52px] leading-[1.02] tracking-tight tabular-nums text-[#0F1722]">4.42M</div>
+                    <div class="font-mono text-[10.5px] uppercase tracking-wider text-slate-500">hr / yr · vs 4.0M target</div>
+                    <div class="inline-flex items-center gap-1 font-mono text-[11.5px] font-medium text-rose-700">↑ +10.6% YoY</div>
+                    <div class="mt-auto pt-2 border-t border-zinc-950/05">
+                      <svg viewBox="0 0 200 32" preserveAspectRatio="none" class="w-full h-8 block"><path d="M 0 18 L 28 16 L 56 19 L 85 14 L 114 10 L 142 8 L 170 6 L 200 4" fill="none" stroke="#EF4444" stroke-width="1.5"/></svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ Form-with-modal (size 12) ════════ -->
+              <div class="col-span-12 mt-4" id="form-modal" data-dms-section="form-modal">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">04</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Form layout · multi-field</h2>
+                </div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-6 grid grid-cols-2 gap-6">
+                  <div class="flex flex-col gap-1.5"><label class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-600">Template name</label><input type="text" value="Floating Car · 50p" class="w-full block rounded-[6px] px-3 h-11 text-[14px] text-[#0F1722] border border-zinc-950/15 bg-white"/></div>
+                  <div class="flex flex-col gap-1.5"><label class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-600">Description</label><input type="text" placeholder="Optional" class="w-full block rounded-[6px] px-3 h-11 text-[14px] text-[#0F1722] border border-zinc-950/15 bg-white"/></div>
+                  <div class="flex flex-col gap-1.5"><label class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-600">Region</label><button class="w-full h-11 px-3 rounded-[6px] border border-zinc-950/15 bg-white flex items-center text-[14px] text-[#0F1722]">Region 3 — Central NY<svg class="size-4 text-slate-500 ml-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button></div>
+                  <div class="flex flex-col gap-1.5"><label class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-600">Functional class</label><button class="w-full h-11 px-3 rounded-[6px] border border-zinc-950/15 bg-white flex items-center gap-2 text-[14px] text-[#0F1722]"><span class="h-5 px-1.5 rounded bg-[#1F3F8F] text-white font-mono text-[10.5px] tabular-nums flex items-center">3</span><span class="truncate flex-1 text-left">Interstate, Other NHS…</span><svg class="size-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button></div>
+                  <div class="flex items-center gap-3 mt-2"><span class="inline-flex h-5 w-9 rounded-full bg-[#1F3F8F] p-0.5"><span class="block h-4 w-4 rounded-full bg-white translate-x-4"></span></span><label class="text-[13px] text-slate-700">Save as default for this region</label></div>
+                  <div class="col-span-2 flex items-center justify-end gap-2 border-t border-zinc-950/05 pt-4">
+                    <button class="px-4 h-10 border border-zinc-950/15 bg-white text-slate-700 font-proxima text-[13px] rounded-[6px]">Cancel</button>
+                    <button class="tny-press px-4 h-10 bg-[#1F3F8F] hover:bg-[#16307A] border-b-4 border-[#0F2D4D] text-white font-display uppercase text-[13px] tracking-wide rounded-[6px]">Save template</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ Auth login pattern ════════ -->
+              <div class="col-span-12 md:col-span-6 mt-4" id="auth-login" data-dms-section="auth-login">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">05</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Auth · login</h2>
+                </div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-8 w-full max-w-md mx-auto">
+                  <div class="font-display uppercase text-[20px] tracking-tight text-[#0F1722] mb-1">Sign in</div>
+                  <p class="font-proxima text-[12.5px] text-slate-500 mb-6">Sign in to save reports, configure alerts, and create templates.</p>
+                  <div class="flex flex-col gap-4 mb-5">
+                    <div class="flex flex-col gap-1.5"><label class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-600">Email</label><input type="email" placeholder="you@nysdot.gov" class="w-full block rounded-[6px] px-3 h-11 text-[14px] text-[#0F1722] border border-zinc-950/15 bg-white"/></div>
+                    <div class="flex flex-col gap-1.5"><label class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-600">Password</label><input type="password" placeholder="••••••••" class="w-full block rounded-[6px] px-3 h-11 text-[14px] text-[#0F1722] border border-zinc-950/15 bg-white"/></div>
+                  </div>
+                  <button class="tny-press w-full px-4 h-11 bg-[#1F3F8F] hover:bg-[#16307A] border-b-4 border-[#0F2D4D] text-white font-display uppercase text-[13px] tracking-wide rounded-[6px]">Sign in</button>
+                  <div class="flex items-center gap-3 my-5 text-[11px] font-mono uppercase tracking-[0.18em] text-slate-400"><span class="flex-1 h-px bg-zinc-950/10"></span>or<span class="flex-1 h-px bg-zinc-950/10"></span></div>
+                  <button class="w-full h-11 inline-flex items-center justify-center gap-2 rounded-[6px] border border-zinc-950/15 bg-white hover:bg-slate-50 font-proxima text-[13.5px] text-slate-800">Continue with NY.gov ID</button>
+                </div>
+              </div>
+
+              <!-- ════════ Section toolbar (edit mode) ════════ -->
+              <div class="col-span-12 md:col-span-6 mt-4" id="section-toolbar" data-dms-section="section-toolbar">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">06</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Section toolbar · edit mode</h2>
+                </div>
+                <div class="rounded-[8px] border-2 border-[#FACC15] bg-white shadow-sm overflow-hidden relative">
+                  <span class="absolute -top-2.5 left-3 inline-flex items-center gap-1 h-5 px-2 rounded text-[10px] font-mono uppercase tracking-wider bg-[#FACC15] text-[#0F1722]">EDITING</span>
+                  <div class="h-11 px-3 flex items-center gap-2 border-b border-zinc-950/10 bg-amber-50/40">
+                    <svg class="size-3.5 text-slate-400 cursor-grab" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.25"/><circle cx="15" cy="6" r="1.25"/><circle cx="9" cy="12" r="1.25"/><circle cx="15" cy="12" r="1.25"/><circle cx="9" cy="18" r="1.25"/><circle cx="15" cy="18" r="1.25"/></svg>
+                    <span class="font-display font-medium text-[14px] text-[#2D3E4C] flex-1">Total congestion cost</span>
+                    <button class="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.21 4.98L17.62 3.58C18.39 2.81 19.65 2.81 20.42 3.58C21.19 4.35 21.19 5.61 20.42 6.38L19.02 7.79M16.21 4.98L10.98 10.22"/></svg></button>
+                    <button class="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M21.54 11.05C21.85 11.47 22 11.68 22 12C22 12.32 21.85 12.53 21.54 12.96C20.18 14.87 16.69 19 12 19C7.31 19 3.82 14.87 2.46 12.96C2.15 12.53 2 12.32 2 12"/></svg></button>
+                    <button class="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-slate-100 text-slate-500"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z"/></svg></button>
+                  </div>
+                  <div class="p-6 grid grid-cols-3 gap-3 text-[12px] text-slate-600">
+                    <div><span class="font-mono uppercase tracking-wider text-[10px] text-slate-500 block mb-1">size</span>"6" (half row)</div>
+                    <div><span class="font-mono uppercase tracking-wider text-[10px] text-slate-500 block mb-1">type</span>Card</div>
+                    <div><span class="font-mono uppercase tracking-wider text-[10px] text-slate-500 block mb-1">source</span>npmrds_tmc_v2025</div>
+                  </div>
+                  <button class="absolute -bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 h-7 bg-[#1F3F8F] text-white font-display uppercase text-[10.5px] tracking-wide rounded-[6px]"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 4V20"/><path d="M4 12H20"/></svg>Insert below</button>
+                </div>
+              </div>
+
+              <!-- ════════ Page archetypes (size 12) — full inventory ════════ -->
+              <div class="col-span-12 mt-6" id="archetypes" data-dms-section="archetypes">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">07</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Page archetypes</h2>
+                </div>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                  <table class="w-full text-[13px]">
+                    <thead class="bg-slate-50/80 border-b border-zinc-950/10">
+                      <tr>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">Archetype</th>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">Container</th>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">Alignment</th>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">Padding</th>
+                        <th class="px-3 py-2 text-left font-display uppercase text-[11px] tracking-wide text-slate-600">When · example</th>
+                      </tr>
+                    </thead>
+                    <tbody class="font-proxima text-[13px] text-slate-700">
+                      <tr class="border-b border-zinc-950/05">
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Form</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">narrow · 480</td>
+                        <td class="px-3 py-2">centred (both axes)</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">compact · 32</td>
+                        <td class="px-3 py-2">Sign in / sign up / request access — <a href="../pages/login.html" class="tny-link">login.html</a>.</td>
+                      </tr>
+                      <tr class="border-b border-zinc-950/05">
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Data dashboard</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">data · 1480</td>
+                        <td class="px-3 py-2">left-aligned</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">comfortable · 48</td>
+                        <td class="px-3 py-2">MAP-21, congestion, work zones — <a href="../pages/map-21.html" class="tny-link">map-21.html</a>.</td>
+                      </tr>
+                      <tr class="border-b border-zinc-950/05">
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Report template</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">data · 1480</td>
+                        <td class="px-3 py-2">left-aligned</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">comfortable · 48</td>
+                        <td class="px-3 py-2">Saved chart layouts — <a href="../pages/floating-car.html" class="tny-link">floating-car.html</a>.</td>
+                      </tr>
+                      <tr class="border-b border-zinc-950/05">
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Editorial · doc</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">prose · 720</td>
+                        <td class="px-3 py-2">left-aligned · TOC</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">roomy · 72</td>
+                        <td class="px-3 py-2">Long-form docs, methodology — <a href="../pages/docs-overview.html" class="tny-link">docs-overview.html</a>.</td>
+                      </tr>
+                      <tr class="border-b border-zinc-950/05">
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Workbench</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">data · 1480 + full-bleed</td>
+                        <td class="px-3 py-2">edge-to-edge canvas</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">0 · canvas</td>
+                        <td class="px-3 py-2">Author-edit views, dense map workbenches.</td>
+                      </tr>
+                      <tr class="border-b border-zinc-950/05">
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Split · list + detail</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">split · 1024</td>
+                        <td class="px-3 py-2">two equal panes</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">comfortable · 48</td>
+                        <td class="px-3 py-2">Source catalog, segment browsers.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-3 py-2 font-medium text-[#0F1722]">Catalog · Marketing</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">marketing · 1280</td>
+                        <td class="px-3 py-2">centred</td>
+                        <td class="px-3 py-2 font-mono text-[12px]">feature · 96</td>
+                        <td class="px-3 py-2">Landing, getting-started — <a href="../pages/landing.html" class="tny-link">landing.html</a>, <a href="../pages/getting-started.html" class="tny-link">getting-started.html</a>.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- ════════ Dataset catalog · category rail + source cards ════════ -->
+              <div class="col-span-12 mt-6" id="dataset-catalog" data-dms-section="dataset-catalog">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">08</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Dataset catalog · rail + cards</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">The <span class="tny-mono">datasets.datasetsList</span> chrome (DatasetsList/index.jsx): a category rail + searchable source cards. Each card is a configured <span class="tny-mono">dataCard</span> — a prominent top-level <strong class="font-semibold text-slate-700">category</strong> pill (color-coded by area) + a source-type icon (GIS/CSV/Internal), the subcategory + geom·rows·views·vintage meta, and a structured last-updated. One surface serves both roles: per-card edit and the hidden-category buckets are auth-gated, tagged with the <span class="tny-mono">admin</span> Pill. Full page: <a href="../pages/datasets-catalog.html" class="tny-link">datasets-catalog.html</a>.</p>
+                <div class="grid grid-cols-12 gap-4">
+                  <!-- category rail (condensed) -->
+                  <aside class="col-span-12 md:col-span-4">
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4">
+                      <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500 mb-2">Browse by area</div>
+                      <a class="flex items-center justify-between px-2 py-1.5 rounded-[6px] bg-[#1F3F8F]/10 text-[#1F3F8F] font-proxima text-[13px] font-semibold"><span>All datasets</span><span class="font-mono text-[11px] tabular-nums">49</span></a>
+                      <div class="mt-1 space-y-0.5">
+                        <a class="flex items-center justify-between px-2 py-1.5 rounded-[6px] hover:bg-slate-50 text-slate-700 font-proxima text-[13px]"><span class="inline-flex items-center gap-2"><span class="size-2 rounded-full bg-[#1F3F8F]"></span>Freight Atlas</span><span class="font-mono text-[11px] tabular-nums text-slate-400">33</span></a>
+                        <a class="flex items-center justify-between px-2 py-1.5 rounded-[6px] hover:bg-slate-50 text-slate-700 font-proxima text-[13px]"><span class="inline-flex items-center gap-2"><span class="size-2 rounded-full bg-[#B45309]"></span>TSMO</span><span class="font-mono text-[11px] tabular-nums text-slate-400">5</span></a>
+                        <a class="flex items-center justify-between px-2 py-1.5 rounded-[6px] hover:bg-slate-50 text-slate-700 font-proxima text-[13px]"><span class="inline-flex items-center gap-2"><span class="size-2 rounded-full bg-[#37576B]"></span>NPMRDS</span><span class="font-mono text-[11px] tabular-nums text-slate-400">5</span></a>
+                      </div>
+                      <div class="mt-3 pt-3 border-t border-dashed border-[#CA8A04]/30">
+                        <div class="flex items-center gap-2 mb-1.5"><span class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">Hidden</span><span class="inline-flex items-center px-1.5 h-4 rounded-[3px] text-[9px] font-medium bg-[#0a0e13] text-white font-display uppercase tracking-wide">admin</span></div>
+                        <a class="flex items-center justify-between px-2 py-1 rounded-[6px] hover:bg-slate-50 text-slate-500 font-proxima text-[12.5px]"><span>Sandbox · Inactive</span><span class="font-mono text-[11px] tabular-nums text-slate-400">317</span></a>
+                      </div>
+                    </div>
+                  </aside>
+                  <!-- two source cards -->
+                  <div class="col-span-12 md:col-span-8 grid grid-cols-12 gap-4">
+                    <div class="group col-span-12 sm:col-span-6 relative rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 hover:border-[#37576B] transition-colors">
+                      <button class="absolute top-3 right-3 size-7 inline-flex items-center justify-center rounded-[6px] border border-zinc-950/10 bg-white text-slate-400 opacity-0 group-hover:opacity-100 hover:text-[#1F3F8F]" title="Edit source · admin"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                      <div class="flex items-center gap-2 mb-2">
+                        <span class="inline-flex items-center h-6 px-2.5 rounded-[4px] bg-[#1F3F8F] text-white font-display uppercase text-[11px] tracking-wide">Freight Atlas</span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-[#1F3F8F]/20 bg-[#1F3F8F]/10 font-mono text-[10px] uppercase tracking-wider text-[#0F2D4D]"><!-- icon: Map (GIS) --><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 20 3 17V4l6 3m0 13 6-3m-6 3V7m6 10 6 3V7l-6-3m0 13V4m0 0L9 7"/></svg>GIS</span>
+                      </div>
+                      <div class="font-display font-medium text-[16px] leading-[1.25] text-[#0f1722]">Primary Freight Network</div>
+                      <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400 mt-0.5">primary_freight_network</div>
+                      <div class="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-slate-500"><span class="px-1.5 py-0.5 rounded bg-slate-100">Road Network</span><span>· Line</span><span>· 5,642</span></div>
+                      <div class="mt-3 pt-3 border-t border-zinc-950/05 flex items-center justify-between">
+                        <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Updated <span class="text-slate-600 tabular-nums">Mar 2026</span></span>
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">view →</span>
+                      </div>
+                    </div>
+                    <div class="group col-span-12 sm:col-span-6 relative rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 hover:border-[#37576B] transition-colors">
+                      <button class="absolute top-3 right-3 size-7 inline-flex items-center justify-center rounded-[6px] border border-zinc-950/10 bg-white text-slate-400 opacity-0 group-hover:opacity-100 hover:text-[#1F3F8F]" title="Edit source · admin"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                      <div class="flex items-center gap-2 mb-2">
+                        <span class="inline-flex items-center h-6 px-2.5 rounded-[4px] bg-[#1F3F8F] text-white font-display uppercase text-[11px] tracking-wide">Freight Atlas</span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border border-[#37576B]/20 bg-[#37576B]/10 font-mono text-[10px] uppercase tracking-wider text-[#0F2D4D]"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>CSV</span>
+                      </div>
+                      <div class="font-display font-medium text-[16px] leading-[1.25] text-[#0f1722]">Commodity Flows (OD)</div>
+                      <div class="font-mono text-[10px] uppercase tracking-wider text-slate-400 mt-0.5">transearch_od</div>
+                      <div class="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-slate-500"><span class="px-1.5 py-0.5 rounded bg-slate-100">Commodity Flows</span><span>· Table/OD</span><span>· 184k</span></div>
+                      <div class="mt-3 pt-3 border-t border-zinc-950/05 flex items-center justify-between">
+                        <span class="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-slate-400"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>Updated <span class="text-slate-600 tabular-nums">Jan 2026</span></span>
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-[#1F3F8F]">view →</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ Source page · header + tabs + overview ════════ -->
+              <div class="col-span-12 mt-6" id="source-page" data-dms-section="source-page">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">09</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Source page · header + tabs + overview</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">The single-source page (SourcePage.jsx): a breadcrumb eyebrow (<span class="tny-mono">datasets.breadcrumbs</span> — Data Sources / Area / Source), a header with a version selector (<span class="tny-mono">MultiSelect</span> single) and a <span class="tny-mono">Tabs</span> bar — Overview · Table · Map · Metadata, plus an auth-gated Admin tab. The Overview tab pairs a Lexical description with an at-a-glance metadata list, categories, and downloads. Edit pencils, Add version, and the Admin tab carry the <span class="tny-mono">admin</span> Pill. Full page: <a href="../pages/datasets-source.html" class="tny-link">datasets-source.html</a>.</p>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                  <!-- breadcrumb bar · datasets.breadcrumbs (white, slash separators, underline) -->
+                  <div class="px-4 h-10 flex items-center border-b border-zinc-950/10 font-mono text-[10px] uppercase tracking-[0.18em]">
+                    <span class="inline-flex items-center gap-1.5 text-slate-500"><!-- icon: Database (root) --><svg class="size-4 text-[#37576B] relative -top-[2px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>Data Sources</span>
+                    <span class="text-slate-300 px-2">/</span>
+                    <span class="text-slate-500">Freight Atlas</span>
+                    <span class="text-slate-300 px-2">/</span>
+                    <span class="text-[#0f1722]">Truck Parking Inventory</span>
+                  </div>
+                  <!-- tab bar -->
+                  <div class="px-4 pt-3 flex items-center gap-1 border-b border-zinc-950/10">
+                    <a class="px-4 h-10 inline-flex items-center text-[#0f1722] font-display uppercase text-[13px] tracking-wide relative">Overview<span class="absolute left-0 right-0 -bottom-px h-[3px] bg-[#FACC15]"></span></a>
+                    <a class="px-4 h-10 inline-flex items-center text-slate-600 hover:text-[#0f1722] font-display uppercase text-[13px] tracking-wide">Table</a>
+                    <a class="px-4 h-10 inline-flex items-center text-slate-600 hover:text-[#0f1722] font-display uppercase text-[13px] tracking-wide">Map</a>
+                    <a class="px-4 h-10 inline-flex items-center text-slate-600 hover:text-[#0f1722] font-display uppercase text-[13px] tracking-wide">Metadata</a>
+                    <a class="px-4 h-10 inline-flex items-center gap-1.5 text-slate-400 hover:text-[#0f1722] font-display uppercase text-[13px] tracking-wide">Admin<span class="inline-flex items-center px-1.5 h-4 rounded-[3px] text-[9px] bg-[#0a0e13] text-white tracking-wide">admin</span></a>
+                  </div>
+                  <!-- overview body slice -->
+                  <div class="grid grid-cols-12 gap-4 p-4 bg-slate-50/40">
+                    <div class="col-span-12 md:col-span-8 rounded-[8px] border border-zinc-950/10 bg-white p-5 relative">
+                      <button class="absolute top-3 right-3 size-7 inline-flex items-center justify-center rounded-[6px] border border-zinc-950/10 bg-white text-slate-400 hover:text-[#1F3F8F]" title="Edit description · admin"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+                      <div class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#CA8A04] mb-2">// description</div>
+                      <p class="font-proxima text-[13.5px] leading-[1.65] text-slate-700 max-w-[64ch]">A Lexical-authored description — what the source is, where it came from, and how to use it. Public-readable; the pencil (auth-gated) opens inline editing.</p>
+                    </div>
+                    <div class="col-span-12 md:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white p-4">
+                      <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500 mb-2">At a glance</div>
+                      <dl class="space-y-1.5 font-proxima text-[12.5px]">
+                        <div class="flex justify-between"><dt class="text-slate-500">Type</dt><dd class="text-[#0f1722]">GIS · gis_dataset</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-500">Rows</dt><dd class="text-[#0f1722] font-mono tabular-nums">263</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-500">Versions</dt><dd class="text-[#0f1722] font-mono tabular-nums">2</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-500">Vintage</dt><dd class="text-[#0f1722]">2024</dd></div>
+                      </dl>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ 10 · Data-freshness strip ════════ -->
+              <div class="col-span-12 mt-6" id="freshness" data-dms-section="freshness">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">10</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Data-freshness strip</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">The brand's consistent “as of” signal, and one of the patterns easiest to lose because it reads as per-page chrome. Two sizes, one vocabulary: a <strong>one-line strip</strong> in the page header on every working page, and a <strong>promoted section</strong> on a category landing page where currency is the headline. Both are <span class="tny-mono">metaSM</span> with a status dot; the current, complete value is inked, the qualifiers stay muted. Live on all six NPMRDS pages (<a href="../pages/npmrds-home.html" class="tny-link">npmrds-home.html</a> § 01) and on <a href="../pages/tsmo-home.html" class="tny-link">tsmo-home.html</a> § 03.</p>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5 space-y-5">
+                  <div>
+                    <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500 mb-2">one-line · page header, right-aligned under the action pair</div>
+                    <div class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span class="text-emerald-700 inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-emerald-500 dot-pulse"></span>npmrds speeds</span>
+                      <span class="text-slate-300">·</span><span>complete through <span class="text-[#0f1722]">jun 2026</span></span>
+                      <span class="text-slate-300">·</span><span>jul 2026 partial</span>
+                      <span class="text-slate-300">·</span><span>since jan 2017</span>
+                    </div>
+                  </div>
+                  <div class="border-t border-zinc-950/05 pt-4">
+                    <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500 mb-2">collapsed data row · a category landing page's single statement of its data</div>
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm px-4 py-3 flex flex-wrap items-center gap-x-8 gap-y-3">
+                      <div class="flex items-center gap-3">
+                        <span class="size-2 rounded-full bg-emerald-500 dot-pulse shrink-0"></span>
+                        <div>
+                          <div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">data available</div>
+                          <div class="font-display font-medium text-[18px] leading-[1.25] tabular-nums text-[#0F1722]">Jan 1, 2017 &ndash; Jul 19, 2026</div>
+                        </div>
+                      </div>
+                      <span class="h-8 w-px bg-zinc-950/10 hidden sm:block"></span>
+                      <div>
+                        <div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">observations</div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] tabular-nums text-[#0F1722]">14.38<span class="text-[12.5px] text-slate-500 ml-0.5">billion</span></div>
+                      </div>
+                      <span class="h-8 w-px bg-zinc-950/10 hidden sm:block"></span>
+                      <div>
+                        <div class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">road segments · 2026 map</div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] tabular-nums text-[#0F1722]">52,473<span class="text-[12.5px] text-slate-500 ml-1">TMCs</span></div>
+                      </div>
+                    </div>
+                    <p class="font-proxima text-[12.5px] leading-[1.55] text-slate-600 mt-2"><strong>Three labelled facts</strong>, each a mono label over a <span class="tny-mono">displayXS</span> value, divided by hairlines: <strong>what data you have</strong> (a labelled date range, not a bare one — the label is what makes a reader understand it is the system's extent rather than decoration), <strong>how much of it</strong>, and <strong>what network it is on</strong>. The network vintage <strong>must track the latest data year</strong> — showing a 2025 map beside 2026 data is a silent staleness bug, and the count really does move (2024: 52,029 · 2025: 52,157 · 2026: 52,473). A page carrying this row does <em>not</em> also carry the one-line freshness strip above — saying it twice, six inches apart, is what this variant exists to stop. Live on <a href="../pages/npmrds-home.html" class="tny-link">npmrds-home.html</a>. Product counts (reports in the library, saved routes, region count) deliberately do <em>not</em> belong here — they are not data facts, and each belongs to the section that owns it. <strong>This variant is a data-driven Card, not authored text</strong> — extent, volume and vintage are calc columns on the data itself, so the row cannot go stale. On ClickHouse the whole row is one query in ~0.02s even against a 14-billion-row table: <span class="tny-mono">min(date)</span>/<span class="tny-mono">max(date)</span>/<span class="tny-mono">count()</span> are answered from part metadata when the date column feeds the partition key. Authoring these as static strings is the mistake this note exists to prevent.</p>
+                  </div>
+
+                  <div class="border-t border-zinc-950/05 pt-4">
+                    <div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500 mb-2">promoted · one card per feed + a data-spine strip</div>
+                    <div class="grid grid-cols-12 gap-4">
+                      <div class="col-span-12 sm:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white p-4">
+                        <div class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500"><span class="size-1.5 rounded-full bg-emerald-500 dot-pulse"></span>complete month</div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0F1722] mt-1.5">June 2026</div>
+                        <p class="font-proxima text-[11.5px] leading-[1.5] text-slate-500 mt-0.5">Inked value = the number a reader may quote.</p>
+                      </div>
+                      <div class="col-span-12 sm:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white p-4">
+                        <div class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500"><span class="size-1.5 rounded-full bg-[#E5A646]"></span>in progress</div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0F1722] mt-1.5">July 2026 · partial</div>
+                        <div class="relative h-2 rounded-full bg-slate-100 overflow-hidden mt-2"><div class="absolute inset-y-0 left-0 bg-[#E5A646]" style="width:62%"></div></div>
+                      </div>
+                      <div class="col-span-12 sm:col-span-4 rounded-[8px] border border-zinc-950/10 bg-white p-4">
+                        <div class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500"><span class="size-1.5 rounded-full bg-[#1F3F8F]"></span>continuous history</div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0F1722] mt-1.5">Jan 2017 → Jul 2026</div>
+                        <p class="font-proxima text-[11.5px] leading-[1.5] text-slate-500 mt-0.5">Amber dot = the qualifier, never the headline.</p>
+                      </div>
+                      <div class="col-span-12 rounded-[8px] border border-zinc-950/10 bg-white p-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <span class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">the data spine</span>
+                        <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-[#37576B]"></span><span class="font-mono tabular-nums font-medium">14.38B</span>&nbsp;observations</span>
+                        <!-- The year qualifier is load-bearing: 52,157 is the 2025 TMC map.
+                             The current network is 52,473 (2026), so a bare "52,157 TMC
+                             segments" goes stale and then wrong. Always carry the year. -->
+                        <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-[#1F3F8F]"></span><span class="font-mono tabular-nums font-medium">52,473</span>&nbsp;TMC segments · 2026 map</span>
+                        <span class="inline-flex items-center gap-1.5 font-proxima text-[12.5px] text-slate-700"><span class="size-2 rounded-full bg-emerald-500"></span><span class="font-mono tabular-nums font-medium">11</span>&nbsp;NYSDOT regions</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ 11 · Search-first index with facet chips ════════ -->
+              <div class="col-span-12 mt-6" id="search-index" data-dms-section="search-index">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">11</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Search-first index with facet chips</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">What to build instead of a paginated everything-table once a collection passes a few hundred rows. Search is the page's primary control, not a column filter: a <span class="tny-mono">Filter</span> with <span class="tny-mono">operation:'like'</span> writing <span class="tny-mono">searchParamKey:'search'</span>, plus an <span class="tny-mono">OR</span> group of <span class="tny-mono">like</span> leaves — one per searchable column. Facets are URL-bound page-variable toggles; an empty leaf drops out of the query, so “no chip” means “no constraint”. Chips read their state back off the URL, which is what makes a result set shareable. Live on <a href="../pages/npmrds-reports.html" class="tny-link">npmrds-reports.html</a> (869 rows).</p>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4"><strong>Two placements, one control.</strong> <em>Inline</em> — the card below — when the collection <em>is</em> the page. <em>In a dialog</em> when the page's first job is something else (creating, say) and finding is the second: a slim trigger row in the <span class="tny-mono">header</span> group opens a modal section group (<span class="tny-mono">isModal: true</span> + <span class="tny-mono">modalParamKey</span> + <span class="tny-mono">modalSize:'4xl'</span>) holding this same Filter plus a result list — the trigger is a static Card cell with a <span class="tny-mono">click_publish</span> provider whose <span class="tny-mono">paramKey</span> equals the group's <span class="tny-mono">modalParamKey</span> (<span class="tny-mono">modal-section-group.md</span>). Three consequences to design for, not around: the open flag is an <strong>action param</strong> and never reaches the URL, so a shared link arrives with the query live and the dialog shut — <strong>the closed trigger must report the query and its facets, with one click to reopen</strong>; the dialog <strong>does not paginate</strong>, it shows the top matches, scrolls, and states in its foot how many it withheld; and a modal only <em>behaves</em> as a modal on a published page (in edit mode the group renders inline, which is how authors reach it). <strong>Live</strong> on <a href="../pages/npmrds-reports.html#search-states" class="tny-link">npmrds-reports.html</a> — § 04 there is a state-driver card that puts the real dialog into each state, which beats drawing four pictures that can drift from the component.</p>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-5">
+                  <label class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500 block mb-2">Find a report</label>
+                  <div class="h-11 flex items-center gap-3 rounded-[6px] bg-white border border-[#37576B] ring-2 ring-[#37576B]/15 px-3">
+                    <!-- icon: Search --><svg class="size-[18px] text-[#37576B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17.5 17.5L22 22"/><circle cx="11" cy="11" r="9"/></svg>
+                    <span class="font-proxima text-[15px] text-[#0f1722] flex-1">bridge</span>
+                    <button class="size-6 rounded flex items-center justify-center text-slate-400 hover:bg-slate-100"><!-- icon: XMark --><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18 18 6M6 6l12 12"/></svg></button>
+                  </div>
+                  <div class="mt-4 pt-4 border-t border-zinc-950/05 flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 mr-1">narrow by</span>
+                    <button class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[#37576B] bg-[#37576B] text-white font-mono text-[10.5px] uppercase tracking-[0.16em]"><!-- icon: Check --><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m4.5 12.75 6 6 9-13.5"/></svg>boolean · on</button>
+                    <button class="h-7 px-2.5 inline-flex items-center rounded-[4px] border border-zinc-950/15 bg-white text-slate-600 font-mono text-[10.5px] uppercase tracking-[0.16em]">boolean · off</button>
+                    <button class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-[#37576B] bg-[#37576B]/10 text-[#1f3450] font-mono text-[10.5px] uppercase tracking-[0.16em]">valued <span class="tabular-nums normal-case tracking-normal font-medium">8</span><!-- icon: XMark --><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 18 18 6M6 6l12 12"/></svg></button>
+                    <button class="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-zinc-950/15 bg-white text-slate-600 font-mono text-[10.5px] uppercase tracking-[0.16em]">unset <!-- icon: CaretDown --><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button>
+                    <a class="ml-auto font-mono text-[10px] uppercase tracking-[0.18em] text-[#37576B]">clear all</a>
+                  </div>
+                  <div class="mt-4 pt-4 border-t border-zinc-950/05 rounded-[8px] border border-zinc-950/10 overflow-hidden">
+                    <div class="px-4 py-3 hover:bg-slate-50 flex items-start gap-3">
+                      <span class="mt-1 size-2.5 rounded-full bg-[#1F3F8F] shrink-0"></span>
+                      <div class="min-w-0 flex-1">
+                        <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0F1722]">Result row · title, badge, snippet, entity chips</div>
+                        <p class="font-proxima text-[12.5px] leading-[1.55] text-slate-600 mt-1">A row, not a card: at three hundred results a card grid forces scrolling that a row list doesn't. Cards are for the curated subset.</p>
+                      </div>
+                      <div class="text-right hidden sm:block shrink-0"><div class="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-400">updated</div><div class="font-mono text-[12px] tabular-nums text-slate-600">2026-07-14</div></div>
+                    </div>
+                    <div class="px-4 py-3 border-t border-zinc-950/05 flex items-center justify-between">
+                      <span class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500">showing 1–4 of 4</span>
+                      <div class="flex items-center gap-1"><span class="size-7 rounded flex items-center justify-center font-mono text-[12px] tabular-nums bg-[#37576B] text-white">1</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ 12 · Map workbench with measure-context panel ════════ -->
+              <div class="col-span-12 mt-6" id="map-workbench" data-dms-section="map-workbench">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">12</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Map workbench · controls left, context right</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">A full-bleed <span class="tny-mono">Map</span> section in a <span class="tny-mono">workbench</span> LayoutGroup with <span class="tny-mono">group.full_width:'show'</span> — <strong>both halves are required</strong>, the variant alone still caps at the brand width. Everything else floats over the canvas: <strong>controls top-left</strong>, <strong>context top-right</strong> (what the measure means, its unit, its formula, the distribution of the values actually on screen, the legend breaks, and last a <strong>get-to-a-segment</strong> group — the search plus any jump-to lists), <strong>chrome bottom-left</strong>, <strong>download bottom-right</strong>. <strong>The split is filter vs. select:</strong> a control that changes what the map draws goes left; a search that picks one feature out of what is already drawn goes right, with the other affordances that end at a popup. Panel chrome is the shipped component's, not invented: <span class="tny-mono">w-80</span> · <span class="tny-mono">rounded-lg</span> · <span class="tny-mono">bg-white/95</span> · a <strong>light</strong> <span class="tny-mono">h-10</span> header (<span class="tny-mono">bg-zinc-50/80</span>, title <span class="tny-mono">text-sm font-medium text-zinc-700</span>) — see <span class="tny-mono">patterns/mapeditor/section/map.theme.js</span>. Reference prose stays in ordinary <span class="tny-mono">content</span> bands below the fold, not in a panel.</p>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4"><strong>Ordering inside the controls panel:</strong> the always-on filters first, then <strong>the measure selector with its dependent controls in the same tinted band</strong>, placed <strong>last</strong> so the tint runs to the panel's bottom edge (<span class="tny-mono">border-t</span> only — a bottom border doubles the panel's own). <strong>The band is grey, not brand amber:</strong> <span class="tny-mono">bg-zinc-100</span> + <span class="tny-mono">border-zinc-950/15</span>, group label <span class="tny-mono">text-zinc-600</span> against the <span class="tny-mono">zinc-500</span> of ordinary control labels. Amber was tried here and is too loud inside a dense panel — and it competes with <span class="tny-mono">blue-600</span> for meaning. <strong>Keep a control panel to one colour, and spend it on selection.</strong> Grouping is then carried by surface, border and label weight, which is what those are for. Splitting the measure from its own controls to opposite ends of the panel — an earlier revision of this pattern — makes the dependency invisible and is what this replaces. Live on <a href="../pages/npmrds-macro.html" class="tny-link">npmrds-macro.html</a> and <a href="../pages/freight-atlas-map.html" class="tny-link">freight-atlas-map.html</a>.</p>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                  <div class="relative h-[360px] tny-map">
+                    <!-- decorative --><svg viewBox="0 0 900 360" preserveAspectRatio="none" class="absolute inset-0 w-full h-full">
+                      <path d="M 80 150 L 300 142 L 520 152 L 700 132 L 840 200" stroke="#1a9850" stroke-width="4" fill="none"/>
+                      <path d="M 520 152 L 540 240" stroke="#fc8d59" stroke-width="3.5" fill="none"/>
+                      <path d="M 300 142 L 290 60" stroke="#fee08b" stroke-width="3" fill="none"/>
+                    </svg>
+                    <!-- controls · production chrome (light header) + the amber measure group.
+                         Always-on first, then the measure WITH its dependants in one tint. -->
+                    <div class="absolute top-3 left-3 w-56 rounded-lg border border-zinc-950/10 bg-white/95 shadow-lg overflow-hidden">
+                      <div class="h-8 px-2.5 flex items-center gap-2 border-b border-zinc-950/10 bg-zinc-50/80"><span class="text-[12px] font-medium text-zinc-700 flex-1">controls</span><span class="px-1.5 h-4 inline-flex items-center rounded-full bg-blue-600 text-white text-[9px] font-semibold tabular-nums">2025</span></div>
+                      <div class="p-2.5 border-b border-zinc-950/05"><div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500">always-on filters</div><div class="mt-1 grid grid-cols-2 gap-1"><div class="h-6 rounded border border-zinc-950/10 bg-white"></div><div class="h-6 rounded border border-zinc-950/10 bg-white"></div><div class="h-6 rounded border border-zinc-950/10 bg-white"></div><div class="h-6 rounded border border-zinc-950/10 bg-white"></div></div></div>
+                      <!-- last block, so the tint runs to the panel's bottom edge: border-t only -->
+                      <div class="p-2.5 bg-zinc-100 border-t border-zinc-950/15">
+                        <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-600 mb-1">measure</div>
+                        <div class="h-7 px-2 flex items-center rounded-md border border-zinc-950/20 bg-white text-[11.5px] font-medium text-zinc-800">the measure</div>
+                        <div class="mt-2 pt-2 border-t border-zinc-950/10"><div class="flex items-center gap-2"><span class="text-[9px] font-semibold uppercase tracking-wider text-zinc-600">for it</span><span class="h-px flex-1 bg-zinc-950/10"></span></div><div class="mt-1 flex gap-1"><span class="h-5 px-1.5 rounded bg-blue-600 text-white text-[9px] font-medium uppercase inline-flex items-center">a</span><span class="h-5 px-1.5 rounded border border-zinc-950/10 bg-white text-zinc-600 text-[9px] uppercase inline-flex items-center">b</span></div></div>
+                      </div>
+                    </div>
+                    <div class="absolute top-3 right-3 w-56 rounded-lg border border-zinc-950/10 bg-white/95 shadow-lg overflow-hidden">
+                      <div class="h-8 px-2.5 flex items-center gap-2 border-b border-zinc-950/10 bg-zinc-50/80"><!-- icon: Info --><svg class="size-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span class="text-[12px] font-medium text-zinc-700 flex-1">context</span><button class="h-5 px-1.5 inline-flex items-center rounded border border-zinc-950/15 text-[9px] uppercase tracking-wider text-zinc-600">data</button></div>
+                      <div class="p-2.5 border-b border-zinc-950/05"><p class="font-proxima text-[11.5px] leading-[1.5] text-slate-600">Definition, unit and formula for the measure currently drawn.</p></div>
+                      <div class="p-2.5 border-b border-zinc-950/05"><div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">value distribution</div><!-- decorative --><svg viewBox="0 0 200 40" class="w-full h-[40px] block"><rect x="4" y="16" width="20" height="24" fill="#1a9850"/><rect x="26" y="6" width="20" height="34" fill="#91cf60"/><rect x="48" y="12" width="20" height="28" fill="#91cf60"/><rect x="70" y="22" width="20" height="18" fill="#fee08b"/><rect x="92" y="28" width="20" height="12" fill="#fc8d59"/><rect x="114" y="33" width="20" height="7" fill="#d73027"/><line x1="86" y1="0" x2="86" y2="40" stroke="#0F1722" stroke-dasharray="3 2"/></svg></div>
+                      <div class="p-2.5 border-b border-zinc-950/05"><div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">legend · server-side breaks</div><div class="flex items-center gap-0.5"><span class="block w-6 h-2 rounded-sm bg-[#1a9850]"></span><span class="block w-6 h-2 rounded-sm bg-[#91cf60]"></span><span class="block w-6 h-2 rounded-sm bg-[#fee08b]"></span><span class="block w-6 h-2 rounded-sm bg-[#fc8d59]"></span><span class="block w-6 h-2 rounded-sm bg-[#d73027]"></span></div></div>
+                      <div class="p-2.5 border-t border-zinc-950/05"><div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">get to a segment</div><div class="h-6 px-2 flex items-center gap-1.5 rounded border border-zinc-950/10 bg-zinc-50"><!-- icon: Search --><svg class="size-3 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17.5 17.5L22 22"/><circle cx="11" cy="11" r="9"/></svg><span class="text-[10px] text-zinc-400 truncate">search · selects, doesn't filter</span></div></div>
+                    </div>
+                    <div class="absolute bottom-3 left-3 h-8 px-3 rounded-[8px] border border-zinc-950/10 bg-white shadow-lg flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500"><span class="text-emerald-700 inline-flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-emerald-500 dot-pulse"></span>freshness strip</span><span class="text-slate-300">·</span><span>basemap</span><span class="text-slate-300">·</span><span>zoom-to</span></div>
+                    <div class="absolute bottom-3 right-3 h-8 px-3 rounded-[8px] border border-zinc-950/10 bg-[#12181F] shadow-lg flex items-center gap-2"><!-- icon: Download --><svg class="size-3.5 text-[#FACC15]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg><span class="font-display uppercase text-white text-[11px] tracking-wide">download</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ 13 · Report canvas · route rail + graph-card grid ════════ -->
+              <div class="col-span-12 mt-6" id="report-canvas" data-dms-section="report-canvas">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">13</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Report canvas · rail + graph-card grid</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">A page whose sections all bind to one selection held in a rail. <strong>Where the rail comes from:</strong> it is the page's <strong>side content</strong> region — the “Show Content Sidebar” page setting plus the <span class="tny-mono">sidebar</span> section group — <em>not</em> a grid column, and it has two named styles: the default card rail and <span class="tny-mono">flush</span> (no padding, hugging the content's left edge, full tab height) for a rail that drives the canvas. Both, their wrapper reference and the two requirements <span class="tny-mono">flush</span> puts on a page (Full Width band; header as a section in the content column, so the header is no longer full width) are in <a href="layouts.html#content-sidebar" class="tny-link">layouts § 09</a> and <a href="components.html#navigation" class="tny-link">components § Content Sidebar</a>. <strong>Where its controls come from:</strong> a control rail earns two default buttons — one per half of the job, here Add Route and Add Graph — and each opens a picker modal that gathers a selection and hands it back without writing; everything per-item waits inside the row's open-out, two affordances at most in the row itself. <strong>That page is interactive</strong> — the rail, both modals and every per-route control are live there, because a control surface and a two-step picker can't be judged from a still; its § 03 keeps only what interaction can't carry (what each control writes, and the rules). The rail may host authored content beside the component; the rail↔canvas column split lives in the <strong>pages theme</strong> (<span class="tny-mono">pages.sectionGroup</span>), not in the shared <span class="tny-mono">layoutGroup</span>, and the wrapper must be <span class="tny-mono">items-stretch</span> — <strong>not</strong> <span class="tny-mono">items-start</span> — or the rail column collapses to content height and its inner <span class="tny-mono">sticky</span> has no room to pin (<span class="tny-mono">adding-an-in-page-nav-rail.md</span> is explicit; an earlier revision of this sentence had it backwards and the mockup's rail was measurably inert). Wrap <em>all</em> rail blocks in ONE sticky container — two siblings each pinned at the same <span class="tny-mono">top</span> overlap. <strong>The graph card:</strong> one-line header — title in <span class="tny-mono">cardTitleSM</span> (15/500, rendered sentence-case; sentence-case is a legal text-transform modifier, so no new token) · quick-control pills · kebab — no section title above it; legend <em>below</em> the plot, left-aligned, never in the right gutter; exactly one muted attribution line, truncated not wrapped. Live on <a href="../pages/npmrds-report.html" class="tny-link">npmrds-report.html</a>.</p>
+                <div class="grid grid-cols-12 gap-4 items-start">
+                  <div class="col-span-12 md:col-span-4">
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                      <div class="h-9 px-3 flex items-center gap-2 bg-[#12181F]"><span class="font-display uppercase text-white text-[12px] tracking-wide flex-1">selection rail</span><span class="px-1.5 h-4 inline-flex items-center rounded-full bg-white/10 text-white font-mono text-[9px] tabular-nums">4</span></div>
+                      <div class="divide-y divide-zinc-950/05">
+                        <div class="px-3 py-2">
+                          <div class="flex items-center gap-2 min-w-0"><span class="size-3 rounded-full bg-[#1F3F8F] shrink-0"></span><span class="font-proxima text-[13px] font-semibold text-slate-700 truncate flex-1 min-w-0" title="A deliberately long descriptive route name that must truncate, not wrap">Long descriptive name · truncates</span></div>
+                          <div class="pl-5 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-400 tabular-nums mt-0.5">9 units · 2.0 mi · date range</div>
+                          <div class="pl-5 mt-1.5 flex gap-1"><span class="h-5 px-1.5 inline-flex items-center rounded bg-[#37576B] text-white font-mono text-[9.5px] uppercase tracking-wider">graph 1</span><span class="h-5 px-1.5 inline-flex items-center rounded border border-zinc-950/15 bg-white text-slate-500 font-mono text-[9.5px] uppercase tracking-wider">graph 2</span></div>
+                        </div>
+                        <div class="px-3 py-2">
+                          <div class="flex items-center gap-2 min-w-0"><span class="size-3 rounded-full bg-[#E5A646] shrink-0"></span><span class="font-proxima text-[13px] font-semibold text-slate-700 truncate flex-1 min-w-0">Second selection</span><span class="h-5 px-1.5 inline-flex items-center rounded bg-[#E5A646]/20 text-[#8a5f03] font-mono text-[9.5px] uppercase tracking-wider shrink-0">unused</span></div>
+                          <div class="pl-5 font-proxima text-[11px] text-slate-500 mt-1">Assigned to nothing yet — say so, don't hide it.</div>
+                        </div>
+                      </div>
+                      <div class="px-3 py-2 border-t border-zinc-950/05 bg-slate-50 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400">view mode · read-only</div>
+                    </div>
+                  </div>
+                  <div class="col-span-12 md:col-span-8">
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm overflow-hidden">
+                      <div class="h-10 px-4 flex items-center gap-2 border-b border-zinc-950/08">
+                        <span class="font-display font-medium text-[15px] text-[#0f1722] truncate">The card header is the title</span>
+                        <span class="h-5 px-1.5 inline-flex items-center rounded bg-slate-100 font-mono text-[9.5px] uppercase tracking-wider text-slate-500 shrink-0">graph 1</span>
+                        <span class="flex-1"></span>
+                        <button class="h-6 px-2 inline-flex items-center gap-1 rounded-[4px] border border-zinc-950/12 bg-white font-mono text-[10px] uppercase tracking-wider text-slate-600">measure <!-- icon: CaretDown --><svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button>
+                        <button class="h-6 px-2 inline-flex items-center gap-1 rounded-[4px] border border-zinc-950/12 bg-white font-mono text-[10px] uppercase tracking-wider text-slate-600">mode <!-- icon: CaretDown --><svg class="size-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button>
+                        <button class="size-6 rounded flex items-center justify-center text-slate-400 hover:bg-slate-100 shrink-0"><!-- icon: More --><svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg></button>
+                      </div>
+                      <div class="px-4 pt-4">
+                        <!-- decorative --><svg viewBox="0 0 560 130" class="w-full h-[130px] block">
+                          <line x1="34" y1="8" x2="34" y2="108" stroke="#e2e8f0"/><line x1="34" y1="108" x2="552" y2="108" stroke="#cbd5e1"/><line x1="34" y1="58" x2="552" y2="58" stroke="#f1f5f9"/>
+                          <path d="M 44 94 L 130 84 L 210 54 L 300 70 L 390 34 L 470 60 L 545 90" fill="none" stroke="#1F3F8F" stroke-width="2"/>
+                          <path d="M 44 98 L 130 90 L 210 68 L 300 78 L 390 54 L 470 74 L 545 96" fill="none" stroke="#E5A646" stroke-width="2"/>
+                        </svg>
+                      </div>
+                      <div class="px-4 pb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                        <span class="inline-flex items-center gap-1.5 font-proxima text-[12px] text-slate-700"><span class="w-3.5 h-[3px] rounded-full bg-[#1F3F8F]"></span>legend sits below the plot</span>
+                        <span class="inline-flex items-center gap-1.5 font-proxima text-[12px] text-slate-700"><span class="w-3.5 h-[3px] rounded-full bg-[#E5A646]"></span>left-aligned, route-coloured</span>
+                      </div>
+                      <div class="px-4 py-1.5 border-t border-zinc-950/05 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-400 truncate">one attribution line · source · view · as-of · truncated, never wrapped</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ 14 · Preview plate · the shape of a report ════════ -->
+              <div class="col-span-12 mt-6" id="preview-plate" data-dms-section="preview-plate">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">14</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">Preview plate · the shape of a report</h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">A card that offers a report — a template to start from, or a finished example to read — carries a <strong>4:5 plate tile at 1/4 of the card width, on the left</strong>, with the text to its right. It answers “how much report is this, and what's in it” before a word is read. <strong>Size is the whole trick:</strong> the first cut ran the plate full-width above the text at 16:10 and it dominated the card, pushing the description below the fold and stretching the band to twice its necessary height — the legacy home page's 64px tile had the proportion right all along. The mono line under the title names the mix, truncated with a <span class="tny-mono">title</span> tooltip (the tile carries the same tooltip). <strong>Content, in preference order:</strong> a captured <span class="tny-mono">thumbnail</span> image cell when one exists at usable resolution → a <strong>layout-derived shape</strong> drawn from the report's own section grid → the “no preview” tile. The legacy NPMRDS thumbnails are real but are <strong>50 × 50 px</strong> base64 PNGs (measured), which is a 64px tile, not a plate — so the shape is today's default and a re-capture is an escalation, not an assumption. Row lists get no plate: a 56px chip beside a title you already know earns nothing.
+                  <strong>Grouping:</strong> past about six cards a flat shelf stops being scannable — split it into typed sub-sections, each a <span class="tny-mono">col-span-12</span> lexical head (numeral · name · rule · count, then one or two lines on when to reach for that type) followed by its cards as <em>siblings in the same band grid</em>. A full-width section forces the next row, so the groups separate themselves with no nesting (contract: a wrapper that contains sections is a band, not a section). The head's copy is also what lets each card's description stay about the template rather than about the family, and it retires the per-card category chip. Live on <a href="../pages/npmrds-reports.html#templates" class="tny-link">npmrds-reports.html</a> (16 plates).</p>
+                <div class="grid grid-cols-12 gap-4">
+                  <div class="col-span-12 md:col-span-4">
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm h-full flex gap-4 p-5">
+                      <div class="w-1/4 shrink-0">
+                        <div class="aspect-[4/5] rounded-[4px] border border-zinc-950/10 bg-[#ECEEF2] p-1" title="2 map · 4 bar · 1 line · 3 grid · 1 table"><svg viewBox="0 0 100 125" class="w-full h-full" preserveAspectRatio="none"><rect x="0.6" y="0.6" width="98.8" height="22.6" rx="0.7" fill="#37576B" fill-opacity=".45"/><rect x="0.6" y="24.4" width="48.8" height="12.2" rx="0.7" fill="#94C24E" fill-opacity=".38"/><rect x="50.6" y="24.4" width="48.8" height="12.2" rx="0.7" fill="#94a3b8" fill-opacity=".32"/><rect x="0.6" y="37.8" width="98.8" height="9.2" rx="0.7" fill="#E5A646" fill-opacity=".38"/><rect x="0.6" y="48.2" width="98.8" height="15.2" rx="0.7" fill="#E5A646" fill-opacity=".38"/><rect x="0.6" y="64.6" width="98.8" height="10.7" rx="0.7" fill="#E5A646" fill-opacity=".38"/><rect x="0.6" y="76.5" width="98.8" height="21.1" rx="0.7" fill="#37576B" fill-opacity=".45"/><rect x="0.6" y="98.8" width="32.1" height="15.2" rx="0.7" fill="#6F6F6F" fill-opacity=".3"/><rect x="33.9" y="98.8" width="32.1" height="15.2" rx="0.7" fill="#6F6F6F" fill-opacity=".3"/><rect x="67.3" y="98.8" width="32.1" height="15.2" rx="0.7" fill="#6F6F6F" fill-opacity=".3"/><rect x="0.6" y="115.2" width="98.8" height="9.2" rx="0.7" fill="#E5A646" fill-opacity=".38"/></svg></div>
+                      </div>
+                      <div class="flex-1 min-w-0 flex flex-col">
+                        <div class="flex items-center gap-1.5 flex-wrap"><span class="inline-flex items-center h-5 px-1.5 rounded-[3px] border border-[#CA8A04]/30 bg-[#CA8A04]/8 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#8a5f03]">category</span> <span class="inline-flex items-center h-5 px-1.5 rounded-[3px] border border-zinc-950/15 bg-slate-50 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">difficulty</span></div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0F1722] mt-1.5">Plate · derived shape</div>
+                        <div class="font-mono text-[9px] tabular-nums text-slate-400 truncate mt-1" title="2 map · 4 bar · 1 line · 3 grid · 1 table">2 map · 4 bar · 1 line · 3 grid · 1 table</div>
+                        <p class="font-proxima text-[12.5px] leading-[1.55] text-slate-600 mt-1.5 flex-1">Column spans are true to the stored layout; row heights are scaled so the whole report fits, which is what makes density comparable across cards.</p>
+                        <div class="mt-3 pt-2.5 border-t border-zinc-950/05 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+                          <span class="tabular-nums">1 route · 11 graphs</span>
+                          <span class="ml-auto shrink-0 text-[#1F3F8F]">use template →</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-span-12 md:col-span-4">
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm h-full flex gap-4 p-5">
+                      <div class="w-1/4 shrink-0">
+                        <div class="aspect-[4/5] rounded-[4px] border border-zinc-950/10 bg-[#ECEEF2] p-1 flex items-center justify-center">
+                          <span class="text-slate-300"><!-- icon: Report --><svg class="size-5" viewBox="0 0 32 32" fill="currentColor"><path d="M31,31.36H1c-0.199,0-0.36-0.161-0.36-0.36V1c0-0.199,0.161-0.36,0.36-0.36h30c0.199,0,0.36,0.161,0.36,0.36v30C31.36,31.199,31.199,31.36,31,31.36z M1.36,30.64h29.28V9.869L17.255,23.255c-0.142,0.141-0.369,0.141-0.509,0L10,16.509l-8.64,8.64C1.36,25.149,1.36,30.64,1.36,30.64z M1.36,9.36v14.771l8.386-8.385c0.141-0.141,0.368-0.141,0.509,0L17,22.491L30.131,9.36H1.36z M1.36,8.64h29.28V1.36H1.36V8.64z"/></svg></span>
+                        </div>
+                      </div>
+                      <div class="flex-1 min-w-0 flex flex-col">
+                        <div class="flex items-center gap-1.5 flex-wrap"><span class="inline-flex items-center h-5 px-1.5 rounded-[3px] border border-zinc-950/15 bg-slate-50 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">no preview</span></div>
+                        <div class="font-display font-medium text-[18px] leading-[1.25] text-[#0F1722] mt-1.5">Plate · empty</div>
+                        <div class="font-mono text-[9px] tabular-nums text-slate-400 truncate mt-1">no layout recorded</div>
+                        <p class="font-proxima text-[12.5px] leading-[1.55] text-slate-400 mt-1.5 flex-1">Neither a thumbnail nor a layout to derive from. The tile keeps its footprint so the row stays on rhythm, and says what is missing rather than showing a broken image.</p>
+                        <div class="mt-3 pt-2.5 border-t border-zinc-950/05 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.18em] text-slate-500">
+                          <span class="tabular-nums">— · —</span>
+                          <span class="ml-auto shrink-0 text-[#1F3F8F]">open →</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-span-12 md:col-span-4">
+                    <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm h-full p-5">
+                      <div class="font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-500 mb-2">family fills · large areas only</div>
+                      <div class="flex flex-col gap-2 mb-4">
+                        <span class="inline-flex items-center gap-2 font-proxima text-[12.5px] text-slate-700"><span class="size-3 rounded-sm border border-zinc-950/10 bg-[#37576B]/55"></span>map · steel .45</span>
+                        <span class="inline-flex items-center gap-2 font-proxima text-[12.5px] text-slate-700"><span class="size-3 rounded-sm border border-zinc-950/10 bg-[#E5A646]/55"></span>bar · cat-2 .38</span>
+                        <span class="inline-flex items-center gap-2 font-proxima text-[12.5px] text-slate-700"><span class="size-3 rounded-sm border border-zinc-950/10 bg-[#94C24E]/55"></span>line · cat-3 .38</span>
+                        <span class="inline-flex items-center gap-2 font-proxima text-[12.5px] text-slate-700"><span class="size-3 rounded-sm border border-zinc-950/10 bg-[#6F6F6F]/55"></span>grid · cat-1 .30</span>
+                        <span class="inline-flex items-center gap-2 font-proxima text-[12.5px] text-slate-700"><span class="size-3 rounded-sm border border-zinc-950/10 bg-[#94a3b8]/55"></span>table · compare · slate .32</span>
+                      </div>
+                      <p class="font-proxima text-[12.5px] text-slate-600 leading-[1.55]">The categorical set is specified for series <em>marks</em>. As a large-area fill it must be dropped to .30–.45 or a wall of plates reads as confetti — cat-4 magenta is dropped entirely and comparison boxes join the table family. Legend swatches invert the rule: at 10px they need <strong>.55 and a hairline border</strong> to be visible at all. Same hues, two saturations, stated on purpose.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ════════ 15 · View toggle · swap content in place (proposal) ════════ -->
+              <div class="col-span-12 mt-6" id="toggle-swap" data-dms-section="toggle-swap">
+                <div class="mb-3 flex items-center gap-3">
+                  <span class="font-mono text-[10.5px] uppercase tracking-[0.2em] text-[#CA8A04]">15</span>
+                  <span class="h-px w-10 bg-[#CA8A04]/50"></span>
+                  <h2 class="font-display font-semibold text-[28px] text-[#0F1722]">View toggle · swap content in place <span class="inline-flex items-center h-5 px-1.5 ml-1 rounded-[3px] border border-[#CA8A04]/30 bg-[#CA8A04]/8 font-mono text-[9.5px] uppercase tracking-[0.18em] text-[#8a5f03] align-middle">proposal</span></h2>
+                </div>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4">Two peer views of one collection (a template shelf vs. a filtered table of the same library) sharing one header — clicking a two-way toggle swaps which content band renders below it, with no route change and no page remount. Today this pattern's toggle is a plain link between two pages (<a href="../pages/npmrds-reports.html" class="tny-link">npmrds-reports.html</a> ↔ <a href="../pages/npmrds-reports-list.html" class="tny-link">npmrds-reports-list.html</a>); this entry documents the in-place alternative and is <strong>not yet built</strong> — see <a href="../pages/npmrds-reports-combined.html" class="tny-link">npmrds-reports-combined.html</a> for the working mockup and its full expressibility note.</p>
+                <p class="font-proxima text-[13.5px] text-slate-600 max-w-[820px] leading-[1.6] mb-4"><strong>The closest native mechanism already exists, aimed at a different result.</strong> <span class="tny-mono">sectionGroup.jsx</span>'s <span class="tny-mono">isModal</span> + <span class="tny-mono">modalParamKey</span> gate (the same one <span class="tny-mono">modal-section-group.md</span> §6 documents for the search dialog) already mounts/unmounts a whole band based on <span class="tny-mono">pageState.filters</span>, set by a Card <span class="tny-mono">click_publish</span> provider, with <strong>no URL navigation</strong> — exactly this pattern's requirement. It falls short three ways: the gate checks whether the param is <em>present</em>, not what it <em>equals</em> (no N-way switch); the open state always renders as a <span class="tny-mono">bg-black/50</span> overlay (no inline/in-flow variant); and action params are deliberately in-memory only, so a specific view can't be bookmarked or shared as a link. <strong>Proposed smallest enrichment</strong> (not built): two additive keys beside <span class="tny-mono">isModal</span> — <span class="tny-mono">displayMode:'modal'|'inline'</span> (default <span class="tny-mono">'modal'</span>, so every existing group is unchanged) and <span class="tny-mono">condition:{searchKey,equals}</span> evaluated against any <span class="tny-mono">pageState.filters</span> entry, URL-synced or action. No new registry entry, no bespoke component — the same author-facing config shape an author already uses for the search dialog would build this page: one URL-synced <span class="tny-mono">view</span> page filter written by two toggle cells, two <span class="tny-mono">content</span> groups with <span class="tny-mono">displayMode:'inline'</span> and opposite <span class="tny-mono">condition</span> values. A real side benefit over the static mockup: an unmatched group renders <span class="tny-mono">null</span>, so only the visible band's sections would ever fetch — no double-fetching the template grid and the paginated table on every load.</p>
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white shadow-sm p-4">
+                  <div class="h-10 w-fit shrink-0 inline-flex items-stretch rounded-[6px] border border-zinc-950/15 bg-white overflow-hidden mb-3" role="group" aria-label="Reports view (static)">
+                    <span aria-current="page" class="px-3.5 inline-flex items-center bg-[#37576B] text-white font-display uppercase text-[12px] tracking-wide">Templates</span>
+                    <span class="px-3.5 inline-flex items-center border-l border-zinc-950/10 text-slate-500 font-display uppercase text-[12px] tracking-wide">All reports</span>
+                  </div>
+                  <p class="font-proxima text-[12.5px] leading-[1.55] text-slate-500">Same visual shape as today's link-based toggle — the difference is entirely in what the click does, not how it looks. Live, working example (click it, watch the URL): <a href="../pages/npmrds-reports-combined.html" class="tny-link">npmrds-reports-combined.html</a>.</p>
+                </div>
+              </div>
+
+              </div><!-- /min-w-0 inner content grid -->
+
+              <!-- TOC aside · sticky right rail -->
+              <aside class="hidden lg:block sticky top-4 self-start" data-dms-section="toc">
+                <div class="rounded-[8px] border border-zinc-950/10 bg-white p-4 shadow-sm">
+                  <div class="font-display uppercase text-[11px] tracking-[0.16em] text-slate-500 mb-2">on this page</div>
+                  <a href="#states" class="tny-toc-item active">Section states</a>
+                  <a href="#data-section" class="tny-toc-item">Data section</a>
+                  <a href="#kpi-strip" class="tny-toc-item">KPI strip</a>
+                  <a href="#form-modal" class="tny-toc-item">Form layout</a>
+                  <a href="#auth-login" class="tny-toc-item">Auth · login</a>
+                  <a href="#section-toolbar" class="tny-toc-item">Section toolbar</a>
+                  <a href="#archetypes" class="tny-toc-item">Page archetypes</a>
+                  <a href="#dataset-catalog" class="tny-toc-item">Dataset catalog</a>
+                  <a href="#source-page" class="tny-toc-item">Source page</a>
+                  <a href="#freshness" class="tny-toc-item">Data freshness</a>
+                  <a href="#search-index" class="tny-toc-item">Search-first index</a>
+                  <a href="#map-workbench" class="tny-toc-item">Map workbench</a>
+                  <a href="#report-canvas" class="tny-toc-item">Report canvas</a>
+                  <a href="#preview-plate" class="tny-toc-item">Preview plate</a>
+                  <a href="#toggle-swap" class="tny-toc-item">View toggle · swap in place</a>
+                </div>
+              </aside>
+
+            </div>
+          </div>
+
+          <footer class="w-full bg-white border-t border-zinc-950/10" data-dms-group="footer">
+            <div class="mr-auto w-full max-w-[1480px] pl-12 pr-8 py-4 flex items-center justify-between">
+              <div class="flex gap-6 font-mono text-[10.5px] uppercase tracking-[0.16em] text-slate-500">
+                <a href="theme.html" class="hover:text-slate-900">theme</a>
+                <a href="layouts.html" class="hover:text-slate-900">layouts</a>
+                <a href="grid.html" class="hover:text-slate-900">grid</a>
+                <a href="components.html" class="hover:text-slate-900">components</a>
+                <a href="patterns.html" class="text-slate-900 font-semibold">patterns</a>
+                <span class="text-slate-300">·</span>
+                <a href="../pages/map-21.html" class="hover:text-slate-900">map-21</a>
+                <a href="../pages/getting-started.html" class="hover:text-slate-900">getting-started</a>
+              </div>
+              <span class="font-mono text-[11px] text-slate-500">© NYSDOT · TransportNY DMS v0.2</span>
+            </div>
+          </footer>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../ds-nav.js"></script>
+</body>
+</html>

@@ -651,7 +651,7 @@ upload, publish, delete source, and a section bound to an internal and to an ext
       migration/scripts/*`, `src/themes/transportny/qa_skills/tools/*`,
       `planning/mitigateny/skills/scripts/*`. Each is run dry against the migrated copy before it is
       called ported. Frozen scripts get a header line saying they predate data model 2.
-- [ ] **P7.5 Skills and docs.** `src/dms/skills/` guides that show type strings or ref lists
+- [ ] **P7.5 Skills and docs.** `src/dms/packages/dms-skills/` guides that show type strings or ref lists
       (`creating-pages-from-a-design-pattern.md`, `traversing-dms-pages.md`,
       `registering-a-pattern-type.md`, `uploading-gis-and-tabular-datasets.md`), `src/dms/CLAUDE.md`,
       `documentation/pattern-registry.md`: updated in this phase, not at the end.

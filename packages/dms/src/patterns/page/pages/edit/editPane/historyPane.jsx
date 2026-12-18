@@ -1,4 +1,4 @@
-import React, {Fragment, useContext, useMemo, useState} from 'react'
+import React, {useContext, useMemo, useState} from 'react'
 
 import { ThemeContext, getComponentTheme } from '../../../../../ui/useTheme'
 import { editPanesTheme } from './editPanes.theme'

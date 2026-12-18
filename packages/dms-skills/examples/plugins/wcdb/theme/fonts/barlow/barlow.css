@@ -1,0 +1,16 @@
+/* Barlow (SIL OFL, OFL.txt beside this file). URLs are relative to this folder;
+ * wcdb_theme.js rewrites them to where the plugin's files are served. */
+@font-face { font-family: "Barlow"; font-weight: 300; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-300.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-700.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: italic; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: italic; font-display: swap; size-adjust: 104%;
+  src: url("./Barlow-500-italic.woff2") format("woff2"); }

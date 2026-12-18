@@ -101,8 +101,23 @@ dms section create home --element-type lexical --title "Welcome"
 ### Create a section with initial data
 
 ```bash
-dms section create home --element-type Card --data '{"title": "Feature Card", "element-data": {"heading": "Fast"}}'
+dms section create home --element-type Card --data '{"title": "Feature Card", "element": {"element-data": "{\"heading\": \"Fast\"}"}}'
 ```
+
+The page reads `data.element`; `--element-type` goes there, and `element-data` is JSON text (an object is
+stored as its text). See README.md, Section.
+
+### A button that goes to a section of the same page
+
+Name the target section with an anchor, then link to it from a button in another section's rich text
+(`[Visit us](#visit){button=primary}` through the connector; a `button` node with `path: "#visit"` in Lexical JSON):
+
+```bash
+dms section create home --data ./visit-section.json --anchor visit
+dms section update 42 --anchor visit     # or name an existing section; --anchor "" clears it
+```
+
+An anchor is refused when another section of the page has it.
 
 ## Update Content
 

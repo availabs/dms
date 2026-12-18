@@ -200,6 +200,23 @@ export const layoutSettings = (theme) => {
     },
 
     {
+      label: "Header Bands",
+      type: "inline",
+      controls: [
+        {
+          label: 'Position',
+          type: 'MultiSelect',
+          singleSelectOnly: true,
+          searchable: false,
+          options: [
+            { label: 'below the nav', value: 'below_nav' },
+            { label: 'above the nav', value: 'above_nav' },
+          ],
+          path: `layout.options.headerPosition`,
+        },
+      ]
+    },
+    {
       label: "Layout Styles",
       type: "inline",
       controls:[
@@ -285,6 +302,10 @@ export const layoutSettings = (theme) => {
 export default  {
   "options": {
     "activeStyle": 0,
+    // Where a page's `header` bands render (Layout.jsx): 'below_nav' (between the nav and the content) or
+    // 'above_nav' (the old order: above the nav, full-bleed). Unset reads as 'above_nav', which keeps patterns
+    // that stored their layout options before this existed as they were.
+    "headerPosition": "below_nav",
     "sideNav": {
       "size": "compact",
       "nav": "main",

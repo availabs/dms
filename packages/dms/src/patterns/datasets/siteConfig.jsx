@@ -30,15 +30,6 @@ import internal_table from "./pages/dataTypes/internal_table";
 import file_upload from "./pages/dataTypes/file_upload"
 import { expandDamaDataTypes } from "./pages/dataTypes/defaultPages"
 
-// Two grant lists side by side, neither revoking the other (a per-source override does that, below).
-const unionGrants = (a = {}, b = {}) => {
-    const out = { groups: { ...(a.groups || {}) }, users: { ...(a.users || {}) } };
-    for (const k of ['groups', 'users']) for (const [who, perms] of Object.entries(b[k] || {})) {
-        out[k][who] = [...new Set([...(out[k][who] || []), ...(perms || [])])];
-    }
-    return out;
-};
-
 const datasetsConfig = ({
     app,
     type,
@@ -64,9 +55,11 @@ const datasetsConfig = ({
     // The env this pattern points at holds the grants over its sources (swept there from the pattern).
     const envAuthPermissions = resolveSubdomainAuthPermissions(
         (pattern?.dmsEnvId ? dmsEnvById[pattern.dmsEnvId] : null)?.authPermissions, '');
-    // Whose grants the source rules are judged on: the env's (a source's parent), joined with the pattern's
-    // own (grants made before they were swept onto the env), and the site's.
-    const authOwners = { 'ancestor:dmsenv': unionGrants(authPermissions, envAuthPermissions), site: adminAuthPermissions };
+    // Whose grants the source rules are judged on: the env's (a source's parent) and the site's, as on the server
+    // (routes/auth/owners.js walks source -> env row; a datasets pattern lends no grants of its own, rule 2).
+    // Joining the pattern's grants in here showed "new source" and the edit controls to someone the server refuses
+    // (auth-allow-one-client-check.md, browser check 2026-12-16).
+    const authOwners = { 'ancestor:dmsenv': envAuthPermissions, site: adminAuthPermissions };
     baseUrl = baseUrl === '/' ? '' : baseUrl;
 
 // console.log("siteConfig::props", props)

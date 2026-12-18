@@ -12,9 +12,13 @@
  *        widths?    [1280, 390] by default; each 320 to 1920
  *        full_page? the whole page, cut at DMS_SCREENSHOT_MAX_HEIGHT; else one window, from `y` (default 0)
  *        as_user?   render signed in as the caller (a site page only); otherwise signed out
+ *        draft?     the path is a page's draft through the page editor (dms-mcp gives the edit route, for a page never
+ *                   published or when asked): needs as_user; the editor's own controls (data-dms-edit-chrome) are hidden,
+ *                   and the answer says which it rendered: `rendered: "draft"`, or "published" when the editor sent the
+ *                   caller on to the page (they may not edit it)
  *        site_origin?  the site address the caller sees (the MCP's public host): used when it is one of the site's
- *        → { url, rendered_as, source?, images: [{ width, height, page_height, truncated, scaled, mime, data (base64),
- *            status, blocked }] }
+ *        → { url, rendered_as, rendered?, source?, images: [{ width, height, page_height, truncated, scaled, mime, data (base64),
+ *            status, blocked, final_url, edit_chrome_hidden? }] }
  *   GET  /_dms/screenshot/:app/shots?static_app=<instance>
  *        → { shots: { <file path>: { desktop: ISO time, mobile: ISO time } } }: when each file was last screenshotted,
  *          as the working files (design_check compares it with each file's last change)
@@ -166,6 +170,9 @@ function registerScreenshotRoutes(app, {
       if (!Number.isInteger(y) || y < 0 || y > 100_000) throw bad('y: a whole number of px from the top.');
       const fullPage = body.full_page === true;
       const asUser = body.as_user === true;
+      const draft = body.draft === true;
+      if (draft && !asUser) throw bad('draft: a page\'s draft is shown only to someone who may edit it; give as_user too.');
+      if (draft && body.static_app != null) throw bad('draft: a site page only (a static app has source: "working").');
 
       // what to open, and the origins the page may load from
       const base = await siteOrigin(siteApp, typeof body.site_origin === 'string' ? body.site_origin : null);
@@ -225,7 +232,7 @@ function registerScreenshotRoutes(app, {
       const started = Date.now();
       const images = await run(() => render(url, {
         allowed, siteApp, token, tokenOrigins: asUser ? [target] : [], widths, fullPage, y,
-        maxHeight: L.maxHeight, maxBytes: L.maxBytes, timeoutMs: L.timeoutMs, proxy,
+        maxHeight: L.maxHeight, maxBytes: L.maxBytes, timeoutMs: L.timeoutMs, proxy, hideEditChrome: draft,
       }));
       if (record) {
         let file = record.file;
@@ -245,9 +252,12 @@ function registerScreenshotRoutes(app, {
       res.set('Cache-Control', 'no-store');
       res.json({
         url: shown, rendered_as: asUser ? 'user' : 'signed_out', ...(source ? { source } : {}),
+        // a draft render stays on the path asked for; the editor sends someone who may not edit on to the page
+        ...(draft ? { rendered: images.every((i) => { try { return new URL(i.final_url).pathname === new URL(url).pathname; } catch { return false; } }) ? 'draft' : 'published' } : {}),
         images: images.map((i) => ({
           width: i.width, height: i.height, image_width: i.image_width || i.width, page_height: i.page_height, truncated: !!i.truncated,
           scaled: !!i.scaled, status: i.status, blocked: i.blocked || [], mime: i.mime,
+          ...(i.edit_chrome_hidden != null ? { edit_chrome_hidden: i.edit_chrome_hidden } : {}),
           final_url: i.final_url && source === 'working' ? String(i.final_url).replace(/\/_app_preview\/[^/]+\//, '/_app_preview/…/') : i.final_url,
           data: Buffer.isBuffer(i.data) ? i.data.toString('base64') : i.data,
         })),

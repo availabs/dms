@@ -17,6 +17,7 @@
 import { createFalcorClient } from '../client.js';
 import { readFileSync, existsSync } from 'fs';
 import { siteTypeFor } from './types.js';
+import { merge, cloneDeep } from 'lodash-es';
 
 /**
  * Unwrap a Falcor cache value ($atom, $ref, or plain).
@@ -262,7 +263,7 @@ export async function findPatternByKind(falcor, config, kinds) {
  * Convenience: build a Falcor client from CLI config.
  */
 export function makeClient(config) {
-  return createFalcorClient(config.host, config.authToken, { via: config.via || 'cli' });
+  return createFalcorClient(config.host, config.authToken, { via: config.via || 'cli', app: config.app || null });
 }
 
 /**
@@ -299,6 +300,34 @@ export async function readFileOrJson(input) {
  * Parse `--set key=value` pairs (repeatable) into a nested object.
  * Dot-notation in keys → nested keys.
  */
+/**
+ * The read-modify-write of `--set`: `data` deep-merged over the row's current data, then each `--set` value put
+ * in place whole. A merge alone can't make a list shorter or drop a key (`--set grants.groups.x=[]` would keep
+ * the old list), so the value given for a path is what that path holds afterwards.
+ * @param {object} current - the row's data now
+ * @param {object} data - `--data` plus the `--set` pairs, as built for the write
+ * @param {string|string[]} [setPairs] - the raw `--set` values (key=value)
+ * @returns {object} the data to send
+ */
+export function mergeForSet(current, data, setPairs) {
+  const out = merge(cloneDeep(current || {}), data);
+  const pairs = !setPairs ? [] : Array.isArray(setPairs) ? setPairs : [setPairs];
+  for (const pair of pairs) {
+    const eq = pair.indexOf('=');
+    if (eq === -1) continue;
+    const keys = pair.slice(0, eq).split('.');
+    let value = pair.slice(eq + 1);
+    try { value = JSON.parse(value); } catch {}
+    let at = out;
+    for (const k of keys.slice(0, -1)) {
+      if (!at[k] || typeof at[k] !== 'object') at[k] = {};
+      at = at[k];
+    }
+    at[keys[keys.length - 1]] = value;
+  }
+  return out;
+}
+
 export function parseSetPairs(setPairs) {
   if (!setPairs) return {};
   const pairs = Array.isArray(setPairs) ? setPairs : [setPairs];

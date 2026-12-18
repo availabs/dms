@@ -112,7 +112,8 @@ async function run() {
   };
   const authorize = async ({ verb, user }) => ({ allow: user && (verb === 'read' || user.id === 1), reason: 'no grant' });
   const calls = [];
-  const render = async (url, opts) => { calls.push({ url, opts }); return opts.widths.map((w) => ({ width: w, height: 800, page_height: 1200, mime: 'image/png', data: Buffer.from('png'), status: 200, final_url: url, blocked: [] })); };
+  let finalUrl = null;   // where the page ended up (null: where it was sent)
+  const render = async (url, opts) => { calls.push({ url, opts }); return opts.widths.map((w) => ({ width: w, height: 800, page_height: 1200, mime: 'image/png', data: Buffer.from('png'), status: 200, final_url: finalUrl || url, blocked: [] })); };
   const sessions = [];
   const shotsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dms-shots-'));
   const PORT = 5020;
@@ -176,6 +177,23 @@ async function run() {
     assert.deepStrictEqual(calls[0].opts.tokenOrigins, [`http://127.0.0.1:${PORT}`]);
     assert.strictEqual(r.body.rendered_as, 'user');
     assert(!JSON.stringify(r.body).includes('token-for-1'), 'the session is never returned');
+  });
+  await t('draft: a page\'s draft through the editor, as the caller; says which it rendered (round 2, P4)', async () => {
+    assert.strictEqual((await api('dev', 'POST', '/_dms/screenshot/bakery', { path: '/edit/home', draft: true })).status, 400, 'needs as_user');
+    assert.strictEqual((await api('dev', 'POST', '/_dms/screenshot/bakery', { static_app: 'design', draft: true, as_user: true })).status, 400);
+    calls.length = 0;
+    const r = await api('dev', 'POST', '/_dms/screenshot/bakery', { path: '/edit/home', draft: true, as_user: true, widths: [1280] });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.strictEqual(r.body.rendered, 'draft');
+    assert.strictEqual(calls[0].opts.hideEditChrome, true);
+    // the editor sent someone who may not edit on to the page
+    finalUrl = `http://127.0.0.1:${PORT}/home`;
+    const sent = await api('reader', 'POST', '/_dms/screenshot/bakery', { path: '/edit/home', draft: true, as_user: true, widths: [1280] });
+    finalUrl = null;
+    assert.strictEqual(sent.body.rendered, 'published');
+    const plain = await api('dev', 'POST', '/_dms/screenshot/bakery', { path: '/home', widths: [1280] });
+    assert.strictEqual(plain.body.rendered, undefined);
+    assert.strictEqual(calls[calls.length - 1].opts.hideEditChrome, false);
   });
   await t('a static app: an editor gets the working files by a preview link; a reader the live files; the token never returned', async () => {
     calls.length = 0;
@@ -256,6 +274,19 @@ async function run() {
       try { await render.renderShots(`${own}/away`, { ...opts, widths: [1280] }); } catch (e) { err = e; }
       assert(err && [400, 502].includes(err.status), err && err.message);
       assert.strictEqual(leaks, 0);
+    });
+    await t('a draft render hides the editor\'s own controls (data-dms-edit-chrome)', async () => {
+      const ed = express().get('/', (req, res) => res.type('html').send(`<!doctype html><body style="margin:0;background:#fff">
+        <h1 style="height:300px;margin:0">Draft</h1><div data-dms-edit-chrome style="height:900px;background:#000">editor bar</div></body>`));
+      const e = await listen(ed);
+      const o = `http://127.0.0.1:${e.address().port}`;
+      const [hidden] = await render.renderShots(`${o}/`, { ...opts, allowed: new Set([o]), widths: [1280], fullPage: true, hideEditChrome: true });
+      assert.strictEqual(hidden.edit_chrome_hidden, 1);
+      assert(hidden.page_height < 1000, `the editor's element took no room: ${hidden.page_height}`);
+      const [shown] = await render.renderShots(`${o}/`, { ...opts, allowed: new Set([o]), widths: [1280], fullPage: true });
+      assert.strictEqual(shown.edit_chrome_hidden, undefined);
+      assert(shown.page_height >= 1200, `${shown.page_height}`);
+      e.close();
     });
     await t('a large image is scaled down under the cap', async () => {
       const big = express().get('/', (req, res) => res.type('html').send(`<!doctype html><body style="margin:0">${Array.from({ length: 60 }, (_, i) => `<div style="height:60px;background:hsl(${i * 37} 80% 50%)">${'noise '.repeat(80)}</div>`).join('')}</body>`));
