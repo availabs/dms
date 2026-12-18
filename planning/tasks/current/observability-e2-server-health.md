@@ -1,6 +1,6 @@
 # Observability E2: server health, request rate, errors and latency per route, and process saturation
 
-**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** built · **Release:** review — owner review and commit; deploy dms-server; the real-data `perf/` run (needs a garage backup restored locally) · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) (primary), [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) · **Status:** built · **Release:** review — owner review and commit; deploy dms-server; the real-data `perf/` run (needs a garage backup restored locally) · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 **Project:** DMS library (dms-server) · **Topic:** dms-server · **Started:** 2026-12-15
 

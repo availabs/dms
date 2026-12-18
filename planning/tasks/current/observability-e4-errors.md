@@ -1,6 +1,6 @@
 # Observability E4: error tracking — server exceptions, failed Falcor routes, client errors
 
-**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) · **Status:** doing · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) (primary), [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) · **Status:** doing · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 **Project:** DMS library (dms-server, the tracker) · **Topic:** dms-server · **Started:** 2026-12-18
 

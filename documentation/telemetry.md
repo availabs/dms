@@ -251,6 +251,19 @@ anyway (another 5 µs). An error loop keeps one sample a minute and bounded cach
 **One fix to E2:** after a route passes an error to `next()`, Express resets `req.params`, so a 500 from an `:app`
 route lost its app. `appOf` now reads `:app` from the path against the matched template.
 
+## Health endpoint (E7)
+
+`GET /_dms/health` (and `HEAD`), no sign-in, for an external uptime monitor (`src/health`;
+`planning/tasks/current/observability-e7-health-endpoint.md`). **200 `{"status":"ok"}`** when the DMS
+(`DMS_DB_ENV`) and auth (`DMS_AUTH_DB_ENV`) databases each answer `SELECT 1` within 2 s, otherwise **503
+`{"status":"unavailable"}`**; a server that is down doesn't answer at all. Nothing else is in the answer (no version,
+host, database or error); which database failed is logged once per change of state. Cached 5 s, with concurrent
+requests sharing one check, so any polling rate costs at most two `SELECT 1` every 5 s. `Cache-Control: no-store`.
+
+Mounted first after the telemetry middleware, before the hub redirect, CORS, auth and the hosted sites, so every
+host answers it alike (a site's own `/health` page is untouched: the path is under `/_dms/`). Point the monitor at
+`https://<any served host>/_dms/health`, expecting 200. DAMA databases aren't checked.
+
 ## Settings
 
 `DMS_TELEMETRY`, `DMS_TELEMETRY_USER_IDS`, `DMS_TELEMETRY_MAX_KEYS`, `DMS_TELEMETRY_MAX_APPEND`,

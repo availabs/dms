@@ -43,6 +43,15 @@ const telemetryHttp = require('./telemetry/http');
 app.use(telemetryHttp.middleware());
 app.use(compression())
 
+// GET /_dms/health for an external uptime monitor (src/health, plat_observability E7): before the hub redirect, CORS,
+// auth and the hosted sites, so every host answers it the same. 200 when the DMS and auth databases answer, else 503.
+require('./health').mountHealth(app, {
+  databases: () => [
+    ['dms', require('./db').getDb(process.env.DMS_DB_ENV || 'dms-sqlite')],
+    ['auth', require('./db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite')],
+  ],
+});
+
 // Site hosting: a request for a site's host gets that site's built client files
 // and never reaches the API routes, CORS or auth middleware below. Sites live in
 // the "<checkout>-sites" folder next to the app checkout (the same root the SSR
