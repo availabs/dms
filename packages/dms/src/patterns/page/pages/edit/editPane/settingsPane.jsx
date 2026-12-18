@@ -1,5 +1,5 @@
 
-import React, {Fragment, useContext, useEffect, useState} from 'react'
+import React, {useContext, useEffect, useState} from 'react'
 import { cloneDeep, set, get, isEqual } from 'lodash-es'
 import { updateTitle } from '../editFunctions'
 import { PageContext, CMSContext } from '../../../context'

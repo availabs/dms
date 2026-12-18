@@ -157,14 +157,18 @@ async function main() {
     await refused(userH.getUsersByProject(db, { token: tok['viewer@t'], project: 'siteA', ...A }, ctx));
     await refused(userH.getUsersByProject(db, { token: tok['lvl5@t'], project: 'siteA', ...A }, ctx));
   });
-  await t('auth-users without naming the auth row → level decides → refused', async () => {
-    await refused(userH.getUsersByProject(db, { token: tok['mgr@t'], project: 'siteA' }, ctx));
+  // gap 15 (stage4-app-platform-gaps.md): `project` alone names the site as `app` does
+  await t('auth-users naming the site by `project` alone is judged on that site\'s row', async () => {
+    const { users } = await userH.getUsersByProject(db, { token: tok['mgr@t'], project: 'siteA' }, ctx);
+    assert.ok(users.some(u => u.email === 'victim@t'));
+    await refused(userH.getUsersByProject(db, { token: tok['viewer@t'], project: 'siteA' }, ctx));
+    await refused(userH.getUsersByProject(db, { token: tok['mgr@t'] }, ctx));
   });
   // AUTH LEVELS ARE DEPRECATED (owner, 2026-11-03). A level alone used to pass this route —
   // `authority()` reported `byLevel` and the handler accepted it. Nothing reads a level now, so the
   // same caller is refused unless a GRANT on the project's auth object says otherwise.
   await t('a level alone no longer passes — the grant decides', async () => {
-    await refused(userH.getUsersByProject(db, { token: tok['admin@t'], project: 'siteA' }, ctx));
+    await refused(userH.getUsersByProject(db, { token: tok['lvl5@t'], project: 'siteA', ...A }, ctx));
   });
   const inMode = async (mode, fn) => {
     const prev = process.env.DMS_AUTH_MODE, warn = console.warn;

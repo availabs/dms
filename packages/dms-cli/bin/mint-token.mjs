@@ -17,7 +17,7 @@
 // The --origin must match the URL you'll load (multi-tenant sites key auth per
 // origin). Tokens expire ~6h — re-mint when scripts land on /auth/login.
 // Flags fall back to env: DMS_HOST, DMS_APP (project), DMS_EMAIL, DMS_PASSWORD.
-// See ../../../skills/authenticating-the-dms-cli.md.
+// See ../../dms-skills/authenticating-the-dms-cli.md.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 

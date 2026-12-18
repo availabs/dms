@@ -89,6 +89,8 @@ function createApp(target, opts = {}) {
     if (has('@availabs/dms-cli')) pkg.dependencies['@availabs/dms-cli'] = tarballOf(dir, '@availabs/dms-cli');
     // dms-mcp is a dependency (not dev): dms-server serves its tools at /mcp in production too
     if (has('@availabs/dms-mcp') && pkg.dependencies?.['@availabs/dms-mcp']) pkg.dependencies['@availabs/dms-mcp'] = tarballOf(dir, '@availabs/dms-mcp');
+    // the skills, a dependency of the MCP server: the packed copy, when there is one, not npm's
+    if (has('@availabs/dms-skills') && pkg.dependencies?.['@availabs/dms-mcp']) pkg.dependencies['@availabs/dms-skills'] = tarballOf(dir, '@availabs/dms-skills');
   }
   fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
 

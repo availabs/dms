@@ -350,7 +350,7 @@ The stale-binding detector reads `authority` for every bound source. A binding i
       synchronous and has none. Not needed for the MitigateNY rebinding, so it was left out of this
       pass.
 - [x] **Phase 5 — Script contract + docs — DONE 2026-09-30.**
-  - Skill [`src/dms/skills/marking-authoritative-views.md`](../../../skills/marking-authoritative-views.md)
+  - Skill [`src/dms/packages/dms-skills/marking-authoritative-views.md`](../../../packages/dms-skills/marking-authoritative-views.md)
     (indexed under "Authoring at the pattern level"): the record, the rules, the author flow, the
     two calls, the direct-SQL read for scripts, and the three gotchas.
   - Script contract: DaMa `metadata->'authority'`; DMS `data->'metadata'`, parsed as object or

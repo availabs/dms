@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-density="cozy">
+<head>
+  <meta charset="utf-8">
+  <title>WCDB Admin · Events</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="../../_shared.css">
+</head>
+<body>
+
+<!-- ============================================================
+     LAYOUT · app — the admin variant (skill §3.3: "SideNav visible,
+     narrower content gutters, denser"). This is the second Layout
+     style the brand ships; `default` is the public cutaway.
+
+     No live rail here: that is public-site chrome, and an editing
+     surface is a working context, not a listening one.
+     ============================================================ -->
+<div data-dms-layout="app"
+     class="bg-[var(--page-bg)] text-[color:var(--ink-1)] font-[family-name:var(--font-sans)]">
+
+  <!-- ============================================================
+       SIDENAV · theme.sidenav.styles[0] "wcdb"
+       Keys are the ones SideNav.jsx actually reads — see
+       ui/components/SideNav.theme.jsx and the warning in
+       translating-design-system-to-dms-theme.md §3.1: a plausible-looking
+       invented key (`wrapper`, `inner`, `menu`) silently no-ops.
+         layoutContainer1  lg:pl-48          — pushes the content over
+         layoutContainer2  fixed inset-y-0   — the rail itself (w-48)
+         sidenavWrapper / logoWrapper / itemsWrapper / bottomMenuWrapper
+         navitemSide / navitemSideActive / menuIconSide / sectionHeading
+       ============================================================ -->
+  <div class="lg:pl-48">
+
+    <div class="fixed inset-y-0 left-0 w-48 max-lg:hidden z-40">
+      <div class="flex flex-col w-48 h-full bg-[var(--bg-0)] border-r border-[var(--line-1)]">
+
+        <div class="flex items-center h-14 px-3 pt-2">
+          <a href="../home.html" class="flex items-center">
+            <img src="../../assets/logo_white.svg" alt="WCDB 90.9 FM" class="h-9 wcdb-logo-img">
+          </a>
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-2 py-5">
+          <div class="px-3 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.16em] uppercase text-[color:var(--ink-4)]">Station admin</div>
+          <div class="flex flex-1 flex-col gap-0.5 mt-1">
+            <a href="./playlist.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Note -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="18" r="2.5"/><circle cx="17" cy="15" r="2.5"/><path d="M9.5 18V6l10-2v11"/></svg></span>
+              Playlist
+            </a>
+            <a href="./rotation.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Refresh -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></span>
+              Rotation
+            </a>
+            <a href="./new-music.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Waveform -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h4l3-7 2 14 3-7h4"/></svg></span>
+              New music
+            </a>
+            <a href="./schedule.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Calendar -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg></span>
+              Schedule
+            </a>
+            <a href="./djs.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: User -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg></span>
+              DJs
+            </a>
+            <a href="./events.html" data-active="true" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-1)] bg-[var(--accent-soft)] cursor-pointer">
+              <span class="text-[color:var(--ink-1)]"><!-- icon: Star -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg></span>
+              Events
+            </a>
+            <a href="./airwaves.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors cursor-pointer">
+              <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: Newspaper -->
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v15H5a1 1 0 0 1-1-1z"/><path d="M17 8h3v10a2 2 0 0 1-2 2M7 9h7M7 13h7M7 17h4"/></svg></span>
+              Airwaves
+            </a>
+          </div>
+
+          <div class="my-5 border-t border-[var(--line-1)]"></div>
+          <div class="px-3 py-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.16em] uppercase text-[color:var(--ink-4)]">Public site</div>
+          <a href="../home.html" class="group w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] font-[family-name:var(--font-sans)] text-[14px] font-medium text-[color:var(--ink-3)] hover:bg-[var(--accent-soft)] hover:text-[color:var(--ink-1)] transition-colors">
+            <span class="text-[color:var(--ink-4)] group-hover:text-[color:var(--ink-2)]"><!-- icon: ViewPage -->
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+            View site
+          </a>
+        </div>
+
+        <div class="mt-auto border-t border-[var(--line-1)] px-3 py-3 flex items-center gap-2">
+          <span class="inline-flex items-center justify-center size-8 rounded-full bg-[var(--bg-3)] font-[family-name:var(--font-mono)] text-[10px] tracking-[0.06em] uppercase text-[color:var(--ink-2)] shrink-0">AM</span>
+          <span class="min-w-0 flex-1">
+            <span class="block font-[family-name:var(--font-sans)] text-[13px] text-[color:var(--ink-1)] truncate">Alex Muro</span>
+            <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">Webmaster</span>
+          </span>
+          <button type="button" data-mockup-theme-toggle aria-label="Light mode" title="Light mode"
+                  class="shrink-0 inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+            <!-- icon: Moon -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- topnavWrapper / topnavMobileContainer — the rail collapses to a bar
+         below lg, which is the only place SideNav's topnav keys are used. -->
+    <div class="lg:hidden w-full h-14 flex items-center px-4 bg-[var(--bg-0)] border-b border-[var(--line-1)] sticky top-0 z-40">
+      <a href="../home.html" class="flex items-center">
+        <img src="../../assets/logo_white.svg" alt="WCDB" class="h-9 wcdb-logo-img">
+      </a>
+      <span class="ml-3 pl-3 border-l border-[var(--line-2)] font-[family-name:var(--font-mono)] text-[10px] tracking-[0.16em] uppercase text-[color:var(--ink-3)]">Admin</span>
+      <div class="ml-auto flex items-center gap-2">
+        <button type="button" data-mockup-theme-toggle aria-label="Light mode"
+                class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)]">
+          <!-- icon: Moon -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)]" aria-label="Menu">
+          <!-- icon: Menu -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="relative isolate flex min-h-svh w-full">
+      <div class="flex-1 flex items-start flex-col items-stretch max-w-full min-h-screen min-w-0">
+        <div class="flex flex-1 items-start w-full min-w-0">
+          <div class="flex-1 flex flex-col min-w-0">
+
+            <!-- ============================================================
+                 LAYOUTGROUP · content — the only group on an admin page.
+                 With a persistent SideNav the content hugs the rail
+                 (mr-auto, never mx-auto) per skill §7.3.1.
+                 ============================================================ -->
+            <div data-dms-group="content"
+                 class="w-full flex-1 flex flex-row p-2 min-w-0">
+              <div class="flex flex-1 w-full flex-col relative text-[color:var(--ink-1)] px-4 pt-3 min-h-[200px] min-w-0 mr-auto">
+
+              <section data-dms-section="lexical:page-header" class="pt-1 pb-5">
+                <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 flex-wrap font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase mb-4">
+                  <a href="./playlist.html" class="text-[color:var(--ink-4)] hover:text-[color:var(--ink-2)] transition-colors">Admin</a>
+                  <span class="text-[color:var(--ink-4)]"><!-- icon: ChevronRight --><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                  <span class="text-[color:var(--ink-2)]" aria-current="page">Events</span>
+                </nav>
+                <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <div class="flex flex-wrap items-baseline gap-4">
+                    <h1 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[clamp(30px,3.2vw,42px)] leading-[0.95] tracking-[-0.005em] text-[color:var(--ink-1)] m-0">
+                      Events.
+                    </h1>
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] tabular-nums">4 upcoming &middot; 1 draft</span>
+                  </div>
+                  <button type="button" data-mockup-dialog-open="new-event"
+                          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity">
+                    <!-- icon: Plus -->
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                    New event
+                  </button>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · card:upcoming
+                   Upcoming first and expanded; past events are archive. A DRAFT
+                   badge is the accent, because "did I actually publish it" is
+                   the question this page gets asked most and the answer has to
+                   survive a squint.
+                   ============================================================ -->
+              <section data-dms-section="card:upcoming" class="mb-3">
+                <div class="rounded-[18px] bg-[var(--card-bg)] px-7 pt-6 pb-5">
+                  <div class="flex flex-wrap items-baseline justify-between gap-4 mb-1">
+                    <h2 class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] m-0">Upcoming</h2>
+                    <a href="../events.html" class="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] border-b border-transparent hover:border-[var(--line-3)] pb-0.5 transition-colors">
+                      Public events page
+                      <!-- icon: ArrowRight -->
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                    </a>
+                  </div>
+                  <div class="grid grid-cols-[64px_1fr_150px_90px_96px] gap-x-4 pt-4 pb-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-4)]">
+                    <span class="text-center">Date</span><span>Event</span><span>Venue</span><span>Price</span><span class="justify-self-end">Status</span>
+                  </div>
+                  <div>
+                    <a href="#" data-mockup-dialog-open="edit-event" class="grid grid-cols-[64px_1fr_150px_90px_96px] gap-x-4 items-center px-3 py-3.5 -mx-3 rounded-[8px] border-t border-[var(--line-1)] hover:bg-[var(--accent-soft)] transition-colors group">
+                      <span class="text-center">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)]">12</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] mt-1">Mar</span>
+                      </span>
+                      <span class="min-w-0">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] truncate">Vinyl swap meet</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5 truncate">Sat · 8 pm</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] truncate">Page Hall basement</span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-2)]">Free</span>
+                      <span class="justify-self-end"><span class="inline-flex items-center rounded-full border border-[var(--line-3)] px-2.5 py-1 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-2)]">Live</span></span>
+                    </a>
+                    <a href="#" data-mockup-dialog-open="edit-event" class="grid grid-cols-[64px_1fr_150px_90px_96px] gap-x-4 items-center px-3 py-3.5 -mx-3 rounded-[8px] border-t border-[var(--line-1)] hover:bg-[var(--accent-soft)] transition-colors group">
+                      <span class="text-center">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)]">19</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] mt-1">Mar</span>
+                      </span>
+                      <span class="min-w-0">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] truncate">DJ Halftone, live</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5 truncate">Sat · 9 pm</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] truncate">No Fun Club</span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-2)]">$10</span>
+                      <span class="justify-self-end"><span class="inline-flex items-center rounded-full border border-[var(--line-3)] px-2.5 py-1 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-2)]">Live</span></span>
+                    </a>
+                    <a href="#" data-mockup-dialog-open="edit-event" class="grid grid-cols-[64px_1fr_150px_90px_96px] gap-x-4 items-center px-3 py-3.5 -mx-3 rounded-[8px] border-t border-[var(--line-1)] hover:bg-[var(--accent-soft)] transition-colors group">
+                      <span class="text-center">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)]">02</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] mt-1">Apr</span>
+                      </span>
+                      <span class="min-w-0">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] truncate">Spring pledge drive</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5 truncate">Sat · all day</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] truncate">Studio · streaming all day</span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-2)]">Free</span>
+                      <span class="justify-self-end"><span class="inline-flex items-center rounded-full border border-[var(--line-3)] px-2.5 py-1 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-2)]">Live</span></span>
+                    </a>
+                    <a href="#" data-mockup-dialog-open="edit-event" class="grid grid-cols-[64px_1fr_150px_90px_96px] gap-x-4 items-center px-3 py-3.5 -mx-3 rounded-[8px] border-t border-[var(--line-1)] hover:bg-[var(--accent-soft)] transition-colors group">
+                      <span class="text-center">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)]">18</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] mt-1">Apr</span>
+                      </span>
+                      <span class="min-w-0">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-1)] truncate">Spring Show 2026</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5 truncate">Sat · 7 pm</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] truncate">Page Hall</span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-2)]">$5</span>
+                      <span class="justify-self-end"><span class="inline-flex items-center rounded-full bg-[var(--on-air-soft)] text-[var(--on-air)] px-2.5 py-1 font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase font-semibold">Draft</span></span>
+                    </a>
+                  </div>
+                </div>
+              </section>
+
+              <section data-dms-section="card:past" class="mb-6">
+                <div class="rounded-[18px] bg-[var(--card-bg)] px-7 pt-6 pb-5">
+                  <div class="flex items-baseline justify-between gap-4 mb-1">
+                    <h2 class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] text-[21px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)] m-0">Past</h2>
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)]">Kept, never deleted</span>
+                  </div>
+                  <div>
+                    <div class="grid grid-cols-[64px_1fr_150px] gap-x-4 items-center px-3 py-3 -mx-3 rounded-[8px] border-t border-[var(--line-1)] opacity-60">
+                      <span class="text-center">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)]">14</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] mt-1">Feb</span>
+                      </span>
+                      <span class="min-w-0">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[16px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)] truncate">Winter pledge dinner</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-4)] mt-0.5">Studio</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">38 attended</span>
+                    </div>
+                    <div class="grid grid-cols-[64px_1fr_150px] gap-x-4 items-center px-3 py-3 -mx-3 rounded-[8px] border-t border-[var(--line-1)] opacity-60">
+                      <span class="text-center">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[17px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)]">28</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.12em] uppercase text-[color:var(--ink-4)] mt-1">Jan</span>
+                      </span>
+                      <span class="min-w-0">
+                        <span class="font-[family-name:var(--font-display)] font-bold [font-stretch:88%] block text-[16px] leading-[1.15] tracking-[0.01em] text-[color:var(--ink-2)] truncate">Ezra V., live</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[9px] tracking-[0.08em] uppercase text-[color:var(--ink-4)] mt-0.5">No Fun Club</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">sold out</span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- MODAL · new-event ================================================ -->
+              <div data-mockup-dialog="new-event" aria-hidden="true"
+                   class="fixed inset-0 z-[9998] bg-[rgba(10,10,10,0.72)] flex items-start justify-center overflow-y-auto p-6">
+                <div class="w-full max-w-[600px] rounded-[18px] bg-[var(--card-bg)] border border-[var(--line-2)] shadow-[0_24px_60px_rgba(0,0,0,0.5)] mt-[7vh] mb-10" role="dialog" aria-modal="true" aria-label="New event">
+                  <div class="flex items-start justify-between gap-4 px-7 pt-6 pb-2">
+                    <div>
+                      <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase text-[color:var(--ink-3)] mb-2">New event</div>
+                      <h3 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] m-0">Put it on the calendar.</h3>
+                    </div>
+                    <button type="button" data-mockup-dialog-close aria-label="Close"
+                            class="shrink-0 size-8 rounded-full grid place-items-center text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+                      <!-- icon: XMark -->
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                  <div class="px-7 pt-5 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Event name</span>
+                      </span>
+                      <input type="text" value="" placeholder="e.g. Spring Show 2026" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Venue</span>
+                      </span>
+                      <input type="text" value="" placeholder="Where" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Date</span>
+                      </span>
+                      <input type="text" value="" placeholder="YYYY-MM-DD" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Time</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">blank = all day</span>
+                      </span>
+                      <input type="text" value="" placeholder="HH:MM" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Price</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">blank reads Free</span>
+                      </span>
+                      <input type="text" value="" placeholder="$5 / Free" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Status</span>
+                      </span>
+                      <button type="button" class="w-full flex items-center justify-between rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 text-[15px] text-[color:var(--ink-1)] hover:border-[var(--line-3)] transition-colors">
+                        <span>Draft</span>
+                        <!-- icon: ChevronDown -->
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                    </label>
+                  </div>
+                  <div class="px-7 pt-2 pb-6">
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Description</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">shown on the events page</span>
+                      </span>
+                      <textarea rows="3" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors leading-[1.5] resize-y"></textarea>
+                    </label>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 px-7 py-5 border-t border-[var(--line-1)] bg-[var(--bg-2)] rounded-b-[18px]">
+                    <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">Drafts are invisible on the public site</span>
+                    <div class="flex items-center gap-3">
+                      <button type="button" data-mockup-dialog-close class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Cancel</button>
+                      <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity">
+                        <!-- icon: Check --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-11"/></svg> Save event
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MODAL · edit-event =============================================== -->
+              <div data-mockup-dialog="edit-event" aria-hidden="true"
+                   class="fixed inset-0 z-[9998] bg-[rgba(10,10,10,0.72)] flex items-start justify-center overflow-y-auto p-6">
+                <div class="w-full max-w-[600px] rounded-[18px] bg-[var(--card-bg)] border border-[var(--line-2)] shadow-[0_24px_60px_rgba(0,0,0,0.5)] mt-[7vh] mb-10" role="dialog" aria-modal="true" aria-label="Edit event">
+                  <div class="flex items-start justify-between gap-4 px-7 pt-6 pb-2">
+                    <div>
+                      <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase text-[color:var(--ink-3)] mb-2">Sat 19 Mar &middot; live on the site</div>
+                      <h3 class="font-[family-name:var(--font-display)] font-black [font-stretch:76%] text-[26px] leading-[1] tracking-[0.005em] text-[color:var(--ink-1)] m-0">Edit event.</h3>
+                    </div>
+                    <button type="button" data-mockup-dialog-close aria-label="Close"
+                            class="shrink-0 size-8 rounded-full grid place-items-center text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+                      <!-- icon: XMark -->
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                  </div>
+                  <div class="px-7 pt-5 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Event name</span>
+                      </span>
+                      <input type="text" value="DJ Halftone, live" placeholder="e.g. Spring Show 2026" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Venue</span>
+                      </span>
+                      <input type="text" value="No Fun Club" placeholder="Where" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Date</span>
+                      </span>
+                      <input type="text" value="2026-03-19" placeholder="YYYY-MM-DD" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Time</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">blank = all day</span>
+                      </span>
+                      <input type="text" value="21:00" placeholder="HH:MM" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Price</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">blank reads Free</span>
+                      </span>
+                      <input type="text" value="$10" placeholder="$5 / Free" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors">
+                    </label>
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Status</span>
+                      </span>
+                      <button type="button" class="w-full flex items-center justify-between rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 text-[15px] text-[color:var(--ink-1)] hover:border-[var(--line-3)] transition-colors">
+                        <span>Live on the site</span>
+                        <!-- icon: ChevronDown -->
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                      </button>
+                    </label>
+                  </div>
+                  <div class="px-7 pt-2 pb-6">
+                    <label class="block">
+                      <span class="flex items-baseline justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        <span>Description</span><span class="text-[color:var(--ink-4)] normal-case tracking-[0.04em]">shown on the events page</span>
+                      </span>
+                      <textarea rows="3" class="w-full rounded-[8px] bg-[var(--bg-2)] border border-[var(--line-2)] px-3 py-2.5 font-[family-name:var(--font-sans)] text-[15px] text-[color:var(--ink-1)] placeholder:text-[color:var(--ink-4)] focus:outline-none focus:border-[color:var(--ink-3)] transition-colors leading-[1.5] resize-y">Two hours of the Berlin school, loud, in a basement.</textarea>
+                    </label>
+                  </div>
+                  <div class="flex items-center justify-between gap-4 px-7 py-5 border-t border-[var(--line-1)] bg-[var(--bg-2)] rounded-b-[18px]">
+                    <button type="button" class="inline-flex items-center gap-2 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] hover:text-[var(--on-air)] transition-colors">
+                      <!-- icon: Trash --><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg> Delete event
+                    </button>
+                    <div class="flex items-center gap-3">
+                      <button type="button" data-mockup-dialog-close class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] transition-colors">Cancel</button>
+                      <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)] font-[family-name:var(--font-sans)] text-[13px] font-medium whitespace-nowrap hover:opacity-90 transition-opacity">
+                        <!-- icon: Check --><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-11"/></svg> Save event
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mockup runtime (theme toggle, dialogs, on-air photo rotation). Dev scaffolding only. -->
+<script src="../../mockup.js"></script>
+
+<!-- Shared, section-contextual nav widget (skill §7.0.2). Dev scaffolding only. -->
+<script src="../../ds-nav.js"></script>
+
+</body>
+</html>

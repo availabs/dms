@@ -1,0 +1,243 @@
+{
+  "title": "Annual Average Study",
+  "dynamicReport": true,
+  "description": "This template is based on the average day speeds for the latest year. It provides average speeds by five minute epoch, by peak period, by day of week, by month, and compares the latest year to the 3 preceding years.",
+  "tags": [
+    "category:floating_car"
+  ],
+  "difficulty": "",
+  "_note": "Reconstructed via --from-page 2210458. Dates were already correctly live (startDate=>yearof / year-Nyear->1year, derived from __TODAY__) from the 2026-08-10 round — unlike Single Route/Year Over Year/etc, THIS template's claimed fix actually held up. Real reduction found: of 10 original comps, 6 (AM Peak/PM Peak/Off Peak/Day-of-Week/Avg-by-Day/Avg-by-Month, all narrower time-windows of the SAME 'Current Year' route) are orphaned comp ids no longer in the live route array — consolidated away at some point, presumably when Design Push #2 moved weekday/start/end filtering from the route onto the graph, since a route-level time-of-day sub-view no longer has a home. Reassigned each affected graph to 'Current Year' by title intent (day-of-week/by-day/by-month breakdowns still work fine on one route, just grouped differently) EXCEPT the 'Bar Graph Summary' comparing AM/PM/Off-Peak as 3 bars — that capability is genuinely gone now (a Bar Graph Summary's bars are different ROUTES, and there's only one real route left; peak-hour comparison would need per-GRAPH windows, which can't produce multiple bars off one route) — dropped rather than built as a meaningless 1-bar chart.\n\nCORRECTED 2026-08-12, Ryan's live review against the old tool: (1) the Line Graph is re-scoped to show 1 line per year (Current + 1/2/3 Years Ago, no peak filter) instead of just Current Year alone — Ryan's own call, strictly better than the unbuildable peak-based original. (2) Found + fixed a real, systemic report_build.mjs bug: `isGraphSectionElement()` only recognized a Route Compare/Info Box section if it carried a `_routeComparePick`/`_infoBoxPick` marker that convert_old_reports.py (confirmed via grep: zero hits anywhere in convert_old_reports_lib) never stamps — so any such section the Python converter successfully built was completely invisible to `--from-page`, silently dropped from every reconstructed spec with no warning at all (worse than the AVL Graph case, which at least gets `_needsReview`). Fixed by matching structure instead (the same self-bound `comparison_series`/`$self` subscriber the live runtime's own `findSelfBoundGraphs` uses, plus a `type:'delta'` column as the Route-Compare-vs-Info-Box tell). Confirmed via the old template's own raw `admin2.templates.graph_comps` (id 278) that TWO Route Compare Component panels existed and were successfully converted by the original 2026-08-07 run (its own gap log shows `extra_measures_dropped` activity for both) — neither survived into this spec. Recovered by rebuilding a throwaway scratch page straight from the old template (`convert_old_reports.py --template-id 278`, a separate slug, deleted after use) and re-running the now-fixed `--from-page` against it. Added back the buildable one: `compare_years` (Current Year vs 1/2/3 Years Ago, real distinct routes, no blockers). The other (`graph-comp-8`, Current Year vs AM/PM/Off-Peak-filtered Current Year) is NOT buildable — its 3 compare arms are the same orphaned peak-filtered comps that already collapsed into 'Current Year', so today it would just compare one route to itself; blocked on the same not-yet-built per-route-window-override architecture as the peak-based Bar Graph Summary. Both Route Compare panels' second measure (Travel Time) is also dropped — `ROUTE_COMPARE_MEASURES`/Route Compare's spec grammar is single-measure-per-graph today, same not-yet-built multi-measure gap already scoped for Info Box. This bug is very likely systemic across the other 11 templates too (same reconstruction pipeline, same marker blindness) — audit deferred, explicitly NOT run yet, per Ryan's direction to finish finding every issue on THIS template first rather than re-running all 12 per bug found.\n\nADDED 2026-08-13, Ryan's live hand-by-hand comparison against the old tool: the old page's real Bar Graph Summary (4 bars: whole-year + AM/PM/Off-Peak) was missing entirely, not just narrowed. Since the peak-hour breakdown genuinely can't be rebuilt (see above), Ryan's call was to show the SAME 4 current+trailing-year routes as one bar per year instead — the identical `resolution:'summary'` pattern already used for `this_month_vs_last_month_vs_last_year`'s `bar_summary_traveltime`, not a new mechanism. Added `bar_summary` (BarGraph, speed, resolution:summary) to all 4 routes.",
+  "graphs": [
+    {
+      "key": "map_years",
+      "title": "Route map, speed",
+      "graphType": "Map",
+      "measure": "speed",
+      "routeWindows": {
+        "r2": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r3": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r4": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "All 4 years (current + 3 prior) as their own choropleth layer, matching the live page's all-comps Map panel. 2026-08-14 routeWindows migration: r2/r3/r4's weekend exclusion moved here from routes[] — it had been SILENTLY DROPPED on this graph (and line_current/compare_years/bar_summary, which share the same 4 routes) since r1 (unrestricted) disagreed with r2/r3/r4 (weekend-excluded) and the old scalar mechanism couldn't express that, confirmed by re-checking report_build.mjs's own pre-migration warning output against this exact file."
+    },
+    {
+      "key": "line_current",
+      "title": "Route line graph, speed — by year",
+      "graphType": "LineGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "routeWindows": {
+        "r2": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r3": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r4": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Re-scoped 2026-08-12 (Ryan's call): 1 line per year (Current + 1/2/3 Years Ago), no peak filter — strictly better than the old template's peak-based sub-series, which can't be rebuilt (those routes collapsed into 'Current Year', see note). Same 2026-08-14 routeWindows fix as map_years."
+    },
+    {
+      "key": "compare_years",
+      "title": "Route compare, speed / travel time — year over year",
+      "graphType": "RouteCompare",
+      "measure": [
+        "speed",
+        "travelTime"
+      ],
+      "routeWindows": {
+        "r2": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r3": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r4": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Recovered 2026-08-12 — the old template's real year-over-year comparison panel (graph-comp-7), missing from this spec until report_build.mjs's --from-page marker-blindness bug (see note) was fixed. Current Year is the anchor (first-listed route). Both measures now included (multi-measure Route Compare support built 2026-08-12) — matches the old panel's real Speed + Travel Time shape exactly, nothing dropped. Same 2026-08-14 routeWindows fix as map_years."
+    },
+    {
+      "key": "bar_summary",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "summary",
+      "routeWindows": {
+        "r2": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r3": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ],
+        "r4": [
+          {
+            "weekdays": {
+              "sunday": false,
+              "saturday": false
+            }
+          }
+        ]
+      },
+      "why": "Added 2026-08-13 (Ryan's call) to replace the old template's Bar Graph Summary (whole-year bar + AM/PM/Off-Peak bars), which can't be rebuilt since Design Push #2 removed per-route time-of-day sub-views. Reuses the SAME 4 already-live year routes (Current + 1/2/3 Years Ago) as one bar per year, the identical resolution:'summary' pattern already used for this_month_vs_last_month_vs_last_year's bar_summary_traveltime. Same 2026-08-14 routeWindows fix as map_years."
+    },
+    {
+      "key": "bar_weekday",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "weekday",
+      "why": "Current year grouped by day of week — re-pointed at 'Current Year' (its original dedicated sub-route is an orphaned comp id, gone from the live route array; the weekday breakdown itself is unaffected)."
+    },
+    {
+      "key": "bar_by_day",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "day",
+      "why": "Current year grouped by calendar day — same re-pointing as bar_weekday."
+    },
+    {
+      "key": "grid_current",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the current year."
+    },
+    {
+      "key": "bar_by_month",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "month",
+      "why": "Current year grouped by month — same re-pointing as bar_weekday/bar_by_day."
+    }
+  ],
+  "routes": [
+    {
+      "id": "r1",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#666666",
+      "graphs": [
+        "map_years",
+        "line_current",
+        "compare_years",
+        "bar_summary",
+        "bar_weekday",
+        "bar_by_day",
+        "grid_current",
+        "bar_by_month"
+      ]
+    },
+    {
+      "id": "r2",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>year-1year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#1b9e77",
+      "graphs": [
+        "map_years",
+        "line_current",
+        "compare_years",
+        "bar_summary"
+      ]
+    },
+    {
+      "id": "r3",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>year-2year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#666666",
+      "graphs": [
+        "map_years",
+        "line_current",
+        "compare_years",
+        "bar_summary"
+      ]
+    },
+    {
+      "id": "r4",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "163181",
+      "dateFormula": "startDate=>year-3year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#a6761d",
+      "graphs": [
+        "map_years",
+        "line_current",
+        "compare_years",
+        "bar_summary"
+      ]
+    }
+  ]
+}

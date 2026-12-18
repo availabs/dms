@@ -110,7 +110,8 @@ app.use(express.urlencoded({
   limit: "100mb", extended: true,
 })); // to support URL-encoded bodies
 app.use(function (req, res, next) {
-  res.header('Access-Control-Allow-Origin', req.get('origin'));
+  // only a cross-origin request carries Origin; with none, no header (it used to say "undefined")
+  if (req.get('origin')) res.header('Access-Control-Allow-Origin', req.get('origin'));
   res.header('Cache-Control', 'no-store,no-cache,must-revalidate');
   res.header('Access-Control-Allow-Credentials', true);
   res.header(
@@ -552,6 +553,12 @@ async function setupAndListen() {
     const { mountSSR } = await import(ssrSetup);
     // Everything still unanswered from here on is server-rendered (or its static assets): telemetry's kind `ssr`
     app.use(telemetryHttp.mark('ssr'));
+    // Pages answer GET and HEAD. Any other method that no API route took (a POST to /auth/login, meant for
+    // POST /login) is refused here rather than answered 200 with the app shell. No route has a server action.
+    app.use((req, res, next) => {
+      if (req.method === 'GET' || req.method === 'HEAD') return next();
+      res.set('Allow', 'GET, HEAD').status(405).json({ error: `${req.method} ${req.path}: this address is a page and answers GET only` });
+    });
     const pgEnvStr = process.env.DMS_PG_ENVS || process.env.VITE_DMS_PG_ENVS || '';
     const pgEnvs = pgEnvStr.split(',').filter(Boolean);
 

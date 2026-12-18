@@ -129,6 +129,10 @@ dms site patterns
 # Show full site hierarchy: patterns -> pages -> sections, datasets
 dms site tree
 
+# Name the site: its site_name, and the title beside the logo on every pages pattern (a new site shows
+# "Admin" there), as Pattern Editor -> Theme -> logo -> title writes it. --logo-link: where the logo goes
+dms site set-name "Crumb Bakery" [--pattern <name-or-id>] [--logo-link /crumb]
+
 # Give every page its own copy of a section it shares with another page, or borrows from another
 # pattern. Prints the plan unless --apply; --pattern limits the edits to one pattern's pages
 dms site unshare-sections
@@ -224,15 +228,33 @@ dms section show <section-id>
 # Dump full section data
 dms section dump <section-id>
 
-# Create a section and attach to a page
-dms section create <page-id-or-slug> --element-type lexical [--title "Hero"]
+# Create a section and attach to a page (it lands in the page's draft_sections)
+dms section create <page-id-or-slug> --data ./section.json   # or inline JSON, or - (stdin)
+dms section create <page-id-or-slug> --element-type lexical [--title "Hero"] [--level 2]
+dms section create <page-id-or-slug> --data ./visit.json --anchor visit   # a link to #visit goes to it
 
 # Update a section
 dms section update <section-id> --data '{"element-data": "..."}'
 dms section update <section-id> --data ./section.json
 dms section update <section-id> --data -    # read from stdin
 dms section update <section-id> --set element-type=Card
+dms section update <section-id> --anchor visit    # "" clears it
+```
 
+The page renders a section from `data.element`: `{ "element-type": "lexical", "element-data": "<JSON text>" }`
+(the full shape: `TYPES.md`, Section). `--element-type` writes `data.element["element-type"]`; `--title` and
+`--level` write `data.title` and `data.level`, where the section header reads them. With `--data` too, the flags
+override the same keys and keep the rest (its `element-data`, `group`, `size`, ...). An `element-type` or
+`element-data` at the top level of `--data` or `--set`, the old shape, is moved into `element`; `element-data`
+given as an object is stored as its JSON text. `section update` sends the section's whole `element` back, so
+`--set element-type=Card` keeps its `element-data`.
+
+`--anchor` names the section for in-page links (`data.anchor`): the page renders it as the section's `id`, so
+`[Visit us](#visit)` (or a button to `#visit`) goes to it. Lowercase letters, digits, `_` and `-`, with at least
+one letter; one section per anchor among the page's draft sections (a second is refused, naming the section that
+has it). `--anchor ""` on `section update` clears it. An `anchor` in `--data` or `--set` is checked the same way.
+
+```bash
 # Delete a section. Its id first leaves `sections` and `draft_sections` of every page of the site
 # that lists it, in any pattern (output: `pages`), or only of --page's page
 dms section delete <section-id> [--page <page-id-or-slug>]
@@ -274,6 +296,37 @@ dms dataset query <source-id> --filter category=docs --filter status=active
 
 **Ordering:** `--order col:asc` or `--order col:desc`. Single column ordering.
 
+**Grants on a source** (what the datasets Access page writes, through the `uda.sources.update` call; the
+server asks `edit-source-permissions` of you):
+
+```bash
+# an internal source, by name or id
+dms dataset grant test_dataset --group Editors --perms view-source,update-source
+# a pgEnv source: name its pgEnv and its id there
+dms dataset grant 12 --pg-env local --group players --perms view-source
+dms dataset grant 12 --pg-env local --user 7 --perms edit-source-data
+# drop a grantee
+dms dataset grant 12 --pg-env local --group players --remove
+```
+
+`--perms` is the grantee's whole list afterwards; the others are kept. The output shows the grants the server
+holds after the write. If you can't see every grant (the server trims the list for a reader without
+`edit-source-permissions` or `update-source`), the command refuses rather than write the trimmed list back.
+
+### Groups and users
+
+A site's people, through dms-server's auth routes (what the admin's People and Groups pages do). The site is
+`--app`; you need a signed-in token (`dms login` or `--auth-token`) holding `auth-groups` / `auth-users` /
+`create-user` on the site row.
+
+```bash
+dms group create players                       # a group, linked to the site
+dms user create ana@example.org --group players --password-file ./ana.pw   # a 0600 file, or - for stdin
+dms group add-user gms ana@example.org         # an existing user into another group
+```
+
+There is no `--password` option: a password on the command line ends up in shell history and `ps`.
+
 ### Raw
 
 Low-level access to the `data_items` table. Works with any `app+type` combination without needing content-type awareness.
@@ -285,8 +338,9 @@ dms raw get <id> [--attrs id,data,created_at]
 # List items by app+type
 dms raw list <app+type> [--limit 20] [--offset 0]
 
-# Create a raw item
+# Create a raw item (--data: inline JSON, a file, or - for stdin)
 dms raw create <app> <type> [--data '{"key": "value"}']
+dms raw create <app> <type> --data ./row.json
 
 # Update a raw item
 dms raw update <id> --set key=value          # partial update (read-modify-write)
@@ -499,7 +553,7 @@ Commands that accept data (`create`, `update`) support multiple input methods.
 
 ### `--set` (Partial Updates — Read-Modify-Write)
 
-The `--set` flag is for **partial updates**. The CLI fetches the current data from the server, deep-merges your changes client-side, and sends the complete result. This prevents the server's shallow merge from clobbering sibling keys in nested objects.
+The `--set` flag is for **partial updates**. The CLI fetches the current data from the server, deep-merges your changes client-side, and sends the complete result. This prevents the server's shallow merge from clobbering sibling keys in nested objects. The value you give for a key replaces what that key held: `--set authPermissions.groups.editors=[]` empties the list, where a merge would have kept it.
 
 ```bash
 dms page update home --set title="New Title"

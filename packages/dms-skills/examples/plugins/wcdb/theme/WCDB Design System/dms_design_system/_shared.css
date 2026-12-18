@@ -1,0 +1,501 @@
+/* WCDB DMS Design System — shared CSS.
+ *
+ * This file is the *mockup-only* mirror of `src/plugins/wcdb/theme/tokens.css`
+ * — the canonical token file that `src/plugins/wcdb/theme/wcdb_theme.js`
+ * actually consumes at runtime. The mockups in `design-system/` and
+ * `pages/` link this file directly because there is no toolchain
+ * here: a designer opens `home.html` in a browser and the styles
+ * just resolve.
+ *
+ * If you change a value in `src/plugins/wcdb/theme/tokens.css`, mirror the
+ * change here. The trade-off is intentional — see
+ * `src/dms/skills/designing-a-dms-design-system.md` §8.
+ *
+ * Mode: <html data-mode="dark"> (default) | <html data-mode="light">
+ * Density: <html data-density="cozy"> (default) | compact | comfortable
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");
+
+/* ─────────────────────────────────────────────────────────────
+ * TYPEFACES — Magistral+ (display) · Barlow (body) · Geist Mono (chrome)
+ * ─────────────────────────────────────────────────────────────
+ *
+ * MAGISTRAL+ is derived from ParaGraph's MagistralC by
+ * public/fonts/magistralc/_derived/build_magistral_plus.py: weights
+ * 400/700/900 x widths 100/88/76% (font-stretch picks the width). The files
+ * live OUTSIDE this folder, untracked, in dms-template/public/fonts, and are
+ * NOT licensed for production — so serve the dms-template ROOT
+ * (python3 -m http.server) or the Vite dev server; the second src is the
+ * Vite /fonts/ mount. Paths below are relative to THIS file.
+ *
+ * BARLOW is self-hosted from assets/fonts/barlow (SIL OFL, licence beside
+ * the files). size-adjust: 104% matches Geist's x-height and set width
+ * (measured: Geist/Barlow x-height 1.03, width 1.06), so every body size
+ * the pages were tuned for keeps its footprint. */
+@font-face { font-family: "Magistral Plus"; font-weight: 400; font-stretch: 100%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-400-100.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-400-100.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 400; font-stretch: 88%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-400-88.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-400-88.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 400; font-stretch: 76%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-400-76.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-400-76.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 700; font-stretch: 100%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-700-100.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-700-100.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 700; font-stretch: 88%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-700-88.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-700-88.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 700; font-stretch: 76%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-700-76.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-700-76.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 900; font-stretch: 100%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-900-100.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-900-100.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 900; font-stretch: 88%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-900-88.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-900-88.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 900; font-stretch: 76%; font-style: normal; font-display: swap;
+  src: url("../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-900-76.otf") format("opentype"),
+       url("/fonts/magistralc/_derived/MagistralPlus-orig-900-76.otf") format("opentype"); }
+
+@font-face { font-family: "Barlow"; font-weight: 300; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-300.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-400.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 700; font-style: normal; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-700.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 400; font-style: italic; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-style: italic; font-display: swap; size-adjust: 104%;
+  src: url("assets/fonts/barlow/Barlow-500-italic.woff2") format("woff2"); }
+
+/* ─────────────────────────────────────────────────────────────
+ * TOKENS — mirror of src/plugins/wcdb/theme/tokens.css
+ * ───────────────────────────────────────────────────────────── */
+
+:root {
+  /* Color — Dark (primary) ───────────────────────────────── */
+  --page-bg: #0e1011;
+  --bg-0: #0a0a0a;
+  --bg-1: #0e1011;
+  --bg-2: #141618;
+  --bg-3: #1c1e20;
+  --bg-4: #1f2122;
+  --bg-5: #2a2c2e;
+
+  --card-bg: #1f2122;
+  --card-bg-soft: #1a1c1d;
+  --inv-bg: #f5f5f5;
+  --inv-ink: #0a0a0a;
+  --inv-ink-2: #4a4a4a;
+  --inv-line: rgba(10, 10, 10, 0.10);
+
+  --line-1: rgba(255, 255, 255, 0.06);
+  --line-2: rgba(255, 255, 255, 0.10);
+  --line-3: rgba(255, 255, 255, 0.18);
+
+  --ink-1: #f5f5f5;
+  --ink-2: #c8c8c8;
+  --ink-3: #8a8a8a;
+  --ink-4: #5a5a5a;
+  --ink-inv: #0a0a0a;
+
+  --accent: #f5f5f5;
+  --accent-ink: #0a0a0a;
+  --accent-soft: rgba(245, 245, 245, 0.08);
+
+  --on-air: #ff3b2f;
+  --on-air-soft: rgba(255, 59, 47, 0.12);
+
+  /* Type ─────────────────────────────────────────────────── */
+  --font-display: "Magistral Plus", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+
+  --tx-9xl: clamp(72px, 12vw, 200px);
+  --tx-8xl: clamp(56px, 8vw, 128px);
+  --tx-hero: clamp(56px, 6vw, 88px);
+  --tx-7xl: 80px;
+  --tx-6xl: 64px;
+  --tx-5xl: 48px;
+  --tx-4xl: 36px;
+  --tx-3xl: 28px;
+  --tx-2xl: 22px;
+  --tx-xl: 18px;
+  --tx-lg: 16px;
+  --tx-md: 14px;
+  --tx-sm: 12px;
+  --tx-xs: 11px;
+
+  /* Radii ───────────────────────────────────────────────── */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-pill: 999px;
+
+  /* Density ─────────────────────────────────────────────── */
+  --density-y: 12px;
+  --density-x: 16px;
+}
+
+:root[data-mode="light"] {
+  --page-bg: #fafaf9;
+  --bg-0: #fafaf9;
+  --bg-1: #ffffff;
+  --bg-2: #f5f5f4;
+  --bg-3: #ececea;
+  --bg-4: #ffffff;
+  --bg-5: #e5e5e3;
+
+  --card-bg: #ffffff;
+  --card-bg-soft: #f5f5f4;
+  --inv-bg: #0e1011;
+  --inv-ink: #f5f5f5;
+  --inv-ink-2: #c8c8c8;
+  --inv-line: rgba(255, 255, 255, 0.10);
+
+  --line-1: rgba(10, 10, 10, 0.06);
+  --line-2: rgba(10, 10, 10, 0.12);
+  --line-3: rgba(10, 10, 10, 0.20);
+
+  --ink-1: #0a0a0a;
+  --ink-2: #2a2a2a;
+  --ink-3: #6a6a6a;
+  --ink-4: #a0a0a0;
+  --ink-inv: #fafaf9;
+
+  --accent: #0a0a0a;
+  --accent-ink: #fafaf9;
+  --accent-soft: rgba(10, 10, 10, 0.06);
+}
+
+:root[data-density="compact"]     { --density-y: 8px;  --density-x: 12px; }
+:root[data-density="cozy"]        { --density-y: 12px; --density-x: 16px; }
+:root[data-density="comfortable"] { --density-y: 16px; --density-x: 22px; }
+
+/* ─────────────────────────────────────────────────────────────
+ * BASE — page resets so mockups feel like real product pages
+ * ───────────────────────────────────────────────────────────── */
+
+* { box-sizing: border-box; }
+
+/* The root font-size MUST stay at the browser default (16px).
+ *
+ * Every rem-based Tailwind utility — `h-14`, `p-2`, `gap-4`, `size-8` — is
+ * resolved against the ROOT, so setting `font-size: 15px` on `html` silently
+ * scaled the entire deliverable to 93.75% of what the live theme renders.
+ * `h-14` came out 52.5px instead of 56px, which is what left a ~3px sliver of
+ * hero art showing between the TopNav's bottom edge and the
+ * NavLeftStyleWidget curve pinned at `top-[56px]`: the curve was right and the
+ * bar was short. The brand's 15px body baseline belongs on `body`, where it
+ * sets text size without touching the spacing scale.
+ */
+html {
+  margin: 0;
+  padding: 0;
+  background: var(--page-bg);
+}
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--page-bg);
+  color: var(--ink-1);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--ink-1); color: var(--page-bg); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+
+/* Brand font-family helpers — must be plain CSS rules (not Tailwind
+ * config) so every mockup picks them up by linking this file.
+ * Per skill §8 MUST list. */
+.font-display { font-family: var(--font-display); font-synthesis: none; }
+.font-sans    { font-family: var(--font-sans); }
+.font-mono    { font-family: var(--font-mono); }
+
+/* Webkit scrollbar — minimal, matches the editorial restraint */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--line-3); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ─────────────────────────────────────────────────────────────
+ * BRAND SURFACE UTILITIES — things Tailwind can't express
+ * ───────────────────────────────────────────────────────────── */
+
+/* Inverted footer card — the Hanssen footer move. Dark mode: white card,
+ * black text. Light mode: dark card, white text. */
+.wcdb-card-inv {
+  background: var(--inv-bg);
+  color: var(--inv-ink);
+  border-radius: 18px;
+}
+.wcdb-card-inv .wcdb-meta { color: var(--inv-ink-2); }
+.wcdb-card-inv hr, .wcdb-card-inv .wcdb-hairline { background: var(--inv-line); }
+
+/* Decorative gradient placeholder for hero / show / album art.
+ * Real photography should replace these in production. */
+.wcdb-art {
+  position: relative; overflow: hidden;
+  background: linear-gradient(135deg,
+    oklch(0.32 0.06 200) 0%,
+    oklch(0.40 0.10 240) 35%,
+    oklch(0.55 0.14 290) 70%,
+    oklch(0.62 0.10 30) 100%);
+}
+.wcdb-art::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.18), transparent 55%),
+              radial-gradient(ellipse at 80% 90%, rgba(0,0,0,0.35), transparent 60%);
+  mix-blend-mode: overlay;
+}
+.wcdb-art--ember { background: linear-gradient(135deg, oklch(0.30 0.05 30) 0%, oklch(0.42 0.14 35) 40%, oklch(0.62 0.18 50) 75%, oklch(0.78 0.12 80) 100%); }
+.wcdb-art--cool  { background: linear-gradient(135deg, oklch(0.20 0.04 240) 0%, oklch(0.32 0.08 250) 40%, oklch(0.52 0.12 280) 75%, oklch(0.70 0.08 320) 100%); }
+.wcdb-art--mono  { background: linear-gradient(160deg, oklch(0.22 0 0) 0%, oklch(0.36 0 0) 50%, oklch(0.50 0 0) 100%); }
+.wcdb-art--violet{ background: linear-gradient(135deg, oklch(0.18 0.04 290) 0%, oklch(0.34 0.10 285) 50%, oklch(0.58 0.16 320) 100%); }
+
+/* Scan-line texture overlay — adds the editorial print feel to hero art. */
+.wcdb-scanlines::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0 1px, transparent 1px 3px);
+}
+
+/* Hairline — a single-pixel divider that takes the line-1 token. */
+.wcdb-hairline { height: 1px; background: var(--line-1); width: 100%; }
+.wcdb-hairline--v { width: 1px; background: var(--line-1); align-self: stretch; }
+
+/* Eyebrow — mono uppercase tracked, the second-most-distinctive WCDB voice
+ * after the Magistral+ display voice. Authors get this on h5/h6 in textSettings. */
+.wcdb-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* Top-nav animated underline. Tailwind can't express ::after with a
+ * 500ms cubic-bezier scaleX transition, so it lives here. Mirrors
+ * tokens.css's .wcdb-navitem rules exactly. */
+.wcdb-navitem { position: relative; }
+.wcdb-navitem::after {
+  content: ""; position: absolute;
+  left: 4px; right: 4px; bottom: 4px;
+  height: 2px;
+  background: linear-gradient(to right, var(--ink-1), var(--ink-3));
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wcdb-navitem:hover::after,
+.wcdb-navitem[data-active="true"]::after { transform: scaleX(1); }
+
+/* On-air pulse — keyframe lives in tokens.css as `wcdb-pulse-dot`.
+ * Re-declared here so mockups don't need to import tokens.css. */
+@keyframes wcdb-pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.5; transform: scale(0.85); }
+}
+.wcdb-on-air-dot {
+  display: inline-block;
+  width: 6px; height: 6px;
+  background: var(--on-air);
+  border-radius: 50%;
+  animation: wcdb-pulse-dot 1.4s ease-in-out infinite;
+}
+
+/* Equalizer bars — the now-playing live indicator. */
+@keyframes wcdb-equalizer {
+  0%, 100% { transform: scaleY(0.3); }
+  50%      { transform: scaleY(1); }
+}
+.wcdb-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.wcdb-eq > span {
+  display: block; width: 2px; height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: wcdb-equalizer 0.9s ease-in-out infinite;
+}
+.wcdb-eq > span:nth-child(2) { animation-delay: 0.15s; }
+.wcdb-eq > span:nth-child(3) { animation-delay: 0.30s; }
+.wcdb-eq > span:nth-child(4) { animation-delay: 0.45s; }
+
+/* Initials glyph that floats over hero art (e.g. "L.M." on home).
+ * Sized by clamp so it scales with viewport — matches the
+ * portraitBanner theme's initialsFontSize. */
+.wcdb-initials {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-stretch: 76%;
+  font-size: clamp(140px, 18vw, 280px);
+  letter-spacing: -0.01em;
+  line-height: 0.85;
+  color: rgba(255, 255, 255, 0.14);
+  user-select: none;
+  /* Decorative only — must not size its container. At 18vw the glyphs are
+   * wider than a grid column, and a grid/flex item's min-width:auto would
+   * otherwise inherit that and blow the card open (show.html hero). */
+  width: 0; white-space: nowrap; overflow: visible;
+}
+
+/* Light-mode logo flip — the SVG ships white, invert in light mode.
+ * Matches tokens.css so previewers see the same behaviour. */
+[data-mode="light"] .wcdb-logo-img { filter: invert(1); }
+
+/* ─────────────────────────────────────────────────────────────
+ * THE NOTCH — the brand's signature join, generalized
+ *
+ * The TopNav is a notch cut into the hero panel (see components.html).
+ * The same move appears throughout the Hanssen source material as a
+ * LABEL CHIP notched into a card's corner. Both are the same shape:
+ * a surface that ends in a rounded corner, with two inverse-corner
+ * masks smoothing the joins where it meets the surface behind it.
+ *
+ * `.wcdb-notch` is that mask on its own — the CSS equivalent of the
+ * 20x20 SVG the theme's NavLeft/NavRightStyleWidget draw. A radial
+ * mask keeps the quarter-disc transparent and everything outside it
+ * opaque, which is exactly that SVG path.
+ *
+ * `.wcdb-chip` is the composed label: pin it inside a `relative`
+ * surface, set `--chip` to the colour of whatever it belongs to (the
+ * page behind a card, or the card behind an image), and it carries
+ * its own two masks.
+ *
+ *   <div class="relative rounded-[18px] overflow-hidden … ">
+ *     <img …>
+ *     <span class="wcdb-chip" style="--chip: var(--card-bg)">Dispatch</span>
+ *   </div>
+ *
+ * NOTE the parent must NOT be `overflow-hidden` if you want the masks
+ * to read past the corner — clip the art in its own child instead.
+ * ───────────────────────────────────────────────────────────── */
+.wcdb-notch {
+  position: absolute;
+  width: 20px; height: 20px;
+  background: var(--chip, var(--page-bg));
+  -webkit-mask: radial-gradient(circle 20px at 100% 100%, transparent 0 20px, #000 20px);
+          mask: radial-gradient(circle 20px at 100% 100%, transparent 0 20px, #000 20px);
+}
+.wcdb-chip {
+  position: absolute; top: 0; left: 0; z-index: 3;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 16px 11px 14px;
+  background: var(--chip, var(--page-bg));
+  border-bottom-right-radius: 18px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.wcdb-chip::before,
+.wcdb-chip::after {
+  content: "";
+  position: absolute;
+  width: 20px; height: 20px;
+  background: inherit;
+  -webkit-mask: radial-gradient(circle 20px at 100% 100%, transparent 0 20px, #000 20px);
+          mask: radial-gradient(circle 20px at 100% 100%, transparent 0 20px, #000 20px);
+}
+.wcdb-chip::before { top: 0; left: 100%; }   /* smooths the join to the right */
+.wcdb-chip::after  { top: 100%; left: 0; }   /* smooths the join below */
+
+/* Bottom-left variant — Hanssen's "View Project ↗" position. */
+.wcdb-chip--bl {
+  top: auto; bottom: 0;
+  border-bottom-right-radius: 0;
+  border-top-right-radius: 18px;
+  padding: 11px 16px 9px 14px;
+}
+.wcdb-chip--bl::before { top: auto; bottom: 0; left: 100%; transform: scaleY(-1); }
+.wcdb-chip--bl::after  { top: auto; bottom: 100%; left: 0; transform: scaleY(-1); }
+
+/* ─────────────────────────────────────────────────────────────
+ * DOCUMENTATION CHROME — what is NOT here, and why
+ *
+ * Two blocks used to live at this spot and both are gone:
+ *
+ * `.wcdb-meta-nav`   — a sticky strip of every page's link, inline in
+ *                      all 14 files. Removed in v0.2: §7.0.2 rules out
+ *                      per-page nav markup. The TopNav (real Layout
+ *                      chrome) carries the in-section links now.
+ * `.wcdb-meta-footer`— the section link block at the bottom of every
+ *                      page. Removed in v0.3, a DELIBERATE deviation
+ *                      from §7.0.3: the shared `ds-nav.js` widget is
+ *                      fixed to the viewport and reachable at any
+ *                      scroll position, which is the reason §7.0.3
+ *                      wants a bottom mechanism at all — and
+ *                      production wcdb.fm ships no footer, so the
+ *                      block also made these pages read less like the
+ *                      real product surfaces they document.
+ *
+ * If you are about to add either one back, read the README's
+ * "Navigation" section first.
+ * ───────────────────────────────────────────────────────────── */
+
+/* ─────────────────────────────────────────────────────────────
+ * DMS ANNOTATION OVERLAY — opt-in by adding class="dms-annotated"
+ * to <body>. Used on the design-system/ pages so a reviewer can
+ * see Layout / LayoutGroup / Section badges. Off by default on
+ * pages/ so they look like real product surfaces.
+ * ───────────────────────────────────────────────────────────── */
+.dms-annotated [data-dms-layout],
+.dms-annotated [data-dms-group],
+.dms-annotated [data-dms-section] {
+  position: relative;
+}
+.dms-annotated [data-dms-layout]::before,
+.dms-annotated [data-dms-group]::before,
+.dms-annotated [data-dms-section]::before {
+  position: absolute;
+  top: 4px; left: 4px;
+  z-index: 60;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0.7;
+}
+.dms-annotated [data-dms-layout]::before {
+  content: "LAYOUT · " attr(data-dms-layout);
+  background: rgba(245, 245, 245, 0.06);
+  color: var(--ink-2);
+  border: 1px dashed var(--line-2);
+}
+.dms-annotated [data-dms-group]::before {
+  content: "GROUP · " attr(data-dms-group);
+  background: var(--on-air-soft);
+  color: var(--on-air);
+  border: 1px dashed rgba(255, 59, 47, 0.35);
+}
+.dms-annotated [data-dms-section]::before {
+  content: "SECTION · " attr(data-dms-section);
+  background: var(--accent-soft);
+  color: var(--ink-1);
+  border: 1px dashed var(--line-2);
+  top: -8px;
+}
+.dms-annotated [data-dms-layout],
+.dms-annotated [data-dms-group],
+.dms-annotated [data-dms-section] {
+  outline: 1px dashed var(--line-2);
+  outline-offset: -1px;
+}

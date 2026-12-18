@@ -90,7 +90,7 @@ stack):
   verification) via "Create Report" → "+ Add Route" → "+ Add Graph" → Map → Travel Time. User
   confirmed the hover popup shows correctly (TMC + Travel Time). Also surfaced and fixed a doc gap:
   **`+ Add Graph` silently no-ops with 0 routes on the report** — logged as a new gotcha in
-  `src/dms/skills/traversing-report-pages.md` §5.
+  `src/dms/packages/dms-skills/traversing-report-pages.md` §5.
 - `route_map_none`'s TMC-only hover-columns shape verified via `--route-map-section --measure none`
   dry-run JSON output (not separately click-tested — same runtime mechanism already proven twice
   above via speed and travelTime).
@@ -112,7 +112,7 @@ this round; logged in "Known functionality gaps" below for whenever it's picked 
 
 **Files changed**: `scripts/npmrds-reports/convert_old_reports_lib/route_map.py`,
 `src/themes/transportny/components/MeasurePicker/composeMapConfig.js`,
-`src/dms/skills/traversing-report-pages.md` (new gotcha, §5). No DB migration; no backfill required
+`src/dms/packages/dms-skills/traversing-report-pages.md` (new gotcha, §5). No DB migration; no backfill required
 for NEW conversions (drift-detection on the shared per-year templates picks the fix up
 automatically) — existing already-converted pages with a Route Map section need a `--replace`
 reconversion to pick up hover, same lazy-reconvert policy as every other template-level fix this
@@ -6510,7 +6510,7 @@ check in):**
 - **`graph_layout` width — DONE.** Investigated whether old `layout.{x,y,w,h}`
   (react-grid-layout, 12-col) has *any* current-side target, per the user's steer that section
   width is a real, UI-exposed author control today. Confirmed via
-  `src/dms/skills/creating-pages-from-a-design-pattern.md` §4.2.5 and direct code
+  `src/dms/packages/dms-skills/creating-pages-from-a-design-pattern.md` §4.2.5 and direct code
   (`patterns/page/components/sections/sectionArray.jsx`, `sectionMenu.jsx`): every section
   (including AVL Graph, no type-based opt-out) has a top-level `size` field (sibling to
   `element`/`rowspan`/`padding`/`height` on the section's `data`, set via `updateAttribute('size',

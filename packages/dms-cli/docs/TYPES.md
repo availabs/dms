@@ -131,13 +131,15 @@ The older `cms-section` form is no longer in use.
 | Field | Type | Description |
 |-------|------|-------------|
 | `title` | string | Section title |
-| `level` | string\|number | Nesting level |
-| `element-type` | string | Component name: `lexical`, `Card`, `Spreadsheet`, `Graph`, `Header`, … |
-| `element-data` | string\|object | Component-specific payload (often a JSON-string body of Lexical state, Card config, etc.) |
+| `level` | string\|number | The title's heading level |
+| `element` | object | What the page renders: `{ "element-type", "element-data" }` |
+| `element["element-type"]` | string | Component name: `lexical`, `Card`, `Spreadsheet`, `Graph`, `Header`, … |
+| `element["element-data"]` | string | Component-specific payload as JSON text (Lexical state, Card config, etc.) |
 | `tags` | array | Content tags |
 | `authPermissions` | object | Section-level permissions |
 | `parent` | string | `{"id": "<page-id>", "ref": "<app>+<patternRef>"}` |
 | `group` | string | Section group name |
+| `anchor` | string | Its name for in-page links, rendered as the section's `id` (`#visit`): lowercase letters, digits, `_`, `-`; unique on the page (`--anchor`) |
 | `trackingId` | string | Stable UUID for the section instance |
 
 **CLI:**
@@ -145,8 +147,9 @@ The older `cms-section` form is no longer in use.
 dms section list <page-id|slug> [--draft]
 dms section show <section-id>
 dms section dump <section-id>
-dms section create <page-id|slug> --element-type Card --data '...'
+dms section create <page-id|slug> --element-type Card --data '{"element":{"element-data":"..."}}'
 dms section update <section-id> --set element.element-data=...
+dms section update <section-id> --anchor visit
 dms section delete <section-id> [--page <page-id|slug>]
 ```
 

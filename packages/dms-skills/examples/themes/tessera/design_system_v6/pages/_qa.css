@@ -1,0 +1,241 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   QA pattern pages — design pass, round 1 (2026-10-05)
+   Linked by pages/qa-*.html AFTER ../_shared.css.
+
+   1 · QA tokens. Every QA colour is derived from the host theme's base
+       tokens (paper, panel, ink, rule, accent, go/amber/brick). A QA install
+       on another site re-skins by changing only those base tokens; nothing
+       here names a literal colour. In the live theme these become the
+       QA-only named styles listed on each mockup's mapping overlay.
+   2 · Skin demo. html[data-qa-skin="tny"] swaps the BASE tokens and fonts
+       for TransportNY's, to show the QA pages following a host theme.
+       Review scaffolding, not a shipping skin.
+   3 · Review scaffolding: the review bar and the DMS-mapping overlay
+       (html.qa-map). Never ships.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── 1 · QA tokens ─────────────────────────────────────────────────────── */
+:root {
+  /* severity: a square tile marker, the louder the tile the worse */
+  --qa-sev-blocker:      var(--t-brick);
+  --qa-sev-blocker-soft: var(--t-brick-soft);
+  --qa-sev-major:        var(--t-amber);
+  --qa-sev-major-soft:   var(--t-amber-soft);
+  --qa-sev-minor:        var(--t-cobalt);
+  --qa-sev-minor-soft:   var(--t-cobalt-soft);
+  --qa-sev-polish:       var(--t-pencil);
+  --qa-sev-feature:      var(--t-go);
+  --qa-sev-feature-soft: var(--t-go-soft);
+
+  /* status kind (ticketRecord.js DEFAULT_STATUSES): a round marker whose
+     fill tracks progress — hollow (not started) → filled (moving) → done */
+  --qa-kind-triage:   var(--t-pencil);
+  --qa-kind-active:   var(--t-cobalt);
+  --qa-kind-waiting:  var(--t-amber);
+  --qa-kind-done:     var(--t-go);
+  --qa-kind-canceled: var(--t-pencil);
+
+  /* priority */
+  --qa-prio-now:   var(--t-brick);
+  --qa-prio-next:  var(--t-amber);
+  --qa-prio-later: var(--t-pencil);
+
+  /* page stages are ordered, so they read as one ramp of the accent that
+     ends in success at the client's sign-off (replaces six unrelated hexes,
+     helpers.js STAGE_HEX) */
+  --qa-stage-proposed:    var(--t-rule-strong);
+  --qa-stage-design:      color-mix(in srgb, var(--t-cobalt) 28%, var(--t-panel));
+  --qa-stage-implemented: color-mix(in srgb, var(--t-cobalt) 52%, var(--t-panel));
+  --qa-stage-qa:          color-mix(in srgb, var(--t-cobalt) 76%, var(--t-panel));
+  --qa-stage-dev:         var(--t-cobalt);
+  --qa-stage-client:      var(--t-go);
+
+  /* story status (proposed → accepted → verified) and tickets bars */
+  --qa-story-proposed: var(--t-pencil);
+  --qa-story-accepted: var(--t-cobalt);
+  --qa-story-verified: var(--t-go);
+  --qa-tix-done: var(--t-go);
+  --qa-tix-open: var(--t-amber);
+}
+
+/* ── 2 · Skin demo: TransportNY's base tokens, nothing QA-specific ────── */
+html[data-qa-skin="tny"] {
+  --t-paper:    #ECEEF2;
+  --t-panel:    #FFFFFF;
+  --t-well:     #F1F4F8;
+  --t-ink:      #0F1722;
+  --t-graphite: #475569;
+  --t-pencil:   #8B95A5;
+  --t-rule:     #E1E5EB;
+  --t-rule-strong: #C8D0DB;
+  --t-cobalt:   #1F3F8F;
+  --t-cobalt-deep: #172F6B;
+  --t-accent-ink: #FFFFFF;
+  --t-go:       #047857;
+  --t-amber:    #B45309;
+  --t-brick:    #C81E1E;
+  --t-board:    #12181F;
+  --t-cobalt-soft: rgba(31, 63, 143, 0.08);
+  --t-cobalt-line: rgba(31, 63, 143, 0.35);
+  --t-go-soft:     rgba(4, 120, 87, 0.10);
+  --t-amber-soft:  rgba(180, 83, 9, 0.10);
+  --t-brick-soft:  rgba(200, 30, 30, 0.08);
+  --t-shadow-lift: 0 1px 2px rgba(15, 23, 34, 0.06);
+  --t-shadow-drag: 0 12px 28px rgba(15, 23, 34, 0.16), 0 2px 6px rgba(15, 23, 34, 0.08);
+  color-scheme: light;
+}
+html[data-qa-skin="tny"][data-theme="dark"] {
+  --t-paper:    #0E131A;
+  --t-panel:    #151C25;
+  --t-well:     #111821;
+  --t-ink:      #E6EBF1;
+  --t-graphite: #A3AEBD;
+  --t-pencil:   #6B7686;
+  --t-rule:     #243041;
+  --t-rule-strong: #334155;
+  --t-cobalt:   #8EA9F2;
+  --t-cobalt-deep: #A9BFF6;
+  --t-accent-ink: #0E131A;
+  --t-go:       #34C08A;
+  --t-amber:    #F0A94B;
+  --t-brick:    #F07067;
+  --t-cobalt-soft: rgba(142, 169, 242, 0.12);
+  --t-go-soft:     rgba(52, 192, 138, 0.12);
+  --t-amber-soft:  rgba(240, 169, 75, 0.12);
+  --t-brick-soft:  rgba(240, 112, 103, 0.12);
+  color-scheme: dark;
+}
+/* TransportNY's faces: Oswald display, Source Sans 3 prose, system mono */
+html[data-qa-skin="tny"] .t-displayLG,
+html[data-qa-skin="tny"] .t-displayMD,
+html[data-qa-skin="tny"] .t-displaySM { font-family: "Oswald", "Bebas Neue", system-ui, sans-serif; letter-spacing: 0.01em; font-weight: 500; }
+html[data-qa-skin="tny"] .t-prose,
+html[data-qa-skin="tny"] .t-proseSM,
+html[data-qa-skin="tny"] .t-proseXS,
+html[data-qa-skin="tny"] .font-sans { font-family: "Source Sans 3", system-ui, sans-serif; }
+html[data-qa-skin="tny"] .t-metaMD,
+html[data-qa-skin="tny"] .t-metaSM,
+html[data-qa-skin="tny"] .t-metaXS,
+html[data-qa-skin="tny"] .font-mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; }
+
+/* ── field-sizing: a textarea at rest is as tall as its text (Chromium 123+;
+   other browsers fall back to rows). Used by the QA edit-in-place fields. */
+.qa-autosize { field-sizing: content; }
+
+/* ── 3 · Review scaffolding (never ships) ───────────────────────────────── */
+.qa-review {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 7px 16px;
+  background: var(--t-board); color: var(--t-chalk);
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--t-board-2);
+}
+.qa-review b { font-weight: 600; color: #fff; letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; }
+.qa-review a { color: var(--t-chalk-dim); text-decoration: none; padding: 2px 6px; border-radius: 4px; }
+.qa-review a[aria-current="page"] { color: #fff; background: rgba(255,255,255,0.10); }
+.qa-review a:hover { color: #fff; }
+.qa-review .qa-seg { display: inline-flex; border: 1px solid rgba(255,255,255,0.16); border-radius: 6px; overflow: hidden; }
+.qa-review .qa-seg button {
+  font: inherit; color: var(--t-chalk-dim); background: transparent; border: 0; padding: 3px 9px; cursor: pointer;
+}
+.qa-review .qa-seg button[aria-pressed="true"] { background: rgba(255,255,255,0.14); color: #fff; }
+.qa-review .qa-seg button:focus-visible { outline: 2px solid #7B9CFF; outline-offset: -2px; }
+.qa-review .qa-lbl { color: var(--t-chalk-dim); text-transform: uppercase; font-size: 9.5px; letter-spacing: 0.1em; }
+.qa-review .qa-spacer { flex: 1; }
+
+/* the mapping overlay: every annotated element names the DMS piece it becomes.
+   kind → colour:  reuse (as-is) green · qa (new QA-only named style) cobalt ·
+   core (small library enrichment) amber · planned (not built) grey dashed ·
+   host (the site's own layout, not QA) graphite */
+html.qa-map [data-map] { position: relative; outline: 1.5px solid var(--qa-map-c, var(--t-go)); outline-offset: 2px; }
+html.qa-map [data-map]::before {
+  content: attr(data-map);
+  position: absolute; z-index: 30; left: -2px; top: -2px; transform: translateY(-100%);
+  max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 1px 6px; border-radius: 3px 3px 0 0;
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; line-height: 15px; font-weight: 500;
+  letter-spacing: 0.02em; text-transform: none;
+  color: #fff; background: var(--qa-map-c, var(--t-go));
+  pointer-events: none;
+}
+html.qa-map [data-map-kind="reuse"]   { --qa-map-c: #1F8A4C; }
+html.qa-map [data-map-kind="qa"]      { --qa-map-c: #0A46D8; }
+html.qa-map [data-map-kind="core"]    { --qa-map-c: #B45309; }
+html.qa-map [data-map-kind="planned"] { --qa-map-c: #6B6F78; outline-style: dashed; }
+html.qa-map [data-map-kind="host"]    { --qa-map-c: #50545C; outline-style: dotted; }
+/* planned pieces are visible at rest too, but quiet: a dashed frame + tag */
+.qa-planned { border-style: dashed !important; }
+.qa-planned-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--t-pencil); border: 1px dashed var(--t-rule-strong); border-radius: 999px; padding: 0 7px; line-height: 17px;
+}
+.qa-legend { display: inline-flex; align-items: center; gap: 10px; }
+.qa-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* review bar: the legend only matters while the overlay is on */
+html:not(.qa-map) .qa-review .qa-legend { display: none; }
+
+/* ── page states the review bar flips (scaffolding) ───────────────────── */
+/* Tickets: the Open / Closed shortcut is the status filter with a preset
+   value list. Rows carry data-row-kind; the chip and count follow. The
+   active look of a shortcut is the Card's `cellActive` key:
+   "bg-panel text-ink shadow-lift" (written here as CSS only so the state
+   can flip). */
+html[data-filters="open"]   [data-row-kind="closed"],
+html[data-filters="closed"] [data-row-kind="open"] { display: none; }
+html:not([data-filters="open"])   .qa-when-filters-open,
+html:not([data-filters="closed"]) .qa-when-filters-closed,
+html[data-filters="open"]   .qa-when-filters-all,
+html[data-filters="closed"] .qa-when-filters-all { display: none !important; }
+html:not([data-filters]) [data-seg="all"],
+html[data-filters="all"]    [data-seg="all"],
+html[data-filters="open"]   [data-seg="open"],
+html[data-filters="closed"] [data-seg="closed"] { background: var(--t-panel); color: var(--t-ink); box-shadow: var(--t-shadow-lift); }
+html[data-filters="open"]   .qa-chip-status,
+html[data-filters="closed"] .qa-chip-status { border-color: var(--t-cobalt-line); background: var(--t-cobalt-soft); color: var(--t-cobalt); }
+
+/* Report an issue: placement, who is reporting, and the form's step */
+html:not([data-place="nav"]) .qa-when-nav,
+html[data-place="nav"]       .qa-when-float,
+html:not([data-who="out"])   .qa-when-out,
+html[data-who="out"]         .qa-when-in,
+html:not([data-step="form"]) .qa-when-form,
+html:not([data-step="sent"]) .qa-when-sent,
+html[data-step="closed"]     .qa-when-open,
+html:not([data-step])        .qa-when-open { display: none !important; }
+/* the form's kind question: a feature request skips the severity question */
+.qa-form:has(#kind-feature:checked) .qa-when-problem { display: none; }
+.qa-form:not(:has(#kind-feature:checked)) .qa-when-feature { display: none; }
+html:not([data-filters="open"]):not([data-filters="closed"]):not([data-filters="none"]) .qa-when-filtered { display: none !important; }
+/* scaffolding: the drawer starts under the review bar so the bar's
+   switches stay reachable; the shipped drawer is `inset-y-0`. */
+@media (min-width: 640px) { .qa-drawer { top: 33px !important; } }
+/* hover an outlined element to read its whole label */
+html.qa-map [data-map]:hover::before { max-width: none; z-index: 35; }
+
+/* Tickets: "no matches" shows the table's empty row */
+html[data-filters="none"] [data-row-kind] { display: none; }
+html:not([data-filters="none"]) .qa-when-filters-none { display: none !important; }
+html[data-filters="none"] .qa-unless-none { display: none !important; }
+
+/* Overview: the install's state — live data, set up but empty, not set up */
+html:not([data-install="empty"]) .qa-when-empty,
+html:not([data-install="unset"]) .qa-when-unset,
+html[data-install="empty"] .qa-when-live,
+html[data-install="unset"] .qa-when-live,
+html[data-install="unset"] .qa-when-setup { display: none !important; }
+
+/* Page QA: the add-ticket modal */
+html:not([data-modal="open"]) .qa-when-modal { display: none !important; }
+
+/* Configure: a covered site's details only show while it is switched on */
+.qa-site-row:not(:has(.qa-site-on:checked)) .qa-when-on { display: none; }
+.qa-site-row:has(.qa-site-on:checked) .qa-when-off { display: none; }
+
+/* Configure: saved vs unsaved */
+html:not([data-dirty="yes"]) .qa-when-dirty,
+html[data-dirty="yes"] .qa-when-clean { display: none !important; }

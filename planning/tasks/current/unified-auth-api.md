@@ -312,6 +312,11 @@ Replaced by `coversProjects(db, user, ctx, projects, perm)`: the caller must hol
 project the target belongs to. Same protection, grants instead of integers, one `authority()` per
 project — small sets, administrative routes.
 
+**2026-12-16: `coversProjects` deleted.** Its `authority({ project })` named no `app`, so since site-scoped
+auth it never passed; the protection is held by `canManageGroupIn` (every group linked to this project and
+manageable from its row). When `project` alone started naming the site (stage4-app-platform-gaps.md, gap 15)
+it would have come alive as an allow path past protected groups, so it went instead.
+
 #### Left alone, by owner's call
 
 About seventy `auth_level` references remain, and they are a different category: the machinery for

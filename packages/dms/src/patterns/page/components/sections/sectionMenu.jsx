@@ -4,6 +4,7 @@ import {handleCopy, handleCopyToClipboard, handlePaste} from "./section_utils"
 import {TagComponent, ActionBtn} from "./section_components"
 import { getComponentTheme, ThemeContext } from "../../../../ui/useTheme";
 import { sectionMenuTheme } from "./sectionMenu.theme";
+import { sectionAnchorError } from "../../../../utils/sectionAnchor";
 import {ComplexFilters} from "./ComplexFilters";
 import ColumnManager from "./ColumnManager";
 import TemplateManager from "./TemplateManager";
@@ -89,7 +90,7 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
         { type: 'separator' },
     ] : [];
 
-    const sectionLink = window ? `${window.location.origin}${window.location.pathname}#${value.id}` : '';
+    const sectionLink = window ? `${window.location.origin}${window.location.pathname}#${value.anchor || value.id}` : '';
     const sectionHasPermissions = sectionAuthPermissions && !isEmpty(sectionAuthPermissions)
     const canEditSection = !sectionHasPermissions || can(['edit', 'edit-section'], { authPermissions: sectionAuthPermissions });
     const canEditPageLayout = can(['edit-page', 'edit-page-layout'], { authPermissions: pageAuthPermissions });
@@ -1167,6 +1168,27 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
                                 value={value?.['tags']}
                                 placeholder={'Add Tag...'}
                                 onChange={(v) => updateAttribute('tags', v)}
+                            />
+                        }
+                    ]
+                },
+                {
+                    // The section's anchor (utils/sectionAnchor.js): the id of its outer element, so a link or
+                    // button to `#<anchor>` scrolls here. Refused when another section on the page has it.
+                    name: 'Anchor',
+                    cdn: () => canEditSection,
+                    value: value?.['anchor'] || '',
+                    showValue: true,
+                    items: [
+                        {
+                            name: '',
+                            type: () => <CommitInput
+                                activeStyle='menu'
+                                aria-label='Section anchor'
+                                placeholder={'e.g. visit'}
+                                initialValue={value?.['anchor'] || ''}
+                                validate={v => sectionAnchorError(v, siblingSections, value?.id)}
+                                onCommit={v => updateAttribute('anchor', String(v || '').trim())}
                             />
                         }
                     ]

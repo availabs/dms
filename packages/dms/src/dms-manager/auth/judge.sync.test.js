@@ -32,7 +32,7 @@ function definition(src, name) {
 const SHARED = {
   grants: ['parseJson', 'asList', 'resolveAuthPermissions', 'scopeOf', 'hasGrants', 'holds', 'reachOf', 'isAppAdmin', 'mergeAuthPermissions'],
   vocabulary: ['SCOPES', 'fieldMaps', 'verbsForFields'],
-  judge: ['allow', 'deny', 'list', 'STRUCTURAL', 'one', 'req', 'key', 'satisfied', 'blankSwap', 'editRequirements', 'judge', 'ownersIn'],
+  judge: ['allow', 'deny', 'list', 'STRUCTURAL', 'one', 'req', 'key', 'satisfied', 'valueMatches', 'blankSwap', 'editRequirements', 'judge', 'ownersIn'],
 };
 
 describe('the client judge is the server judge', () => {

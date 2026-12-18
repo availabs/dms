@@ -66,6 +66,12 @@ function userIn(user, row, field) {
 }
 
 // `ifOwnerBlank`: a signed-in user's requirements on a blank owner are checked as this clause instead.
+// A `when` entry's value test: `valueNot` matches any value but that one; `value` matches that one, and
+// `value: null` matches a cleared field (null, missing or '').
+const valueMatches = (w, v) =>
+  (w.valueNot === undefined || v !== w.valueNot) &&
+  (w.value === undefined || (w.value === null ? v == null || v === '' : v === w.value));
+
 function blankSwap(rule, env, row) {
   const c = rule.ifOwnerBlank;
   if (!c || !(env.user && env.user.authed)) return null;
@@ -94,7 +100,7 @@ function editRequirements(spec, defaultOwner, { keys, patch, maps, scope }) {
     if (spec.byKey && spec.byKey[k]) { out.push(...req(spec.byKey[k], defaultOwner)); matched.add(k); }
   }
   for (const w of spec.when || []) {
-    const hit = rest.some(k => (w.keyIn ? w.keyIn.includes(k) : w.key === k) && (w.valueNot === undefined || patch[k] !== w.valueNot));
+    const hit = rest.some(k => (w.keyIn ? w.keyIn.includes(k) : w.key === k) && valueMatches(w, patch[k]));
     if (hit) {
       out.push(...req(w.perms, defaultOwner));
       rest.filter(k => (w.keyIn ? w.keyIn.includes(k) : w.key === k)).forEach(k => matched.add(k));

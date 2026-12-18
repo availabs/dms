@@ -234,7 +234,8 @@ function PatternList({
 		{name: 'base_url', display_name: 'Base URL', show: true, type: 'ui',
 			Comp: (d) => {
 				const host = window.location.host;
-				const protocol = host.includes('localhost') ? 'http' : 'https';
+				// the page's own protocol: a local app on http://127.0.0.1 (not only `localhost`) got https:// links
+				const protocol = window.location.protocol.replace(':', '');
 				const sub = d.row.subdomain;
 				const needsSub = sub && sub !== '*';
 				// The base domain: the tenant's host on the tenant hub, else the host minus its

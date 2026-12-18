@@ -105,6 +105,13 @@ export const sectionArrayTheme = {
       backgrounds: {
           none: '', white: 'bg-[var(--t-panel)]', tint: 'bg-[var(--t-well)]',
       },
+      // Card shadows for the inner card box, by name: a section stores the name (`shadow: 'md'`), the section
+      // menu's Shadow list offers these keys, and dms-mcp section_add `shadow` checks against them. A brand's
+      // signature shadow (a hard offset, a cut-out) is one more key here, e.g.
+      // `cutout: 'shadow-[6px_6px_0_0_var(--t-ink)]'`; list `shadows` in `_replace` to offer only the brand's.
+      shadows: {
+          none: '', sm: 'shadow-sm', md: 'shadow-md',
+      },
       // Per-side padding steps the picker offers.
       // Curated gutter steps (fewer = wider, more usable buttons).
       paddings: {

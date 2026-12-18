@@ -299,7 +299,7 @@ export async function getRecord(config, pattern, id) {
  * when it is missing or incomplete) and the wireframe starter (./design_starter/: every file of the contract, each page
  * shaped as a DMS page, every primitive present, all in greys), and where to open it. Returns the paths written as
  * `files` and the signature details design_check will look for. The guide is the client package's
- * docs/design-systems.md; the direction step is docs/design-system/direction.md.
+ * docs/design-systems.md; the direction step is skills/designing-a-dms-design-system.md §0.5.
  */
 export async function createDesignSystem(config, { name, base_url, direction }) {
   const { starterFiles, directionMarkdown } = await import('./design_starter.js');

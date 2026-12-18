@@ -1,0 +1,191 @@
+{
+  "title": "This Month vs. Last Month vs. Last Year",
+  "dynamicReport": true,
+  "description": "This report is for comparing a month's travel time, average hours of delay, and speed to the previous month and the same month the year prior. The report is intended to give the analyst a month vs month, and month by year over year look at changes.",
+  "tags": [
+    "category:change_over_time",
+    "difficulty:advanced"
+  ],
+  "difficulty": "advanced",
+  "_note": "Reconstructed via --from-page 2210548. Dates/names applied directly from scratchpad/npmrds-sub/apply_today_relative_patches.py's own REPORTS dict (the intended patch that silently failed to persist, per report-spec-and-build-script.md's root-cause finding) rather than re-derived by hand. 15 of the original 22 sections (1 Map, 2 Bar Graph Summaries, 12 individual 'Day of Week' bar graphs) referenced ONLY orphaned comp ids (dedicated day-of-week sub-routes for each period, made obsolete once day-of-week filtering moved from route-level to graph-level — zero overlap with the current 4 routes, confirmed by reading live routeIds directly) and were already fully non-functional on the live page. Per Ryan's direct question: rather than just dropping that capability, rebuilt the 'day of week' and 'one bar per period' comparisons using the SAME 4 real routes (weekday_delay/weekday_traveltime/weekday_speed, bar_summary_traveltime, map_traveltime below) — no dead routes needed, since that filtering is graph-level now. One exception: the original also had a 'Bar Graph Summary, Avg. Hours of Delay' — needs the avgHoursOfDelay+summary combo, still guarded/unbuilt (this is now the SECOND real template needing it, after Single Route — worth building for real once the full sweep is done, not hypothetical anymore). That one panel stays dropped.",
+  "graphs": [
+    {
+      "key": "tt_vs_lastmonth",
+      "title": "Travel time, month to last month",
+      "graphType": "LineGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "This month vs. last month, overlaid 5-minute travel-time profiles."
+    },
+    {
+      "key": "tt_vs_lastyear",
+      "title": "Travel time, month to same month last year",
+      "graphType": "LineGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "This month vs. the same month last year."
+    },
+    {
+      "key": "delay_vs_lastmonth",
+      "title": "Avg. hours of delay, month to last month",
+      "graphType": "LineGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "This month vs. last month, avg-hours-of-delay profile."
+    },
+    {
+      "key": "delay_vs_lastyear",
+      "title": "Avg. hours of delay, month to same month last year",
+      "graphType": "LineGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "This month vs. the same month last year, avg-hours-of-delay profile."
+    },
+    {
+      "key": "tt_vs_trailing",
+      "title": "Travel time, month to all years' average",
+      "graphType": "LineGraph",
+      "measure": "travelTime",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "This month vs. the trailing-3-years baseline."
+    },
+    {
+      "key": "delay_vs_trailing",
+      "title": "Avg. hours of delay, month to all years' average",
+      "graphType": "LineGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "This month vs. the trailing-3-years baseline, avg-hours-of-delay profile."
+    },
+    {
+      "key": "map_delay",
+      "title": "Route map, hours of delay",
+      "graphType": "Map",
+      "measure": "hoursOfDelay",
+      "why": "Every comp's hours-of-delay choropleth on one Map."
+    },
+    {
+      "key": "map_traveltime",
+      "title": "Route map, travel time",
+      "graphType": "Map",
+      "measure": "travelTime",
+      "why": "Every comp's travel-time choropleth on a second Map — the live page had two Maps, one per measure."
+    },
+    {
+      "key": "weekday_delay",
+      "graphType": "BarGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "weekday",
+      "why": "Reconstructs the original 4 single-period 'day of week' delay bars as one chart, all periods overlaid — day-of-week filtering is graph-level now, so this needs no dead sub-routes."
+    },
+    {
+      "key": "weekday_traveltime",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "weekday",
+      "why": "Same reconstruction as weekday_delay, for travel time."
+    },
+    {
+      "key": "weekday_speed",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "weekday",
+      "why": "Same reconstruction as weekday_delay, for speed."
+    },
+    {
+      "key": "bar_summary_traveltime",
+      "graphType": "BarGraph",
+      "measure": "travelTime",
+      "resolution": "summary",
+      "why": "One bar per period — reconstructs the original 'compare all 4 periods at a glance' summary chart. The matching Avg. Hours of Delay summary can't be rebuilt yet (avgHoursOfDelay+summary needs a bucket-grain-parameterized expression not built — see the note above)."
+    }
+  ],
+  "routes": [
+    {
+      "id": "this_month",
+      "slot": true,
+      "name": "This Month",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>monthof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#13731f",
+      "graphs": [
+        "tt_vs_lastmonth",
+        "tt_vs_lastyear",
+        "delay_vs_lastmonth",
+        "delay_vs_lastyear",
+        "tt_vs_trailing",
+        "delay_vs_trailing",
+        "map_delay",
+        "map_traveltime",
+        "weekday_delay",
+        "weekday_traveltime",
+        "weekday_speed",
+        "bar_summary_traveltime"
+      ]
+    },
+    {
+      "id": "last_month",
+      "slot": true,
+      "name": "Last Month",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>month-1month->1month",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#fb92ed",
+      "graphs": [
+        "tt_vs_lastmonth",
+        "delay_vs_lastmonth",
+        "map_delay",
+        "map_traveltime",
+        "weekday_delay",
+        "weekday_traveltime",
+        "weekday_speed",
+        "bar_summary_traveltime"
+      ]
+    },
+    {
+      "id": "same_month_last_year",
+      "slot": true,
+      "name": "Same Month Last Year",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>month-12month->1month",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#53d550",
+      "graphs": [
+        "tt_vs_lastyear",
+        "delay_vs_lastyear",
+        "map_delay",
+        "map_traveltime",
+        "weekday_delay",
+        "weekday_traveltime",
+        "weekday_speed",
+        "bar_summary_traveltime"
+      ]
+    },
+    {
+      "id": "trailing_3yr",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>year-2year->3year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#000000",
+      "graphs": [
+        "tt_vs_trailing",
+        "delay_vs_trailing",
+        "map_delay",
+        "map_traveltime",
+        "weekday_delay",
+        "weekday_traveltime",
+        "weekday_speed",
+        "bar_summary_traveltime"
+      ]
+    }
+  ]
+}

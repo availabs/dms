@@ -6,9 +6,8 @@
  * (each app has its own table — `dms_{app}.data_items` on Postgres).
  */
 
-import { merge, cloneDeep } from 'lodash-es';
 import {
-  makeClient, fetchById, fetchAll, parseData, parseSetPairs, readFileOrJson,
+  makeClient, fetchById, fetchAll, parseData, parseSetPairs, mergeForSet, readFileOrJson,
 } from '../utils/data.js';
 import { output, outputError } from '../utils/output.js';
 import { afterDraftSectionsWrite } from '../utils/room-sync.js';
@@ -99,7 +98,7 @@ export async function create(app, type, config, options = {}) {
     let data = {};
     if (options.data) {
       try {
-        data = JSON.parse(options.data);
+        data = await readFileOrJson(options.data);
       } catch (e) {
         outputError(`Invalid JSON data: ${e.message}`);
         return;
@@ -162,7 +161,7 @@ export async function update(id, config, options = {}) {
     if (options.set) {
       const current = await fetchById(falcor, config.app, numId, ['id', 'data']);
       const currentData = current ? parseData(current.data) : {};
-      data = merge(cloneDeep(currentData), data);
+      data = mergeForSet(currentData, data, options.set);
     }
 
     // dms.data.edit resolves the split table for a dataset (`:data`-suffixed

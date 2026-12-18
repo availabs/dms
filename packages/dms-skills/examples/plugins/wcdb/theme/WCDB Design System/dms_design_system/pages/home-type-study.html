@@ -1,0 +1,1139 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-density="cozy">
+<head>
+  <meta charset="utf-8">
+  <title>WCDB · Home · Type study</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Sans:wdth,wght@75..100,400..700&family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Archivo:wdth,wght@62..125,100..900&family=Big+Shoulders:opsz,wght@10..72,100..900&family=Fraunces:opsz,wght,SOFT,WONK@9..144,100..900,0..100,0..1&family=Syne:wght@400..800&family=Saira:ital,wdth,wght@1,50..125,100..900&family=Exo+2:ital,wght@1,100..900&family=Squada+One&family=League+Gothic:wdth@75..100&family=Antonio:wght@100..700&family=Sofia+Sans+Extra+Condensed:wght@1..1000&family=Barlow+Condensed:wght@400;500;600;700;800&family=Mona+Sans:wdth,wght@75..125,200..900&family=Smooch+Sans:wght@100..900&family=Anybody:wdth,wght@50..150,100..900&family=Big+Shoulders+Stencil:opsz,wght@10..72,100..900&display=swap">
+  <link rel="stylesheet" href="../_shared.css">
+</head>
+<body>
+<!-- TYPE STUDY copy of home.html (2026-11-07). Markup is identical to home.html;
+     the only addition is the type-study switcher at the bottom of <body>.
+     Throwaway: delete once a display face is chosen and lands in _shared.css. -->
+
+<!-- ============================================================
+     LAYOUT · default — the cutaway split.
+     childWrapper uses `md:grid md:grid-cols-2` (from theme.js
+     layout.styles[0]) so the page becomes two columns at md+:
+     left = `header` LayoutGroup (sticky cutaway panel)
+     right = `content` LayoutGroup (scrolling editorial feed)
+     Below md the grid collapses and groups stack vertically.
+     ============================================================ -->
+<div data-dms-layout="default"
+     class="bg-[var(--page-bg)] text-[color:var(--ink-1)] font-[family-name:var(--font-sans)]">
+
+  <!-- ============================================================
+       TOPNAV · theme.topnav.styles[0] "wcdb" — A NOTCH, NOT A BAR.
+       layoutContainer1 is `fixed top-0 z-50` with NO width, so the whole
+       nav shrink-wraps to its content. The page background is carried by
+       each MENU container, never by the header — that is what lets the
+       hero card sit beside the bar and cut up underneath it. The right
+       menu closes the notch with `lg:rounded-br-[28px]`.
+  
+       The two 20x20 curve widgets mask the joins. They position against
+       this FIXED container (no menu container is `relative`), which is
+       why left-[7px]/top-[56px] lands just below the bar on the left and
+       -right-[20px]/top-[8px] lands just past its right end.
+       Source: wcdb_theme.js layout.options.topNav + widgets.jsx.
+       ============================================================ -->
+  <header class="fixed top-0 z-50">
+    <div class="w-full">
+      <div class="w-full h-14 flex items-center">
+        <div class="flex items-center w-full h-full">
+
+          <!-- leftMenuContainer · [NavLeftStyleWidget, Logo] -->
+          <div class="flex items-center bg-[var(--page-bg)] h-14">
+            <!-- NavLeftStyleWidget -->
+            <div class="absolute left-[7px] top-[56px]">
+              <!-- decorative -->
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M0 0L0 20C0 8.95431 8.95431 0 20 0L0 0Z" fill="var(--page-bg)"/></svg>
+            </div>
+            <a href="./home.html" class="items-center flex pt-1 pl-4">
+              <!-- theme.logo — live theme serves /themes/wcdb/logo_white.svg -->
+              <img src="../assets/logo_white.svg" alt="WCDB 90.9 FM" class="h-12 wcdb-logo-img">
+            </a>
+          </div>
+
+          <!-- centerMenuContainer -->
+          <div class="hidden lg:flex items-center flex-1 h-full overflow-visible gap-1 px-2 bg-[var(--page-bg)]">
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./schedule.html">Schedule</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./events.html">Events</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./station-info.html">Station Info</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./djs.html">DJs</a>
+            <a class="wcdb-navitem group px-1 py-2 text-[14px] font-medium text-[color:var(--ink-1)] transition-colors duration-300 ease-in-out cursor-pointer flex items-center gap-1.5" href="./airwaves.html">Airwaves</a>
+          </div>
+
+          <!-- rightMenuContainer · [UserMenu, ThemeModeToggle, NavRightStyleWidget]
+               NOTE: wcdb_theme.js lists the toggle FIRST in its default
+               rightMenu array; live wcdb.fm renders sign-in first. The site
+               overrides the order, and production is what we mirror here. -->
+          <div class="hidden md:flex h-full items-center pr-4 gap-2 bg-[var(--page-bg)] lg:rounded-br-[28px]">
+            <!-- UserMenu — signed-out state -->
+            <a href="./login.html" aria-label="Sign in" title="Sign in"
+               class="inline-flex items-center justify-center size-8 rounded-full text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+              <!-- icon: SignIn -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M11 8l4 4-4 4M15 12H7"/></svg>
+            </a>
+            <!-- ThemeModeToggle — renders Moon while data-mode="dark" (the default) -->
+            <button type="button" data-mockup-theme-toggle aria-label="Light mode" title="Light mode"
+                    class="inline-flex items-center justify-center size-8 rounded-full border border-[var(--line-2)] text-[var(--ink-1)] hover:bg-[var(--accent-soft)] transition-colors">
+              <!-- icon: Moon -->
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <!-- NavRightStyleWidget -->
+            <div class="absolute -right-[20px] top-[8px]">
+              <!-- decorative -->
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M0 0L0 20C0 8.95431 8.95431 0 20 0L0 0Z" fill="var(--page-bg)"/></svg>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- LAYOUT.wrapper · relative isolate flex min-h-svh ... -->
+  <div class="relative isolate flex min-h-svh w-full max-lg:flex-col">
+
+    <!-- LAYOUT.wrapper2 · flex-1 column container -->
+    <div class="flex-1 flex items-start flex-col items-stretch max-w-full min-h-screen">
+
+      <!-- LAYOUT.wrapper3 · row containing (optional sidenav) + childWrapper -->
+      <div class="flex flex-1 items-start">
+
+        <!-- LAYOUT.childWrapper · THE CUTAWAY GRID -->
+        <div class="flex-1 flex flex-col md:grid md:grid-cols-2">
+
+          <!-- ============================================================
+               LAYOUTGROUP · header
+               Left column — sticky cutaway panel. Wraps the now-playing
+               card. The topnav floats over its top edge in a SOLID
+               page-bg strip so the hero panel visually cuts up under
+               it. Below md the panel reverts to flow position.
+               ============================================================ -->
+          <div data-dms-group="header"
+               class="w-full p-2 md:sticky md:top-0 md:h-screen">
+            <div class="overflow-hidden rounded-[18px] bg-[var(--card-bg)] text-[color:var(--ink-1)] md:h-full relative">
+
+              <!-- ============================================================
+                   TWO components live in this panel, and they answer two
+                   different questions. Previously they were one continuous
+                   run of rows over a gradient, which made them hard to tell
+                   apart and spent the whole panel on decoration:
+
+                     1. ON AIR   — "what show is on right now?"  A show
+                        photograph, full bleed, with the show's identity set
+                        over it. This is the block that carries the image.
+                     2. LISTEN LIVE — "what song is playing, and how do I
+                        hear it?"  A distinct tinted band with its own
+                        eyebrow, a large cover-art slot, and the play button.
+
+                   The theme gives this LayoutGroup ONE rounded card
+                   (layoutGroup.styles[1].wrapper2), so the separation is done
+                   with surface tone + a hairline rather than two cards.
+                   ============================================================ -->
+              <section data-dms-section="card:on-air" class="h-full flex flex-col">
+
+                <!-- ── 1 · ON AIR ────────────────────────────────────────
+                     portrait_banner: a real show photo from the station's
+                     picture library (see assets/photos/README.md), scrimmed
+                     so the show identity reads over it. The genre rides a
+                     NOTCH CHIP at the bottom-left — the brand's other use of
+                     the TopNav's cut-corner join (patterns.html §A). -->
+                <div class="relative flex-1 min-h-[300px] overflow-hidden">
+                  <!-- `data-mockup-photo` — mockup.js swaps this among the five
+                       photos in assets/photos on each load, so the panel gets
+                       exercised against varied real content rather than one
+                       lucky crop. On the live site the image comes from the
+                       show record. -->
+                  <img data-mockup-photo src="../assets/photos/live-spring-show-2024.jpg" alt="WCDB Spring Show 2024"
+                       class="absolute inset-0 w-full h-full object-cover object-center">
+
+                  <!-- Scrim. Fixed dark in BOTH modes, and so is every value set
+                       over it: this block is a photograph, and a photo does not
+                       become light because the page did. Using --ink-1 here
+                       would turn the show title black-on-black in light mode. -->
+                  <div class="absolute inset-0 bg-gradient-to-t from-[rgba(10,10,10,0.94)] via-[rgba(10,10,10,0.58)] to-[rgba(10,10,10,0.12)]"></div>
+
+                  <!-- Show identity, pinned to the bottom of the photo. `pb-14`
+                       keeps it clear of the notch chip, which owns the corner. -->
+                  <div class="absolute inset-x-0 bottom-0 px-6 pb-14 pt-10">
+
+                    <!-- Slot line. Carries real weight — after "is it live?",
+                         "when is this on?" is the question this panel answers. -->
+                    <div class="flex items-center gap-2.5 mb-3">
+                      <!-- now_indicator column type -->
+                      <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--on-air-soft)] text-[var(--on-air)]"
+                            style="padding:4px 10px;">
+                        <span class="wcdb-on-air-dot"></span>
+                        <span class="font-[family-name:var(--font-mono)] uppercase tracking-[0.14em] font-semibold" style="font-size:10px">On Air</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[13px] tracking-[0.10em] uppercase font-medium text-[#f5f5f5]">
+                        Thu · 11 pm – 1 am
+                      </span>
+                    </div>
+
+                    <h2 class="font-[family-name:var(--font-display)] italic text-[clamp(32px,3.4vw,44px)] leading-[0.98] tracking-[-0.03em] text-[#f5f5f5] m-0">
+                      Late Modernism
+                    </h2>
+
+                    <!-- The DJ is a name, so it gets the display voice rather
+                         than a mono caption — second in the hierarchy after the
+                         show itself, ahead of the genre. -->
+                    <div class="mt-1.5 flex items-baseline justify-between gap-6">
+                      <span class="font-[family-name:var(--font-display)] italic text-[24px] leading-[1.1] tracking-[-0.02em] text-[rgba(245,245,245,0.86)]">
+                        w/ DJ Halftone
+                      </span>
+                      <span class="hidden lg:block font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[rgba(245,245,245,0.5)] shrink-0">
+                        Krautrock, drones, long winters
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- The chip takes the LISTEN LIVE band's tone, not the card's: it is the
+                       surface directly beneath it, so the chip reads as that band
+                       pushing up into the photo. -->
+                  <span class="wcdb-chip wcdb-chip--bl" style="--chip: var(--bg-2)">Metal/Hardcore</span>
+                </div>
+
+                <!-- ── 2 · LISTEN LIVE ──────────────────────────────────
+                     Its own surface tone (bg-2), so it reads as a separate
+                     instrument rather than more rows of the show block.
+
+                     The header row is the block's LABEL ROW: what this is
+                     ("Now playing"), when it started, and the two things you
+                     can do about it — see how many others are on, or open the
+                     full history. Nothing here says "Listen live · 90.9 FM":
+                     the play button says that, and the rail is on every page,
+                     so the station never needed re-announcing at this size.
+                     No duration or progress: the stream reports a title, not
+                     a length, so a progress bar would be inventing a number. -->
+                <div class="shrink-0 bg-[var(--bg-2)]">
+                  <div class="px-6 pt-4 pb-5">
+
+                    <div class="flex items-center justify-between gap-4 mb-4">
+                      <div class="flex items-baseline gap-2.5 min-w-0">
+                        <!-- The on-air accent, the same signal the show's
+                             on-air pill uses, so the page's two live claims
+                             match. -->
+                        <span class="inline-flex items-center rounded-full bg-[var(--on-air-soft)] text-[var(--on-air)]
+                                     font-[family-name:var(--font-mono)] text-[10px] tracking-[0.14em] uppercase font-semibold shrink-0"
+                              style="padding:3px 8px;">
+                          Now playing
+                        </span>
+                        <span class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] tabular-nums">11:47 pm</span>
+                      </div>
+
+                      <div class="flex items-center gap-4 shrink-0">
+                        <span class="hidden sm:inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.08em] uppercase text-[color:var(--ink-4)]">
+                          <span class="wcdb-eq"><span></span><span></span><span></span><span></span></span>
+                          184 listening
+                        </span>
+                        <a href="./spins.html"
+                           class="inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-2)] hover:text-[color:var(--ink-1)] border-b border-[var(--line-2)] hover:border-[var(--line-3)] pb-0.5 transition-colors">
+                          Full playlist
+                          <!-- icon: ArrowRight -->
+                          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                        </a>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-5">
+                      <!-- Cover art — the big slot. Sized for the playlist
+                           dataset's album thumbnails; gradient placeholder
+                           until that source is wired (assets/photos/README.md). -->
+                      <div class="size-[104px] shrink-0 rounded-[10px] wcdb-art wcdb-art--ember overflow-hidden relative">
+                        <span class="absolute inset-x-0 bottom-0 text-center font-[family-name:var(--font-mono)] uppercase tracking-[0.10em] text-[color:var(--ink-3)] bg-[rgba(10,10,10,0.45)]"
+                              style="font-size:8px; padding:2px 0;">cover art</span>
+                      </div>
+
+                      <!-- The track is the content; with the label row lifted
+                           out there is room to set it at something close to a
+                           headline. -->
+                      <div class="flex-1 min-w-0">
+                        <div class="font-[family-name:var(--font-display)] italic text-[32px] leading-[1.02] tracking-[-0.02em] text-[color:var(--ink-1)] truncate">
+                          Sowiesoso
+                        </div>
+                        <div class="font-[family-name:var(--font-display)] italic text-[19px] leading-[1.2] tracking-[-0.02em] text-[color:var(--ink-2)] mt-1 truncate">
+                          Cluster
+                        </div>
+                        <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-4)] mt-1.5 truncate">
+                          Sowiesoso · 1976 · Sky Records
+                        </div>
+                      </div>
+
+                      <!-- stream_player column type · round play button -->
+                      <button aria-label="Play live stream"
+                              class="shrink-0 size-[60px] rounded-full bg-[color:var(--ink-1)] text-[color:var(--page-bg)]
+                                     grid place-items-center transition-transform hover:scale-105 active:scale-100">
+                        <!-- icon: Play -->
+                        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </section>
+
+            </div>
+          </div>
+
+          <!-- ============================================================
+               LAYOUTGROUP · content
+               Right column — scrolling editorial feed. Bare-vs-carded
+               rhythm alternates section surfaces.
+               ============================================================ -->
+          <div data-dms-group="content"
+               class="w-full flex-1 flex flex-row p-2">
+            <div class="flex flex-1 w-full flex-col relative text-[color:var(--ink-1)] text-md font-light leading-7 px-4 pt-4 min-h-[200px]">
+
+              <!-- ============================================================
+                   SECTION · hero (bare — sits on page bg)
+                   ============================================================ -->
+              <!-- The masthead is the station's NAME, not a headline. Production
+                   sets exactly "WCDB Albany 90.9FM" in giant display italic and
+                   nothing else; an editorial sentence here competed with both
+                   the show title on the left and the schedule below it.
+                   `text-balance` keeps the wrap sensible when it does break. -->
+              <section data-dms-section="lexical:page-hero" class="pt-8 pb-10">
+                <h1 class="font-[family-name:var(--font-display)] italic
+                           text-[clamp(44px,5.4vw,76px)] leading-[0.98] tracking-[-0.03em]
+                           text-[color:var(--ink-1)] m-0 text-balance">
+                  WCDB Albany 90.9FM
+                </h1>
+                <p class="mt-5 max-w-[560px] text-[16px] leading-[1.5] tracking-[-0.01em] text-[color:var(--ink-2)]">
+                  Forty-eight years of college radio in the Capital
+                  Region. Real DJs, real records, no algorithm. Tune
+                  in at 90.9 FM or stream below.
+                </p>
+                <!-- The "Listen live" / "See the schedule" button pair was removed
+                   2026-08-16. Both were already answered elsewhere on the page and
+                   read as duplicates once the rail was in place: the play control
+                   lives on the now-playing block in the rail (which is on EVERY
+                   page, so the station never needed re-announcing here), and the
+                   schedule is one click away in both the top nav and the "Full
+                   schedule →" link on the strip immediately below. The hero is the
+                   station's NAME; it does not also need to be a launchpad. -->
+              </section>
+
+              <!-- ============================================================
+                   SECTION · Schedule (CARDED — On now & up next)
+                   ============================================================ -->
+              <section data-dms-section="card:schedule-strip" class="mb-6">
+                <div class="rounded-[18px] bg-[var(--card-bg)] overflow-hidden">
+
+                  <!-- Header. The day is the eyebrow and "on now" is the title:
+                       this card's job is the next few hours, not the week. -->
+                  <div class="flex items-baseline justify-between gap-6 px-7 pt-6 pb-5">
+                    <div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                        Thursday &middot; Mar 05
+                      </div>
+                      <h2 class="font-[family-name:var(--font-display)] italic text-[28px] leading-[1.05] tracking-[-0.03em] text-[color:var(--ink-1)] m-0">
+                        On now &amp; up next
+                      </h2>
+                    </div>
+                    <a href="./schedule.html"
+                       class="shrink-0 inline-flex items-center gap-1.5 font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)] border-b border-transparent hover:border-[var(--line-3)] pb-0.5">
+                      Full schedule
+                      <!-- icon: ArrowRight -->
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                    </a>
+                  </div>
+
+                  <!-- Rows. Each carries its DEPARTMENT as an icon in a fixed
+                       leading column, so the eye can scan the grid by kind
+                       without reading a genre label on every line. The live row
+                       gets an accent tint + a left rule rather than only a pill,
+                       so "what is on right now" survives a squint. -->
+                  <div class="px-7 pb-6">
+                    <a href="./show.html"
+                       class="relative grid grid-cols-[34px_64px_1fr_auto] gap-x-4 items-center py-3.5 border-t border-[var(--line-1)] bg-[var(--on-air-soft)] -mx-3 px-3 rounded-[8px]">
+                      <span class="absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-[var(--on-air)]"></span>
+                      <span class="grid place-items-center size-[34px] rounded-full bg-[var(--on-air-soft)] text-[var(--on-air)]" title="Metal">
+                        <!-- icon: Bolt -->
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[12px] tracking-[0.08em] uppercase text-[color:var(--ink-1)]">11 pm</span>
+                      <span>
+                        <span class="block font-[family-name:var(--font-display)] italic text-[22px] leading-[1.1] tracking-[-0.03em] text-[color:var(--ink-1)]">Late Modernism</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5">w/ DJ Halftone</span>
+                      </span>
+                      <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--on-air)] text-[color:var(--page-bg)] px-2.5 py-1">
+                        <span class="font-[family-name:var(--font-mono)] uppercase tracking-[0.14em] font-semibold text-[10px]">Live</span>
+                      </span>
+                    </a>
+
+                    <a href="./show.html" class="grid grid-cols-[34px_64px_1fr_auto] gap-x-4 items-center py-3.5 border-t border-[var(--line-1)] -mx-3 px-3 rounded-[8px] hover:bg-[var(--accent-soft)]">
+                      <span class="grid place-items-center size-[34px] rounded-full bg-[var(--bg-3)] text-[color:var(--ink-2)]" title="Rock">
+                        <!-- icon: Pick -->
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4 0 7 2.4 7 5.5 0 4-4.2 8.4-5.6 10.2a1.8 1.8 0 0 1-2.8 0C9.2 16.9 5 12.5 5 8.5 5 5.4 8 3 12 3z"/></svg>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[12px] tracking-[0.08em] uppercase text-[color:var(--ink-2)]">1 am</span>
+                      <span>
+                        <span class="block font-[family-name:var(--font-display)] italic text-[22px] leading-[1.1] tracking-[-0.03em] text-[color:var(--ink-1)]">Off-Year Pop</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5">w/ Jada R.</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] tabular-nums">in 1h 13m</span>
+                    </a>
+
+                    <a href="./show.html" class="grid grid-cols-[34px_64px_1fr_auto] gap-x-4 items-center py-3.5 border-t border-[var(--line-1)] -mx-3 px-3 rounded-[8px] hover:bg-[var(--accent-soft)]">
+                      <span class="grid place-items-center size-[34px] rounded-full bg-[var(--bg-3)] text-[color:var(--ink-2)]" title="Electronic">
+                        <!-- icon: Sliders -->
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18M12 3v18M18 3v18"/><circle cx="6" cy="8" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="10" r="2"/></svg>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[12px] tracking-[0.08em] uppercase text-[color:var(--ink-2)]">3 am</span>
+                      <span>
+                        <span class="block font-[family-name:var(--font-display)] italic text-[22px] leading-[1.1] tracking-[-0.03em] text-[color:var(--ink-1)]">Insomnia Hour</span>
+                        <span class="block font-[family-name:var(--font-mono)] text-[11px] tracking-[0.08em] uppercase text-[color:var(--ink-3)] mt-0.5">w/ Glass &amp; Smith</span>
+                      </span>
+                      <span class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.10em] uppercase text-[color:var(--ink-4)] tabular-nums">3h 13m</span>
+                    </a>
+                  </div>
+
+                </div>
+              </section>
+
+
+              <!-- ============================================================
+                   SECTION · Blog promo (CARDED · featured CTA)
+                   ============================================================ -->
+              <section data-dms-section="card:blog-feature" class="mb-6">
+                <div class="rounded-[18px] bg-[var(--card-bg)] p-10 grid grid-cols-1 md:grid-cols-[1fr_240px] gap-8 items-end">
+                  <div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-4">
+                      Dispatch · Mar 03 · By Jada R.
+                    </div>
+                    <h2 class="font-[family-name:var(--font-display)] italic text-[44px] leading-[1.0] tracking-[-0.03em] text-[color:var(--ink-1)] m-0 mb-4">
+                      Forty-eight years on a hairline.
+                    </h2>
+                    <p class="text-[15px] leading-[1.5] text-[color:var(--ink-2)] max-w-[460px]">
+                      The station's licence renewal landed last week. A
+                      quiet milestone — and a reminder that everything
+                      WCDB sends out at 90.9 MHz still arrives via the
+                      same hair-thin signal it did in 1977.
+                    </p>
+                    <a class="inline-flex items-center gap-2 mt-5 text-[13px] text-[color:var(--ink-1)] border-b border-[var(--line-2)] pb-0.5">
+                      Read the dispatch
+                      <!-- icon: ArrowRight -->
+                      <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M14 6l6 6-6 6"/></svg>
+                    </a>
+                  </div>
+                  <!-- Notch chip on the art — the card surface is what it notches
+                       into here, so `--chip` is card-bg rather than page-bg. -->
+                  <div class="hidden md:block relative w-full aspect-[5/6]">
+                    <div class="absolute inset-0 rounded-[14px] wcdb-art wcdb-art--ember"></div>
+                    <span class="wcdb-chip" style="--chip: var(--card-bg)">Mar 03</span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · Off the air / events (BARE w/ tile sub-cards)
+                   ============================================================ -->
+              <section data-dms-section="card:events" class="mb-6">
+                <div class="flex items-baseline justify-between mb-6">
+                  <div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-2">
+                      Off the air
+                    </div>
+                    <h2 class="font-[family-name:var(--font-display)] italic text-[36px] leading-[1.0] tracking-[-0.03em] text-[color:var(--ink-1)] m-0">
+                      In-person, this spring
+                    </h2>
+                  </div>
+                  <a class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)]">All events →</a>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div class="rounded-[14px] bg-[var(--card-bg-soft)] p-5">
+                    <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.9] tracking-[-0.04em] text-[color:var(--ink-1)]">12</div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Mar · Sat · 8 pm</div>
+                    <div class="font-[family-name:var(--font-display)] italic text-[18px] leading-[1.15] tracking-[-0.02em] mt-4">Vinyl swap meet</div>
+                    <div class="font-[family-name:var(--font-sans)] text-[12px] text-[color:var(--ink-3)] mt-1">Page Hall basement · Free</div>
+                  </div>
+                  <div class="rounded-[14px] bg-[var(--card-bg-soft)] p-5">
+                    <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.9] tracking-[-0.04em] text-[color:var(--ink-1)]">19</div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Mar · Sat · 9 pm</div>
+                    <div class="font-[family-name:var(--font-display)] italic text-[18px] leading-[1.15] tracking-[-0.02em] mt-4">DJ Halftone, live</div>
+                    <div class="font-[family-name:var(--font-sans)] text-[12px] text-[color:var(--ink-3)] mt-1">No Fun Club · $10</div>
+                  </div>
+                  <div class="rounded-[14px] bg-[var(--card-bg-soft)] p-5">
+                    <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.9] tracking-[-0.04em] text-[color:var(--ink-1)]">02</div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Apr · Sat · all day</div>
+                    <div class="font-[family-name:var(--font-display)] italic text-[18px] leading-[1.15] tracking-[-0.02em] mt-4">Spring pledge drive</div>
+                    <div class="font-[family-name:var(--font-sans)] text-[12px] text-[color:var(--ink-3)] mt-1">Studio · streaming all day</div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · Stats (CARDED · 4-column figures)
+                   ============================================================ -->
+              <section data-dms-section="card:stats" class="mb-6">
+                <div class="rounded-[18px] bg-[var(--card-bg)] p-10">
+                  <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[color:var(--ink-3)] mb-7">
+                    Right now
+                  </div>
+                  <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+                    <div>
+                      <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.95] tracking-[-0.04em] text-[color:var(--ink-1)] tabular-nums">184</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Listeners</div>
+                    </div>
+                    <div>
+                      <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.95] tracking-[-0.04em] text-[color:var(--ink-1)] tabular-nums">412</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Spins this wk</div>
+                    </div>
+                    <div>
+                      <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.95] tracking-[-0.04em] text-[color:var(--ink-1)] tabular-nums">48</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Years on air</div>
+                    </div>
+                    <div>
+                      <div class="font-[family-name:var(--font-display)] italic text-[64px] leading-[0.95] tracking-[-0.04em] text-[color:var(--ink-1)] tabular-nums">52</div>
+                      <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[color:var(--ink-3)] mt-2">Active DJs</div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- ============================================================
+                   SECTION · Footer (INVERTED CARD)
+                   The Hanssen move — white card in dark mode.
+                   ============================================================ -->
+              <section data-dms-section="card:footer">
+                <div class="wcdb-card-inv p-10">
+                  <div class="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-10">
+                  <!-- No mailing-list signup. It was drawn here through v0.3
+                       and is removed 2026-08-21: the station is not launching a
+                       newsletter, and a form with nowhere to post is worse than
+                       no form — it collects an address and drops it.
+
+                       That left the column without a subject, because the
+                       eyebrow, the headline and the paragraph were ALL the
+                       newsletter pitch. Rather than delete the column and let
+                       the link lists float, it now carries what a station
+                       footer should: who is broadcasting, from where, and the
+                       number to call. Every value here is on `station-info`,
+                       so nothing is invented.
+
+                       If a newsletter does launch, this is where it goes back —
+                       and it needs a destination decided first. -->
+                  <div>
+                    <div class="font-[family-name:var(--font-mono)] text-[11px] tracking-[0.12em] uppercase text-[#4a4a4a] mb-4">On air since 1977</div>
+                    <h2 class="font-[family-name:var(--font-display)] italic text-[44px] leading-[1.0] tracking-[-0.03em] text-[color:var(--inv-ink)] m-0 mb-4">
+                      WCDB Albany 90.9FM
+                    </h2>
+                    <p class="text-[15px] leading-[1.5] max-w-[440px] text-[#4a4a4a]">
+                      Student-run radio from SUNY Albany, broadcasting from
+                      Campus Center 316, 1400 Washington Avenue, Albany NY 12222.
+                    </p>
+                    <div class="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-2 font-[family-name:var(--font-mono)] text-[11px] tracking-[0.10em] uppercase text-[#4a4a4a]">
+                      <span>Request line <span class="text-[color:var(--inv-ink)]">(518) 442-4242</span></span>
+                      <a href="./station-info.html" class="text-[color:var(--inv-ink)] border-b border-[rgba(10,10,10,0.2)] hover:border-[color:var(--inv-ink)] pb-0.5 transition-colors">Station info &rarr;</a>
+                    </div>
+                  </div>
+
+                    <div class="grid grid-cols-2 gap-6">
+                      <div>
+                        <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[#4a4a4a] mb-3">Listen</div>
+                        <ul class="space-y-2 text-[13px] text-[color:var(--inv-ink)]">
+                          <li>Schedule</li><li>Recent spins</li>
+                        </ul>
+                      </div>
+                      <div>
+                        <div class="font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[#4a4a4a] mb-3">Station</div>
+                        <ul class="space-y-2 text-[13px] text-[color:var(--inv-ink)]">
+                          <li>Station info</li><li><a href="./admin/playlist.html">DJ login</a></li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  <hr class="wcdb-hairline my-8" style="background:rgba(10,10,10,0.10)"/>
+
+                  <div class="flex flex-wrap items-center justify-between gap-3 font-[family-name:var(--font-mono)] text-[10px] tracking-[0.12em] uppercase text-[#4a4a4a]">
+                    <span>WCDB · 90.9 FM · SUNY Albany</span>
+                    <span>© 1977–2026 · A student broadcast</span>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     TYPE STUDY — dev scaffolding only, NOT a theme widget.
+     Swaps ONLY the display voice (--font-display + its style,
+     weight, tracking, width). Geist body and Geist Mono chrome are
+     held constant on purpose so each option is judged on the one
+     thing that drew pushback. Every display element is found by its
+     `--font-display` class, so the page markup above is untouched
+     from home.html.
+
+     Tune row: weight / width / tracking / size / caps / slant adjust the
+     selected preset; the whole state is in the URL
+     (?type=&w=&s=&t=&x=&caps=&i=&local=) so a tuned pick can be shared.
+     "Your own font" uses any family installed on the viewer's machine
+     (e.g. a foundry trial), by its installed name.
+     ← / → cycle presets while the panel is open.
+     ============================================================ -->
+<style id="tsFontFiles">
+  /* Trial / downloaded fonts from dms-template/public/fonts. Relative URL works when the
+   * repo root is served (python3 -m http.server from dms-template/); the /fonts/ URL is
+   * the Vite dev server's public/ mount. Aliased "TS …" so an installed copy never shadows them. */
+  @font-face { font-family: "TS Druk"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-Medium-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-Medium-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 500; font-style: italic; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-MediumItalic-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-MediumItalic-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-Bold-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-Bold-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 700; font-style: italic; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-BoldItalic-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-BoldItalic-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 800; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-Heavy-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-Heavy-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 800; font-style: italic; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-HeavyItalic-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-HeavyItalic-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-Super-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-Super-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk"; font-weight: 900; font-style: italic; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Family/Druk-SuperItalic-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Family/Druk-SuperItalic-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Cond"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukCond-Super-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukCond-Super-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Cond"; font-weight: 900; font-style: italic; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukCond-SuperItalic-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukCond-SuperItalic-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk XCond"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukXCond-Super-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukXCond-Super-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk XCond"; font-weight: 900; font-style: italic; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukXCond-SuperItalic-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Condensed%20Family/DrukXCond-SuperItalic-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Text"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Medium-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Medium-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Text"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Bold-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Bold-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Text"; font-weight: 800; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Heavy-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Heavy-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Text"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Super-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Text%20Family/DrukText-Super-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Wide"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Medium-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Medium-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Wide"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Bold-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Bold-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Wide"; font-weight: 800; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Heavy-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Heavy-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Druk Wide"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Super-Trial.otf") format("opentype"), url("/fonts/Druk-Font-Family/Druk%20Wide%20Family/DrukWide-Super-Trial.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders XCond"; font-weight: 300; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGroteskXCond-Lt.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGroteskXCond-Lt.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders XCond"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGroteskXCond-Bold.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGroteskXCond-Bold.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders Cond"; font-weight: 300; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGroteskCond-Lt.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGroteskCond-Lt.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders"; font-weight: 300; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGrotesk-Light.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGrotesk-Light.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGrotesk-Regular.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGrotesk-Regular.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGrotesk-Medium.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGrotesk-Medium.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders"; font-weight: 600; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGrotesk-Semibold.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGrotesk-Semibold.otf") format("opentype"); }
+  @font-face { font-family: "TS Founders"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Founders_Grotesk/FoundersGrotesk-Bold.otf") format("opentype"), url("/fonts/Founders_Grotesk/FoundersGrotesk-Bold.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 100; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Thin-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Thin-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 200; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Ultra-Light-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Ultra-Light-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 300; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Light-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Light-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Regular-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Regular-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Medium-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Medium-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Bold-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Bold-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Compressed"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Compressed-Black-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Compressed-Black-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 100; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Thin-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Thin-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 200; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Ultra-Light-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Ultra-Light-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 300; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Light-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Light-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Regular-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Regular-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Medium-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Medium-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Bold-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Bold-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Condensed"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Condensed-Black-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Condensed-Black-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 100; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Thin-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Thin-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 200; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Ultra-Light-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Ultra-Light-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 300; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Light-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Light-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Regular-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Regular-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 500; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Medium-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Medium-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Bold-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Bold-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS GT America Expanded"; font-weight: 900; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/gt-america-font-family/GT-America-Expanded-Black-Trial-1.otf") format("opentype"), url("/fonts/gt-america-font-family/GT-America-Expanded-Black-Trial-1.otf") format("opentype"); }
+  @font-face { font-family: "TS Knockout"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Knockout-Font/knockout-bold.otf") format("opentype"), url("/fonts/Knockout-Font/knockout-bold.otf") format("opentype"); }
+  @font-face { font-family: "TS Tungsten"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/Tungsten-Font.ttf") format("truetype"), url("/fonts/Tungsten-Font.ttf") format("truetype"); }
+  @font-face { font-family: "TS Quatro"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/quatro/Quatro.ttf") format("truetype"), url("/fonts/quatro/Quatro.ttf") format("truetype"); }
+  @font-face { font-family: "TS Moka"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/moka-font/Moka-BF6ae9613148f28.ttf") format("truetype"), url("/fonts/moka-font/Moka-BF6ae9613148f28.ttf") format("truetype"); }
+  @font-face { font-family: "TS Thomas"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/thomas-font/Thomas-WpgLG.otf") format("opentype"), url("/fonts/thomas-font/Thomas-WpgLG.otf") format("opentype"); }
+  @font-face { font-family: "TS Serpentine"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/serpentine-bold/Serpentine%20Bold/Serpentine%20Bold.otf") format("opentype"), url("/fonts/serpentine-bold/Serpentine%20Bold/Serpentine%20Bold.otf") format("opentype"); }
+  @font-face { font-family: "TS Serpentine URW"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/serpentinedbol/SERPNTB-fixed.ttf") format("truetype"), url("/fonts/serpentinedbol/SERPNTB-fixed.ttf") format("truetype"); }
+  @font-face { font-family: "TS Magistral"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/MagistralC.otf") format("opentype"), url("/fonts/magistralc/MagistralC.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral"; font-weight: 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/MagistralC-Bold.otf") format("opentype"), url("/fonts/magistralc/MagistralC-Bold.otf") format("opentype"); }
+  @font-face { font-family: "TS Michroma"; font-weight: 400; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/eurostile-similar-fonts/Michroma/Michroma-Regular.ttf") format("truetype"), url("/fonts/eurostile-similar-fonts/Michroma/Michroma-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "TS Jura"; font-weight: 300 700; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/eurostile-similar-fonts/Jura/Jura-VariableFont_wght.ttf") format("truetype"), url("/fonts/eurostile-similar-fonts/Jura/Jura-VariableFont_wght.ttf") format("truetype"); }
+  /* Magistral+ — derived from MagistralC by public/fonts/magistralc/_derived/build_magistral_plus.py:
+   * W design x weight (400/700/900) x width (100/88/76%), matched by font-weight + font-stretch. */
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 400; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-400-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-400-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 400; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-400-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-400-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 400; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-400-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-400-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 700; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-700-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-700-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 700; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-700-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-700-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 700; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-700-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-700-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 900; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-900-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-900-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 900; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-900-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-900-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus UU"; font-weight: 900; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-uu-900-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-uu-900-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 400; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-400-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-400-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 400; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-400-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-400-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 400; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-400-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-400-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 700; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-700-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-700-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 700; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-700-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-700-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 700; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-700-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-700-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 900; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-900-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-900-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 900; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-900-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-900-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus Sha"; font-weight: 900; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-sha-900-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-sha-900-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 400; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-400-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-400-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 400; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-400-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-400-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 400; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-400-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-400-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 700; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-700-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-700-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 700; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-700-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-700-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 700; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-700-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-700-76.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 900; font-stretch: 100%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-900-100.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-900-100.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 900; font-stretch: 88%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-900-88.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-900-88.otf") format("opentype"); }
+  @font-face { font-family: "TS Magistral Plus"; font-weight: 900; font-stretch: 76%; font-style: normal; font-display: swap; src: url("../../../../../../public/fonts/magistralc/_derived/MagistralPlus-orig-900-76.otf") format("opentype"), url("/fonts/magistralc/_derived/MagistralPlus-orig-900-76.otf") format("opentype"); }
+</style>
+<style>
+  html[data-type]:not([data-type="current"]) .ts-d {
+    font-family: var(--ts-family) !important;
+    font-style: var(--ts-style) !important;
+    font-weight: var(--ts-weight) !important;
+    letter-spacing: var(--ts-track) !important;
+    font-stretch: var(--ts-stretch, 100%) !important;
+    font-variation-settings: var(--ts-vars, normal) !important;
+    font-size-adjust: var(--ts-adjust, none) !important;
+    text-transform: var(--ts-case, none) !important;
+  }
+  #tsPanel { position: fixed; z-index: 9998; right: 84px; bottom: 24px; width: 324px;
+    font-family: var(--font-sans); color: #f5f5f5; }
+  #tsPanel .ts-card { background: #141618; border: 1px solid rgba(255,255,255,.10); border-radius: 14px;
+    box-shadow: 0 0 4px rgba(0,0,0,.2), 0 12px 32px rgba(0,0,0,.45); overflow: hidden; }
+  #tsPanel .ts-head { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 12px 14px 10px; border-bottom: 1px solid rgba(255,255,255,.08);
+    font: 500 10px/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: #8a8a8a; }
+  #tsPanel .ts-head button { color: #8a8a8a; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+  #tsPanel .ts-head button:hover { color: #f5f5f5; }
+  #tsPanel .ts-tune { display: grid; grid-template-columns: 52px 1fr 46px; gap: 6px 8px; align-items: center;
+    padding: 10px 14px 12px; border-bottom: 1px solid rgba(255,255,255,.08);
+    font: 400 10px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: #8a8a8a; }
+  #tsPanel .ts-tune input[type=range] { width: 100%; accent-color: #f5f5f5; height: 14px; }
+  #tsPanel .ts-tune input:disabled { opacity: .3; }
+  #tsPanel .ts-tune output { text-align: right; color: #c8c8c8; font-variant-numeric: tabular-nums; }
+  #tsPanel .ts-tune .ts-row2 { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+  #tsPanel .ts-tune label.ts-caps { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  #tsPanel .ts-tune button { color: #8a8a8a; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+  #tsPanel .ts-tune button:hover { color: #f5f5f5; }
+  #tsPanel .ts-list { max-height: min(48vh, 460px); overflow-y: auto; padding: 6px; }
+  #tsPanel .ts-group { font: 500 9px/1 var(--font-mono); letter-spacing: .14em; text-transform: uppercase;
+    color: #5a5a5a; padding: 10px 8px 6px; }
+  #tsPanel .ts-opt { display: block; width: 100%; text-align: left; padding: 8px 10px 9px; border-radius: 9px;
+    border: 1px solid transparent; }
+  #tsPanel .ts-opt:hover { background: rgba(255,255,255,.05); }
+  #tsPanel .ts-opt[aria-pressed="true"] { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); }
+  #tsPanel .ts-name { display: block; font-size: 22px; line-height: 1.1; color: #f5f5f5; }
+  #tsPanel .ts-meta { display: block; margin-top: 3px; font: 400 10px/1.35 var(--font-mono);
+    letter-spacing: .06em; text-transform: uppercase; color: #8a8a8a; }
+  #tsPanel .ts-note { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: #c8c8c8; }
+  #tsPanel .ts-local { padding: 4px 10px 10px; }
+  #tsPanel .ts-local input { width: 100%; background: #0e1011; border: 1px solid rgba(255,255,255,.14);
+    border-radius: 8px; padding: 7px 9px; color: #f5f5f5; font-size: 13px; }
+  #tsPanel .ts-local input:focus { outline: none; border-color: rgba(255,255,255,.4); }
+  #tsPanel .ts-local .ts-note { color: #8a8a8a; font-size: 11px; }
+  #tsPanel .ts-foot { padding: 9px 14px 11px; border-top: 1px solid rgba(255,255,255,.08);
+    font: 400 10px/1.4 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: #5a5a5a; }
+  #tsPanel.is-min .ts-list, #tsPanel.is-min .ts-foot, #tsPanel.is-min .ts-tune { display: none; }
+  @media (max-width: 640px) { #tsPanel { left: 12px; right: 12px; bottom: 84px; width: auto; } }
+</style>
+
+<div id="tsPanel" aria-label="Type study">
+  <div class="ts-card">
+    <div class="ts-head">
+      <span>Type study · <span id="tsCurrent"></span></span>
+      <button type="button" id="tsMin" aria-expanded="true">Hide</button>
+    </div>
+    <div class="ts-tune" id="tsTune">
+      <span>Weight</span><input type="range" id="tsW" min="100" max="900" step="10"><output id="tsWo"></output>
+      <span>Width</span><input type="range" id="tsS" min="50" max="150" step="1"><output id="tsSo"></output>
+      <span>Track</span><input type="range" id="tsT" min="-0.08" max="0.10" step="0.005"><output id="tsTo"></output>
+      <span>Size</span><input type="range" id="tsX" min="0.36" max="0.70" step="0.01"><output id="tsXo"></output>
+      <div class="ts-row2">
+        <span style="display:inline-flex;gap:14px"><label class="ts-caps"><input type="checkbox" id="tsC"> All caps</label><label class="ts-caps"><input type="checkbox" id="tsI"> Slant</label></span>
+        <button type="button" id="tsReset">Reset to preset</button>
+      </div>
+    </div>
+    <div class="ts-list" id="tsList"></div>
+    <div class="ts-foot">Display face only · Geist + Geist Mono unchanged · ← → to cycle · URL keeps your tuning</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* One row per preset.
+   *   adjust — font-size-adjust (x-height ÷ size). Instrument Serif has a
+   *            small x-height, so a sans at the same px reads a size larger;
+   *            this pins each face near the baseline's visual size. The Size
+   *            slider moves it. Absent = the face's native size (slider off).
+   *   wght   — the weight range the face actually ships, so the slider can't
+   *            ask for a weight that would be faked.
+   *   wdth   — the width axis range (font-stretch %), absent = no width axis. */
+  var SETS = [
+    { group: 'Keep a serif' },
+    { id: 'current', name: 'Instrument Serif', meta: 'Italic · as shipped',
+      note: 'The baseline. Every headline italic, tight tracking.',
+      family: '"Instrument Serif", serif', style: 'italic', weight: 400, track: -0.03, wght: [400, 400] },
+    { id: 'instrument-upright', name: 'Instrument Serif', meta: 'Upright',
+      note: 'Same face, no italic. Shows whether the pushback is the serif or the slant.',
+      family: '"Instrument Serif", serif', style: 'normal', weight: 400, track: -0.025, wght: [400, 400] },
+    { id: 'fraunces', name: 'Fraunces', meta: 'Soft upright · 500',
+      note: 'A rounder, warmer serif. Less literary, more record-sleeve.',
+      family: '"Fraunces", serif', style: 'normal', weight: 500, track: -0.03, wght: [100, 900],
+      vars: '"opsz" 96, "SOFT" 100, "WONK" 0', adjust: 0.46 },
+
+    { group: 'Magistral+ · built from your Magistral files' },
+    { id: 'mag-uu', name: 'Magistral+ · logo W', meta: '900 · 76% · two-bowl W',
+      note: 'Heavy condensed Magistral with a W built like the logo\u2019s: two squared bowls sharing a stem. Weight and width snap to 400/700/900 and 100/88/76%.',
+      family: '"TS Magistral Plus UU", sans-serif', style: 'normal', weight: 900, track: 0,
+      wght: [400, 900], wdth: [76, 100], stretch: 76, adjust: 0.5 },
+    { id: 'mag-sha', name: 'Magistral+ · Ш W', meta: '900 · 76% · sha W',
+      note: 'Same cuts, with the W and w swapped for the font\u2019s own Cyrillic Ш / ш: one bowl with a centre stem.',
+      family: '"TS Magistral Plus Sha", sans-serif', style: 'normal', weight: 900, track: 0,
+      wght: [400, 900], wdth: [76, 100], stretch: 76, adjust: 0.5 },
+    { id: 'mag-plus', name: 'Magistral+ · original W', meta: '700 · 88% · stock W',
+      note: 'The condensed and heavier cuts with Magistral\u2019s own W, for comparison.',
+      family: '"TS Magistral Plus", sans-serif', style: 'normal', weight: 700, track: -0.005,
+      wght: [400, 900], wdth: [76, 100], stretch: 88, adjust: 0.5 },
+
+    { group: 'Echo the logo · forward slant, squared curves' },
+    { id: 'saira-italic', name: 'Saira Italic', meta: 'Condensed width · 800 italic',
+      note: 'Rounded-square bowls and a true italic, like the logo. Width slider runs from very narrow to wide.',
+      family: '"Saira", sans-serif', style: 'italic', weight: 800, track: -0.015,
+      wght: [100, 900], wdth: [50, 125], stretch: 80, adjust: 0.54 },
+    { id: 'exo2-italic', name: 'Exo 2 Italic', meta: '800 italic',
+      note: 'Squared curves, a soft techy italic. Closest letter-by-letter to the logo, but wider.',
+      family: '"Exo 2", sans-serif', style: 'italic', weight: 800, track: -0.015,
+      wght: [100, 900], adjust: 0.5 },
+    { id: 'big-shoulders-oblique', name: 'Big Shoulders Oblique', meta: '800 · synthetic slant',
+      note: 'Your favourite, slanted to match the logo. The slant is synthetic; Big Shoulders has no italic.',
+      family: '"Big Shoulders", "Big Shoulders Display", sans-serif', style: 'italic', weight: 800,
+      track: 0, wght: [100, 900], vars: '"opsz" 72', adjust: 0.56 },
+    { id: 'squada-oblique', name: 'Squada One Oblique', meta: '400 · synthetic slant',
+      note: 'Condensed and squared like the logo’s C and D. Single weight, synthetic slant.',
+      family: '"Squada One", sans-serif', style: 'italic', weight: 400, track: 0,
+      wght: [400, 400], adjust: 0.56 },
+
+    { group: 'Your font files · 70s squared' },
+    { id: 'serpentine', name: 'Serpentine Bold', meta: 'Adobe 1990 · slant on',
+      note: 'Dick Jensen\u2019s 1972 speed lettering, the closest relative of the logo. Upright file, slanted here.',
+      family: '"TS Serpentine", sans-serif', style: 'italic', weight: 700, track: -0.01,
+      wght: [700, 700], adjust: 0.5 },
+    { id: 'serpentine-urw', name: 'Serpentine Bold', meta: 'URW 1994 · upright',
+      note: 'A second digitisation of the same design, shown upright. Tick Slant to compare with the Adobe one.',
+      family: '"TS Serpentine URW", sans-serif', style: 'normal', weight: 700, track: -0.01,
+      wght: [700, 700], adjust: 0.5 },
+    { id: 'magistral', name: 'Magistral', meta: 'ParaGraph · 400 / 700',
+      note: 'Squared Italian-style grotesque, calmer than Serpentine. Good with Slant on.',
+      family: '"TS Magistral", sans-serif', style: 'normal', weight: 700, track: -0.01,
+      wght: [400, 700], adjust: 0.5 },
+    { id: 'michroma', name: 'Michroma', meta: 'Extended · 400',
+      note: 'A free Microgramma lookalike. Very wide, so headlines wrap.',
+      family: '"TS Michroma", sans-serif', style: 'normal', weight: 400, track: -0.02,
+      wght: [400, 400], adjust: 0.42 },
+    { id: 'jura', name: 'Jura', meta: '300–700',
+      note: 'Light, techy Eurostile cousin. Thinner than the logo; reads as a contrast rather than an echo.',
+      family: '"TS Jura", sans-serif', style: 'normal', weight: 700, track: -0.01,
+      wght: [300, 700], adjust: 0.5 },
+
+    { group: 'Condensed · signage' },
+    { id: 'big-shoulders', name: 'Big Shoulders', meta: 'Condensed · 800',
+      note: 'Tall, narrow Chicago signage face. Your favourite from round one.',
+      family: '"Big Shoulders", "Big Shoulders Display", sans-serif', style: 'normal', weight: 800,
+      track: 0, wght: [100, 900], vars: '"opsz" 72', adjust: 0.56 },
+    { id: 'big-shoulders-stencil', name: 'Big Shoulders Stencil', meta: 'Stencil · 800',
+      note: 'Same skeleton with stencil breaks. Crate-label, road-case energy.',
+      family: '"Big Shoulders Stencil", sans-serif', style: 'normal', weight: 800,
+      track: 0, wght: [100, 900], vars: '"opsz" 72', adjust: 0.56 },
+    { id: 'league-gothic', name: 'League Gothic', meta: 'Gothic · 400 · width axis',
+      note: 'A 1900s newspaper gothic (Alternate Gothic revival). Tighter and more classic than Big Shoulders.',
+      family: '"League Gothic", sans-serif', style: 'normal', weight: 400, track: 0.005,
+      wght: [400, 400], wdth: [75, 100], stretch: 100, adjust: 0.64 },
+    { id: 'antonio', name: 'Antonio', meta: 'Condensed · 700',
+      note: 'Tall and tidy with squared curves. The most polished of the narrow set.',
+      family: '"Antonio", sans-serif', style: 'normal', weight: 700, track: -0.01,
+      wght: [100, 700], adjust: 0.6 },
+    { id: 'sofia-xc', name: 'Sofia Sans Extra Condensed', meta: 'Extra condensed · 800',
+      note: 'Humanist and narrow, with friendlier curves. Huge weight range.',
+      family: '"Sofia Sans Extra Condensed", sans-serif', style: 'normal', weight: 800, track: -0.01,
+      wght: [100, 1000], adjust: 0.58 },
+    { id: 'barlow-condensed', name: 'Barlow Condensed', meta: 'Condensed · 700',
+      note: 'Rounded DIN, like highway and transit signs. Calm and rational.',
+      family: '"Barlow Condensed", sans-serif', style: 'normal', weight: 700, track: -0.015,
+      wght: [400, 800], adjust: 0.52 },
+    { id: 'mona-condensed', name: 'Mona Sans', meta: 'Condensed width · 800',
+      note: 'Contemporary grotesk on a width axis. Neutral, sharp, very current.',
+      family: '"Mona Sans", sans-serif', style: 'normal', weight: 800, track: -0.015,
+      wght: [200, 900], wdth: [75, 125], stretch: 75, adjust: 0.5 },
+    { id: 'smooch-sans', name: 'Smooch Sans', meta: 'Condensed · 800',
+      note: 'Narrow with soft, rounded terminals. Big Shoulders made gentler.',
+      family: '"Smooch Sans", sans-serif', style: 'normal', weight: 800, track: 0,
+      wght: [100, 900], adjust: 0.58 },
+    { id: 'anybody', name: 'Anybody', meta: 'Width 60% · 800',
+      note: 'Quirky variable-width grotesque. Slide Width to push it from compressed to wide.',
+      family: '"Anybody", sans-serif', style: 'normal', weight: 800, track: 0,
+      wght: [100, 900], wdth: [50, 150], stretch: 60, adjust: 0.55 },
+
+    { group: 'Your font files · public/fonts' },
+    { id: 'druk', name: 'Druk', meta: 'Commercial Type · 500–900',
+      note: 'Condensed poster grotesque. The music-poster standard; Big Shoulders with real attitude.',
+      family: '"TS Druk", sans-serif', style: 'normal', weight: 800, track: -0.005,
+      wght: [500, 900], adjust: 0.6 },
+    { id: 'druk-cond', name: 'Druk Cond', meta: 'Condensed · Super 900',
+      note: 'Even narrower and only in Super. For giant headlines.',
+      family: '"TS Druk Cond", sans-serif', style: 'normal', weight: 900, track: 0,
+      wght: [900, 900], adjust: 0.62 },
+    { id: 'druk-xcond', name: 'Druk XCond', meta: 'Extra condensed · Super 900',
+      note: 'Needle-thin columns of black. Extreme.',
+      family: '"TS Druk XCond", sans-serif', style: 'normal', weight: 900, track: 0.005,
+      wght: [900, 900], adjust: 0.64 },
+    { id: 'druk-text', name: 'Druk Text', meta: 'Text cut · 500–900',
+      note: 'Druk drawn for small sizes: wider and looser, so row titles survive.',
+      family: '"TS Druk Text", sans-serif', style: 'normal', weight: 700, track: 0,
+      wght: [500, 900], adjust: 0.52 },
+    { id: 'druk-wide', name: 'Druk Wide', meta: 'Wide · 500–900',
+      note: 'The opposite end of Druk. Loud, stretched, station-ID.',
+      family: '"TS Druk Wide", sans-serif', style: 'normal', weight: 700, track: 0,
+      wght: [500, 900], adjust: 0.4 },
+    { id: 'founders-xcond', name: 'Founders Grotesk X-Cond', meta: 'Klim · 300 / 700',
+      note: 'Quiet, British, narrow. Two weights in the folder.',
+      family: '"TS Founders XCond", sans-serif', style: 'normal', weight: 700, track: 0,
+      wght: [300, 700], adjust: 0.58 },
+    { id: 'founders-cond', name: 'Founders Grotesk Cond', meta: 'Condensed · Light 300',
+      note: 'Light only. Elegant, but thin for small titles.',
+      family: '"TS Founders Cond", sans-serif', style: 'normal', weight: 300, track: -0.01,
+      wght: [300, 300], adjust: 0.56 },
+    { id: 'founders', name: 'Founders Grotesk', meta: 'Regular width · 300–700',
+      note: 'Not condensed. The calm, minimal option.',
+      family: '"TS Founders", sans-serif', style: 'normal', weight: 500, track: -0.02,
+      wght: [300, 700], adjust: 0.5 },
+    { id: 'gt-compressed', name: 'GT America Compressed', meta: 'Grilli Type trial · 100–900',
+      note: 'Neutral American grotesque, squeezed. Many weights.',
+      family: '"TS GT America Compressed", sans-serif', style: 'normal', weight: 700, track: -0.005,
+      wght: [100, 900], adjust: 0.58 },
+    { id: 'gt-condensed', name: 'GT America Condensed', meta: 'Condensed · 100–900',
+      note: 'A notch wider than Compressed. The safest system face here.',
+      family: '"TS GT America Condensed", sans-serif', style: 'normal', weight: 700, track: -0.015,
+      wght: [100, 900], adjust: 0.52 },
+    { id: 'gt-expanded', name: 'GT America Expanded', meta: 'Expanded · 100–900',
+      note: 'Wide and flat. For comparison against Archivo Expanded.',
+      family: '"TS GT America Expanded", sans-serif', style: 'normal', weight: 700, track: -0.03,
+      wght: [100, 900], adjust: 0.42 },
+    { id: 'knockout', name: 'Knockout', meta: 'Bold · single file',
+      note: 'This file is a wide, caps-only cut, not the condensed Knockout most people mean. Get the condensed widths from H&Co to judge it fairly.',
+      family: '"TS Knockout", sans-serif', style: 'normal', weight: 700, track: 0,
+      wght: [700, 700], adjust: 0.34 },
+    { id: 'tungsten', name: 'Tungsten', meta: 'Bold · single file',
+      note: 'Squared, compressed signage. Closest to Big Shoulders in spirit.',
+      family: '"TS Tungsten", sans-serif', style: 'normal', weight: 700, track: 0,
+      wght: [700, 700], adjust: 0.58 },
+    { id: 'quatro', name: 'Quatro', meta: 'FontStruct · 400',
+      note: 'Caps-only FontStruct face, no &. Licence is personal use only, no webfont.',
+      family: '"TS Quatro", sans-serif', style: 'normal', weight: 400, track: 0,
+      wght: [400, 400], adjust: 0.66 },
+    { id: 'moka', name: 'Moka', meta: 'Display · 400',
+      note: 'Wide, heavy, caps-only display face. Single weight.',
+      family: '"TS Moka", sans-serif', style: 'normal', weight: 400, track: 0,
+      wght: [400, 400], adjust: 0.4 },
+    { id: 'thomas', name: 'Thomas', meta: 'Display · 400',
+      note: 'Rounded geometric display face with a stylised period. Single weight.',
+      family: '"TS Thomas", sans-serif', style: 'normal', weight: 400, track: 0,
+      wght: [400, 400], adjust: 0.5 },
+
+    { group: 'Go sans' },
+    { id: 'instrument-sans', name: 'Instrument Sans', meta: 'Condensed · 600',
+      note: 'The serif’s sibling. Same foundry, so it stays in the brand’s family.',
+      family: '"Instrument Sans", sans-serif', style: 'normal', weight: 600, track: -0.02,
+      wght: [400, 700], wdth: [75, 100], stretch: 80, adjust: 0.46 },
+    { id: 'bricolage', name: 'Bricolage Grotesque', meta: 'Semi-condensed · 700',
+      note: 'Ink-trap grotesque with some zine grit.',
+      family: '"Bricolage Grotesque", sans-serif', style: 'normal', weight: 700, track: -0.025,
+      wght: [200, 800], wdth: [75, 100], stretch: 88, vars: '"opsz" 96', adjust: 0.46 },
+    { id: 'archivo', name: 'Archivo Expanded', meta: 'Expanded · 800',
+      note: 'Wide and heavy, like a gig poster. Slide Width down for Archivo Narrow.',
+      family: '"Archivo", sans-serif', style: 'normal', weight: 800, track: -0.04,
+      wght: [100, 900], wdth: [62, 125], stretch: 125, adjust: 0.42 },
+    { id: 'syne', name: 'Syne', meta: 'Bold · 700',
+      note: 'Art-school geometric with odd proportions.',
+      family: '"Syne", sans-serif', style: 'normal', weight: 700, track: -0.04, wght: [400, 800], adjust: 0.45 },
+
+    { group: 'Your own font' },
+    { id: 'local', local: true, name: 'Installed font', meta: 'Any family on this machine',
+      note: '', family: '', style: 'normal', weight: 700, track: 0, wght: [100, 900], adjust: 0.52 },
+  ];
+
+  var OPTS = SETS.filter(function (s) { return s.id; });
+  var root = document.documentElement;
+  var list = document.getElementById('tsList');
+  var panel = document.getElementById('tsPanel');
+  var $ = function (id) { return document.getElementById(id); };
+  var W = $('tsW'), S = $('tsS'), T = $('tsT'), X = $('tsX'), C = $('tsC'), I = $('tsI');
+  var state = {};     // the live, possibly tuned, values
+  var localName = '';
+
+  document.querySelectorAll('[class*="--font-display"]').forEach(function (el) {
+    el.classList.add('ts-d');
+  });
+
+  function q(name) { return '"' + name.replace(/"/g, '') + '"'; }
+  function familyOf(s) { return s.local ? (localName ? q(localName) + ', sans-serif' : 'sans-serif') : s.family; }
+
+  function styleFor(s) {
+    return 'font-family:' + familyOf(s) + ';font-style:' + s.style + ';font-weight:' + s.weight +
+      ';letter-spacing:' + s.track + 'em;font-stretch:' + (s.stretch || 100) +
+      '%;font-variation-settings:' + (s.vars || 'normal') + ';';
+  }
+
+  /* Is a family actually installed? Compare its rendered width against two
+   * different fallbacks; a missing family falls through to both. */
+  function installed(name) {
+    var c = document.createElement('canvas').getContext('2d'), probe = 'WCDB Albany 90.9FM mmmwwwiii';
+    return ['monospace', 'serif'].some(function (fb) {
+      c.font = '40px ' + fb; var a = c.measureText(probe).width;
+      c.font = '40px ' + q(name) + ', ' + fb; return c.measureText(probe).width !== a;
+    });
+  }
+
+  SETS.forEach(function (s) {
+    if (!s.id) {
+      var g = document.createElement('div');
+      g.className = 'ts-group'; g.textContent = s.group;
+      list.appendChild(g); return;
+    }
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'ts-opt'; b.dataset.id = s.id;
+    b.innerHTML = '<span class="ts-name" style=\'' + styleFor(s) + '\'>' + s.name + '</span>' +
+      '<span class="ts-meta">' + s.meta + '</span>' + (s.note ? '<span class="ts-note">' + s.note + '</span>' : '');
+    b.addEventListener('click', function () { select(s.id); });
+    list.appendChild(b);
+    if (s.local) {
+      var wrap = document.createElement('div');
+      wrap.className = 'ts-local';
+      wrap.innerHTML = '<input id="tsLocal" type="text" spellcheck="false" placeholder="e.g. a font installed on your system">' +
+        '<span class="ts-note" id="tsLocalNote">Install a trial font, then type its family name exactly as your font menu shows it.</span>';
+      list.appendChild(wrap);
+    }
+  });
+
+  var localInput = $('tsLocal');
+  function setLocal(name) {
+    localName = name.trim();
+    localInput.value = localName;
+    var note = $('tsLocalNote');
+    if (!localName) note.textContent = 'Install a trial font, then type its family name exactly as your font menu shows it.';
+    else note.textContent = installed(localName) ? '✓ Found on this machine.' : 'Not found — check the exact family name (and restart the browser after installing).';
+    var opt = list.querySelector('[data-id="local"] .ts-name');
+    opt.textContent = localName || 'Installed font';
+    opt.style.fontFamily = familyOf(OPTS.find(function (o) { return o.local; }));
+  }
+  localInput.addEventListener('input', function () {
+    setLocal(localInput.value);
+    if (root.dataset.type !== 'local') select('local'); else render();
+  });
+
+  function preset() { return OPTS.find(function (o) { return o.id === root.dataset.type; }) || OPTS[0]; }
+
+  function select(id, tuned) {
+    var s = OPTS.find(function (o) { return o.id === id; }) || OPTS[0];
+    root.dataset.type = s.id;
+    state = {
+      weight: s.weight, stretch: s.stretch || 100, track: s.track,
+      adjust: s.adjust || null, caps: false, italic: s.style === 'italic',
+    };
+    if (tuned) Object.keys(tuned).forEach(function (k) { if (tuned[k] != null) state[k] = tuned[k]; });
+    // Fit the sliders to what this face can do.
+    W.min = s.wght[0]; W.max = s.wght[1]; W.disabled = s.wght[0] === s.wght[1] || s.id === 'current';
+    S.min = s.wdth ? s.wdth[0] : 100; S.max = s.wdth ? s.wdth[1] : 100; S.disabled = !s.wdth || s.id === 'current';
+    T.disabled = X.disabled = C.disabled = I.disabled = s.id === 'current';
+    if (!s.adjust) X.disabled = true;
+    list.querySelectorAll('.ts-opt').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.id === s.id ? 'true' : 'false');
+    });
+    // Keep the picked row visible inside the scrolling list (not the page).
+    var on = list.querySelector('[aria-pressed="true"]'), top = on.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + on.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - 30;
+    render();
+  }
+
+  function render() {
+    var s = preset(), st = root.style;
+    st.setProperty('--ts-family', familyOf(s));
+    st.setProperty('--ts-style', state.italic ? 'italic' : 'normal');
+    st.setProperty('--ts-weight', state.weight);
+    st.setProperty('--ts-track', state.track + 'em');
+    st.setProperty('--ts-stretch', state.stretch + '%');
+    st.setProperty('--ts-vars', s.vars || 'normal');
+    st.setProperty('--ts-adjust', state.adjust || 'none');
+    st.setProperty('--ts-case', state.caps ? 'uppercase' : 'none');
+    W.value = state.weight; $('tsWo').textContent = state.weight;
+    S.value = state.stretch; $('tsSo').textContent = S.disabled && s.id !== 'current' && !s.wdth ? '—' : state.stretch + '%';
+    T.value = state.track; $('tsTo').textContent = (+state.track).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+    X.value = state.adjust || 0.5; $('tsXo').textContent = state.adjust ? (+state.adjust).toFixed(2) : 'native';
+    C.checked = state.caps;
+    I.checked = state.italic;
+    $('tsCurrent').textContent = s.local ? (localName || 'your font') :
+      s.name + (s.id === 'instrument-upright' ? ' upright' : '');
+
+    // URL = the full state, so a tuned pick can be pasted to someone.
+    var u = new URL(location.href), p = u.searchParams;
+    ['type', 'w', 's', 't', 'x', 'caps', 'i', 'local'].forEach(function (k) { p.delete(k); });
+    if (s.id !== 'current') {
+      p.set('type', s.id);
+      if (state.weight !== s.weight) p.set('w', state.weight);
+      if (state.stretch !== (s.stretch || 100)) p.set('s', state.stretch);
+      if (state.track !== s.track) p.set('t', state.track);
+      if (state.adjust !== (s.adjust || null)) p.set('x', state.adjust);
+      if (state.caps) p.set('caps', '1');
+      if (state.italic !== (s.style === 'italic')) p.set('i', state.italic ? '1' : '0');
+      if (s.local && localName) p.set('local', localName);
+    }
+    history.replaceState(null, '', u);
+    try { localStorage.setItem('wcdb-type-study', u.search); } catch (e) { /* ignore */ }
+  }
+
+  W.addEventListener('input', function () { state.weight = +W.value; render(); });
+  S.addEventListener('input', function () { state.stretch = +S.value; render(); });
+  T.addEventListener('input', function () { state.track = +T.value; render(); });
+  X.addEventListener('input', function () { state.adjust = +X.value; render(); });
+  C.addEventListener('change', function () { state.caps = C.checked; render(); });
+  I.addEventListener('change', function () { state.italic = I.checked; render(); });
+  $('tsReset').addEventListener('click', function () { select(root.dataset.type); });
+
+  // Boot from the URL, else the last session.
+  var search = location.search;
+  if (!new URLSearchParams(search).get('type')) {
+    try { search = localStorage.getItem('wcdb-type-study') || search; } catch (e) { /* ignore */ }
+  }
+  var p = new URLSearchParams(search);
+  var num = function (k) { return p.has(k) ? +p.get(k) : null; };
+  if (p.get('local')) setLocal(p.get('local'));
+  select(p.get('type') || 'current', {
+    weight: num('w'), stretch: num('s'), track: num('t'), adjust: num('x'), caps: p.get('caps') === '1' || null,
+    italic: p.has('i') ? p.get('i') === '1' : null,
+  });
+
+  var minBtn = $('tsMin');
+  function setMin(min) {
+    panel.classList.toggle('is-min', min);
+    minBtn.textContent = min ? 'Show' : 'Hide';
+    minBtn.setAttribute('aria-expanded', String(!min));
+  }
+  minBtn.addEventListener('click', function () { setMin(!panel.classList.contains('is-min')); });
+  // On a phone the open list covers most of the page; start collapsed there.
+  if (window.matchMedia('(max-width: 640px)').matches) setMin(true);
+
+  document.addEventListener('keydown', function (e) {
+    if (panel.classList.contains('is-min') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.matches && e.target.matches('input')) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var i = OPTS.findIndex(function (o) { return o.id === root.dataset.type; });
+    i = (i + (e.key === 'ArrowRight' ? 1 : -1) + OPTS.length) % OPTS.length;
+    select(OPTS[i].id);
+    e.preventDefault();
+  });
+})();
+</script>
+
+<!-- Mockup runtime (theme toggle + on-air photo rotation). Dev scaffolding only. -->
+<script src="../mockup.js"></script>
+
+<!-- Shared, section-contextual nav widget (skill §7.0.2). Dev scaffolding only. -->
+<script src="../ds-nav.js"></script>
+
+</body>
+</html>

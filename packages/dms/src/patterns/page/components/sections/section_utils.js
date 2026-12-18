@@ -20,7 +20,8 @@ export const handlePaste = async (e, setKey, setState, value, onChange) => {
         // `draft_id`/`is_draft` describe the target's own draft state. `parent` is the retired
         // containment field (dms-server routes/dms/parentId.js) and must not come back from
         // a clipboard payload copied before it was removed.
-        const identityKeys = ['id', 'ref', 'trackingId', 'draft_id', 'is_draft', 'parent'];
+        // `anchor` is the section's place on its page and unique there (utils/sectionAnchor.js): the target keeps its own.
+        const identityKeys = ['id', 'ref', 'trackingId', 'draft_id', 'is_draft', 'parent', 'anchor'];
 
         Object.keys(copiedValue)
             .filter(key => !identityKeys.includes(key))

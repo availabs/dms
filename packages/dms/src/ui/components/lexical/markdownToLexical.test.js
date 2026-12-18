@@ -37,6 +37,26 @@ describe('markdownToLexical', () => {
     expect(list.children[1].children[0].type).toBe('list');
   });
 
+  test('buttons: a link with {button} or {button=<style>} is the editor\'s button node; unsafe addresses stay text', () => {
+    const p = markdownToLexical('[Order now](/order){button=primary} [Menu](https://x.org/m){button} [a](/a) [x](javascript:x){button}').root.children[0];
+    const buttons = p.children.filter((c) => c.type === 'button');
+    expect(buttons).toEqual([
+      { type: 'button', version: 1, linkText: 'Order now', keepSearchParams: false, path: '/order', style: 'primary', actionType: 'navigate', icon: '' },
+      { type: 'button', version: 1, linkText: 'Menu', keepSearchParams: false, path: 'https://x.org/m', actionType: 'navigate', icon: '' },
+    ]);
+    expect(p.children.filter((c) => c.type === 'link').map((c) => c.url)).toEqual(['/a']);
+    expect(p.children.some((c) => /javascript/.test(c.text || ''))).toBe(true);
+    // a style name with a space
+    expect(markdownToLexical('[Go](/go){button=default Buttons}').root.children[0].children[0].style).toBe('default Buttons');
+  });
+
+  test('{style=<key>} makes a styled paragraph (the /Style: menu\'s node), inline formats kept', () => {
+    const [p, h] = markdownToLexical('{style=eyebrow} Fresh **from** the oven\n\n# Bread').root.children;
+    expect(p).toMatchObject({ type: 'styled-paragraph', styleKey: 'eyebrow', version: 1 });
+    expect(p.children.map((c) => [c.text, c.format])).toEqual([['Fresh ', 0], ['from', 1], [' the oven', 0]]);
+    expect(h.type).toBe('heading');
+  });
+
   test('HTML is text, never markup', () => {
     const p = markdownToLexical('<script>alert(1)</script>').root.children[0];
     expect(p.type).toBe('paragraph');
@@ -46,15 +66,15 @@ describe('markdownToLexical', () => {
 
 describe('lexicalToMarkdown', () => {
   test('round trip', () => {
-    const md = '# Title\n\nA **b** and *i* [l](/x).\n\n![Logo](https://x.org/l.png)\n\n- one\n  - two\n- three\n\n1. a\n2. b\n\n> q\n\n---';
+    const md = '{style=eyebrow} New\n\n# Title\n\n[Order](/order){button=primary} [More](/more){button}\n\nA **b** and *i* [l](/x).\n\n![Logo](https://x.org/l.png)\n\n- one\n  - two\n- three\n\n1. a\n2. b\n\n> q\n\n---';
     expect(lexicalToMarkdown(markdownToLexical(md))).toBe(md);
   });
 
   test('editor-only nodes read as text or their type', () => {
     const state = { root: { type: 'root', children: [
       { type: 'styled-paragraph', children: [{ type: 'text', text: 'Hi', format: 0 }, { type: 'safe-link', url: '/a', children: [{ type: 'text', text: 'go', format: 0 }] }] },
-      { type: 'button', children: [] },
+      { type: 'icon', children: [] },
     ] } };
-    expect(lexicalToMarkdown(state)).toBe('Hi[go](/a)\n\n[button]');
+    expect(lexicalToMarkdown(state)).toBe('Hi[go](/a)\n\n[icon]');
   });
 });

@@ -156,18 +156,54 @@ async function processUpload(uploadId, workDir, filePath, fileName) {
 /**
  * Extract a ZIP file to a target directory.
  *
- * Uses `extract-zip` (yauzl-backed) instead of `unzipper`. yauzl reads the
- * central directory before any entries, which handles ZIPs `unzipper`'s
- * streaming API chokes on (Deflate64, central-directory-set dictionaries,
- * many macOS Finder-Compress outputs — the symptom is a zlib
- * "invalid distance too far back"). yauzl also rejects path-traversal
- * entries by default.
+ * Reads with `yauzl`, not `unzipper`: yauzl reads the central directory before any entries, which handles ZIPs
+ * `unzipper`'s streaming API chokes on (Deflate64, central-directory-set dictionaries, many macOS
+ * Finder-Compress outputs — the symptom is a zlib "invalid distance too far back"). yauzl refuses absolute and
+ * `..` entry names.
  *
- * `extract-zip` requires an absolute target path.
+ * Symbolic-link entries are skipped, never created, and every file must land inside the target. That is why
+ * this no longer uses `extract-zip`, which made the links (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3: a link
+ * entry followed by a file "inside" it wrote outside the folder).
  */
 async function extractZip(zipPath, targetDir) {
-  const extract = require('extract-zip');
-  await extract(zipPath, { dir: path.resolve(targetDir) });
+  const yauzl = require('yauzl');
+  const root = path.resolve(targetDir);
+  fs.mkdirSync(root, { recursive: true });
+  const zip = await new Promise((resolve, reject) => {
+    yauzl.open(zipPath, { lazyEntries: true, autoClose: false }, (err, z) => (err ? reject(err) : resolve(z)));
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      zip.on('error', reject);
+      zip.on('end', resolve);
+      zip.on('entry', (entry) => {
+        const target = path.resolve(root, entry.fileName);
+        if (target !== root && !target.startsWith(root + path.sep)) {
+          reject(new Error(`the archive names a file outside its folder (${entry.fileName})`));
+          return;
+        }
+        const type = (entry.externalFileAttributes >>> 16) & 0o170000;
+        if (type === 0o120000) { zip.readEntry(); return; } // a symbolic link: skipped
+        if (entry.fileName.endsWith('/')) {
+          fs.mkdirSync(target, { recursive: true });
+          zip.readEntry();
+          return;
+        }
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        zip.openReadStream(entry, (err, stream) => {
+          if (err) { reject(err); return; }
+          const out = fs.createWriteStream(target);
+          stream.on('error', reject);
+          out.on('error', reject);
+          out.on('close', () => zip.readEntry());
+          stream.pipe(out);
+        });
+      });
+      zip.readEntry();
+    });
+  } finally {
+    zip.close();
+  }
 }
 
 /**
@@ -715,4 +751,4 @@ function createValidateHandler(controller) {
   };
 }
 
-module.exports = { newContextId, upload, getLayers, createPublishHandler, createValidateHandler };
+module.exports = { newContextId, upload, getLayers, createPublishHandler, createValidateHandler, extractZip };

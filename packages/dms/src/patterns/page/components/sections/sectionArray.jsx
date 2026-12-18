@@ -9,6 +9,7 @@ import { SectionEdit, SectionView } from './section'
 import CapturedSection from './CapturedSection'
 import { IslandsCaptureContext } from '../../../../render/islands/captureContext'
 import { elementHidesSection } from './section_utils'
+import { sectionDomId } from '../../../../utils/sectionAnchor'
 import { sectionArrayTheme } from './sectionArray.theme'
 import {useImmer} from "use-immer";
 import { getParent } from '../../../../utils/type-utils.js'
@@ -545,7 +546,10 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
                     return (
                         <div
                             key={i}
-                            id={v?.id}
+                            // the section's `anchor` when it has one (utils/sectionAnchor.js), else its row id as before;
+                            // an anchored section keeps its row id in data-dms-section so `#<row id>` links still land
+                            id={sectionDomId(v)}
+                            data-dms-section={v?.anchor ? v?.id : undefined}
                             className={`
                                 ${resolvePadding(v?.padding, theme)}
                                 ${theme?.sectionEditWrapper}
@@ -563,10 +567,10 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
                                 }
                             }}
                         >
-                            <div className={edit.index === i ? theme?.sectionEditing : hash === `#${v.id}` ? theme?.sectionHighlight : theme?.sectionEditHover} />
+                            <div data-dms-edit-chrome="" className={edit.index === i ? theme?.sectionEditing : hash === `#${v.id}` ? theme?.sectionHighlight : theme?.sectionEditHover} />
                             {/* add to top */}
                             {
-                                edit?.index === -1 && <div
+                                edit?.index === -1 && <div data-dms-edit-chrome=""
                                     className={theme?.addSectionButton}>
                                     <div className={theme?.spacer} />
                                     <div className={theme?.addSectionIconWrapper} onClick={() => setEditIndex(Math.max(i, 0))}>
@@ -687,7 +691,8 @@ const View = ({value, attr, group, siteType, collapsed = false}) => {
                         const cardBorderStyle = resolveBorderStyle(v?.border);
 
                         return (
-                            <div id={v?.id} key={i} hidden={collapsed && !v?.showWhenCollapsed}
+                            <div id={sectionDomId(v)} data-dms-section={v?.anchor ? v?.id : undefined}
+                                key={i} hidden={collapsed && !v?.showWhenCollapsed}
                                 className={`
                                     ${v?.is_header ? '' : resolvePadding(v?.padding, theme)}
                                     ${theme?.sectionViewWrapper}
@@ -756,7 +761,7 @@ const AddSectionButton = ({onClick}) => {
     const theme = getComponentTheme(fullTheme, 'pages.sectionArray')
     const {Icon} = UI;
     return (
-        <div
+        <div data-dms-edit-chrome=""
             className={`
                 ${theme?.addSectionEndWrapper || 'p-[1px]'}
                 ${theme?.sectionEditWrapper}

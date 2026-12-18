@@ -81,7 +81,7 @@ must set (`cardsPadding`) — or worse, matches a *different* key.
 - `packages/dms/src/ui/components/Card.jsx` — key consumption (verify nothing rendered depends on labels)
 - `packages/dms/src/ui/components/navigableMenu/*` — menu primitive (grouping support)
 - `packages/dms/src/ui/components/Card.migrate.js` — if any key renames ship
-- `src/dms/skills/card-layout.md`, `using-a-datawrapper-card.md` — vocabulary parity
+- `src/dms/packages/dms-skills/card-layout.md`, `using-a-datawrapper-card.md` — vocabulary parity
 
 ## Testing checklist
 

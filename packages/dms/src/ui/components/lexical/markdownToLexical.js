@@ -10,9 +10,17 @@
  * lists (nested by indent), > quotes, fenced code, --- rules and images by URL (![alt](https://…)). Not covered:
  * tables and raw HTML (HTML is kept as text, never markup).
  *
- * Images and rules are the editor's own node types (`image`, `horizontalrule`; editor/nodes/InlineImageNode.tsx
- * and @lexical/react's HorizontalRuleNode), declared here as small stand-ins that serialize to the same JSON:
- * the editor's classes import React and TypeScript, which Node can't load.
+ * Two of the editor's own elements, in a brace syntax Markdown doesn't otherwise use:
+ *   [Order now](/order){button}             a button (the editor's Insert Button): the theme's first button style
+ *   [Order now](/order){button=primary}     … in the theme's `button.styles` style named `primary`
+ *   {style=eyebrow} Fresh from the oven     a paragraph in a named text style (the editor's /Style: menu): a key
+ *                                           of the theme's `textSettings` (eyebrow, caption, label, …)
+ * The names aren't checked here (no theme at hand): a writer that has the theme checks them (dms-mcp section_add).
+ *
+ * Images, rules, buttons and styled paragraphs are the editor's own node types (`image`, `horizontalrule`,
+ * `button`, `styled-paragraph`; editor/nodes/InlineImageNode.tsx, ButtonNode.tsx, StyledParagraphNode.ts and
+ * @lexical/react's HorizontalRuleNode), declared here as small stand-ins that serialize to the same JSON: the
+ * editor's classes import React and TypeScript, which Node can't load.
  */
 import { createHeadlessEditor } from '@lexical/headless';
 import { $convertFromMarkdownString, TRANSFORMERS } from '@lexical/markdown';
@@ -20,7 +28,7 @@ import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import { ListNode, ListItemNode } from '@lexical/list';
 import { LinkNode, AutoLinkNode } from '@lexical/link';
 import { CodeNode, CodeHighlightNode } from '@lexical/code';
-import { DecoratorNode, $applyNodeReplacement } from 'lexical';
+import { DecoratorNode, ParagraphNode, $applyNodeReplacement } from 'lexical';
 
 // The empty nested editor an image's caption holds (InlineImageNode: `this.__caption.toJSON()`).
 const EMPTY_CAPTION = {
@@ -59,6 +67,43 @@ class RuleStandIn extends DecoratorNode {
   exportJSON() { return { type: 'horizontalrule', version: 1 }; }
 }
 
+// A button as ButtonNode.exportJSON writes one the Insert Button dialog made: navigates to `path`, `style` a name
+// of the theme's button.styles ('' = the theme's first).
+class ButtonStandIn extends DecoratorNode {
+  static getType() { return 'button'; }
+  static clone(node) { return new ButtonStandIn(node.__linkText, node.__path, node.__style, node.__key); }
+  static importJSON(json) { return new ButtonStandIn(json.linkText, json.path, json.style); }
+  constructor(linkText, path, style, key) {
+    super(key);
+    this.__linkText = linkText || '';
+    this.__path = path || '';
+    this.__style = style || '';
+  }
+  createDOM() { return null; }
+  updateDOM() { return false; }
+  decorate() { return null; }
+  isInline() { return true; }
+  exportJSON() {
+    return {
+      type: 'button', version: 1, linkText: this.__linkText, keepSearchParams: false, path: this.__path,
+      style: this.__style || undefined, actionType: 'navigate', icon: '',
+    };
+  }
+}
+
+// A paragraph in a named text style, as StyledParagraphNode.exportJSON writes it: `styleKey` a key of the theme's
+// textSettings (the node renders that key's classes in place of the paragraph's).
+class StyledParagraphStandIn extends ParagraphNode {
+  static getType() { return 'styled-paragraph'; }
+  static clone(node) { return new StyledParagraphStandIn(node.__styleKey, node.__key); }
+  static importJSON(json) { const n = new StyledParagraphStandIn(json.styleKey); return typeof n.updateFromJSON === "function" ? n.updateFromJSON(json) : n; }
+  constructor(styleKey, key) {
+    super(key);
+    this.__styleKey = styleKey || '';
+  }
+  exportJSON() { return { ...super.exportJSON(), type: 'styled-paragraph', version: 1, styleKey: this.__styleKey }; }
+}
+
 // Only http(s) and site-relative addresses: a `javascript:` or `data:` source is left as text.
 const SAFE_URL = /^(https?:\/\/|\/(?!\/))/i;
 
@@ -84,10 +129,46 @@ const HR = {
   type: 'element',
 };
 
-// Images before links: `![a](u)` contains `[a](u)`.
-const ALL = [HR, IMAGE, ...TRANSFORMERS];
+// `{button}` / `{button=<style name>}` right after a link: the name runs to the brace, so it may have spaces.
+const BUTTON_SUFFIX = String.raw`\{button(?:\s*=\s*([^{}]*))?\}`;
+const unquote = (v) => String(v ?? '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
 
-const NODES = [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, AutoLinkNode, CodeNode, CodeHighlightNode, ImageStandIn, RuleStandIn];
+const BUTTON = {
+  dependencies: [ButtonStandIn],
+  export: () => null,
+  importRegExp: new RegExp(String.raw`\[([^[\]]+)\]\(([^()\s]+)\)` + BUTTON_SUFFIX),
+  regExp: new RegExp(String.raw`\[([^[\]]+)\]\(([^()\s]+)\)` + BUTTON_SUFFIX + '$'),
+  replace: (textNode, match) => {
+    const [, text, path, style] = match;
+    if (!SAFE_LINK.test(path)) return;
+    textNode.replace($applyNodeReplacement(new ButtonStandIn(text.trim(), path, unquote(style))));
+  },
+  trigger: '}',
+  type: 'text-match',
+};
+
+// `{style=<textSettings key>} text`: the line is a paragraph in that text style.
+const STYLED = {
+  dependencies: [StyledParagraphStandIn],
+  export: () => null,
+  regExp: /^\{style\s*=\s*([^{}]+)\}\s*/,
+  replace: (parentNode, children, match) => {
+    const key = unquote(match[1]);
+    if (!key) return false;
+    const node = new StyledParagraphStandIn(key);
+    node.append(...children);
+    parentNode.replace(node);
+    return undefined;
+  },
+  type: 'element',
+};
+
+// Buttons before links (a button is a link with a suffix: the first transformer wins a tie); images before links:
+// `![a](u)` contains `[a](u)`.
+const ALL = [HR, STYLED, BUTTON, IMAGE, ...TRANSFORMERS];
+
+const NODES = [HeadingNode, QuoteNode, ListNode, ListItemNode, LinkNode, AutoLinkNode, CodeNode, CodeHighlightNode,
+  ImageStandIn, RuleStandIn, ButtonStandIn, StyledParagraphStandIn];
 
 /**
  * The serialized editor state for `markdown`: `{ root: { children: [...], type: 'root', ... } }`.
@@ -137,8 +218,8 @@ function dropUnsafeLinks(node) {
 /**
  * A stored editor state read back as Markdown, for showing a section to a writer who works in Markdown. It walks
  * the JSON, so it reads any section, also one an author has since edited: the editor's own nodes it knows
- * (styled paragraphs, safe links, …) come out as their Markdown; others as their text, or `[type]` when they
- * have none (a button, an icon, a layout). Lossy: alignment, colours and styles aren't Markdown.
+ * (styled paragraphs, buttons, safe links, …) come out as their Markdown; others as their text, or `[type]` when
+ * they have none (an icon, a layout). Lossy: alignment, colours and styles aren't Markdown.
  */
 export function lexicalToMarkdown(state) {
   const root = typeof state === 'string' ? JSON.parse(state)?.root : state?.root;
@@ -158,6 +239,7 @@ function inline(nodes) {
     if (n.type === 'tab') return '\t';
     if (['link', 'safe-link', 'autolink'].includes(n.type)) return `[${inline(n.children)}](${n.url || ''})`;
     if (n.type === 'image') return `![${n.altText || ''}](${n.src || ''})`;
+    if (n.type === 'button') return `[${n.linkText || ''}](${n.path || ''}){button${n.style ? `=${n.style}` : ''}}`;
     if (Array.isArray(n.children)) return inline(n.children);
     return n.text || `[${n.type}]`;
   }).join('');
@@ -168,7 +250,8 @@ function blocks(nodes, depth) {
   for (const n of nodes || []) {
     switch (n.type) {
       case 'heading': out.push(`${'#'.repeat(+String(n.tag || 'h2').slice(1) || 2)} ${inline(n.children)}`); break;
-      case 'paragraph': case 'styled-paragraph': out.push(inline(n.children)); break;
+      case 'paragraph': out.push(inline(n.children)); break;
+      case 'styled-paragraph': out.push(n.styleKey ? `{style=${n.styleKey}} ${inline(n.children)}` : inline(n.children)); break;
       case 'quote': out.push(inline(n.children).split('\n').map((l) => `> ${l}`).join('\n')); break;
       case 'code': out.push('```' + (n.language || '') + '\n' + inline(n.children) + '\n```'); break;
       case 'horizontalrule': out.push('---'); break;

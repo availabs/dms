@@ -1,0 +1,211 @@
+{
+  "_readme": [
+    "Golden-corpus manifest for src/themes/transportny/scripts/probe_corpus.mjs — see",
+    "planning/transportny/tasks/current/report-probe-expect-and-golden-corpus.md for the design record.",
+    "One entry per curated, kept-live report page. `covers` tags the real field/function names each",
+    "entry exercises (not prose descriptions) — when a load-bearing shape changes (e.g. `_measurePick`,",
+    "`sidebarHideInView`), `grep -r <name> src/themes/transportny/scripts/report_probe_fixtures/golden-corpus.json`",
+    "finds exactly which corpus entries are at risk and need re-verifying before/after the change.",
+    "baselineCapturedAt/lastVerifiedAt are stamped ONLY by probe_corpus.mjs itself (--capture / a clean",
+    "diff pass respectively) — never hand-edit them, they're the tool's own record of what it has",
+    "actually machine-checked, not a claim about when a human last looked at the page.",
+    "Every dynamic_report_* entry pins `&asOf=2025-07-23` in its url. MOVED 2026-07-23 -> 2025-07-23 on 2026-09-14, owner-verified: the real data cliff is ~Sept 2026, so a 2026 anchor left whole panels legitimately empty (monthly_congestion Sept/Oct/Nov/Dec had no 2026 data) and the corpus was baselining those empties as the expected state. A 2025 anchor sits fully inside real coverage, so every panel carries data and a blank section is a genuine finding again. monthly_congestion and seasonality also moved to route 2207390: route 2207838 rendered NOTHING on those two (the route was regenerated after the original baseline). All four URLs here were hand-verified in a browser by the owner on 2026-09-14 before capture. Original rationale follows — Ryan's ask 2026-08-13: without",
+    "it, every Today-anchored page's literal query dates drift by a day between runs, forcing a daily",
+    "re-baseline for no real reason. `asOf` is the SAME viewer-facing override the entry-gate's own",
+    "'Viewing as of' field writes (a `type:'baseDate'` page filter, see ReportRouteList.jsx's",
+    "asOfOverride) — no code change needed, just pinning the existing mechanism into the corpus URLs.",
+    "2026-07-23 was picked because it's exactly defaultAnchorDate()'s value on the day this was pinned",
+    "(today minus NPMRDS_DATA_LAG_DAYS), so it matched the baselines already captured that day with no",
+    "second re-capture needed. Bump this date (and re-capture) only if it ages out of real ClickHouse",
+    "data coverage — it will NOT drift on its own like an unpinned anchor would."
+  ],
+  "entries": [
+    {
+      "key": "golden_corpus_linegraph",
+      "url": "reports/golden_corpus_line_graph",
+      "source": "spec:src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-linegraph.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-linegraph.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "avlGraph.LineGraph",
+        "comparisonSeries.plain",
+        "sectionGroups.sidebarHideInView",
+        "display._measurePick.routeIds"
+      ],
+      "notes": "Representative for the plain (non-difference) LineGraph code path, 2-route travelTime. Session-scoped page from 2026-08-07 was cleaned up per feedback_golden_corpus_pages_session_scoped — rebuild from the spec before first --capture. 2026-08-24: found 12 accidental duplicate 'Golden Corpus - *' pages across all 4 static entries (stacked from repeat rebuilds without --replace, url_slug drifted from the spec's explicit slug to a title-derived one on a later resave) — every static entry's own manifest url had stopped resolving to any live page and was silently falling back to the site homepage. Deleted all 12, rebuilt fresh from spec (now with --replace in the rebuild command below to prevent recurrence), re-baselined. 2026-08-25: RECURRED — probe_corpus.mjs run during the npmrds-picker-modals work found this and all 3 sibling static entries' urls silently falling back to the site homepage again (section count 2→20, all previously-had-content sections now blank). Confirmed via `dms page list --pattern npmrds_sub` that the 4 live pages now sit at underscored slugs (`golden_corpus_line_graph`/`_bar_graph`/`_grid_graph`/`_route_map`) while this manifest's `url` and the pages' own spec-authored slugs have no underscore between the words — the exact same title-derived-slug-drift mechanism as 2026-08-24, not a regression from that session's work. NOT caused by, or investigated further as part of, the picker-modals work (which never touches report_build.mjs or these pages) — left for whoever picks this up next to re-run each entry's `rebuild` command and re-`--capture`. **ROOT-CAUSE FIXED 2026-08-31 (old-reports-conversion.md round 85 addendum), 3rd recurrence**: `report_build.mjs`'s `computeTargetSlug()` used to read an explicit `spec.slug` field verbatim (a fallback algorithm that didn't even match the admin UI's own `toSnakeCase`/`getUrlSlug` either) — these 4 specs' hand-picked slugs (`golden_corpus_linegraph`, no separator) never matched what their own spec `title` (`Golden Corpus - Line Graph`, two words) would produce, so every title-triggering resave silently drifted the live slug out from under the hardcoded one. Fixed at the root: `computeTargetSlug()` now ALWAYS derives the slug from `spec.title` via an exact port of `toSnakeCase()` — the same algorithm the admin UI's `getUrlSlug()` uses and the same one a title save recomputes to — so a save is a no-op on the slug going forward, permanently closing this recurrence. The now-dead `slug` field was removed from all 16 spec files (12 real `dynamic_report_specs/*` + these 4 probe fixtures) — verified every real production spec's existing slug already matched `toSnakeCase(title)` exactly, so this fix changes NOTHING for them; only these 4 fixtures' live URL actually moved (to the underscored form, matching their titles) and needed this manifest's `url` + a `--replace --publish` rebuild to re-sync, done same day.",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "golden_corpus_difference_linegraph",
+      "url": "reports/golden_corpus_difference_line_graph",
+      "source": "spec:src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-difference-linegraph.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-difference-linegraph.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "avlGraph.LineGraph",
+        "comparisonSeries.combine.difference",
+        "avlGraph.utils.buildValueDomain",
+        "axisLeft.signedDomain",
+        "display._measurePick.routeIds"
+      ],
+      "notes": "Added 2026-09-16 alongside the fix for the difference-mode line-graph clipping bug. The plain `golden_corpus_linegraph` entry could not catch it: its travelTime series is all-positive, so the y-domain floor being hard-pinned at `DefaultAxis.min = 0` was invisible there. This entry deliberately reproduces the reported repro shape -- ONE route in two date windows, subtracted -- because a same-route year-over-year speed difference at 5-minute grain reliably straddles zero. That is the whole point of the entry: if the value axis ever stops spanning the signed range again, this page's SVG changes and the baseline diff fires. Live at capture: left-axis ticks -25..30, line path bbox top 0 / bottom 230 inside a 250px plot area (no overflow). NOTE for anyone reading the axis back off the DOM: the tick labels use a Unicode minus (U+2212), not an ASCII hyphen -- see traversing-report-pages.md.",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "golden_corpus_bargraph",
+      "url": "reports/golden_corpus_bar_graph",
+      "source": "spec:src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-bargraph.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-bargraph.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "avlGraph.BarGraph",
+        "measure.speed",
+        "comparisonSeries.plain",
+        "display._measurePick.routeIds"
+      ],
+      "notes": "Representative for the BarGraph code path AND the Layer-3 known-good-value PoC (see expectedValue) — chosen because `speed` is a near-raw average, the class of measure the team is most confident is already correctly computed (any discrepancy is most likely rounding, not a wrong formula). Rebuild before first --capture, same as linegraph.",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": {
+        "description": "NY-9D Northbound (route 2195805, TMCs 120+29712/120+29713/120+29714) average speed, Monday (toDayOfWeek(date,1)=1), 2025-01-01..2025-02-28. Computed independently: per-TMC avgIf(travel_time_all_vehicles, !=0) via direct ClickHouse SQL against npmrds.s583_v982_NPMRDS_V6, summed, combined with per-TMC miles from the UDA view-3464 reference-data endpoint (a static geometry lookup, not derived from this report's own rendering), via the report's own formula (sum(miles)*3600/sum(avg_travel_time_s)). Matched the live rendered value EXACTLY (19.57234077140305, to 15 significant digits) when computed 2026-08-10 — confirms the speed formula is correct for this measure, not just close.",
+        "matchRoute": "NY-9D Northbound",
+        "value": 19.57234077140305,
+        "toleranceAbs": 0.1,
+        "groundTruthQuery": "dbq.py ch \"SELECT tmc, avgIf(toFloat64(travel_time_all_vehicles), travel_time_all_vehicles != 0) AS avg_tt FROM npmrds.s583_v982_NPMRDS_V6 WHERE tmc IN ('120+29713','120+29712','120+29714') AND date >= '2025-01-01' AND date <= '2025-02-28' AND toDayOfWeek(date,1)=1 GROUP BY tmc\" + UDA viewsById/3464 miles lookup for the same 3 TMCs; speed = sum(miles)*3600/sum(avg_tt)",
+        "groundTruthComputedAt": "2026-08-10"
+      }
+    },
+    {
+      "key": "golden_corpus_gridgraph",
+      "url": "reports/golden_corpus_grid_graph",
+      "source": "spec:src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-gridgraph.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-gridgraph.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "avlGraph.GridGraph",
+        "measure.travelTime",
+        "resolution.day",
+        "display._measurePick.routeIds"
+      ],
+      "notes": "Representative for the per-TMC/day heat-grid code path — see graph-new-single-categorize-limit memory (GridGraph's yAxis-not-categorize quirk lives here). Rebuild before first --capture.",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "golden_corpus_routemap",
+      "url": "reports/golden_corpus_route_map",
+      "source": "spec:src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-routemap.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/report_probe_fixtures/specs/golden-corpus-routemap.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "Map.choroplethBake",
+        "measure.speed",
+        "quantile_breaks",
+        "route_map.choropleth_paint"
+      ],
+      "notes": "Representative for the Route Map / choropleth-baking code path — a real per-report choropleth baked server-side at build time, distinct from the other AVL Graph types. Rebuild before first --capture; the bake step's own dependencies (dama-tiles pg) must be reachable, not just ClickHouse.",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "dynamic_report_one_week_study",
+      "url": "reports/one_week_study?routes=2207838&asOf=2025-07-23",
+      "source": "spec:src/themes/transportny/scripts/dynamic_report_specs/one_week_study.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/dynamic_report_specs/one_week_study.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "dynamicReport.routeSlotsFilter",
+        "filters[].type=routeSlots",
+        "ReportRouteList.entryGateModal",
+        "BarGraphSummary",
+        "vocabulary.resolutions.summary",
+        "composeMeasureConfig.buildXAxisColumn.series",
+        "display._measurePick.routeIds",
+        "sectionGroups.sidebarHideInView",
+        "dateFormula",
+        "derivedFromRoute",
+        "relativeDateResolution.TODAY_ANCHOR_COMP_ID",
+        "relativeDateResolution.resolveRelativeDateFormula",
+        "reportBuild.routeSlot",
+        "reportBuild.catalogFields",
+        "InfoBox.multiMeasure",
+        "info_box_templates.ensure_info_box_traveltime_template",
+        "vocabulary.joins.META_JOIN",
+        "formatFunctions.decimal_2"
+      ],
+      "notes": "PRIORITY entry — the Dynamic Report / catalog-template code path. Re-baselined 2026-08-11: the real live page (old id 2210438, convert_old_reports.py-built) was DELETED and rebuilt fresh under the identical slug from the committed spec (new id 2210906) — no longer 'NOT spec-built'; that was true only before this round. Now 7 real panels (was 5 mid-round, briefly missing the 2 Bar Graph Summary ones until `resolution: \"summary\"` was built the same day — see report-spec-and-build-script.md's Dynamic Report follow-on for the full record). MUST keep the `?routes=` param (bypasses the Add-Routes entry-gate modal deterministically) — probing the bare slug tests only the empty-slot placeholder state, see report-probe-expect-and-golden-corpus.md's 2026-08-07 finding. `authRequired: false` confirmed live 2026-08-10 (renders publicly with real data despite the row's own `published` field reading back empty — that field isn't what gates public rendering here). Its Day-1..Day-5/Average-for-Week/Month/Year comps exercise the Today-anchor mechanism (`dateFormula`/`derivedFromRoute`/`TODAY_ANCHOR_COMP_ID`). Re-baselined again 2026-08-13 purely to pin `asOf` (see `_readme`) — same content, no code/spec change. **Reproduced the pre-existing cold-load LineGraph/pending-request flake (see traversing-report-pages.md's 'cold-load timing gotcha' section) on 2 separate runs during this session**, both against an already-hours-old page — its trigger isn't strictly 'just published,' just probing under load right after other back-to-back probe runs; confirmed non-regression by re-running with `--wait 20000`, which rendered all 9 sections clean with 0 pending, then re-captured. If this entry flags blank LineGraph sections or pending-request Blockers again, re-probe standalone with a longer `--wait` before treating it as real.\n\nRe-baselined a 3rd time 2026-08-13 (10 sections, was 9): added `weekday_info_box` (graphType InfoBox, measure [\"speed\",\"travelTime\"], grain route) assigned to the 5 daily routes only — the old template's real Info Box (graph-idx-1 in its gap log), dropped from every prior spec build. First real live usage of `speed`/multi-measure Info Box in this whole arc, which surfaced 2 real pre-existing bugs, both fixed same session: (1) `ensure_info_box_traveltime_template` never got the 2026-08-12 metadata-join-drift-detection fix its sibling functions got, so its pre-existing `route_info_box_traveltime` row kept a stale TMC_IDENTIFICATION_JOIN(3464) forever — and since `build_route_info_box_section_state_multi` unions each measure's `join.sources` with a plain dict `update()` (last-measure-wins per key), travelTime's stale join silently overwrote speed's correct META_JOIN(983) in the combined row. Fixed with real join-drift detection, same pattern as `_ensure_static_info_box_template`. (2) `ensure_info_box_speed_template`'s `speed_col` (and the shared length/aadt builder) had no `formatFn` at all — full float precision leaked to the cell (`20.56702084355448`). Added a new shared registry entry, `formatFunctions.decimal_2` (`utils.jsx`), applied to `speed_col`. Both fixed at the shared Python/JS layer, not per-report — benefits every future Info Box use of these measures, not just this page. length/aadt's identical missing-formatFn gap is flagged, not fixed (no live consumer yet, unlike speed). Re-baselined 2026-08-14: migrated off routes[].weekdays onto graphs[]/routeWindows — all 8 routes shared an identical weekday mask already (no divergence), so this is a pure schema move with zero behavior change, confirmed via 0-diff structural checks at build time.\n\nRebuilt 2026-08-17 via the new `--replace` flag (report_build.mjs) as part of retiring the always-built title-block section (Gap: a bare heading duplicating item.title with no intro content, present on every report) — every report's section count drops by exactly 1. Confirmed non-regression by comparing baseline-vs-current BY TITLE (not raw index): every graph section that had content before still does, byte-for-byte identical set — the naive index-position diff this tool runs falsely flags a cascade of \"content changed\" once one section is removed, since everything after it shifts up one slot; that's expected here, not a real signal. Same session also touched (all pure live-render code, not baked into stored section state, so pages NOT rebuilt today still pick these up): default tooltip rounding is now magnitude-adaptive instead of a flat 1 decimal (graph_new/utils.js's getTooltipFormatFunc), travelTime's tooltip now formats as M:SS when a fresh measure-pick sets it (composeMeasureConfig.js — existing sections need a rebuild/re-pick to adopt this one), and a year-relative route's chart-legend label now shows the resolved calendar year(s) instead of the authored \"Current Year\"/\"1 Year Ago\" phrase (relativeDateResolution.js's resolvedRouteLabel).",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "dynamic_report_monthly_congestion",
+      "url": "reports/monthly_congestion?routes=2207390&asOf=2025-07-23",
+      "source": "spec:src/themes/transportny/scripts/dynamic_report_specs/monthly_congestion.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/dynamic_report_specs/monthly_congestion.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "relativeDateResolution.CALENDAR_POSITION_REGEX",
+        "relativeDateResolution.resolveCalendarPositionFormula",
+        "dateFormula",
+        "derivedFromRoute"
+      ],
+      "notes": "Added 2026-08-10 alongside the calendar-position grammar enrichment (see dynamic-reports-and-route-tags.md item 3) — the 12 individual-month comps (`comp-1`..`comp-12`) were migrated off frozen static dates onto `startDate=>calendar:{m}-1..{m}-L` derived from `__TODAY__`; this is the only corpus entry exercising that formula shape for a plain (non-wrapping) month. Several 'Hours of Delay' panels show EMPTY SVG even on a passing baseline — a pre-existing, unrelated per-year AADT-data-coverage gap (see the task doc), not something this entry's diff should ever flag as new. Months past the real ClickHouse data cliff (`SELECT max(date) FROM npmrds.s583_v982_NPMRDS_V6`) will legitimately have less content than earlier months at any given capture time — re-verify by re-running the probe, don't assume a diff here is a regression before checking the real cliff date first.\n\nRebuilt 2026-08-17 via the new `--replace` flag (report_build.mjs) as part of retiring the always-built title-block section (Gap: a bare heading duplicating item.title with no intro content, present on every report) — every report's section count drops by exactly 1. Confirmed non-regression by comparing baseline-vs-current BY TITLE (not raw index): every graph section that had content before still does, byte-for-byte identical set — the naive index-position diff this tool runs falsely flags a cascade of \"content changed\" once one section is removed, since everything after it shifts up one slot; that's expected here, not a real signal. Same session also touched (all pure live-render code, not baked into stored section state, so pages NOT rebuilt today still pick these up): default tooltip rounding is now magnitude-adaptive instead of a flat 1 decimal (graph_new/utils.js's getTooltipFormatFunc), travelTime's tooltip now formats as M:SS when a fresh measure-pick sets it (composeMeasureConfig.js — existing sections need a rebuild/re-pick to adopt this one), and a year-relative route's chart-legend label now shows the resolved calendar year(s) instead of the authored \"Current Year\"/\"1 Year Ago\" phrase (relativeDateResolution.js's resolvedRouteLabel).",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "dynamic_report_seasonality",
+      "url": "reports/seasonality?routes=2207390&asOf=2025-07-23",
+      "source": "spec:src/themes/transportny/scripts/dynamic_report_specs/seasonality.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/dynamic_report_specs/seasonality.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "relativeDateResolution.CALENDAR_POSITION_REGEX",
+        "relativeDateResolution.resolveCalendarPositionFormula",
+        "dateFormula",
+        "derivedFromRoute",
+        "vocabulary.resolutions.summary",
+        "composeMeasureConfig.buildXAxisColumn.series",
+        "reportBuild.catalogFields"
+      ],
+      "notes": "Re-baselined 2026-08-11: the real live page (old id 2210658, convert_old_reports.py-built) was DELETED and rebuilt fresh under the identical slug from the committed spec (new id 2211130) — no longer 'NOT spec-built'. 18 sections, 6 real routes (current_year/winter/winter_weekday/spring/summer/fall). The 5 seasonal-window comps' `calendar:` formulas (including the ONLY corpus example of the year-wrap case, Winter: `calendar:12-19..3-19` derived from `__TODAY__`) carried over unchanged from the earlier working round. Two real fixes made this round: (1) the 4 'Speed in <season> Compared to Year Average' difference GridGraphs had a dead anchor comp, re-pointed at the live Current Year route; (2) 3 of 4 seasons' 'Avg. Hours of Delay by Weekday' panels were missing (dead sub-routes) — reconstructed as one consolidated `bar_weekday_allseasons` graph using `resolution: weekday` on the live Avg Day routes directly. Dropped 1 graph needing the still-unbuilt avgHoursOfDelay+summary combo (3rd template needing it, after Single Route and This Month vs. Last Month vs. Last Year). Verified 2026-08-11: 0 console/page/SQL errors; 'Avg. Hours of Delay per Season by 5-Min' (LineGraph, avgHoursOfDelay) renders EMPTY — the same AADT-distributions-join data-coverage gap seen elsewhere for this test TMC, not a regression. 'Fall Average Day - Speed' and its diff graph render visibly sparser (1 rect vs. ~289 for the other 3 seasons) — explained, not a bug: Fall's window (`9-20..12-19`) is mostly FUTURE relative to today (2026-08-11), unlike Winter/Spring/Summer whose windows are fully in the past — most of Fall's range is beyond the real ClickHouse data cliff. Re-verify by checking the real cliff date before treating either as a regression. Re-baselined again 2026-08-12 (unrelated to that day's GridGraph/multi-measure/metadata-join work, found only as noise while re-running the full corpus): 'Avg. Hours of Delay by Weekday (All Seasons)' flipped from blank to rendering real content between the 08-11 and 08-12 captures — the underlying AADT-distributions-join gap for this test TMC closed on its own (more data landed), not a code change. Confirms the gap is transient/data-driven as documented, not permanent.\n\nRebuilt 2026-08-17 via the new `--replace` flag (report_build.mjs) as part of retiring the always-built title-block section (Gap: a bare heading duplicating item.title with no intro content, present on every report) — every report's section count drops by exactly 1. Confirmed non-regression by comparing baseline-vs-current BY TITLE (not raw index): every graph section that had content before still does, byte-for-byte identical set — the naive index-position diff this tool runs falsely flags a cascade of \"content changed\" once one section is removed, since everything after it shifts up one slot; that's expected here, not a real signal. Same session also touched (all pure live-render code, not baked into stored section state, so pages NOT rebuilt today still pick these up): default tooltip rounding is now magnitude-adaptive instead of a flat 1 decimal (graph_new/utils.js's getTooltipFormatFunc), travelTime's tooltip now formats as M:SS when a fresh measure-pick sets it (composeMeasureConfig.js — existing sections need a rebuild/re-pick to adopt this one), and a year-relative route's chart-legend label now shows the resolved calendar year(s) instead of the authored \"Current Year\"/\"1 Year Ago\" phrase (relativeDateResolution.js's resolvedRouteLabel).",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    },
+    {
+      "key": "dynamic_report_annual_average_study",
+      "url": "reports/annual_average_study?routes=2207838&asOf=2025-07-23",
+      "source": "spec:src/themes/transportny/scripts/dynamic_report_specs/annual_average_study.json",
+      "rebuild": "node src/themes/transportny/scripts/report_build.mjs src/themes/transportny/scripts/dynamic_report_specs/annual_average_study.json --replace --publish",
+      "authRequired": true,
+      "covers": [
+        "avlGraph.GridGraph",
+        "RouteCompare.multiMeasure",
+        "InfoBox.multiMeasure",
+        "composeMeasureConfig.buildGridBreakdownColumn",
+        "composeMeasureConfig.colors",
+        "composeMeasureConfig.seriesCount",
+        "GraphComponent.tooltip.yFormat",
+        "vocabulary.joins.META_JOIN",
+        "reportBuild.isGraphSectionElement",
+        "measure.speed",
+        "measure.travelTime",
+        "display._measurePick.routeIds",
+        "routeWindows"
+      ],
+      "notes": "Added 2026-08-12 — the single page that end-to-end exercises all the AVL Graph compose-layer fixes made that day: the GridGraph per-TMC yAxis-breakdown fix (grid_current section), the multi-measure Route Compare grammar (compare_years, measure: [\"speed\",\"travelTime\"]), the TMC_IDENTIFICATION_JOIN→META_JOIN metadata-join unification (every speed/length/aadt-bearing section here now attributes to NPMRDS_V6_TMC_META (983), not the removed 3464 join — see traversing-report-pages.md's attribution-line gotcha for how to verify this live), AND (later the same day) the GridGraph/single-route-BarGraph magnitude color-scale fix (rdylgn scheme replacing the 20-swatch route palette that produced 'confetti' coloring — grid_current/bar_weekday/bar_by_day/bar_by_month all affected, verified live via browser screenshot) plus the LineGraph tooltip fixes (getTooltipFormatFunc wired to yFormat so values round to 1 decimal instead of leaking full float precision; \"(Line Total)\" hidden for non-additive measures via the existing `fn: \"sum\"` vocabulary flag — both verified live via hover on line_current). `url` MUST keep `?routes=2207838` — this is a route_slot_group Dynamic Report (like one_week_study), and the bare slug only shows the Add-Routes entry-gate modal, not real content. No golden-corpus entry previously covered multi-measure Route Compare/Info Box or GridGraph on a real Dynamic Report page (golden_corpus_gridgraph exercises GridGraph but on a synthetic non-Dynamic-Report page, and predates the color-scale fix). 9 real panels (Map/LineGraph/RouteCompare/2x BarGraph/GridGraph/BarGraph — see the spec's own graphs array) at capture time; a 10th, `bar_summary` (Bar Graph Summary, Speed, resolution:summary, one bar per year on the same 4 routes) was added 2026-08-13 replacing the still-unbuildable peak-hour version — see dynamic-reports-and-route-tags.md's dated section. One Route Compare panel (Current-Year-vs-its-own-peak-windows) were deliberately dropped as not rebuildable — see the spec's `_note` for the full history. Verified 2026-08-12: 0 console/page/SQL errors, 0 stillPending, all 9 sections rendering. Re-verified 2026-08-13 with `bar_summary` added: 0 console/page/SQL errors, all 10 sections rendering (4 bars on the new panel, matching the 4 assigned routes). Re-baselined 2026-08-14: migrated off routes[].weekdays onto graphs[]/routeWindows (dynamic-reports-and-route-tags.md's \"Per-route window overrides\" section) — this is the first real corpus coverage of the DIVERGENT routeWindows case (Current Year unrestricted vs. 1/2/3 Years Ago weekend-excluded, on map_years/line_current/compare_years/bar_summary), which had been silently dropped under the old scalar mechanism the whole time (confirmed via dms raw get: r2/r3/r4 now correctly carry the weekend exclusion, r1 does not).\n\nRebuilt 2026-08-17 via the new `--replace` flag (report_build.mjs) as part of retiring the always-built title-block section (Gap: a bare heading duplicating item.title with no intro content, present on every report) — every report's section count drops by exactly 1. Confirmed non-regression by comparing baseline-vs-current BY TITLE (not raw index): every graph section that had content before still does, byte-for-byte identical set — the naive index-position diff this tool runs falsely flags a cascade of \"content changed\" once one section is removed, since everything after it shifts up one slot; that's expected here, not a real signal. Same session also touched (all pure live-render code, not baked into stored section state, so pages NOT rebuilt today still pick these up): default tooltip rounding is now magnitude-adaptive instead of a flat 1 decimal (graph_new/utils.js's getTooltipFormatFunc), travelTime's tooltip now formats as M:SS when a fresh measure-pick sets it (composeMeasureConfig.js — existing sections need a rebuild/re-pick to adopt this one), and a year-relative route's chart-legend label now shows the resolved calendar year(s) instead of the authored \"Current Year\"/\"1 Year Ago\" phrase (relativeDateResolution.js's resolvedRouteLabel).",
+      "baselineCapturedAt": "2026-11-30",
+      "lastVerifiedAt": "2026-11-30",
+      "expectedValue": null
+    }
+  ]
+}

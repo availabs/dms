@@ -9,7 +9,9 @@ import { useAuth } from "../patterns/auth/context";
 // import defaultTheme from './theme/default-theme'
 
 import { falcorGraph, FalcorProvider } from "@availabs/avl-falcor";
+import { readRefusals } from "../utils/falcorRefusals";
 import { tagFalcorRequests } from "../utils/authedFetch";
+import { scrollToElement } from "../utils/sectionAnchor";
 import { requestScopedModel, sendTokenWith, dataVersionOf } from "../utils/requestScope";
 //const noAuth = Component => Component
 
@@ -28,7 +30,8 @@ export default function dmsPageFactory({
   // Every request names its site (`dms_app`): the access log files under it, and a pgEnv's sources are
   // read under that site's `:dmsenv` row for the pgEnv (its grants and vocabulary).
   const requestApp = dmsConfig.app || dmsConfig.format?.app || dmsConfig.requestPattern?.app;
-  const sharedFalcor = tagFalcorRequests(falcorGraph(API_HOST), dmsConfig.requestPattern || null, requestApp);
+  // readRefusals: a refused write reaches the component with the server's message (utils/falcorRefusals.js)
+  const sharedFalcor = readRefusals(tagFalcorRequests(falcorGraph(API_HOST), dmsConfig.requestPattern || null, requestApp));
   // On the server this route is built once per host and shared by every request: a signed-in render
   // (the session cookie, render/ssr2) reads through a model of its own that carries the user's token,
   // so their rows never reach the shared cache (utils/requestScope.js). The browser has one user.
@@ -274,7 +277,8 @@ function ScrollToHash() {
         attempts++;
 
         if (stable >= 2 || attempts >= 30) {
-          window.scrollTo({ top: prev - 170, behavior: "smooth" });
+          // under the fixed / sticky top nav, as a button to the same anchor does (utils/sectionAnchor.js)
+          scrollToElement(el);
           return;
         }
         // fast rAF checks first (~16ms each), then slower polling
@@ -285,7 +289,11 @@ function ScrollToHash() {
       rafId = requestAnimationFrame(tick);
     };
 
-    const el = document.getElementById(id);
+    // a section with an `anchor` carries that as its id and its row id in data-dms-section
+    // (utils/sectionAnchor.js), so a `#<row id>` link (search results, "copy section link") still lands
+    const find = () => document.getElementById(id)
+      || (/^[\w-]+$/.test(id) ? document.querySelector(`[data-dms-section="${id}"]`) : null);
+    const el = find();
     if (el) {
       scrollWhenStable(el);
       return () => {
@@ -295,7 +303,7 @@ function ScrollToHash() {
     }
 
     const observer = new MutationObserver(() => {
-      const el = document.getElementById(id);
+      const el = find();
       if (el) {
         observer.disconnect();
         clearTimeout(giveUp);

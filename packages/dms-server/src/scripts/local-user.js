@@ -17,7 +17,7 @@
  *  - `add` puts the user in --group (default: the site's public group). The group must already be in
  *    the site; this never creates one.
  *
- * Task: planning/tasks/current/auth-create-user-and-set-password-verbs.md (library planning).
+ * Task: planning/tasks/completed/auth-create-user-and-set-password-verbs.md (library planning).
  */
 const readline = require('readline');
 

@@ -14,14 +14,18 @@ export const layoutGroupTheme = {
      {
       name: "content",
       wrapper1: 'w-full flex flex-row border-b border-[var(--t-rule)] t6-band-content', // inside page header, wraps sidebar
-      wrapper2: 'flex flex-1 w-full flex-col relative max-w-[1200px] mr-auto t6-band-inner pl-6 lg:pl-12 pr-6 lg:pr-8 py-8 font-sans text-base font-normal leading-relaxed text-[var(--t-ink)] min-h-[100px]', // content wrapper
+      wrapper2: 'flex flex-1 w-full flex-col relative max-w-[1200px] mr-auto in-data-[dms-sidenav=none]:ml-auto t6-band-inner pl-6 lg:pl-12 pr-6 lg:pr-8 py-8 font-sans text-base font-normal leading-relaxed text-[var(--t-ink)] min-h-[100px]', // content wrapper
       wrapper3: '',
       decorations: ['t6-joint t6-joint-rail-bl', 't6-joint t6-joint-rail-br']
     },
     {
       name: "header",
-      wrapper1: 'w-full flex-1 flex flex-row', // inside page header, wraps sidebar
-      wrapper2: 'flex flex-1 w-full  flex-col  relative min-h-[200px]', // content wrapper
+      // Neither grows nor has a minimum height: a band is as tall as what is in it. With `flex-1` here the header band
+      // took half of the page column's spare height (min-h-screen) on a short page, and with min-h-[200px] a short
+      // hero (a heading, a line, a button) was padded out: both left a gap of up to ~300 px above the first content
+      // band (design_to_live_page_round_2 follow-ups, 2026-12-16).
+      wrapper1: 'w-full flex flex-row', // inside page header, wraps sidebar
+      wrapper2: 'flex flex-1 w-full  flex-col  relative', // content wrapper
       wrapper3: ''
     },
     {

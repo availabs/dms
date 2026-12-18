@@ -166,7 +166,95 @@ export async function createSectionRow(config, pattern, pageId, data, { position
 }
 
 /**
- * Create a section and attach it to a page's `draft_sections`.
+ * The page renders a section from `data.element` (`{ 'element-type', 'element-data': <JSON text> }`); an
+ * `element-type` or `element-data` at the top level of `data` is never read (design_to_live_page_fixes.md P2).
+ * Move any such keys into `element`, over `base` (the element the section has now, for an update) and the
+ * `element` already in `data`. `element-data` given as an object is stored as its JSON text, as the editor
+ * stores it. `title` and `level` stay at the top level: the section header reads them there. Returns new data.
+ */
+export function nestElementKeys(data, base) {
+  const out = { ...data };
+  const flat = {};
+  for (const key of ['element-type', 'element-data']) {
+    if (out[key] !== undefined) { flat[key] = out[key]; delete out[key]; }
+  }
+  if (!Object.keys(flat).length && out.element === undefined) return out;
+  const element = { ...(base && typeof base === 'object' ? base : {}), ...(out.element && typeof out.element === 'object' ? out.element : {}), ...flat };
+  if (element['element-data'] !== undefined && typeof element['element-data'] !== 'string') {
+    element['element-data'] = JSON.stringify(element['element-data']);
+  }
+  out.element = element;
+  return out;
+}
+
+// ---- section anchors (design_to_live_page_round_2.md, P3) --------------------------------------------------------
+//
+// `data.anchor` names a section so a link can point at it: the page renders it as the id of the section's outer
+// element, so `[Visit us](#visit){button}` scrolls there. Lowercase letters, digits, `_` and `-`; unique among the
+// sections of the page's draft. Shared with @availabs/dms-mcp (section_add / section_update).
+
+export const ANCHOR = /^[a-z0-9_-]+$/;
+
+/**
+ * The anchor as stored: a checked string, or null to clear it ('' or null given). Throws with the rule and a
+ * suggestion (the name lowercased, other characters as `-`) when it doesn't fit.
+ */
+export function checkAnchor(anchor) {
+  if (anchor == null || anchor === '') return null;
+  const a = String(anchor).trim().replace(/^#/, '');
+  if (!a) return null;
+  // as the page editor's check (@availabs/dms utils/sectionAnchor.js): a section without an anchor has its row id as
+  // its id, so an anchor of digits only could take another section's
+  if (/^\d+$/.test(a)) throw new Error(`anchor: add a letter ("${a}" is digits only, which can clash with a section's id; e.g. "s${a}").`);
+  if (ANCHOR.test(a)) return a;
+  const suggest = a.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  throw new Error(`anchor: lowercase letters, digits, _ and - only (not "${anchor}")${suggest ? `; e.g. "${suggest}"` : ''}.`);
+}
+
+/**
+ * Refuse `anchor` when another section of the page's draft (`pageData.draft_sections`) already has it. `exceptId`:
+ * the section being changed. Reads the sections with `falcor`.
+ */
+export async function assertAnchorFree(config, pageData, anchor, exceptId, falcor = makeClient(config)) {
+  if (!anchor) return;
+  const ids = (Array.isArray(pageData?.draft_sections) ? pageData.draft_sections : [])
+    .map(sectionIdOf).filter((id) => Number.isFinite(id) && String(id) !== String(exceptId));
+  if (!ids.length) return;
+  const rows = await fetchByIds(falcor, config.app, ids, ['id', 'data']);
+  const taken = rows.find((r) => r && r.data != null && parseData(r.data)?.anchor === anchor);
+  if (taken) {
+    throw new Error(`anchor: "${anchor}" is already section ${taken.id}'s on this page. An anchor names one section; give this one another.`);
+  }
+}
+
+/**
+ * The page whose draft lists section `id`: { id, data }, or null. Its `data.parent_id` names it when stamped; else
+ * the pages of the section's pattern (`{pattern}|component` → `{pattern}|page`) are searched.
+ */
+async function pageOfSection(config, id) {
+  const row = await fetchById(makeClient(config), config.app, id, ['id', 'type', 'data']);
+  if (!row) return null;
+  const lists = (d) => (Array.isArray(d?.draft_sections) ? d.draft_sections : []).some((s) => String(sectionIdOf(s)) === String(id));
+  const parentId = parseData(row.data)?.parent_id;
+  if (parentId) {
+    const page = await fetchById(makeClient(config), config.app, parentId, ['id', 'data']);
+    const d = parseData(page?.data);
+    if (lists(d)) return { id: +parentId, data: d };
+  }
+  const m = /^(.*)\|component$/.exec(String(row.type || ''));
+  if (!m) return null;
+  const falcor = makeClient(config);
+  for (let offset = 0; ; offset += 500) {
+    const { items, total } = await fetchAll(falcor, `${config.app}+${m[1]}|page`, ['id', 'data'], { limit: 500, offset });
+    const hit = items.find((p) => p && lists(parseData(p.data)));
+    if (hit) return { id: +hit.id, data: parseData(hit.data) };
+    if (!items.length || offset + items.length >= total) return null;
+  }
+}
+
+/**
+ * Create a section and attach it to a page's `draft_sections`. `--element-type` sets `data.element['element-type']`,
+ * `--title` and `--level` the top-level `title` and `level`; each overrides the same key in `--data`.
  */
 export async function create(pageIdOrSlug, config, options = {}) {
   try {
@@ -188,9 +276,24 @@ export async function create(pageIdOrSlug, config, options = {}) {
       }
     }
 
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      outputError('--data: a JSON object (a section: { element: { "element-type", "element-data" }, group, title, ... })');
+      return;
+    }
     if (options.elementType) data['element-type'] = options.elementType;
-    if (options.title) data.title = options.title;
-    if (options.level) data.level = options.level;
+    data = nestElementKeys(data);
+    if (options.title !== undefined) data.title = options.title;
+    if (options.level !== undefined) data.level = options.level;
+    if (!data.trackingId) data.trackingId = crypto.randomUUID();
+    if (options.anchor !== undefined) data.anchor = options.anchor;
+    if (data.anchor !== undefined) {
+      data.anchor = checkAnchor(data.anchor);
+      if (data.anchor === null) delete data.anchor;
+      else {
+        const page = await fetchById(makeClient(config), config.app, pageId, ['id', 'data']);
+        await assertAnchorFree(config, parseData(page?.data), data.anchor);
+      }
+    }
 
     const { position, ...created } = await createSectionRow(config, pattern, pageId, data, {}, falcor);
 
@@ -222,19 +325,33 @@ export async function update(sectionId, config, options = {}) {
 
     const setPairs = parseSetPairs(options.set);
     data = { ...data, ...setPairs };
+    if (options.anchor !== undefined) data.anchor = options.anchor;
 
     if (Object.keys(data).length === 0) {
-      outputError('No data to update. Use --data or --set');
+      outputError('No data to update. Use --data, --set or --anchor');
       return;
     }
 
     const numId = parseInt(sectionId, 10);
-
-    if (options.set) {
-      const current = await fetchById(falcor, config.app, numId, ['id', 'data']);
-      const currentData = current ? parseData(current.data) : {};
-      data = merge(cloneDeep(currentData), data);
+    // an anchor is checked, and refused when another section of the section's page has it ("" clears it)
+    if (data.anchor !== undefined) {
+      data.anchor = checkAnchor(data.anchor);
+      if (data.anchor) {
+        const page = await pageOfSection(config, numId);
+        if (page) await assertAnchorFree(config, page.data, data.anchor, numId);
+      }
     }
+    // `element-type` / `element-data` at the top level (`--set element-type=Card`) go into `element`, over the
+    // element the section has: the server replaces `element` whole, so it is sent complete.
+    const flatElement = data['element-type'] !== undefined || data['element-data'] !== undefined;
+
+    let currentData;
+    if (options.set || flatElement) {
+      const current = await fetchById(falcor, config.app, numId, ['id', 'data']);
+      currentData = current ? parseData(current.data) : {};
+    }
+    if (flatElement) data = nestElementKeys(data, currentData.element);
+    if (options.set) data = merge(cloneDeep(currentData), data);
 
     await falcor.call(['dms', 'data', 'edit'], [config.app, numId, data]);
 
@@ -334,4 +451,4 @@ export async function remove(sectionId, config, options = {}) {
   }
 }
 
-export default { list, show, dump, create, update, remove, createSectionRow, removeSectionRow };
+export default { list, show, dump, create, update, remove, createSectionRow, removeSectionRow, nestElementKeys };

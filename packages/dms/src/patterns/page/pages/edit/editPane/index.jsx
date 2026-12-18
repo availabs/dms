@@ -1,4 +1,4 @@
-import React, { Fragment } from 'react';
+import React from 'react';
 import { CMSContext,PageContext } from '../../../context'
 import { ThemeContext, getComponentTheme } from '../../../../../ui/useTheme';
 import { editPaneTheme } from './editPane.theme';
@@ -79,7 +79,9 @@ export function EditPane () {
 
 
   return (
-    <div className={t.wrapper}>
+    // data-dms-edit-chrome: the editor's own controls, which a screenshot of a draft hides
+    // (design_to_live_page_round_2.md P4); also on the section menus and the "+" add rows
+    <div className={t.wrapper} data-dms-edit-chrome="">
       <div className={t.bar}>
         {userHasEditPageAccess ?
             panes
@@ -124,7 +126,7 @@ function LoadingDisplay () {
   const { busy } =  React.useContext(PageContext) || {}
   if (!(busy?.loading > 0 || busy?.updating > 0)) return null
   return (
-    <div className={t.busy}>
+    <div className={t.busy} data-dms-edit-chrome="">
         {t.busyDot ? <span className={t.busyDot} /> : null}
         {busy?.updating > 0 ? <div className={t.busyText}>{`Updating... ${busy?.updating}`}</div> : null}
         {busy?.loading > 0 ? <div className={t.busyText}>{`Loading... ${busy?.loading}`}</div> : null}

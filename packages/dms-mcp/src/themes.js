@@ -1,5 +1,5 @@
 /**
- * Themes from an agent (dms planning/tasks/current/agent-themes-from-chat.md, P4): a theme draft written as a row,
+ * Themes from an agent (dms planning/tasks/completed/agent-themes-from-chat.md, P4): a theme draft written as a row,
  * checked, previewed, published by the server as a plugin release, and put to use on a site.
  *
  *   draft    the row `{site instance}|theme_draft`, data = { name, theme, files: { "<path>": { content } } },
@@ -15,6 +15,8 @@ import crypto from 'crypto';
 import { makeClient, fetchAll, parseData } from '@availabs/dms-cli/src/utils/data.js';
 import { getInstance } from '@availabs/dms/src/utils/type-utils.js';
 import { siteAndPatterns, describePattern } from './site.js';
+import { setSiteName as setSiteNameShared } from '@availabs/dms-cli/src/utils/site_name.js';
+import { readNextPages } from './docs.js';
 import { PRIMITIVES, EXTRA_PRIMITIVES } from './design_starter/spec.js';
 
 const NAME = /^[a-z][a-z0-9_]{1,47}$/;
@@ -154,6 +156,8 @@ export async function readDraft(config, { name }) {
 export async function checkDraft(config, { name, design }) {
   const { row } = await findDraft(config, name);
   const result = await api(config, 'GET', `/_dms/themes/${encodeURIComponent(config.app)}/drafts/${row.id}/check`);
+  const unread = unreadKeys(row.data.theme || {});
+  if (unread.length) result.warnings = [...(result.warnings || []), ...unread.map((w) => w.message)];
   let found;
   try {
     found = await findDesign(config, design);
@@ -172,6 +176,58 @@ export async function checkDraft(config, { name, design }) {
 }
 
 // ---- the design system's coverage (agent-design-systems-full-method.md, P5) --------------------------------------
+
+// ---- keys nothing reads (design_to_live_page_fixes.md, P3) ----------------------------------------------------
+
+/**
+ * The keys of a pages.sectionArray style the library reads (patterns/page/components/sections/sectionArray.jsx,
+ * sectionMenu.jsx, sectionArray.theme.jsx). test/design.test.js checks this list against the library's file.
+ */
+export const SECTION_ARRAY_KEYS = new Set([
+  'name', '_replace', 'wrapper', 'gridOverlay', 'container', 'gridSize', 'layouts', 'sectionEditWrapper', 'sectionEditHover',
+  'sectionEditing', 'sectionHighlight', 'sectionViewWrapper', 'sectionPadding', 'defaultPaddingStep', 'gridviewGrid',
+  'gridviewItem', 'defaultOffset', 'addSectionButton', 'spacer', 'addSectionIconWrapper', 'addSectionIcon',
+  'addSectionTextWrapper', 'addSectionText', 'addSectionEndWrapper', 'addSectionEndButton', 'sizes', 'rowspans', 'border',
+  'borderSides', 'radiusCorners', 'borderWidths', 'borderColors', 'backgrounds', 'shadows', 'paddings', 'defaultSize',
+]);
+
+// Components whose library theme is a styles list: beside `styles` and `options`, a key is never read (the merged
+// theme has styles, so the component reads its style, not the flat object).
+const STYLED_COMPONENTS = ['pages.sectionArray', 'button', 'textSettings'];
+
+const at = (obj, path) => path.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), obj);
+
+/**
+ * Keys a theme sets that nothing reads, or that only old sections read: { key, message }[]. Not a schema: the cheap,
+ * known cases (an agent's card shadow written into the legacy border presets was one).
+ */
+export function unreadKeys(theme) {
+  const out = [];
+  const t = theme && typeof theme === 'object' ? theme : {};
+  for (const path of STYLED_COMPONENTS) {
+    const comp = at(t, path);
+    if (!comp || typeof comp !== 'object' || Array.isArray(comp)) continue;
+    const flat = Object.keys(comp).filter((k) => k !== 'styles' && k !== 'options');
+    if (flat.length && Array.isArray(comp.styles)) {
+      out.push({ key: `${path}.${flat[0]}`, message: `${path}: ${flat.join(', ')} beside styles is never read; the library reads ${path}.styles[i]. Move ${flat.length === 1 ? 'it' : 'them'} into a style.` });
+    } else if (flat.length && !Array.isArray(comp.styles)) {
+      out.push({ key: path, message: `${path} has no styles list: the library merges it over its own styles, so ${flat.slice(0, 4).join(', ')}${flat.length > 4 ? ', …' : ''} ${flat.length === 1 ? 'is' : 'are'} never read. Write ${path}: { options: { activeStyle: 0 }, styles: [{ name: "default", ... }] }.` });
+    }
+  }
+  const sa = at(t, 'pages.sectionArray');
+  (Array.isArray(sa?.styles) ? sa.styles : []).forEach((st, i) => {
+    if (!st || typeof st !== 'object') return;
+    const where = `pages.sectionArray.styles[${i}]`;
+    if (st.border && typeof st.border === 'object' && Object.keys(st.border).some((k) => k !== 'none' && st.border[k])) {
+      out.push({ key: `${where}.border`, message: `${where}.border is the legacy border presets: only sections saved with a preset name read it, never one made by section_add or the editor's section menu. `
+        + 'A card\'s border is borderSides (per side) and radiusCorners; a card shadow is a key of shadows, set per section (section_add shadow).' });
+    }
+    if ('shadow' in st) out.push({ key: `${where}.shadow`, message: `${where}.shadow isn't read; the library reads shadows: { none: "", <name>: "<classes>" }, a section picking one by name.` });
+    const unknown = Object.keys(st).filter((k) => !SECTION_ARRAY_KEYS.has(k) && k !== 'shadow');
+    if (unknown.length) out.push({ key: `${where}.${unknown[0]}`, message: `${where}: ${unknown.join(', ')} ${unknown.length === 1 ? 'is' : 'are'} not read by the section grid. Its keys: docs_read skills/translating-design-system-to-dms-theme.md §3.1.58–3.1.59.` });
+  });
+  return out;
+}
 
 /** Keys the library doesn't read, and the one it does. */
 const MISNAMED = { topNav: 'topnav', TopNav: 'topnav', sideNav: 'sidenav', SideNav: 'sidenav', layoutgroup: 'layoutGroup', LayoutGroup: 'layoutGroup', sectionArray: 'pages.sectionArray', Layout: 'layout' };
@@ -198,7 +254,7 @@ function leftAtDefault(value) {
 export function designWarnings(theme, files) {
   const out = [];
   const t = theme && typeof theme === 'object' ? theme : {};
-  const warn = (key, why) => out.push({ key, message: `${key} is left at the library default, but ${why}. Write it from the design (docs_read dms/docs/theme/checking.md).` });
+  const warn = (key, why) => out.push({ key, message: `${key} is left at the library default, but ${why}. Write it from the design (docs_read skills/translating-design-system-to-dms-theme.md, §9.1).` });
   for (const [wrong, right] of Object.entries(MISNAMED)) {
     if (wrong in t) out.push({ key: wrong, message: `${wrong}: the library doesn't read this key; it reads ${right}. Move it there.` });
   }
@@ -227,22 +283,52 @@ export function designWarnings(theme, files) {
   return out;
 }
 
+// A reason that says nothing: the key's name, "default", "fine", "ok", "n/a", …
+const EMPTY_REASON = /^(?:ok(?:ay)?|fine|good|yes|default|defaults?|keep|kept|same|n\/?a|none|not needed|unused|na|-|\.|looks? (?:ok|fine|good))$/i;
+
+/**
+ * keep_default as given: { key: reason }. The old list form (["map"]) is refused with the new form, since a key the
+ * design shows is kept only for a stated reason. Returns { keep: Map(key → reason), problems: [..] }.
+ */
+export function keepDefaultReasons(keepDefault) {
+  const keep = new Map();
+  const problems = [];
+  if (keepDefault == null) return { keep, problems };
+  if (Array.isArray(keepDefault) || typeof keepDefault === 'string') {
+    const keys = [].concat(keepDefault);
+    problems.push('keep_default takes each key with its reason, as an object: '
+      + `{ ${keys.slice(0, 3).map((k) => `"${k}": "<why the default suits this brand, or why the site never shows it>"`).join(', ')} }. `
+      + 'A list of keys alone is no longer accepted.');
+    return { keep, problems };
+  }
+  if (typeof keepDefault !== 'object') { problems.push('keep_default: an object of "<theme key>": "<reason>".'); return { keep, problems }; }
+  for (const [key, why] of Object.entries(keepDefault)) {
+    const reason = typeof why === 'string' ? why.trim() : '';
+    if (reason.length < 12 || EMPTY_REASON.test(reason) || reason.toLowerCase() === key.toLowerCase()) {
+      problems.push(`keep_default["${key}"]: give a reason that says what you checked: what in the design matches the default `
+        + '(e.g. "components.html shows the same grey outline input") or why the site never shows it ("the site has no maps").');
+    } else keep.set(key, reason);
+  }
+  return { keep, problems };
+}
+
 /**
  * Whether a publish may go ahead given the design warnings: null when it may, else why not. A key the design covers
- * but the theme leaves at the default needs writing, or naming in keep_default (the default was looked at and suits
- * the brand); a key the library doesn't read is always refused.
+ * but the theme leaves at the default needs writing, or naming in keep_default with a reason (the default was looked
+ * at and suits the brand, or the site never shows it); a key the library doesn't read is always refused.
  */
 export function publishGate(warnings, keepDefault) {
-  const keep = new Set(Array.isArray(keepDefault) ? keepDefault : keepDefault ? [keepDefault] : []);
+  const { keep, problems } = keepDefaultReasons(keepDefault);
   const misnamed = warnings.filter((w) => w.key in MISNAMED);
   const open = warnings.filter((w) => !(w.key in MISNAMED) && !keep.has(w.key));
-  if (!misnamed.length && !open.length) return null;
-  const parts = [];
+  if (!misnamed.length && !open.length && !problems.length) return null;
+  const parts = [...problems];
   if (misnamed.length) parts.push(`Keys the library doesn't read: ${misnamed.map((w) => w.key).join(', ')}. Move them (theme_check says where).`);
   if (open.length) {
     parts.push(`The design system shows these, but the theme leaves them at the library default, which is another brand's look: ${open.map((w) => w.key).join(', ')}. `
-      + 'Write each from the design (docs_read dms/docs/theme/primitives.md and navigation.md), then theme_draft_write. '
-      + 'For a key whose default you have looked at and that suits this brand, or that the site will never show, name it in keep_default and say so to the user.');
+      + 'Write each from the design (docs_read skills/translating-design-system-to-dms-theme.md, §3.1 and §3.2), then theme_draft_write. '
+      + 'For a key whose default you have looked at and that suits this brand, or that the site will never show, name it in keep_default '
+      + 'with the reason ({ "map": "the site has no map sections" }) and tell the user.');
   }
   return `Not published. ${parts.join(' ')}`;
 }
@@ -315,21 +401,33 @@ export async function publishDraft(config, { name, version, design, keep_default
   const { row } = await findDraft(config, name);
   let found = null;
   try { found = await findDesign(config, design); } catch (e) { if (design) throw e; }
+  let kept = null;
   if (found?.pattern) {
-    const refused = publishGate(designWarnings(row.data.theme || {}, found.files), keep_default);
+    const warnings = designWarnings(row.data.theme || {}, found.files);
+    const refused = publishGate(warnings, keep_default);
     if (refused) throw new Error(refused);
+    const { keep } = keepDefaultReasons(keep_default);
+    const covered = new Set(warnings.map((w) => w.key));
+    kept = Object.fromEntries([...keep].filter(([k]) => covered.has(k)));
+  } else if (keep_default != null) {
+    // no design to compare with: the reasons are still checked, and returned
+    const { keep, problems } = keepDefaultReasons(keep_default);
+    if (problems.length) throw new Error(`Not published. ${problems.join(' ')}`);
+    kept = Object.fromEntries(keep);
   }
   const r = await api(config, 'POST', `/_dms/themes/${encodeURIComponent(config.app)}/drafts/${row.id}/publish`, version ? { version } : {});
   return {
     ...r,
+    ...(kept && Object.keys(kept).length ? { kept_default: kept, tell_the_user: `These keys keep the library's default: ${Object.entries(kept).map(([k, v]) => `${k} (${v})`).join('; ')}.` } : {}),
     note: `Published ${r.name} ${r.version}. Sites already using ${r.name} keep their version; site_use_theme switches one.`,
+    ...readNextPages(`Next: site_use_theme ${r.name} on the pattern (or pattern_create with theme), then build its pages.`),
   };
 }
 
 /** Switch the site to a published version of the theme and select it on a pattern. */
 export async function useTheme(config, { name, version, pattern }) {
   if (typeof name !== 'string' || !NAME.test(name)) throw new Error('name: the published theme\'s name.');
-  const { patterns } = await siteAndPatterns(config);
+  const { site, patterns } = await siteAndPatterns(config);
   const p = pickPattern(patterns, pattern);
   let v = version;
   if (!v) {
@@ -341,8 +439,46 @@ export async function useTheme(config, { name, version, pattern }) {
   await api(config, 'POST', `/_dms/apps/${encodeURIComponent(config.app)}/plugins/set`, { plugin: name, version: v, enabled: true });
   const theme = { ...(parseData(p.data.theme) || {}), selectedTheme: name };
   await makeClient(config).call(['dms', 'data', 'edit'], [config.app, +p.id, { theme }]);
+  const css = await siteCssReady(config, site);
   return {
     plugin: name, version: v, pattern: describePattern(p), page_url: patternUrl(config, p),
+    ...(css ? { site_css: css } : {}),
     note: `The site runs ${name} ${v}, and ${p.data.name} uses it. It stays on ${v} until switched again.`,
+    ...readNextPages(`Next: the pages of ${p.data.name}.`),
+  };
+}
+
+/**
+ * The site's server-compiled CSS after a theme switch (design_to_live_page_round_2.md, P5): asking for the site's
+ * sheet makes the server build it with the new theme (it waits for that build, dms-server css/siteCss.js), so the
+ * first visit after this tool returns is styled. 'rebuilt', 'off' (the server compiles no per-site CSS: the page's
+ * own compiler styles it), or null when the server couldn't be asked (an older server).
+ */
+async function siteCssReady(config, site) {
+  const type = getInstance(site?.type || '') || config.type;
+  if (!type) return null;
+  try {
+    const res = await fetch(`${config.host}/_dms/css/site/${encodeURIComponent(config.app)}/${encodeURIComponent(type)}.css`, {
+      headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.timeout(30_000),
+    });
+    await res.arrayBuffer().catch(() => {});
+    return res.ok ? 'rebuilt' : res.status === 404 ? 'off' : null;
+  } catch { return null; }
+}
+
+/**
+ * The site's name (connector_small_fixes.md, item 5): the site row's `site_name` and each pages pattern's
+ * `theme.logo.title` (and `linkPath` with logo_link), as the admin writes them. Shared with the CLI's
+ * `dms site set-name` (@availabs/dms-cli src/utils/site_name.js).
+ */
+export async function setSiteName(config, args) {
+  const r = await setSiteNameShared(config, args);
+  const names = r.patterns.map((p) => p.name);
+  return {
+    ...r,
+    note: names.length
+      ? `The site is "${r.site.name}", and the logo of ${names.join(', ')} shows it, whatever theme ${names.length > 1 ? 'they use' : 'it uses'}. `
+        + 'It takes effect at once, with no publish. Authors change it in the admin: Pattern Editor → Theme → logo → title.'
+      : `The site is "${r.site.name}". It has no pages pattern whose logo to name.`,
   };
 }

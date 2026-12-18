@@ -14,6 +14,8 @@
  *      while partial; the routes serve the hashed sheet (immutable) and the site's current one (ETag, 304).
  *   6b. The site route, asked during an app's first content scan, waits for it and answers complete
  *      (DMS_CSS_SITE_WAIT_MS=0: at once, partial).
+ *   9. The first sheet asked for after a pattern switches theme already has the new theme's classes (the request waits
+ *      for the rebuild: design_to_live_page_round_2.md P5); after a content change the old sheet is served at once.
  *   7. A plugin the site turns on adds its release's `classes.txt` to the sheet (a version-less activation takes the
  *      current version); turning it off takes them out again.
  *
@@ -94,7 +96,7 @@ async function main() {
   const site = { app: TEST_APP, type: SITE_TYPE, manifestFile };
 
   await controller.createData([TEST_APP, `${SITE_TYPE}:site`, { site_name: 'CSS test' }], USER, null);
-  await controller.createData([TEST_APP, `${SITE_TYPE}|docs:pattern`, { name: 'docs', theme: { selectedTheme: 'brand' } }], USER, null);
+  const [docsPattern] = await controller.createData([TEST_APP, `${SITE_TYPE}|docs:pattern`, { name: 'docs', theme: { selectedTheme: 'brand' } }], USER, null);
   await controller.createData([TEST_APP, 'docs|component', {
     element: {
       'element-type': 'Card',
@@ -249,6 +251,20 @@ async function main() {
     await controller.setDataById(act8.id, { version: '1.1.0' }, USER, TEST_APP, `${SITE_TYPE}|drafted_theme:plugin_activation`);
     const v2on = await waitHashChange(siteCss, site, on8.hash);
     check('switched to 1.1.0: its classes replace them', v2on.css.includes(sel('bg-[#5c0b3d]')) && !v2on.css.includes(sel('bg-[#0b3d5c]')));
+  }
+
+  console.log('\n9. the first page after a theme switch');
+  {
+    const settled = await waitComplete(siteCss, site);
+    await controller.setDataById(docsPattern.id, { theme: { selectedTheme: 'other' } }, USER, TEST_APP, `${SITE_TYPE}|docs:pattern`);
+    const firstAfter = await siteCss.sheetFor(site);
+    check('the first sheet after the switch has the new theme\'s classes', firstAfter.hash !== settled.hash
+      && firstAfter.css.includes(sel('text-[#654321]')) && !firstAfter.css.includes(sel('text-[#123456]')));
+    await controller.createData([TEST_APP, 'docs|page', { title: 'Later', sections: [], layout: 'gap-[19px]' }], USER, null);
+    const firstAfterContent = await siteCss.sheetFor(site);
+    check('after a content change the old sheet is served at once (rebuilt in the background)', firstAfterContent.hash === firstAfter.hash);
+    const rebuilt = await waitHashChange(siteCss, site, firstAfter.hash);
+    check('…and then rebuilt with the new class', rebuilt.css.includes(sel('gap-[19px]')));
   }
 
   fs.rmSync(CSS_DIR, { recursive: true, force: true });

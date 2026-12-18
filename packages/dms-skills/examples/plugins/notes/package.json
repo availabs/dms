@@ -1,0 +1,14 @@
+{
+  "name": "dms-plugin-notes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "description": "Example DMS plugin: a Notes pattern with one row kind, permissions and a theme",
+  "dms": {
+    "api": "^1.0",
+    "activation": "default-on",
+    "contributes": { "patterns": ["notes"] },
+    "entries": { "client": "./plugin.js", "ssr": "./plugin.js" }
+  }
+}

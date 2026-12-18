@@ -116,6 +116,12 @@ async function main() {
     await refused(accessH.summary(db, { token: tok['view@t'], ...A }, ctx));
     await refused(accessH.summary(db, { token: tok['b@t'], ...A }, ctx), /authority/);
   });
+  await t('the site is named by `project` or by `app`: either alone will do (gap 15)', async () => {
+    assert.strictEqual((await accessH.summary(db, { token: tok['mgr@t'], project: 'siteA' }, ctx)).app, 'siteA');
+    assert.strictEqual((await accessH.summary(db, { token: tok['mgr@t'], app: 'siteA' }, ctx)).app, 'siteA');
+    await refused(accessH.summary(db, { token: tok['mgr@t'], app: 'siteA', project: 'siteB' }, ctx), /authority|govern/);
+    await refused(accessH.summary(db, { token: tok['mgr@t'] }, ctx), /authority|site/);
+  });
   await t('mine: anyone signed in; only their id, their groups here and the built-in grantees', async () => {
     const m = await accessH.mine(db, { token: tok['view@t'], ...A }, ctx);
     assert.deepStrictEqual(m.groups, ['Viewers']);

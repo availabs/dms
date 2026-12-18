@@ -1,0 +1,272 @@
+{
+  "title": "Monthly Congestion",
+  "dynamicReport": true,
+  "description": "Monthly hours-of-delay breakdown for a route or corridor across the current year, plus a year-over-year speed comparison.",
+  "tags": [
+    "category:change_over_time",
+    "difficulty:beginner"
+  ],
+  "difficulty": "beginner",
+  "_note": "Reconstructed via --from-page 2210600. This template's relative-date/calendar-position work (from the EARLIER, working 2026-08-10 round) was already correctly live — the calendar: formula round-tripped through --from-page cleanly, the first real test of that grammar shape via the spec path. One real, separate --from-page limitation found: a 13th section (a Route Compare Component, Speed) was silently excluded from the reconstruction entirely, not just measure-unrecoverable — it's an old, pre-marker Spreadsheet section (_infoBoxPick/_routeComparePick both null), and isGraphSectionElement has no way to tell it apart from the page's own Add-a-Route section without a marker (title-based detection would help but isn't robust in general, so not built). Added it back by hand, fed by Current Year/Compare Year — the two comps no monthly bar graph uses, which otherwise would have looked orphaned.",
+  "graphs": [
+    {
+      "key": "jan",
+      "title": "January - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for January."
+    },
+    {
+      "key": "feb",
+      "title": "February - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for February."
+    },
+    {
+      "key": "mar",
+      "title": "March - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for March."
+    },
+    {
+      "key": "apr",
+      "title": "April - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for April."
+    },
+    {
+      "key": "may",
+      "title": "May - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for May."
+    },
+    {
+      "key": "jun",
+      "title": "June - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for June."
+    },
+    {
+      "key": "jul",
+      "title": "July - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for July."
+    },
+    {
+      "key": "aug",
+      "title": "August - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for August."
+    },
+    {
+      "key": "sep",
+      "title": "September - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for September."
+    },
+    {
+      "key": "oct",
+      "title": "October - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for October."
+    },
+    {
+      "key": "nov",
+      "title": "November - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for November."
+    },
+    {
+      "key": "dec",
+      "title": "December - hours of delay",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "why": "Daily hours-of-delay for December."
+    },
+    {
+      "key": "yoy_speed",
+      "title": "Route compare component, speed",
+      "graphType": "RouteCompare",
+      "measure": "speed",
+      "why": "Current year vs. compare year speed delta — recovered by title, not a marker (old, pre-marker section)."
+    }
+  ],
+  "routes": [
+    {
+      "id": "current_year",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "yoy_speed"
+      ]
+    },
+    {
+      "id": "jan_r",
+      "slot": true,
+      "name": "January",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:1-1..1-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "jan"
+      ]
+    },
+    {
+      "id": "feb_r",
+      "slot": true,
+      "name": "February",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:2-1..2-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "feb"
+      ]
+    },
+    {
+      "id": "mar_r",
+      "slot": true,
+      "name": "March",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:3-1..3-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "mar"
+      ]
+    },
+    {
+      "id": "apr_r",
+      "slot": true,
+      "name": "April",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:4-1..4-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "apr"
+      ]
+    },
+    {
+      "id": "may_r",
+      "slot": true,
+      "name": "May",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:5-1..5-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "may"
+      ]
+    },
+    {
+      "id": "jun_r",
+      "slot": true,
+      "name": "June",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:6-1..6-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "jun"
+      ]
+    },
+    {
+      "id": "jul_r",
+      "slot": true,
+      "name": "July",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:7-1..7-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "jul"
+      ]
+    },
+    {
+      "id": "aug_r",
+      "slot": true,
+      "name": "August",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:8-1..8-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "aug"
+      ]
+    },
+    {
+      "id": "sep_r",
+      "slot": true,
+      "name": "September",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:9-1..9-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "sep"
+      ]
+    },
+    {
+      "id": "oct_r",
+      "slot": true,
+      "name": "October",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:10-1..10-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "oct"
+      ]
+    },
+    {
+      "id": "nov_r",
+      "slot": true,
+      "name": "November",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:11-1..11-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "nov"
+      ]
+    },
+    {
+      "id": "dec_r",
+      "slot": true,
+      "name": "December",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>calendar:12-1..12-L",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "dec"
+      ]
+    },
+    {
+      "id": "compare_year",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "$0",
+      "dateFormula": "startDate=>year-1year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "graphs": [
+        "yoy_speed"
+      ]
+    }
+  ]
+}

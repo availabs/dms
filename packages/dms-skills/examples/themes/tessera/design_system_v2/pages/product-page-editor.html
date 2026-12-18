@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editing station.home · wcdb.fm · Tessera Example</title>
+  <link rel="stylesheet" href="../design-system/_dms-page.css">
+  <style>
+    /* ----- Page-specific styles ----- */
+
+    /* Pill recipe */
+    .pill-base {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .pill-oxide { color: var(--color-oxide); border: 1px solid var(--color-oxide); background: transparent; }
+    .pill-verdigris { color: var(--color-verdigris); border: 1px solid var(--color-verdigris); background: transparent; }
+    .pill-neutral { background: var(--color-limestone); color: var(--color-graphite); border: 1px solid var(--color-grout-light); }
+    .pill-slate { background: var(--color-slate); color: var(--color-parchment); border: 1px solid var(--color-slate); }
+
+    /* Editor: canvas + right rail */
+    .editor-shell {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: var(--space-5);
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .editor-shell { grid-template-columns: 1fr; }
+    }
+
+    /* The page being edited — a "canvas" inside a parchment frame */
+    .canvas-frame {
+      background: var(--color-bone);
+      border: 1px solid var(--color-grout-light);
+      padding: var(--space-7);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-6);
+    }
+    .canvas-head {
+      padding-bottom: var(--space-5);
+      border-bottom: 1px solid var(--color-grout-light);
+    }
+    .canvas-head .eyebrow { margin-top: 0; }
+    .canvas-head .title { margin-top: var(--space-2); }
+    .canvas-head .sub { margin-top: var(--space-2); }
+
+    /* Each editable section */
+    .edit-section {
+      background: var(--color-parchment);
+      border: 1px solid var(--color-grout-light);
+      display: grid;
+      grid-template-columns: 132px 1fr;
+      min-height: 80px;
+      cursor: pointer;
+      transition: outline var(--dur-snap) var(--ease-snap), background var(--dur-snap) var(--ease-snap);
+    }
+    .edit-section.is-selected {
+      outline: 2px solid var(--color-slate);
+      outline-offset: 0;
+      border-color: var(--color-slate);
+    }
+    .edit-section:hover:not(.is-selected) {
+      background: var(--color-parchment);
+      border-color: var(--color-fog);
+    }
+    .edit-section .gutter {
+      padding: var(--space-4) var(--space-3);
+      border-right: 1px solid var(--color-grout-light);
+      background: var(--color-limestone);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .edit-section .gutter .ds { margin-top: auto; }
+    .edit-section .body {
+      padding: var(--space-5);
+    }
+    .edit-section .body .heading { margin: 0 0 var(--space-4); }
+
+    .drop-zone {
+      background: transparent;
+      border: 1px dashed var(--color-fog);
+      padding: var(--space-4) 0;
+      text-align: center;
+      cursor: pointer;
+    }
+    .drop-zone:hover { color: var(--color-slate); border-color: var(--color-slate); }
+
+    /* Now-playing preview */
+    .nowplaying {
+      display: grid;
+      grid-template-columns: 96px 1fr auto;
+      align-items: center;
+      gap: var(--space-5);
+      padding: var(--space-4);
+      background: var(--color-bone);
+      border: 1px solid var(--color-grout-light);
+    }
+    .nowplaying .art {
+      width: 96px;
+      height: 96px;
+      background: var(--color-oxide);
+      position: relative;
+    }
+    .nowplaying .art::after {
+      content: '';
+      position: absolute;
+      inset: 18px;
+      background:
+        linear-gradient(90deg, transparent 48%, var(--color-parchment) 48%, var(--color-parchment) 52%, transparent 52%),
+        linear-gradient(0deg, transparent 48%, var(--color-parchment) 48%, var(--color-parchment) 52%, transparent 52%);
+      opacity: 0.6;
+    }
+    .nowplaying .track { margin-top: var(--space-1); }
+    .nowplaying .dj { margin-top: var(--space-1); }
+
+    /* Schedule grid preview */
+    .schedule {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1px;
+      border: 1px solid var(--color-grout-light);
+      background: var(--color-grout-light);
+    }
+    .schedule .slot {
+      background: var(--color-bone);
+      color: var(--color-slate);
+      padding: var(--space-3);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .schedule .slot.on-now {
+      background: var(--color-oxide);
+      color: var(--color-parchment);
+    }
+    .schedule .slot .time { opacity: 0.8; }
+
+    /* Recent-shows table preview */
+    .preview-table {
+      width: 100%;
+      border-collapse: collapse;
+      color: var(--color-slate);
+    }
+    .preview-table th {
+      text-align: left;
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--color-grout-light);
+    }
+    .preview-table td {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--color-grout-light);
+    }
+    .preview-table tr:last-child td { border-bottom: 0; }
+
+    /* RIGHT RAIL inspector */
+    .editor-right-rail {
+      position: sticky;
+      top: var(--space-5);
+      background: var(--color-parchment);
+      border: 1px solid var(--color-grout-light);
+      box-shadow: 0 1px 2px rgba(42, 47, 54, 0.04);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - var(--space-7));
+      overflow: auto;
+    }
+    .rail-head {
+      padding: var(--space-4) var(--space-5);
+      border-bottom: 1px solid var(--color-grout-light);
+    }
+    .rail-head .title { margin-top: var(--space-1); }
+    .rail-head .uri { margin-top: var(--space-1); }
+    .rail-body {
+      padding: var(--space-4) var(--space-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .field-value {
+      color: var(--color-slate);
+      background: var(--color-bone);
+      border: 1px solid var(--color-grout-light);
+      padding: 8px 10px;
+      border-radius: 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field-select {
+      color: var(--color-slate);
+      background: var(--color-bone);
+      border: 1px solid var(--color-grout-light);
+      padding: 7px 10px;
+      border-radius: 2px;
+      width: 100%;
+      cursor: pointer;
+    }
+    .field-pre {
+      background: var(--color-bone);
+      border: 1px solid var(--color-grout-light);
+      padding: var(--space-3);
+      margin: 0;
+      overflow-x: auto;
+      color: var(--color-slate);
+      border-radius: 2px;
+    }
+    .rail-divider {
+      border-top: 1px solid var(--color-grout-light);
+      padding-top: var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .rail-row {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Crumb (canvas-internal breadcrumb) */
+    .canvas-crumb {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+    }
+    .canvas-crumb a { color: inherit; text-decoration: none; }
+    .canvas-crumb a:hover { color: var(--color-slate); }
+    .canvas-crumb .sep { color: var(--color-fog); }
+    .canvas-crumb .current { color: var(--color-slate); }
+
+    .btn-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+<div class="dms-layout-outer">
+  <div class="dms-layout-wrapper">
+    <div class="dms-layout-wrapper2">
+
+      <!-- TopNav -->
+      <nav class="dms-topnav">
+        <div class="dms-topnav-inner">
+          <div class="dms-topnav-left">
+            <a href="#" class="dms-topnav-brand" style="text-decoration:none;">
+              <span class="mark">Tessera</span>
+              <span class="designator">wcdb.fm · editor</span>
+            </a>
+          </div>
+          <div class="dms-topnav-right" style="gap: var(--space-4);">
+            <a href="product-site-overview.html" class="t-proseSM weight-500 ink-graphite" style="text-decoration: none;">Overview</a>
+            <a href="product-page-editor.html" class="t-proseSM weight-500 ink-slate" style="text-decoration: none;">Editor</a>
+            <a href="product-dataset-view.html" class="t-proseSM weight-500 ink-graphite" style="text-decoration: none;">Datasets</a>
+            <span class="t-metaSM ink-fog">user@example.org</span>
+          </div>
+        </div>
+      </nav>
+
+      <div class="dms-layout-wrapper3">
+
+        <!-- SideNav -->
+        <aside class="dms-sidenav">
+          <div class="dms-sidenav-section">
+            <div class="dms-sidenav-eyebrow">editing · station.home</div>
+            <a class="dms-sidenav-item dms-sidenav-item--active t-proseSM weight-500" href="#sec-1"><span class="dms-sidenav-item-mark"></span>01 · Now playing</a>
+            <a class="dms-sidenav-item t-proseSM" href="#sec-2"><span class="dms-sidenav-item-mark"></span>02 · Tonight's schedule</a>
+            <a class="dms-sidenav-item t-proseSM" href="#sec-3"><span class="dms-sidenav-item-mark"></span>03 · Practice recordings</a>
+            <a class="dms-sidenav-item t-proseSM" href="#sec-4"><span class="dms-sidenav-item-mark"></span>04 · Demos</a>
+            <a class="dms-sidenav-item t-proseSM" href="#sec-5"><span class="dms-sidenav-item-mark"></span>05 · Recent shows</a>
+            <a class="dms-sidenav-item t-proseSM" href="#sec-6"><span class="dms-sidenav-item-mark"></span>06 · DJs on tonight</a>
+          </div>
+          <div class="dms-sidenav-section">
+            <div class="dms-sidenav-eyebrow">compose</div>
+            <a class="dms-sidenav-item" href="product-site-overview.html"><span class="dms-sidenav-item-mark"></span>Patterns<span class="t-metaSM ink-fog tabular" style="margin-left:auto;">18</span></a>
+            <a class="dms-sidenav-item" href="#"><span class="dms-sidenav-item-mark"></span>Pages<span class="t-metaSM ink-fog tabular" style="margin-left:auto;">42</span></a>
+            <a class="dms-sidenav-item" href="#"><span class="dms-sidenav-item-mark"></span>Blocks<span class="t-metaSM ink-fog tabular" style="margin-left:auto;">7</span></a>
+          </div>
+          <div class="dms-sidenav-section">
+            <div class="dms-sidenav-eyebrow">data</div>
+            <a class="dms-sidenav-item" href="product-dataset-view.html"><span class="dms-sidenav-item-mark"></span>Datasets<span class="t-metaSM ink-fog tabular" style="margin-left:auto;">9</span></a>
+            <a class="dms-sidenav-item" href="#"><span class="dms-sidenav-item-mark"></span>Queries<span class="t-metaSM ink-fog tabular" style="margin-left:auto;">14</span></a>
+          </div>
+          <div class="dms-sidenav-section">
+            <div class="dms-sidenav-eyebrow">render</div>
+            <a class="dms-sidenav-item" href="#"><span class="dms-sidenav-item-mark"></span>Theme</a>
+            <a class="dms-sidenav-item" href="#"><span class="dms-sidenav-item-mark"></span>Map styles</a>
+          </div>
+        </aside>
+
+        <!-- Main content -->
+        <div class="dms-layout-child">
+
+          <!-- Header -->
+          <section class="dms-group-header">
+            <div class="dms-group-header-inner">
+              <div class="dms-page-meta">
+                <span>wcdb.fm</span>
+                <span class="sep">/</span>
+                <span>patterns</span>
+                <span class="sep">/</span>
+                <span>station.home</span>
+                <span class="sep">·</span>
+                <span style="color:var(--color-oxide);">editing</span>
+              </div>
+              <h1 class="dms-page-title">Editing station.home</h1>
+              <p class="dms-page-lede">
+                The front page of wcdb.fm. Six sections drawn from four datasets. Edits stage in this workspace; nothing reaches the public site until you publish.
+              </p>
+
+              <div class="btn-row" style="margin-top: var(--space-5);">
+                <button class="btn btn-primary">Publish to wcdb.fm</button>
+                <button class="btn btn-secondary">Preview as visitor</button>
+                <button class="btn btn-tertiary">Discard pending edits</button>
+                <span class="t-metaSM ink-graphite" style="margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: var(--space-2);">
+                  <span style="display:inline-block;width:6px;height:6px;background:var(--color-ochre);"></span>
+                  3 pending changes · saved 14s ago
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Editor: canvas + right rail -->
+          <section class="dms-group-content">
+            <div class="dms-group-content-inner" style="padding: 0; background: transparent; border: 0; box-shadow: none;">
+              <div class="editor-shell">
+
+                <!-- CANVAS -->
+                <div class="canvas-frame">
+                  <div>
+                    <div class="canvas-crumb t-proseSM ink-graphite">
+                      <a href="product-site-overview.html">wcdb.fm</a>
+                      <span class="sep">/</span>
+                      <span>Patterns</span>
+                      <span class="sep">/</span>
+                      <span class="current weight-500">station.home</span>
+                    </div>
+
+                    <div class="canvas-head">
+                      <div class="eyebrow t-metaSM upper ink-graphite">wcdb.fm · front page</div>
+                      <div class="title t-displayLG ink-slate">Albany student radio.</div>
+                      <div class="sub t-prose ink-graphite">Broadcasting since 1978 · streaming worldwide.</div>
+                    </div>
+                  </div>
+
+                  <!-- Section 1: Now playing (selected) -->
+                  <div id="sec-1" class="edit-section is-selected">
+                    <div class="gutter">
+                      <span class="ord t-metaSM ink-graphite tabular">01</span>
+                      <span class="kind t-metaXS upper ink-fog">live block</span>
+                      <span class="ds t-metaXS ink-graphite">play_log</span>
+                    </div>
+                    <div class="body">
+                      <h3 class="heading t-displaySM ink-slate">Now playing</h3>
+                      <div class="nowplaying">
+                        <div class="art"></div>
+                        <div>
+                          <div class="meta-eyebrow t-metaSM upper ink-graphite">now playing &middot; on air</div>
+                          <div class="track t-displaySM ink-slate">The Late Departures &middot; Vol. 4</div>
+                          <div class="dj t-proseSM ink-graphite">DJ Calliope &middot; 02:18 EST &middot; track 04 of 11</div>
+                        </div>
+                        <button class="btn btn-secondary btn-sm">Listen</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Section 2: Schedule -->
+                  <div id="sec-2" class="edit-section">
+                    <div class="gutter">
+                      <span class="ord t-metaSM ink-graphite tabular">02</span>
+                      <span class="kind t-metaXS upper ink-fog">calendar</span>
+                      <span class="ds t-metaXS ink-graphite">wcdb_schedule</span>
+                    </div>
+                    <div class="body">
+                      <h3 class="heading t-displaySM ink-slate">Tonight's schedule</h3>
+                      <div class="schedule">
+                        <div class="slot"><span class="time t-metaXS upper tabular">18:00</span><span class="show t-proseSM weight-500">The Morning Set</span></div>
+                        <div class="slot"><span class="time t-metaXS upper tabular">19:00</span><span class="show t-proseSM weight-500">Open Air</span></div>
+                        <div class="slot"><span class="time t-metaXS upper tabular">20:00</span><span class="show t-proseSM weight-500">Albany Calendar</span></div>
+                        <div class="slot on-now"><span class="time t-metaXS upper tabular">21:00 &middot; on air</span><span class="show t-proseSM weight-500">Late Departures</span></div>
+                        <div class="slot"><span class="time t-metaXS upper tabular">22:00</span><span class="show t-proseSM weight-500">Static Hour</span></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Section 3: Practice recordings -->
+                  <div id="sec-3" class="edit-section">
+                    <div class="gutter">
+                      <span class="ord t-metaSM ink-graphite tabular">03</span>
+                      <span class="kind t-metaXS upper ink-fog">feed</span>
+                      <span class="ds t-metaXS ink-graphite">practice_recordings</span>
+                    </div>
+                    <div class="body">
+                      <h3 class="heading t-displaySM ink-slate">Practice recordings</h3>
+                      <div class="t-proseSM ink-slate" style="display:grid; gap: var(--space-2);">
+                        <div style="display:grid; grid-template-columns: 84px 1fr auto; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-grout-light);">
+                          <span class="t-metaMD ink-graphite tabular">May 18</span>
+                          <span>Mic check, four voices &middot; demo cue</span>
+                          <span class="t-metaSM ink-fog tabular">14:02</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns: 84px 1fr auto; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-grout-light);">
+                          <span class="t-metaMD ink-graphite tabular">May 17</span>
+                          <span>Late Departures rehearsal &middot; cold opens</span>
+                          <span class="t-metaSM ink-fog tabular">38:51</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns: 84px 1fr auto; gap: var(--space-3); padding: var(--space-2) 0;">
+                          <span class="t-metaMD ink-graphite tabular">May 16</span>
+                          <span>Open Air pilot &middot; segment 3</span>
+                          <span class="t-metaSM ink-fog tabular">07:24</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Section 4: Demos -->
+                  <div id="sec-4" class="edit-section">
+                    <div class="gutter">
+                      <span class="ord t-metaSM ink-graphite tabular">04</span>
+                      <span class="kind t-metaXS upper ink-fog">form &middot; list</span>
+                      <span class="ds t-metaXS ink-graphite">wcdb_demos</span>
+                    </div>
+                    <div class="body">
+                      <h3 class="heading t-displaySM ink-slate">Send us a demo</h3>
+                      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: var(--space-3);">
+                        <div style="border:1px solid var(--color-grout-light); padding: var(--space-3); background: var(--color-bone);">
+                          <div class="t-metaXS upper ink-graphite">artist or band</div>
+                          <div class="t-proseSM ink-fog" style="margin-top: var(--space-2);">type a name</div>
+                        </div>
+                        <div style="border:1px solid var(--color-grout-light); padding: var(--space-3); background: var(--color-bone);">
+                          <div class="t-metaXS upper ink-graphite">link to a track</div>
+                          <div class="t-proseSM ink-fog" style="margin-top: var(--space-2);">soundcloud, bandcamp, drive</div>
+                        </div>
+                      </div>
+                      <div style="margin-top:var(--space-3); display:flex; align-items:center; gap:var(--space-3);">
+                        <button class="btn btn-primary btn-sm">Send to the music director</button>
+                        <span class="t-metaSM ink-graphite">204 demos received this season</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Section 5: Recent shows table -->
+                  <div id="sec-5" class="edit-section">
+                    <div class="gutter">
+                      <span class="ord t-metaSM ink-graphite tabular">05</span>
+                      <span class="kind t-metaXS upper ink-fog">table</span>
+                      <span class="ds t-metaXS ink-graphite">wcdb_shows</span>
+                    </div>
+                    <div class="body">
+                      <h3 class="heading t-displaySM ink-slate">Recent shows</h3>
+                      <table class="preview-table t-proseSM">
+                        <thead>
+                          <tr>
+                            <th class="t-metaSM upper ink-graphite">Date</th>
+                            <th class="t-metaSM upper ink-graphite">Show</th>
+                            <th class="t-metaSM upper ink-graphite">DJ</th>
+                            <th class="t-metaSM upper ink-graphite">State</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td><span class="t-metaMD ink-graphite tabular">May 21</span></td>
+                            <td>The Morning Set</td>
+                            <td>DJ Wren</td>
+                            <td><span class="ink-fog">—</span></td>
+                          </tr>
+                          <tr>
+                            <td><span class="t-metaMD ink-graphite tabular">May 21</span></td>
+                            <td>Open Air</td>
+                            <td>M. Tessera</td>
+                            <td><span class="pill-base pill-oxide t-metaSM">live</span></td>
+                          </tr>
+                          <tr>
+                            <td><span class="t-metaMD ink-graphite tabular">May 20</span></td>
+                            <td>Static Hour</td>
+                            <td>DJ Calliope</td>
+                            <td><span class="pill-base pill-verdigris t-metaSM">encore</span></td>
+                          </tr>
+                          <tr>
+                            <td><span class="t-metaMD ink-graphite tabular">May 20</span></td>
+                            <td>Late Departures</td>
+                            <td>DJ Calliope</td>
+                            <td><span class="ink-fog">—</span></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <!-- Section 6: DJs on tonight -->
+                  <div id="sec-6" class="edit-section">
+                    <div class="gutter">
+                      <span class="ord t-metaSM ink-graphite tabular">06</span>
+                      <span class="kind t-metaXS upper ink-fog">list &middot; detail</span>
+                      <span class="ds t-metaXS ink-graphite">wcdb_djs</span>
+                    </div>
+                    <div class="body">
+                      <h3 class="heading t-displaySM ink-slate">DJs on tonight</h3>
+                      <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-3);">
+                        <div style="border:1px solid var(--color-grout-light); padding: var(--space-3); background: var(--color-bone);">
+                          <div style="width:48px;height:48px;background:var(--color-graphite);margin-bottom:var(--space-3);"></div>
+                          <div class="t-proseSM weight-500 ink-slate">DJ Wren</div>
+                          <div class="t-metaSM ink-graphite" style="margin-top:2px;">18:00 &middot; The Morning Set</div>
+                        </div>
+                        <div style="border:1px solid var(--color-grout-light); padding: var(--space-3); background: var(--color-bone);">
+                          <div style="width:48px;height:48px;background:var(--color-verdigris);margin-bottom:var(--space-3);"></div>
+                          <div class="t-proseSM weight-500 ink-slate">M. Tessera</div>
+                          <div class="t-metaSM ink-graphite" style="margin-top:2px;">19:00 &middot; Open Air</div>
+                        </div>
+                        <div style="border:1px solid var(--color-grout-light); padding: var(--space-3); background: var(--color-bone);">
+                          <div style="width:48px;height:48px;background:var(--color-oxide);margin-bottom:var(--space-3);"></div>
+                          <div class="t-proseSM weight-500 ink-slate">DJ Calliope</div>
+                          <div class="t-metaSM ink-graphite" style="margin-top:2px;">21:00 &middot; Late Departures</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Drop -->
+                  <div class="drop-zone t-proseSM ink-graphite">+ &nbsp; Add a section &middot; pull from a dataset or compose prose</div>
+                </div>
+
+                <!-- RIGHT RAIL: Inspector -->
+                <aside class="editor-right-rail">
+                  <div class="rail-head">
+                    <div class="eyebrow t-metaSM upper ink-graphite">Inspector</div>
+                    <div class="title t-displaySM ink-slate">Now playing</div>
+                    <div class="uri t-metaSM ink-graphite">tessera://wcdb.fm/patterns/1</div>
+                  </div>
+                  <div class="rail-body">
+                    <div class="field">
+                      <span class="field-label t-proseSM weight-500 upper ink-graphite">Pattern</span>
+                      <div class="field-value t-metaMD">
+                        <span>station.now_playing</span>
+                        <span class="meta t-metaXS ink-fog">live block</span>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span class="field-label t-proseSM weight-500 upper ink-graphite">Source dataset</span>
+                      <div class="field-value t-metaMD">
+                        <span>play_log</span>
+                        <span class="meta t-metaXS ink-fog">1 row · live</span>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <span class="field-label t-proseSM weight-500 upper ink-graphite">Query</span>
+                      <pre class="field-pre t-metaMD">SELECT *
+  FROM play_log
+  ORDER BY t DESC
+  LIMIT 1</pre>
+                    </div>
+                    <div class="field">
+                      <span class="field-label t-proseSM weight-500 upper ink-graphite">Renders as</span>
+                      <select class="field-select t-proseSM">
+                        <option>live block</option>
+                        <option>list &middot; detail</option>
+                        <option>prose</option>
+                        <option>chart</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <span class="field-label t-proseSM weight-500 upper ink-graphite">Refresh cadence</span>
+                      <select class="field-select t-proseSM">
+                        <option>on track change (push)</option>
+                        <option>every 30 seconds</option>
+                        <option>every 5 minutes</option>
+                      </select>
+                    </div>
+
+                    <div class="rail-divider">
+                      <div class="t-metaSM upper ink-graphite" style="margin-bottom: var(--space-2);">State</div>
+                      <div class="rail-row"><span class="k t-metaSM upper ink-fog">published</span><span class="v t-proseSM ink-slate">14m ago</span></div>
+                      <div class="rail-row"><span class="k t-metaSM upper ink-fog">last edit</span><span class="v t-proseSM ink-slate">MT · 2m ago</span></div>
+                      <div class="rail-row"><span class="k t-metaSM upper ink-fog">id</span><span class="v t-metaMD ink-slate tabular">2060672</span></div>
+                      <div class="rail-row"><span class="k t-metaSM upper ink-fog">cache</span><span class="v t-proseSM ink-slate">edge · 3 nodes</span></div>
+                    </div>
+
+                    <div class="rail-divider">
+                      <div class="t-metaSM upper ink-graphite" style="margin-bottom: var(--space-2);">Actions</div>
+                      <button class="btn btn-primary btn-sm">Save section</button>
+                      <button class="btn btn-secondary btn-sm">Duplicate</button>
+                      <button class="btn btn-tertiary btn-sm" style="color:var(--color-oxide);">Remove from page</button>
+                    </div>
+                  </div>
+                </aside>
+
+              </div>
+            </div>
+          </section>
+
+          <!-- Footer -->
+          <section class="dms-group-footer">
+            <div class="dms-group-footer-inner">
+              <div style="display: flex; justify-content: space-between; gap: var(--space-5); align-items: baseline; flex-wrap: wrap;">
+                <div>
+                  <div class="t-metaSM upper ink-graphite">Tessera · wcdb.fm editor</div>
+                  <div class="t-proseSM ink-graphite" style="margin-top: var(--space-2); max-width: 60ch;">
+                    Edit a page section in place. Selection drives the right rail; the rail's controls write back to the section's pattern.
+                  </div>
+                </div>
+                <div class="t-metaSM ink-fog" style="text-align: right;">
+                  Tessera Design System v0.1 · 2026-05-22<br>
+                  <a href="product-site-overview.html" style="color: inherit;">overview</a> ·
+                  <a href="product-dataset-view.html" style="color: inherit;">datasets</a><br>
+                  <a href="../design-system/theme.html" style="color: inherit;">theme</a> ·
+                  <a href="../design-system/layouts.html" style="color: inherit;">layouts</a> ·
+                  <a href="../design-system/grid.html" style="color: inherit;">grid</a> ·
+                  <a href="../design-system/components.html" style="color: inherit;">components</a> ·
+                  <a href="../design-system/patterns.html" style="color: inherit;">patterns</a>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -37,4 +37,21 @@ ok('signed out never matches', judge(RULE, env(null, PLAY), { op: 'delete', row:
 ok('the creator alternative still works', judge(RULE, env(ana, PLAY, true), { op: 'edit', keys: ['hp'], row: { player_user_id: 6 } }), true);
 ok('the GM edits any', judge(RULE, env(ana, ['run-game']), { op: 'delete', row: { player_user_id: 6 } }), true);
 ok('a rule without the clause is unchanged', judge({ owner: 'self', ops: { delete: PLAY } }, env(ben, PLAY), { op: 'delete', row: {} }), true);
+// `when: [{ key, value }]` (gap 13): one value of a field needs more than the rest. A player soft-deletes their own
+// character but only the GM may clear `deleted_at` (restore it).
+const GM = ['run-game'];
+const MINE = { anyOf: [{ perms: GM }, { perms: PLAY, user: 'player_user_id' }] };
+const SOFT = { owner: 'self', ops: { edit: { fieldsFrom: 'rule', when: [{ key: 'deleted_at', value: null, perms: GM }], default: MINE } } };
+const mine = { player_user_id: 6, deleted_at: '2026-12-16' };
+ok('player soft-deletes their own character', judge(SOFT, env(ben, PLAY), { op: 'edit', keys: ['deleted_at'], patch: { deleted_at: '2026-12-16' }, row: { player_user_id: 6 } }), true);
+ok('player cannot clear deleted_at (null)', judge(SOFT, env(ben, PLAY), { op: 'edit', keys: ['deleted_at'], patch: { deleted_at: null }, row: mine }), false);
+ok('player cannot clear deleted_at (removed)', judge(SOFT, env(ben, PLAY), { op: 'edit', keys: ['deleted_at'], patch: {}, row: mine }), false);
+ok("player cannot clear deleted_at ('')", judge(SOFT, env(ben, PLAY), { op: 'edit', keys: ['deleted_at'], patch: { deleted_at: '' }, row: mine }), false);
+ok('player clearing it beside another field is refused', judge(SOFT, env(ben, PLAY), { op: 'edit', keys: ['hp', 'deleted_at'], patch: { hp: 3, deleted_at: null }, row: mine }), false);
+ok('player edits other fields', judge(SOFT, env(ben, PLAY), { op: 'edit', keys: ['hp'], patch: { hp: 3 }, row: mine }), true);
+ok('the GM clears deleted_at', judge(SOFT, env(ana, GM), { op: 'edit', keys: ['deleted_at'], patch: { deleted_at: null }, row: mine }), true);
+ok('value matches by ===', judge({ owner: 'self', ops: { edit: { fieldsFrom: 'rule', when: [{ key: 'status', value: 'published', perms: GM }], default: PLAY } } },
+  env(ben, PLAY), { op: 'edit', keys: ['status'], patch: { status: 'published' } }), false);
+ok('another value falls to the default', judge({ owner: 'self', ops: { edit: { fieldsFrom: 'rule', when: [{ key: 'status', value: 'published', perms: GM }], default: PLAY } } },
+  env(ben, PLAY), { op: 'edit', keys: ['status'], patch: { status: 'draft' } }), true);
 console.log(`\n${pass} passed`);

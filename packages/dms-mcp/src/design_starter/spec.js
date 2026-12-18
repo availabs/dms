@@ -1,9 +1,9 @@
 /**
  * The design system's file contract and the markers the starter writes and design_check reads.
- * Task: dms planning/tasks/current/agent-design-systems-full-method.md ("The design system's files").
+ * Task: dms planning/tasks/completed/agent-design-systems-full-method.md ("The design system's files").
  *
  * Markers (HTML attributes; design_check and theme_check read them, so keep them when restyling). The same table is
- * in the client package's docs/design-system/files.md ("Markers").
+ * in skills/designing-a-dms-design-system.md §8.0.8 ("Markers").
  *   data-layout="<variant>"           the Layout's outer element (outerWrapper): app, default, bare
  *   data-layout-group="<variant>"     each band's wrapper1: header, content, footer, auth, ...
  *   data-section-grid                 each section grid container (grid grid-cols-<size> gap-0)
@@ -49,7 +49,7 @@ export const NAV_SECTIONS = [
 
 /**
  * Every primitive components.html must show, by the theme key that skins it (the value data-primitive carries), with
- * its component name. The list is docs/design-system/components_page.md's.
+ * its component name. The list is skills/designing-a-dms-design-system.md §7.5's.
  */
 export const PRIMITIVES = [
   // navigation

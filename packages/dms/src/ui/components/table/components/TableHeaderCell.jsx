@@ -8,6 +8,7 @@ import Switch from "../../Switch";
 import Popup from "../../Popup";
 import { MultiSelectEdit as MultiselectEdit } from "../../MultiSelect"
 import {getComponentTheme, ThemeContext} from "../../../../ui/useTheme";
+import {tableTheme} from "../table.theme";
 import {ComponentContext} from "../../../../patterns/page/context";
 import {useColumnOptions} from "../../../../patterns/page/components/sections/ConditionValueInput";
 import {
@@ -182,7 +183,8 @@ const ServerFilterControl = ({ attribute, className, inputStyle }) => {
 // in header menu for each column
 export default memo(function TableHeaderCell({isEdit, attribute, columns, display, controls, activeStyle, setState=Noop}) {
     const { theme: themeFromContext = {table: {}}} = React.useContext(ThemeContext) || {};
-    const theme = getComponentTheme(themeFromContext,'table', activeStyle);
+    // the local default first, as the Table does (index.jsx): a context theme without `table` left every class undefined
+    const theme = { ...getComponentTheme({ table: tableTheme }, 'table', activeStyle), ...getComponentTheme(themeFromContext,'table', activeStyle) };
 
     const [open, setOpen] = useState(false);
     const colIdName = getColIdName(attribute);

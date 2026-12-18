@@ -1,0 +1,138 @@
+{
+  "title": "Single Route",
+  "dynamicReport": true,
+  "description": "This report compares a single route before and after a certain time frame. The report looks at average speeds and congestion.",
+  "tags": [
+    "category:before_after",
+    "difficulty:beginner"
+  ],
+  "difficulty": "beginner",
+  "_note": "Reconstructed via --from-page 2210412 against the pre-existing convert_old_reports.py-built page (comp names '2018'/'2023'/'2017-2023' with frozen literal dates), corrected by hand. IMPORTANT FINDING: the archive (dynamic-reports-and-route-tags.md) claims this template's dates were already fixed to Current-Year/3-Years-Ago/Trailing-3-Years relative dates in the 2026-08-11 'no fixed dates, ever' round, INCLUDING a live-verification claim — but the live DB showed zero dateFormula anywhere on any of its 3 routes. That claimed fix never actually landed. Applied here for real, matching the documented intended design (Year Over Year's own real, working formulas — startDate=>yearof / year-3year->1year / year-2year->3year — used as the reference pattern since Year Over Year's own claimed fix ALSO turned out not to be live; see report-spec-and-build-script.md). Also dropped: a Bar Graph Summary panel (measure avgHoursOfDelay) that needs a bucket-grain-parameterized expression report_build.mjs doesn't build yet (guarded, not silently wrong — see the same doc). Route/graph assignments for orphaned comp ids (comp-1/comp-3/comp-5 — old sub-routes no longer in the live route array, likely from a since-undone 'by day' narrower-window variant) were best-guessed onto their closest current equivalent, flagged via confidence where the guess is not certain.",
+  "graphs": [
+    {
+      "key": "delay_line",
+      "graphType": "LineGraph",
+      "measure": "avgHoursOfDelay",
+      "resolution": "5-minutes",
+      "comparisonMode": "plain",
+      "why": "Overlays the 3-years-ago and current-year periods as their own avg-hours-of-delay profile across the day."
+    },
+    {
+      "key": "delay_map_before",
+      "title": "Route map, avg. hours of delay — 3 years ago (by day)",
+      "graphType": "Map",
+      "measure": "avgHoursOfDelay",
+      "resolution": "day",
+      "why": "Matches the live page's single-route delay-by-day Map panel, re-pointed at the 3-years-ago comp (its original sub-route reference is an orphaned comp id, gone from the live route array)."
+    },
+    {
+      "key": "delay_bar",
+      "graphType": "BarGraph",
+      "measure": "hoursOfDelay",
+      "resolution": "day",
+      "caption": "This bar graph and the one that follows show the daily total dating back to 2016. The bar graph above displays hours of delay by day. Red colors indicate more hours of delay, while green indicates less.\n\nThe bar graph below measures daily average speeds. The redder the color, the slower the speed for that day; green indicates faster speeds.",
+      "why": "Daily hours-of-delay for the trailing-3-years window, matching the live page's own caption pairing it with the speed bar graph below. Caption's color wording updated 2026-08-13 (purple/orange -> red/green) to match the actual rdylgn color-scale fix this rebuild picks up -- the old caption described a scheme this page never renders."
+    },
+    {
+      "key": "speed_bar",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "day",
+      "why": "Daily speed for the trailing-3-years window — the caption's second half."
+    },
+    {
+      "key": "speed_grid_before",
+      "title": "Speed - 3 years ago, TMC grid graph",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the 3-years-ago period."
+    },
+    {
+      "key": "speed_map_all",
+      "title": "Route map, speed",
+      "graphType": "Map",
+      "measure": "speed",
+      "why": "Every comp's speed choropleth on one Map, matching the live page's all-comps Map panel."
+    },
+    {
+      "key": "speed_grid_after",
+      "title": "Speed - current year, TMC grid graph",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "why": "Per-TMC speed grid for the current-year period."
+    },
+    {
+      "key": "speed_diff",
+      "title": "Speed - current year compared to 3 years ago",
+      "graphType": "GridGraph",
+      "measure": "speed",
+      "resolution": "5-minutes",
+      "comparisonMode": "difference",
+      "anchor": "before",
+      "why": "Recovered directly from the live section's own comparisonSeries.combine.invert bit (anchor was the 2nd-position arm) — anchor is the 3-years-ago route, matching the original stored state exactly, not a guess."
+    },
+    {
+      "key": "speed_bar_summary",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "summary",
+      "why": "One bar per comp (3 years ago / current year / trailing 3 years) — the live section's routeIds referenced 2 orphaned sub-route comps no longer in the live route array; re-pointed at all 3 CURRENT comps to match the panel's own 3-way-comparison title, since the original narrower sub-routes' exact windows aren't recoverable.",
+      "confidence": {
+        "level": "medium",
+        "note": "Route reassignment is a best guess from the panel's title, not recovered data — the original comps this fed were narrower 'by day' sub-routes that no longer exist."
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "before",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "268034",
+      "dateFormula": "startDate=>year-3year->1year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#cb7a05",
+      "graphs": [
+        "delay_line",
+        "delay_map_before",
+        "speed_grid_before",
+        "speed_map_all",
+        "speed_diff",
+        "speed_bar_summary"
+      ]
+    },
+    {
+      "id": "after",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "268034",
+      "dateFormula": "startDate=>yearof",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#f1cf96",
+      "graphs": [
+        "delay_line",
+        "speed_map_all",
+        "speed_grid_after",
+        "speed_diff",
+        "speed_bar_summary"
+      ]
+    },
+    {
+      "id": "trailing",
+      "slot": true,
+      "name": "%n (%y)",
+      "route_slot_group": "268034",
+      "dateFormula": "startDate=>year-2year->3year",
+      "derivedFromRoute": "__TODAY__",
+      "color": "#5501a6",
+      "graphs": [
+        "delay_bar",
+        "speed_bar",
+        "speed_map_all",
+        "speed_bar_summary"
+      ]
+    }
+  ]
+}

@@ -1507,8 +1507,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
             updated_by = $2
           WHERE id = $3
           RETURNING id, app, type, data,
-            ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-            ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+            ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+            ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
         `;
         const rows = await tx.promise(sql, [data, userId, id]);
         if (rows[0]) {
@@ -1577,8 +1577,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
             AND type = '${sanitizedType}'
             AND ${columnToUpdate} ${isComparingNull ? `IS null` : `= '${stringInvalidValue}'`}
             RETURNING id, app, type, data,
-              ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-              ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+              ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+              ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
           `;
 
           return dms_db.promise(sql);
@@ -1600,8 +1600,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
             updated_by = $2
           WHERE id = $3
           RETURNING id, app, type, data,
-            ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-            ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+            ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+            ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
         `;
         const rows = await tx.promise(sql, [type, userId, id]);
         if (rows[0]) {
@@ -1632,8 +1632,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
                 ${ user ? `, updated_by = $${paramIdx++}` : "" }
               WHERE id = $${paramIdx}
               RETURNING id, app, type, data,
-                ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-                ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+                ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+                ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
             `;
 
             user && args.push(user.id);
@@ -1730,8 +1730,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
             INSERT INTO ${resolved.fullName}(id, app, type, data, created_by, updated_by)
             VALUES ($1, $2, $3, $4, $5, $5)
             RETURNING id, app, type, data,
-              ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-              ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+              ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+              ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
           `;
           rows = await tx.promise(sql, [id, app, type, rowData, userId]);
         } else {
@@ -1741,8 +1741,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
             INSERT INTO ${resolved.fullName}(app, type, data, created_by, updated_by)
             VALUES ($1, $2, $3, $4, $4)
             RETURNING id, app, type, data,
-              ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-              ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+              ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+              ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
           `;
           rows = await tx.promise(sql, [app, type, rowData, userId]);
         }
@@ -2048,8 +2048,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
           updated_by = $3
         WHERE id = $4
         RETURNING id, app, type, data,
-          ${typeCast('created_at', 'TEXT', dbType)}, created_by,
-          ${typeCast('updated_at', 'TEXT', dbType)}, updated_by;
+          ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
+          ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
       `;
       return dms_db.promise(sql, [newType, data, userId, id]);
     },

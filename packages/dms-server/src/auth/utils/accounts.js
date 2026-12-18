@@ -3,7 +3,7 @@
  * of each. Called by the site-verb routes (`/user/create`, `/user/password/set`), the platform routes
  * (`/create/user`, `/password/force`) and the local command (`scripts/local-user.js`); each caller does
  * its own check first. Nothing here returns or logs a password.
- * Task: planning/tasks/current/auth-create-user-and-set-password-verbs.md (library planning).
+ * Task: planning/tasks/completed/auth-create-user-and-set-password-verbs.md (library planning).
  */
 const q = require('./queries');
 const { hashPassword } = require('./crypto');

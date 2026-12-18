@@ -25,7 +25,8 @@ cli/
 │   │   ├── pattern.js      # Pattern list/show/dump
 │   │   ├── page.js         # Page list/show/dump/create/update/publish/unpublish/delete
 │   │   ├── section.js      # Section list/show/dump/create/update/delete
-│   │   ├── dataset.js      # Dataset list/show/views/dump/query
+│   │   ├── dataset.js      # Dataset list/show/views/dump/query/update/grant (a source's grants, internal or pgEnv)
+│   │   ├── people.js       # group create/add-user, user create: dms-server's auth routes (POST /group/..., /user/...)
 │   │   ├── formats.js      # Format declarations on the server, read-only: list/diff (docs/README.md "Formats")
 │   │   ├── plugin.js       # Plugin packages, offline: build (React shared with the host) / validate / pack (the release index.json)
 │   │   ├── stack.js        # Preview stacks: diff a stack against production (read-only), apply the diff there (docs/README.md "Stack")
@@ -41,7 +42,7 @@ cli/
 │       ├── staticApp.js    # Static apps, shared with @availabs/dms-mcp: find/create the pattern, the release endpoints
 │       └── room-sync.js    # Syncs a page's live-edit Yjs room after draft_sections writes (WebSocket)
 ├── test/
-│   ├── run.js              # Integration test runner (42 tests; Phases 5 to 7 run a second server as a stack)
+│   ├── run.js              # Integration test runner (49 tests; Phases 5 to 7 run a second server as a stack)
 │   ├── room-client.js      # Browser stand-in for a page's live-edit room (tests)
 │   ├── harness.js          # Test harness (server lifecycle, CLI runner, assertions)
 │   ├── seed.js             # Seed script (populates test DB via Falcor HTTP)
@@ -68,7 +69,7 @@ modules (`commands`, loaded at the end of `bin/dms.js`; docs/README.md "App comm
 
 ### Falcor Client
 
-`client.js` is a standalone HTTP client that speaks the Falcor JSON Graph protocol over `POST /graph`. It maintains an internal cache and supports `get()`, `call()`, `getCache()`, and `invalidate()`. No browser dependencies.
+`client.js` is a standalone HTTP client that speaks the Falcor JSON Graph protocol over `POST /graph`. It maintains an internal cache and supports `get()`, `call()`, `getCache()`, and `invalidate()`. No browser dependencies. It sends the configured app as `X-DMS-App` (the browser's `dms_app`), which is how the server finds the site's env row for a pgEnv source.
 
 ### Type Resolution
 
@@ -129,11 +130,12 @@ Pages resolve by `url_slug`, datasets resolve by `name`. Numeric strings are tre
 
 | Group | Commands |
 |-------|----------|
-| `site` | `show`, `patterns`, `tree`, `unshare-sections` (a dry run unless `--apply`) |
+| `site` | `show`, `patterns`, `tree`, `set-name` (site_name + the pages patterns' logo title; `utils/site_name.js`, shared with dms-mcp's `site_set_name`), `unshare-sections` (a dry run unless `--apply`) |
 | `pattern` | `list`, `show`, `dump` |
 | `page` | `list`, `show`, `dump`, `create`, `update`, `publish`, `unpublish`, `delete` |
 | `section` | `list`, `show`, `dump`, `create`, `update`, `delete` |
-| `dataset` | `list`, `show`, `views`, `dump`, `query` |
+| `dataset` | `list`, `show`, `views`, `dump`, `query`, `update`, `grant` |
+| `group`, `user` | `group create`, `group add-user`, `user create` (password from a file or stdin, never a flag): `src/commands/people.js` |
 | `raw` | `get`, `list`, `create`, `update`, `delete` |
 | `login`, `logout`, `whoami` | the browser-approval sign-in (`src/session.js`, shared with `@availabs/dms-mcp`); the token is kept in `.dms/agent-session.json` and `config.js` uses it when no token is given |
 | `plugin` | `build`, `validate`, `pack` — offline, a plugin package folder: build its entry with React shared with the host app, check its manifest, write its release `index.json` (`test/plugin.js`) |
@@ -151,7 +153,7 @@ The CLI is its own package (`@availabs/dms-cli`). It shares a few plain, Node-sa
 ## Testing
 
 ```bash
-npm test          # Run all 21 integration tests
+npm test          # Run all 49 integration tests
 npm run test:seed # Just run the seed script
 ```
 
@@ -248,7 +250,11 @@ node -e "
 dms section create <page-id> --pattern <pattern-id> --data "$(cat /tmp/section.json)"
 ```
 
-The `--element-type` flag sets `data['element-type']` at top level, which is the **old** format. For production sections, pass the full nested structure via `--data` instead.
+`--element-type` writes `data.element['element-type']`; `--title` and `--level` write `data.title` / `data.level` (the section header reads them there). With `--data` the flags override those keys and keep the rest. A top-level `element-type` / `element-data` in `--data` or `--set` (the old shape, which the renderer never reads) is moved into `element` by `nestElementKeys` in `section.js`; `section update` then sends the section's whole `element`, since the server replaces it whole.
+
+`--anchor` (create and update) writes `data.anchor`, the section's id on the page for `#anchor` links: checked by
+`checkAnchor` and refused when another draft section of the page has it (`assertAnchorFree`); both are shared with
+`@availabs/dms-mcp`'s `section_add` / `section_update`.
 
 Other element types: `Spreadsheet`, `Card`, `Header`, `Graph`, `Selector`.
 

@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MitigateNY — County Actions Dashboard (Sullivan)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'mny-900': '#2D3E4C', 'mny-700': '#37576B', 'mny-400': '#6D96AE',
+            'mny-200': '#C5D7E0', 'mny-100': '#E0EBF0', 'mny-50': '#F3F8F9',
+            'mny-y700': '#EAAD43', 'mny-y500': '#F1CA87', 'mny-y50': '#FCF6EC',
+            'mny-red': '#DD524C', 'mny-redk': '#AA2E26', 'mny-grn': '#54B99B',
+          },
+          fontFamily: {
+            display: ['"Oswald"', 'sans-serif'],
+            proxima: ['"Source Sans 3"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+  <link rel="stylesheet" href="../../theme/index.css.additions">
+  <!-- MapLibre — the Map primitive. This page must be served over HTTP
+       (python3 -m http.server in design/), not opened as file://, because it
+       fetches the boundary + point assets. -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css">
+  <script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+  <style>
+    .mny-donut text { fill: #2D3E4C; }
+    .maplibregl-popup-content { border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 20px rgba(45,62,76,.16); }
+  </style>
+</head>
+<body class="min-h-screen"
+      style="background-color:#F4F4F4;background-image:linear-gradient(0deg,rgba(244,244,244,0.96),rgba(244,244,244,0.96)),url('../../assets/mny/topolines.png');background-size:500px;">
+
+<!-- ================================================================
+     TOPNAV — site chrome (fixed floating)
+     ================================================================ -->
+<div class="fixed top-0 z-30 max-w-[1440px] left-[50%] -translate-x-[50%] w-full md:px-4 md:pt-[24px] xl:px-[64px] pointer-events-none">
+  <nav>
+    <div class="px-[24px] py-[16px] w-full bg-white h-20 flex items-center md:rounded-lg mny-shadow-md pointer-events-auto relative">
+      <div class="flex items-center w-full h-full max-w-[1400px] mx-auto">
+        <a href="../home.html"><div class="h-12 pl-3 pr-2 flex items-center"><img class="min-h-12" src="../../assets/mny/mnyLogo.svg" alt="MitigateNY"></div></a>
+        <div class="hidden md:flex items-center flex-1 h-full overflow-x-auto pl-4">
+          <div class="md:w-fit whitespace-nowrap font-proxima text-[16px] font-[500] text-mny-700 px-3 cursor-pointer hover:text-mny-900">The Local Environment</div>
+          <div class="md:w-fit whitespace-nowrap font-proxima text-[16px] font-[500] text-mny-700 px-3 cursor-pointer hover:text-mny-900">The Risk</div>
+          <div class="md:w-fit whitespace-nowrap font-proxima text-[16px] font-[500] text-mny-700 px-3 cursor-pointer hover:text-mny-900">The Plan</div>
+          <div class="md:w-fit whitespace-nowrap font-proxima text-[16px] font-[600] text-mny-900 px-3 cursor-pointer border-b-2 border-mny-y700 h-full flex items-center">Track Progress</div>
+        </div>
+        <div class="hidden md:flex h-full items-center justify-end gap-1">
+          <div class="flex p-2 justify-center items-center">
+            <div class="size-8 border border-mny-100 rounded-full flex items-center justify-center">
+              <!-- icon: User -->
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-6 fill-mny-700" viewBox="0 0 16 16"><path d="M8,2c1.4,0,2.5,1.1,2.5,2.5S9.4,7,8,7S5.5,5.9,5.5,4.5S6.6,2,8,2 M8,1C6.1,1,4.5,2.6,4.5,4.5S6.1,8,8,8s3.5-1.6,3.5-3.5S9.9,1,8,1z"/><path d="M13,15h-1v-2.5c0-1.4-1.1-2.5-2.5-2.5h-3C5.1,10,4,11.1,4,12.5V15H3v-2.5C3,10.6,4.6,9,6.5,9h3c1.9,0,3.5,1.6,3.5,3.5V15z"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+</div>
+
+<!-- ================================================================
+     LAYOUT — default
+     ================================================================ -->
+<div data-dms="layout" data-name="default" class="max-w-[1440px] mx-auto pt-[128px] pb-16">
+
+  <!-- ==============================================================
+       LAYOUTGROUP "content" — ONE boxed group holds every section on this
+       page. No section sits on the topo canvas: the identity band and the
+       status strip are inside the white surface with everything else.
+       ============================================================== -->
+  <div data-dms="layoutGroup" data-name="content" class="px-4 xl:px-[64px] w-full">
+    <div class="bg-white rounded-[12px] mny-shadow-md px-6 py-6">
+      <div class="grid grid-cols-12 gap-0">
+
+      <!-- SECTION — county identity (lexical, col-12) -->
+      <div data-dms="section" data-name="county-identity" class="col-span-12 pb-5">
+        <!-- items-start + the offset on the CTA block top-aligns the buttons with
+             the TITLE line, not the breadcrumb above it (the offset is the
+             breadcrumb's line box + the h1's mt-1.5). -->
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-1.5 font-proxima text-[13px] font-[600] text-mny-400">
+              <a href="#" class="hover:text-mny-700">Track Progress</a>
+              <span class="text-mny-200">/</span>
+              <span class="text-mny-700">Actions Dashboard</span>
+            </div>
+            <h1 class="font-display text-[36px] font-[500] text-mny-900 uppercase leading-[1] tracking-[-0.05em] mt-1.5">Sullivan County Actions</h1>
+            <!-- Intro copy verbatim from the 2026-08-18 client feedback doc. -->
+            <p class="font-proxima text-[16px] text-mny-700 leading-[140%] mt-2 max-w-[640px]">
+              Explore mitigation actions across the county. Use the map, charts, filters, and action
+              inventory to understand where needs are identified and being addressed, which hazards are
+              driving action, and how mitigation work is progressing across jurisdictions.
+            </p>
+          </div>
+
+          <!-- ── SIGNED-IN ONLY ──────────────────────────────────────────────
+               Both routes lead to editing surfaces, so an anonymous visitor never
+               sees them: the dashboard itself is public, the work is not. The county
+               chip that used to sit here is gone — the H1 already names the county,
+               and a FIPS code beside it was reference data, not a control.
+
+               In the live build this is NOT a CSS state. Two layers:
+                 · the destination pages carry `authPermissions`
+                   ({"users":{...},"groups":{"public":[]}}) so the routes are closed
+                   even if someone types the URL — this is already true of
+                   jurisdictions / workspace (see the v2 build task);
+                 · these entry points live in their OWN section so the section can be
+                   hidden for anonymous visitors, rather than rendering a button that
+                   dead-ends at a permission error.
+               The mockup shows the signed-in state (note the user chip in the TopNav);
+               the lock marks the block as gated so a reviewer can see which chrome
+               disappears when signed out.
+               ──────────────────────────────────────────────────────────────── -->
+          <div data-auth="signed-in" class="flex flex-wrap items-center justify-end gap-3 flex-1 lg:mt-[26px]">
+            <span class="flex items-center gap-1.5 font-proxima text-[11px] font-[600] uppercase tracking-wider text-mny-400" title="Visible to signed-in county staff only">
+              <!-- icon: Locked -->
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>
+              County staff
+            </span>
+            <!-- border-transparent, not no-border: the outlined Prioritize button beside
+                 this one is 2px taller without it, and the pair sits on one row. -->
+            <a href="jurisdictions.html" class="flex items-center gap-2 px-5 py-2.5 bg-mny-y700 hover:bg-[#D49B35] border border-transparent text-mny-900 font-proxima font-[700] text-[13px] uppercase tracking-wider rounded-full transition-colors">
+              <!-- icon: Edit -->
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg>
+              Edit Actions
+            </a>
+            <!-- The county-priority route. Outlined rather than a second amber pill: two
+                 filled CTAs side by side read as one action split in half, and Edit Actions
+                 is the one that opens the jurisdiction chooser. -->
+            <a href="workspace.html" class="flex items-center gap-2 px-5 py-2.5 bg-mny-50 border border-mny-200 hover:border-mny-400 text-mny-700 hover:text-mny-900 font-proxima font-[700] text-[13px] uppercase tracking-wider rounded-full transition-colors">
+              <!-- icon: List -->
+              <svg xmlns="http://www.w3.org/2000/svg" class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5"/></svg>
+              Prioritize Actions
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==========================================================
+           SECTION — STATUS STRIP (Card, col-12)
+           Six linked cells, each a filter link for the whole page.
+           Client feedback 2026-08-18:
+             · Discontinued and Not Reported are SEPARATE cells — one is a
+               real status (4), the other is missing data (15 blank + 1
+               literal "NA" = 16), and combining them hid that difference.
+               Not Reported keeps the dashed-amber missing-data treatment
+               so it never reads as just another status.
+             · The selected cell is shown by the highlight treatment alone
+               (tinted fill + ring + solid left edge, same as the county
+               prioritization page) — the "Showing" check line is gone.
+               All Actions is the default selection.
+             · The stacked multicolor meter under the cells is gone; the
+               cards already communicate the numbers.
+           ========================================================== -->
+      <div data-dms="section" data-name="status-strip" class="col-span-12 pb-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+
+          <a href="dashboard.html" class="group bg-white rounded-[12px] mny-shadow-sm p-4 border border-mny-200 border-l-4 border-l-mny-900 ring-1 ring-mny-900/15 flex flex-col justify-between">
+            <p class="font-proxima text-[11px] text-mny-900 font-[700] uppercase leading-[140%] tracking-wide">All actions</p>
+            <p class="font-display text-[30px] text-mny-900 font-[500] leading-[1] tracking-[-0.05em] mt-1 tabular-nums">475</p>
+            <p class="font-proxima text-[11px] text-mny-400 mt-1">100% of actions</p>
+          </a>
+
+          <a href="?implementation_status=Proposed" class="group bg-mny-50 rounded-[12px] p-4 border border-mny-100 border-l-4 border-l-mny-200 hover:border-mny-400 transition-all flex flex-col justify-between">
+            <p class="font-proxima text-[11px] text-mny-700 font-[600] uppercase leading-[140%] tracking-wide">Proposed</p>
+            <p class="font-display text-[30px] text-mny-900 font-[500] leading-[1] tracking-[-0.05em] mt-1 tabular-nums">391</p>
+            <p class="font-proxima text-[11px] text-mny-400 mt-1 group-hover:text-mny-700">82% of actions</p>
+          </a>
+
+          <a href="?implementation_status=In-Progress" class="group bg-mny-50 rounded-[12px] p-4 border border-mny-100 border-l-4 border-l-mny-400 hover:border-mny-400 transition-all flex flex-col justify-between">
+            <p class="font-proxima text-[11px] text-mny-700 font-[600] uppercase leading-[140%] tracking-wide">In-Progress</p>
+            <p class="font-display text-[30px] text-mny-900 font-[500] leading-[1] tracking-[-0.05em] mt-1 tabular-nums">23</p>
+            <p class="font-proxima text-[11px] text-mny-400 mt-1 group-hover:text-mny-700">5% of actions</p>
+          </a>
+
+          <a href="?implementation_status=Completed" class="group bg-mny-50 rounded-[12px] p-4 border border-mny-100 border-l-4 border-l-mny-grn hover:border-mny-400 transition-all flex flex-col justify-between">
+            <p class="font-proxima text-[11px] text-mny-700 font-[600] uppercase leading-[140%] tracking-wide">Completed</p>
+            <p class="font-display text-[30px] text-mny-900 font-[500] leading-[1] tracking-[-0.05em] mt-1 tabular-nums">41</p>
+            <p class="font-proxima text-[11px] text-mny-400 mt-1 group-hover:text-mny-700">9% of actions</p>
+          </a>
+
+          <!-- source value is "Discontinued/Paused"; the label follows the feedback doc -->
+          <a href="?implementation_status=Discontinued%2FPaused" class="group bg-mny-50 rounded-[12px] p-4 border border-mny-100 border-l-4 border-l-mny-y700 hover:border-mny-400 transition-all flex flex-col justify-between">
+            <p class="font-proxima text-[11px] text-mny-700 font-[600] uppercase leading-[140%] tracking-wide">Discontinued</p>
+            <p class="font-display text-[30px] text-mny-900 font-[500] leading-[1] tracking-[-0.05em] mt-1 tabular-nums">4</p>
+            <p class="font-proxima text-[11px] text-mny-400 mt-1 group-hover:text-mny-700">1% of actions</p>
+          </a>
+
+          <a href="?implementation_status=notreported" class="group bg-white rounded-[12px] p-4 border border-dashed border-mny-y700 hover:bg-mny-y50/50 transition-all flex flex-col justify-between">
+            <p class="font-proxima text-[11px] text-mny-700 font-[600] uppercase leading-[140%] tracking-wide">Not Reported</p>
+            <p class="font-display text-[30px] text-mny-900 font-[500] leading-[1] tracking-[-0.05em] mt-1 tabular-nums">16</p>
+            <p class="font-proxima text-[11px] text-mny-400 mt-1 group-hover:text-mny-700">3% of actions</p>
+          </a>
+
+        </div>
+      </div>
+
+        <!-- ========================================================
+             SECTION — PAGE FILTERS (Filter section, "bar" style, col-12)
+
+             GROUPED per client feedback 2026-08-18 — three labelled groups,
+             headers on top, one line of controls each:
+               · Find & Filter: Search | Jurisdiction | Hazard | Status
+               · Action Development: Type of Work | Project Maturity |
+                 Application Readiness
+               · Key Characteristics: five checkboxes that behave as
+                 ATTRIBUTES (each ANDs a boolean column), not mutually
+                 exclusive categories.
+             The bar is global — map, charts, counts and table all follow it.
+             Confirmed placement for 8/31: here, under the cards; the global
+             interaction matters more than moving it above the table. The
+             result count lives in the page header (top right).
+
+             The live wiring is the standard one (creating-interactive-pages +
+             full-text-search-filter): each control is a viewer-facing leaf with
+             `usePageFilters: true` writing a page variable — `search` (an
+             `operation:'like'` leaf, which is what renders a text box),
+             `geoid_juris`, `primary_hazard_type`, `implementation_status`,
+             `primary_action_type`, project maturity / application readiness,
+             and one boolean leaf per characteristic — and EVERY data section
+             below carries matching leaves. That last part is the one that
+             bites: there is no "filter the whole page" switch, so the map,
+             both mix charts and the table each need the same leaves, and the
+             search box additionally needs the OR-group of `like` leaves
+             replicated per section. A section without them silently ignores
+             the bar.
+
+             The status cards above already write `?implementation_status=`, so
+             the Status control and the cards are two views of one page
+             variable and stay in sync for free.
+             ======================================================== -->
+        <div data-dms="section" data-name="page-filters" class="col-span-12 pb-6">
+          <div class="bg-mny-50 rounded-[12px] px-4 py-3 border border-mny-100">
+            <div class="grid grid-cols-12 gap-x-6 gap-y-3">
+
+              <!-- ── FIND & FILTER ───────────────────────────────────
+                   Search takes its own line and the three dropdowns share
+                   the next, so every group in the bar is exactly two
+                   control-rows tall — no ragged spill wraps. The GLOBAL
+                   result count + Clear all sit right beside the group
+                   header (client ask) — the count is what makes it obvious
+                   the whole dashboard reflects these filters. In the live
+                   build it's a Card bound to the same page variables as
+                   everything else; "Clear all" drops every filter
+                   search-param. -->
+              <div class="col-span-12 lg:col-span-4">
+                <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <p class="font-display text-[11px] font-[500] uppercase tracking-[0.08em] text-mny-700">Find &amp; Filter</p>
+                  <span class="font-proxima text-[12px] text-mny-700">
+                    Showing <span class="font-[700] tabular-nums">475</span> of <span class="font-[700] tabular-nums">475</span> actions
+                    <span class="text-mny-200 px-0.5">|</span>
+                    <button class="font-[600] text-mny-400 hover:text-mny-900 underline underline-offset-2">Clear all</button>
+                  </span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                  <label class="flex items-center gap-2 bg-white rounded-full pl-3 pr-2 py-1.5 border border-mny-200 w-full focus-within:border-mny-400">
+                    <!-- icon: Search -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-mny-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/></svg>
+                    <input type="text" placeholder="Search actions…" class="w-full font-proxima text-[13px] text-mny-900 placeholder:text-mny-400 outline-none bg-transparent">
+                  </label>
+                  <button class="flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-mny-200 hover:border-mny-400 transition-colors">
+                    <span class="font-proxima text-[13px] text-mny-700">Jurisdiction</span>
+                    <span class="font-proxima text-[13px] text-mny-400">All</span>
+                    <!-- icon: ChevronDown -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-3 text-mny-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                  </button>
+                  <button class="flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-mny-200 hover:border-mny-400 transition-colors">
+                    <span class="font-proxima text-[13px] text-mny-700">Hazard</span>
+                    <span class="font-proxima text-[13px] text-mny-400">All</span>
+                    <!-- icon: ChevronDown -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-3 text-mny-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                  </button>
+                  <button class="flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-mny-200 hover:border-mny-400 transition-colors">
+                    <span class="font-proxima text-[13px] text-mny-700">Status</span>
+                    <span class="font-proxima text-[13px] text-mny-400">All</span>
+                    <!-- icon: ChevronDown -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-3 text-mny-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- ── ACTION DEVELOPMENT ────────────────────────────── -->
+              <div class="col-span-12 lg:col-span-4 lg:border-l lg:border-mny-100 lg:pl-6">
+                <p class="font-display text-[11px] font-[500] uppercase tracking-[0.08em] text-mny-700">Action Development</p>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                  <button class="flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-mny-200 hover:border-mny-400 transition-colors">
+                    <span class="font-proxima text-[13px] text-mny-700">Type of Work</span>
+                    <span class="font-proxima text-[13px] text-mny-400">All</span>
+                    <!-- icon: ChevronDown -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-3 text-mny-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                  </button>
+                  <button class="flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-mny-200 hover:border-mny-400 transition-colors">
+                    <span class="font-proxima text-[13px] text-mny-700">Project Maturity</span>
+                    <span class="font-proxima text-[13px] text-mny-400">All</span>
+                    <!-- icon: ChevronDown -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-3 text-mny-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                  </button>
+                  <button class="flex items-center gap-2 bg-white rounded-full px-3 py-1.5 border border-mny-200 hover:border-mny-400 transition-colors">
+                    <span class="font-proxima text-[13px] text-mny-700">Application Readiness</span>
+                    <span class="font-proxima text-[13px] text-mny-400">All</span>
+                    <!-- icon: ChevronDown -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="size-3 text-mny-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- ── KEY CHARACTERISTICS — attribute checkboxes ───────
+                   Fixed three-across, nowrap labels: exactly the two rows
+                   the feedback doc expected for five characteristics. -->
+              <div class="col-span-12 lg:col-span-4 lg:border-l lg:border-mny-100 lg:pl-6">
+                <p class="font-display text-[11px] font-[500] uppercase tracking-[0.08em] text-mny-700">Key Characteristics</p>
+                <div class="grid grid-cols-3 gap-x-3 gap-y-2.5 mt-2.5">
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" class="size-4 rounded border-mny-200 text-mny-900 focus:ring-mny-100">
+                    <span class="font-proxima text-[12px] text-mny-700 whitespace-nowrap">Critical Facility</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" class="size-4 rounded border-mny-200 text-mny-900 focus:ring-mny-100">
+                    <span class="font-proxima text-[12px] text-mny-700 whitespace-nowrap">Potential Buyout</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" class="size-4 rounded border-mny-200 text-mny-900 focus:ring-mny-100">
+                    <span class="font-proxima text-[12px] text-mny-700 whitespace-nowrap">Culvert</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" class="size-4 rounded border-mny-200 text-mny-900 focus:ring-mny-100">
+                    <span class="font-proxima text-[12px] text-mny-700 whitespace-nowrap">Generator</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" class="size-4 rounded border-mny-200 text-mny-900 focus:ring-mny-100">
+                    <span class="font-proxima text-[12px] text-mny-700 whitespace-nowrap">RL/SRL</span>
+                  </label>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- The "Needs your attention" band used to sit here, between the status
+             strip and the map. It moved to jurisdiction-prioritization.html, where
+             the four fields it counts are actually editable — a gap tile that lands
+             somewhere read-only is a dead end. Nothing replaces it: the dashboard
+             reports, and the two hero buttons are the routes into the work. -->
+
+        <!-- ========================================================
+             SECTION — MAP (Map, col-7 · ROW-SPAN 2)
+             County outline + 21 jurisdiction polygons + ring clusters.
+             The borders are the point: every ring sits inside the
+             jurisdiction it belongs to, so a dot reads as "this town's
+             actions", not "a project at this spot".
+
+             LAYOUT (settled 2026-08-18 after trying col-9, col-8 and
+             col-6): the map and the stacked charts split the row 7:5, and
+             everything except the title reads BELOW the map as a caption —
+             the legend row (with the municipality cue pushed to its right
+             end), then the doc's verbatim ring copy. With only a title
+             above, the map's top edge lands level with the charts' first
+             rows, which fixes the lopsided alignment without resorting to
+             section borders. The
+             row-span makes the grid match the map's height to the stacked
+             pair (see grid.html's rowspan vocabulary); the map div is
+             flex-1 so it absorbs whatever height that comes to.
+
+             OPEN INTERACTION QUESTIONS from the feedback doc (not resolved
+             here): does selecting a municipality filter the whole
+             dashboard, and does it also zoom / drop the other rings? Does
+             selecting a ring only split it, or filter the dashboard too?
+             The mockup keeps the existing behaviour — town click opens its
+             worklist, ring click zooms to split — until those are decided.
+             ======================================================== -->
+        <div data-dms="section" data-name="action-map" class="col-span-12 lg:col-span-7 lg:row-span-2 pb-6 lg:pr-3">
+          <div class="flex flex-col h-full">
+            <h2 class="font-display text-[24px] font-[500] text-mny-900 uppercase leading-[1] mb-3">Where action is needed</h2>
+
+            <div class="relative flex-1 rounded-[12px] overflow-hidden border border-mny-100 mny-shadow-sm">
+              <div id="map" class="w-full h-full min-h-[440px] bg-mny-50"></div>
+              <div id="mapLoading" class="absolute inset-0 flex items-center justify-center bg-mny-50 pointer-events-none transition-opacity duration-500">
+                <span class="font-display text-[14px] text-mny-400 uppercase tracking-wider">Loading Sullivan County&hellip;</span>
+              </div>
+              <!-- jurisdiction readout, populated on hover -->
+              <div id="jurReadout" class="absolute left-3 bottom-3 right-3 bg-white/95 backdrop-blur rounded-[10px] border border-mny-100 mny-shadow-sm px-3 py-2 pointer-events-none opacity-0 transition-opacity duration-150">
+                <p id="jurName" class="font-display text-[14px] font-[500] text-mny-900 uppercase leading-[1]">—</p>
+                <p id="jurCount" class="font-proxima text-[12px] text-mny-700 mt-1">—</p>
+              </div>
+            </div>
+
+            <!-- caption — legend with the municipality cue on the same row
+                 (cue pushed right), then the how-to copy (verbatim from the
+                 feedback doc; "rings", never "donuts") -->
+            <div class="mt-3">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#C5D7E0;border:1px solid #A9BECC;"></span><span class="font-proxima text-[12px] text-mny-700 font-[600]">Proposed</span></div>
+                <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#6D96AE;"></span><span class="font-proxima text-[12px] text-mny-700 font-[600]">In-Progress</span></div>
+                <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#54B99B;"></span><span class="font-proxima text-[12px] text-mny-700 font-[600]">Completed</span></div>
+                <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full" style="background:#EAAD43;"></span><span class="font-proxima text-[12px] text-mny-700 font-[600]">Other</span></div>
+                <span class="ml-auto flex items-center gap-1.5 font-proxima text-[13px] font-[600] text-mny-700">
+                  <!-- icon: Information -->
+                  <svg xmlns="http://www.w3.org/2000/svg" class="size-4 text-mny-400 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+                  Select a municipality to view its actions.
+                </span>
+              </div>
+              <p class="font-proxima text-[13px] text-mny-700 leading-[145%] mt-2">
+                Nearby actions are grouped into rings. The number shows the total actions in that ring,
+                and the colors indicate their status. Groups are based on
+                <strong class="text-mny-900 font-[600]">proximity, not municipality</strong>. Zoom in or
+                select a ring to see individual actions. Actions with no location recorded aren't on the map.
+              </p>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ========================================================
+             SECTION — PORTFOLIO MIX (2 × Card, col-5, stacked in the
+             right half beside the row-spanning map)
+
+             Slim chart treatment: 14px tracks, counts always OUTSIDE the
+             bar. Each row is a link — the bars are intended to become
+             selectable global filters (writing the same page variables as
+             the filter bar). If that interaction misses 8/31 the rows drop
+             their hrefs and hover states so they read as results, not dead
+             controls (client feedback 2026-08-18).
+
+             "Not Reported" is the one label for missing data everywhere on
+             these pages (was "Not set" / "Not classified"), and the row
+             stays visible under any filter.
+             ======================================================== -->
+        <div data-dms="section" data-name="hazard-mix" class="col-span-12 lg:col-span-5 pb-6 lg:pl-3">
+          <h2 class="font-display text-[16px] font-[500] text-mny-900 uppercase leading-[1]">Hazards identified</h2>
+          <p class="font-proxima text-[12px] text-mny-400 leading-[140%] mt-1 mb-3">Primary hazard for each action</p>
+          <div class="space-y-2">
+            <!-- widths are share-of-max (280), so the longest bar fills the track -->
+            <a href="?primary_hazard_type=Flooding" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Flooding</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-400 h-full rounded-full group-hover:bg-mny-700" style="width:100%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">280</span>
+            </a>
+            <a href="?primary_hazard_type=most_all" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Most / all hazards</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-400 h-full rounded-full group-hover:bg-mny-700" style="width:23.2%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">65</span>
+            </a>
+            <a href="?primary_hazard_type=Hurricane" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Hurricane</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-400 h-full rounded-full group-hover:bg-mny-700" style="width:22.1%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">62</span>
+            </a>
+            <a href="?primary_hazard_type=Snowstorm" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Snowstorm</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-400 h-full rounded-full group-hover:bg-mny-700" style="width:5.4%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">15</span>
+            </a>
+            <a href="?primary_hazard_type=Wind" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Wind</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-400 h-full rounded-full group-hover:bg-mny-700" style="width:2.5%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">7</span>
+            </a>
+            <a href="?primary_hazard_type=Wildfire" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Wildfire</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-400 h-full rounded-full group-hover:bg-mny-700" style="width:2.5%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">7</span>
+            </a>
+            <a href="?primary_hazard_type=other" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-400 font-[600] group-hover:text-mny-900">Drought · Landslide · Lightning · Ice</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-200 h-full rounded-full" style="width:3.2%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">9</span>
+            </a>
+            <a href="?primary_hazard_type=notreported" class="flex items-center gap-2 group rounded-md pt-0.5">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-400 font-[600] italic group-hover:text-mny-900">Not Reported</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden border border-dashed border-mny-200"><div class="bg-mny-200 h-full rounded-full" style="width:10.7%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-400 font-[700] tabular-nums">30</span>
+            </a>
+          </div>
+        </div>
+
+        <div data-dms="section" data-name="action-type-mix" class="col-span-12 lg:col-span-5 pb-6 lg:pl-3">
+          <h2 class="font-display text-[16px] font-[500] text-mny-900 uppercase leading-[1]">Type of work</h2>
+          <p class="font-proxima text-[12px] text-mny-400 leading-[140%] mt-1 mb-3">Primary action category</p>
+          <div class="space-y-2">
+            <a href="?primary_action_type=community_infrastructure" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Community infrastructure</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:36.7%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">83</span>
+            </a>
+            <a href="?primary_action_type=dam_rehab" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Dam rehab / removal</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:14.6%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">33</span>
+            </a>
+            <a href="?primary_action_type=acquisition_elevation" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Acquisition / elevation</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:12.8%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">29</span>
+            </a>
+            <a href="?primary_action_type=power_microgrids" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Power / microgrids</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:12.4%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">28</span>
+            </a>
+            <a href="?primary_action_type=studies_risk" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Studies / risk assessment</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:8.8%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">20</span>
+            </a>
+            <a href="?primary_action_type=codes_ordinance" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Codes / ordinance</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:7.1%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">16</span>
+            </a>
+            <a href="?primary_action_type=education_outreach" class="flex items-center gap-2 group rounded-md">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-700 font-[600] group-hover:text-mny-900">Education / outreach</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden"><div class="bg-mny-700 h-full rounded-full group-hover:bg-mny-900" style="width:5.8%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-700 font-[700] tabular-nums">13</span>
+            </a>
+            <a href="?primary_action_type=notreported" class="flex items-center gap-2 group rounded-md pt-0.5">
+              <span class="w-[150px] shrink-0 text-right font-proxima text-[12px] leading-[1.15] text-mny-400 font-[600] italic group-hover:text-mny-900">Not Reported</span>
+              <div class="flex-1 bg-mny-50 rounded-full h-[14px] overflow-hidden border border-dashed border-mny-200"><div class="bg-mny-200 h-full rounded-full" style="width:100%"></div></div>
+              <span class="w-[32px] shrink-0 text-right font-proxima text-[11px] text-mny-400 font-[700] tabular-nums">226</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- ========================================================
+             SECTION — ACTION INVENTORY (Spreadsheet, col-12)
+             All 475, following the global filter bar. Client feedback
+             2026-08-18:
+               · default visible columns are Jurisdiction | Action Name |
+                 Status | Lead Agency | Cost Range | Jurisdictional
+                 Priority
+               · Hazard and Type of Work ride under the Action Name as
+                 chips instead of taking their own columns
+               · a row EXPANDS to Description of Problem | Description of
+                 Solution | Application Readiness | Project Maturity, plus
+                 the View Action Details link (first row shown expanded)
+             Application Readiness and Project Maturity read "Not Yet
+             Assessed" when empty — the one exception to the "Not Reported"
+             rule, per the feedback doc.
+             ======================================================== -->
+        <div data-dms="section" data-name="actions-table" class="col-span-12">
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 mb-4">
+            <div>
+              <h2 class="font-display text-[24px] font-[500] text-mny-900 uppercase leading-[1]">Action inventory <span class="font-proxima normal-case text-[13px] font-[600] text-mny-400 tracking-normal align-middle ml-1">475 actions</span></h2>
+              <p class="font-proxima text-[14px] text-mny-400 leading-[140%] mt-1.5">Sort any column, expand a row for the case, or open an action to read it in full</p>
+            </div>
+            <!-- Search / Jurisdiction / Status moved out to the page filter bar under the
+                 cards — they filter the whole page now, not just this table. CSV stays:
+                 it exports what the table is currently showing, so it belongs to the
+                 table, not to the filters. -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-mny-200 bg-white hover:border-mny-400 transition-colors">
+                <!-- icon: Download -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5 text-mny-700" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                <span class="font-proxima text-[13px] font-[600] text-mny-700">CSV</span>
+              </button>
+              <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-mny-200 bg-white hover:border-mny-400 transition-colors" title="Choose columns">
+                <!-- icon: Column -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5 text-mny-700" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4.5v15m6-15v15M3.75 4.5h16.5v15H3.75z"/></svg>
+                <span class="font-proxima text-[13px] font-[600] text-mny-700">Columns</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- The trailing columns are fixed-width, so Action Name is the one that
+               flexes. Below ~1000px that squeezed it and the names wrapped to
+               three lines, so the table scrolls inside its own container instead —
+               the same treatment the two worklist tables in this section use. -->
+          <div class="rounded-[12px] border border-mny-100 overflow-hidden">
+            <div class="overflow-x-auto">
+            <table class="w-full border-collapse min-w-[1150px]">
+              <thead>
+                <tr class="bg-mny-50">
+                  <th class="w-[40px] border-b border-mny-100"></th>
+                  <th class="px-3 py-3 text-left font-display text-[11px] font-[500] uppercase text-mny-700 tracking-wider border-b border-mny-100 w-[160px]">
+                    <span class="inline-flex items-center gap-1 cursor-pointer hover:text-mny-900">Jurisdiction
+                      <!-- icon: ArrowsVertical -->
+                      <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5 text-mny-400" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8 20V4m0 0L4.5 7.5M8 4l3.5 3.5M16 4v16m0 0 3.5-3.5M16 20l-3.5-3.5"/></svg>
+                    </span>
+                  </th>
+                  <th class="px-3 py-3 text-left font-display text-[11px] font-[500] uppercase text-mny-700 tracking-wider border-b border-mny-100">Action Name</th>
+                  <th class="px-3 py-3 text-left font-display text-[11px] font-[500] uppercase text-mny-700 tracking-wider border-b border-mny-100 w-[128px]">Status</th>
+                  <th class="px-3 py-3 text-left font-display text-[11px] font-[500] uppercase text-mny-700 tracking-wider border-b border-mny-100 w-[190px]">Lead Agency</th>
+                  <th class="px-3 py-3 text-left font-display text-[11px] font-[500] uppercase text-mny-700 tracking-wider border-b border-mny-100 w-[136px]">Cost Range</th>
+                  <th class="px-3 py-3 text-left font-display text-[11px] font-[500] uppercase text-mny-700 tracking-wider border-b border-mny-100 w-[150px]">Jurisdictional Priority</th>
+                  <th class="w-[48px] border-b border-mny-100"></th>
+                </tr>
+              </thead>
+              <tbody>
+
+                <!-- ROW 1 — Fallsburg Maplewood, shown EXPANDED. Row click toggles the
+                     expansion; navigation is the name link and the trailing chevron,
+                     so opening the case never competes with opening the page. -->
+                <tr class="border-b border-mny-50 bg-mny-50/40">
+                  <td class="pl-3 align-middle"><button class="size-6 rounded-md flex items-center justify-center text-mny-900 bg-mny-100" aria-label="Hide action detail"><!-- icon: ChevronDown --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg></button></td>
+                  <td class="px-3 py-3 font-proxima text-[14px] font-[600] text-mny-900">Fallsburg (Town)</td>
+                  <td class="px-3 py-3">
+                    <a href="action-view.html?id=1100375" class="font-proxima text-[14px] font-[600] text-mny-900 hover:text-mny-y700 hover:underline underline-offset-2">Fallsburg - Maplewood Ave Flooding/Culvert Issues</a>
+                    <span class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Flooding</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Community Infrastructure</span>
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center gap-1.5 font-proxima text-[13px] text-mny-700"><span class="w-2 h-2 rounded-full bg-mny-grn"></span>Completed</span></td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700">Fallsburg Highway Dept</td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700 tabular-nums">$150k – $500k</td>
+                  <td class="px-3 py-3"><span class="font-proxima text-[13px] text-mny-400 italic">Not Reported</span></td>
+                  <td class="px-2 py-3 text-right"><a href="action-view.html?id=1100375" class="inline-flex items-center justify-center size-7 rounded-md text-mny-400 hover:text-mny-900 hover:bg-mny-100" title="View action" aria-label="View action"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></a></td>
+                </tr>
+                <!-- the expansion — problem | solution | development state, values verbatim
+                     from the source. Readiness / maturity are empty on every Sullivan
+                     action, so both read Not Yet Assessed. -->
+                <tr class="border-b border-mny-50 bg-mny-50/40">
+                  <td></td>
+                  <td colspan="7" class="px-3 pb-4 pt-0">
+                    <div class="bg-white rounded-[10px] border border-mny-100 p-4">
+                      <div class="grid grid-cols-1 lg:grid-cols-[1fr_1fr_280px] gap-x-8 gap-y-3">
+                        <div>
+                          <p class="font-display text-[10px] font-[500] uppercase tracking-wider text-mny-400 mb-1">Description of Problem</p>
+                          <p class="font-proxima text-[13px] text-mny-700 leading-[1.5]">Maplewood Avenue experiences flooding due to aging and undersized culverts.</p>
+                        </div>
+                        <div>
+                          <p class="font-display text-[10px] font-[500] uppercase tracking-wider text-mny-400 mb-1">Description of Solution</p>
+                          <p class="font-proxima text-[13px] text-mny-700 leading-[1.5]">Reduce long-term risk of flooding for existing assets and future development by resizing and upgrading culverts on Maplewood Avenue, based on engineering studies that include utilization of a box culvert.</p>
+                        </div>
+                        <div class="rounded-[10px] border border-mny-100 bg-mny-50 p-3 space-y-2.5">
+                          <div>
+                            <p class="font-display text-[10px] font-[500] uppercase tracking-wider text-mny-400">Application Readiness</p>
+                            <p class="font-proxima text-[13px] text-mny-400 italic mt-0.5">Not Yet Assessed</p>
+                          </div>
+                          <div>
+                            <p class="font-display text-[10px] font-[500] uppercase tracking-wider text-mny-400">Project Maturity</p>
+                            <p class="font-proxima text-[13px] text-mny-400 italic mt-0.5">Not Yet Assessed</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-mny-50">
+                        <a href="action-view.html?id=1100375" class="inline-flex items-center gap-1.5 font-proxima text-[12px] font-[700] uppercase tracking-wider text-mny-700 hover:text-mny-900">
+                          <!-- icon: Launch -->
+                          <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                          View Action Details
+                        </a>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr class="border-b border-mny-50 hover:bg-mny-50/60">
+                  <td class="pl-3 align-middle"><button class="size-6 rounded-md flex items-center justify-center text-mny-400 hover:text-mny-900 hover:bg-mny-100" aria-label="Show action detail"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></button></td>
+                  <td class="px-3 py-3 font-proxima text-[14px] font-[600] text-mny-900">Delaware (Town)</td>
+                  <td class="px-3 py-3">
+                    <a href="action-view.html?id=1100379" class="font-proxima text-[14px] font-[600] text-mny-900 hover:text-mny-y700 hover:underline underline-offset-2">Delaware - Kohlertown Route 52, Culvert Issues</a>
+                    <span class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Flooding</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Community Infrastructure</span>
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center gap-1.5 font-proxima text-[13px] text-mny-700"><span class="w-2 h-2 rounded-full bg-mny-400"></span>In-Progress</span></td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700">Highway Department</td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700 tabular-nums">$50k – $150k</td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-mny-y700/15 border border-mny-y700/60 font-proxima text-[11px] font-[700] text-mny-900">High</span></td>
+                  <td class="px-2 py-3 text-right"><a href="action-view.html?id=1100379" class="inline-flex items-center justify-center size-7 rounded-md text-mny-400 hover:text-mny-900 hover:bg-mny-100" title="View action" aria-label="View action"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></a></td>
+                </tr>
+
+                <tr class="border-b border-mny-50 hover:bg-mny-50/60">
+                  <td class="pl-3 align-middle"><button class="size-6 rounded-md flex items-center justify-center text-mny-400 hover:text-mny-900 hover:bg-mny-100" aria-label="Show action detail"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></button></td>
+                  <td class="px-3 py-3 font-proxima text-[14px] font-[600] text-mny-900">Rockland (Town)</td>
+                  <td class="px-3 py-3">
+                    <a href="action-view.html?id=1100333" class="font-proxima text-[14px] font-[600] text-mny-900 hover:text-mny-y700 hover:underline underline-offset-2">Rockland - Acquire Generators for Critical Facilities</a>
+                    <span class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Most / all hazards</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Power / microgrids</span>
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center gap-1.5 font-proxima text-[13px] text-mny-700"><span class="w-2 h-2 rounded-full bg-mny-200"></span>Proposed</span></td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700">Rockland Highway Department</td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700 tabular-nums">$150k – $500k</td>
+                  <td class="px-3 py-3"><span class="font-proxima text-[13px] text-mny-400 italic">Not Reported</span></td>
+                  <td class="px-2 py-3 text-right"><a href="action-view.html?id=1100333" class="inline-flex items-center justify-center size-7 rounded-md text-mny-400 hover:text-mny-900 hover:bg-mny-100" title="View action" aria-label="View action"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></a></td>
+                </tr>
+
+                <tr class="border-b border-mny-50 hover:bg-mny-50/60">
+                  <td class="pl-3 align-middle"><button class="size-6 rounded-md flex items-center justify-center text-mny-400 hover:text-mny-900 hover:bg-mny-100" aria-label="Show action detail"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></button></td>
+                  <td class="px-3 py-3 font-proxima text-[14px] font-[600] text-mny-900">Jeffersonville (Village)</td>
+                  <td class="px-3 py-3">
+                    <a href="action-view.html?id=1100334" class="font-proxima text-[14px] font-[600] text-mny-900 hover:text-mny-y700 hover:underline underline-offset-2">Jeffersonville - Laundry Brook and Callicoon Creek Intersection Flooding</a>
+                    <span class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Flooding</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Community Infrastructure</span>
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center gap-1.5 font-proxima text-[13px] text-mny-700"><span class="w-2 h-2 rounded-full bg-mny-200"></span>Proposed</span></td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700">Municipal Engineer</td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700 tabular-nums">$50k – $150k</td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-mny-y700/15 border border-mny-y700/60 font-proxima text-[11px] font-[700] text-mny-900">High</span></td>
+                  <td class="px-2 py-3 text-right"><a href="action-view.html?id=1100334" class="inline-flex items-center justify-center size-7 rounded-md text-mny-400 hover:text-mny-900 hover:bg-mny-100" title="View action" aria-label="View action"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></a></td>
+                </tr>
+
+                <!-- a row carrying the real cost-field fault, flagged inline — cost_range
+                     holds "Preliminary Development - Not Ready for Review", a status
+                     string, not a band. No ?id= yet: not in the mapped-points aggregate;
+                     fill in when the live page is built. -->
+                <tr class="border-b border-mny-50 hover:bg-mny-50/60">
+                  <td class="pl-3 align-middle"><button class="size-6 rounded-md flex items-center justify-center text-mny-400 hover:text-mny-900 hover:bg-mny-100" aria-label="Show action detail"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></button></td>
+                  <td class="px-3 py-3 font-proxima text-[14px] font-[600] text-mny-900">Bethel (Town)</td>
+                  <td class="px-3 py-3">
+                    <a href="action-view.html" class="font-proxima text-[14px] font-[600] text-mny-900 hover:text-mny-y700 hover:underline underline-offset-2">Bethel - Floodprone Roads</a>
+                    <span class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Flooding</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Floodproofing, other</span>
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center gap-1.5 font-proxima text-[13px] text-mny-700"><span class="w-2 h-2 rounded-full bg-mny-200"></span>Proposed</span></td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700">Highway Department</td>
+                  <td class="px-3 py-3">
+                    <span class="inline-flex items-center gap-1 font-proxima text-[12px] text-mny-redk font-[600]" title="A status string is stored in the cost_range field">
+                      <!-- icon: Warning -->
+                      <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.63-1.516 2.63H3.72c-1.347 0-2.19-1.463-1.516-2.63L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"/></svg>
+                      Bad value
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-mny-y700/15 border border-mny-y700/60 font-proxima text-[11px] font-[700] text-mny-900">High</span></td>
+                  <td class="px-2 py-3 text-right"><a href="action-view.html" class="inline-flex items-center justify-center size-7 rounded-md text-mny-400 hover:text-mny-900 hover:bg-mny-100" title="View action" aria-label="View action"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></a></td>
+                </tr>
+
+                <tr class="hover:bg-mny-50/60">
+                  <td class="pl-3 align-middle"><button class="size-6 rounded-md flex items-center justify-center text-mny-400 hover:text-mny-900 hover:bg-mny-100" aria-label="Show action detail"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></button></td>
+                  <td class="px-3 py-3 font-proxima text-[14px] font-[600] text-mny-900">Sullivan (County)</td>
+                  <td class="px-3 py-3">
+                    <a href="action-view.html?id=1100342" class="font-proxima text-[14px] font-[600] text-mny-900 hover:text-mny-y700 hover:underline underline-offset-2">Sullivan County - County Road 164 Mitigation</a>
+                    <span class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Flooding</span>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-mny-50 border border-mny-100 font-proxima text-[11px] font-[600] text-mny-700">Community Infrastructure</span>
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center gap-1.5 font-proxima text-[13px] text-mny-700"><span class="w-2 h-2 rounded-full bg-mny-400"></span>In-Progress</span></td>
+                  <td class="px-3 py-3 font-proxima text-[13px] text-mny-700">Div. of Public Works &amp; Solid Waste</td>
+                  <td class="px-3 py-3">
+                    <span class="inline-flex items-center gap-1 font-proxima text-[12px] text-mny-redk font-[600]" title="A status string is stored in the cost_range field">
+                      <!-- icon: Warning -->
+                      <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.63-1.516 2.63H3.72c-1.347 0-2.19-1.463-1.516-2.63L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"/></svg>
+                      Bad value
+                    </span>
+                  </td>
+                  <td class="px-3 py-3"><span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-mny-y700/15 border border-mny-y700/60 font-proxima text-[11px] font-[700] text-mny-900">High</span></td>
+                  <td class="px-2 py-3 text-right"><a href="action-view.html?id=1100342" class="inline-flex items-center justify-center size-7 rounded-md text-mny-400 hover:text-mny-900 hover:bg-mny-100" title="View action" aria-label="View action"><!-- icon: ChevronRight --><svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg></a></td>
+                </tr>
+
+              </tbody>
+            </table>
+            </div>
+
+            <!-- pagination — outside the scroll container, so it stays put while the
+                 columns scroll under it -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-mny-50 border-t border-mny-100 px-3 py-2.5">
+              <span class="font-proxima text-[12px] text-mny-400">Showing <span class="font-[700] text-mny-700 tabular-nums">1–6</span> of <span class="font-[700] text-mny-700 tabular-nums">475</span> actions</span>
+              <div class="flex items-center gap-1">
+                <button class="size-7 rounded-md flex items-center justify-center text-mny-200 cursor-not-allowed" aria-label="Previous page" disabled>
+                  <!-- icon: ChevronLeft -->
+                  <svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.7 5.3a1 1 0 010 1.4L9.4 10l3.3 3.3a1 1 0 01-1.4 1.4l-4-4a1 1 0 010-1.4l4-4a1 1 0 011.4 0z" clip-rule="evenodd"/></svg>
+                </button>
+                <button class="size-7 rounded-md bg-mny-900 text-white font-proxima text-[12px] font-[700] tabular-nums">1</button>
+                <button class="size-7 rounded-md hover:bg-mny-100 text-mny-700 font-proxima text-[12px] font-[600] tabular-nums">2</button>
+                <button class="size-7 rounded-md hover:bg-mny-100 text-mny-700 font-proxima text-[12px] font-[600] tabular-nums">3</button>
+                <span class="px-1 font-proxima text-[12px] text-mny-400">…</span>
+                <button class="size-7 rounded-md hover:bg-mny-100 text-mny-700 font-proxima text-[12px] font-[600] tabular-nums">80</button>
+                <button class="size-7 rounded-md flex items-center justify-center text-mny-700 hover:bg-mny-100" aria-label="Next page">
+                  <!-- icon: ChevronRight -->
+                  <svg xmlns="http://www.w3.org/2000/svg" class="size-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================================
+             SECTION — PAGE INDEX (design-system scaffolding, col-12)
+             Reviewer navigation, not product content — it never ships
+             on a live DMS page. Kept inside the content group so no
+             section sits on the topo canvas.
+             ======================================================== -->
+        <div data-dms="section" data-name="page-index" class="col-span-12 pt-6">
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-mny-200 pt-4">
+            <span class="font-display text-[11px] font-[500] uppercase tracking-[0.08em] text-mny-400">County Actions Workflow</span>
+            <span class="font-proxima text-[13px] font-[700] text-mny-y700">1 · Dashboard</span>
+            <a href="jurisdictions.html" class="font-proxima text-[13px] text-mny-700 hover:text-mny-900">2 · Jurisdictions</a>
+            <a href="jurisdiction-prioritization.html" class="font-proxima text-[13px] text-mny-700 hover:text-mny-900">3 · Jurisdiction Prioritization</a>
+            <a href="workspace.html" class="font-proxima text-[13px] text-mny-700 hover:text-mny-900">4 · County Prioritization</a>
+            <a href="action-view.html" class="font-proxima text-[13px] text-mny-700 hover:text-mny-900">5 · Action View</a>
+            <a href="action-edit.html" class="font-proxima text-[13px] text-mny-700 hover:text-mny-900">6 · Action Edit</a>
+            <span class="ml-auto font-proxima text-[12px] text-mny-400">Sullivan County · 475 actions · data as of 2025-02-25</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+<!-- ================================================================
+     FLOATING DESIGN-SYSTEM NAV WIDGET
+     ================================================================ -->
+<script src="../../ds-nav.js"></script>
+
+<!-- ================================================================
+     MAP — county + jurisdiction borders under donut clusters by status.
+     Donut code adapted from maplibre.org "display HTML clusters with
+     custom properties", same as actions-location-overview.html so the
+     two pages stay comparable.
+     ================================================================ -->
+<script>
+(function () {
+  const colors = ['#C5D7E0', '#6D96AE', '#54B99B', '#EAAD43'];
+  const STATUS_LABELS = ['Proposed', 'In-Progress', 'Completed', 'Other'];
+
+  // Sullivan's bbox, read off sullivan_boundaries.geojson. The map frames the
+  // county with fitBounds rather than a hardcoded zoom, so the half-width column
+  // (and any breakpoint that changes its width) still shows the whole county.
+  const COUNTY_BOUNDS = [[-75.1447, 41.4215], [-74.3643, 42.0164]];
+
+  const map = new maplibregl.Map({
+    container: 'map',
+    style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+    bounds: COUNTY_BOUNDS,
+    fitBoundsOptions: { padding: 20 },
+    minZoom: 7,
+    maxZoom: 16,
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  map.addControl(new maplibregl.FullscreenControl(), 'top-right');
+
+  // The container is a flex child of a row-spanning grid cell, so its height is
+  // decided by the sibling column. Watch it directly — MapLibre only listens to
+  // window resize, which misses a reflow that changes the cell height alone.
+  let framed = false;
+  new ResizeObserver(() => {
+    map.resize();
+    if (!framed) { map.fitBounds(COUNTY_BOUNDS, { padding: 20, animate: false }); framed = true; }
+  }).observe(map.getContainer());
+
+  const readout = document.getElementById('jurReadout');
+  const jurName = document.getElementById('jurName');
+  const jurCount = document.getElementById('jurCount');
+
+  map.on('load', () => {
+    // ── boundaries, drawn under everything ───────────────────────────────
+    map.addSource('bounds', { type: 'geojson', data: '../../assets/mny/data/sullivan_boundaries.geojson' });
+
+    // jurisdiction fill — FLAT, not a choropleth. The count-tinted fill
+    // meant something but carried no legend, so per client feedback
+    // (2026-08-18) it's gone rather than left for readers to guess at.
+    // The near-invisible flat fill stays only so hover/click still have a
+    // surface to hit.
+    map.addLayer({
+      id: 'juris-fill',
+      type: 'fill',
+      source: 'bounds',
+      filter: ['==', ['get', 'kind'], 'juris'],
+      paint: {
+        'fill-color': '#FFFFFF',
+        'fill-opacity': 0.08,
+      },
+    });
+    map.addLayer({
+      id: 'juris-fill-hover',
+      type: 'fill',
+      source: 'bounds',
+      filter: ['==', ['get', 'name'], ''],
+      paint: { 'fill-color': '#EAAD43', 'fill-opacity': 0.25 },
+    });
+    map.addLayer({
+      id: 'juris-line',
+      type: 'line',
+      source: 'bounds',
+      filter: ['==', ['get', 'kind'], 'juris'],
+      paint: { 'line-color': '#6D96AE', 'line-width': 1, 'line-opacity': 0.9 },
+    });
+    // county outline last of the boundary layers so it reads on top
+    map.addLayer({
+      id: 'county-line',
+      type: 'line',
+      source: 'bounds',
+      filter: ['==', ['get', 'kind'], 'county'],
+      paint: { 'line-color': '#2D3E4C', 'line-width': 2.5 },
+    });
+
+    // ── the actions ──────────────────────────────────────────────────────
+    map.addSource('actions', {
+      type: 'geojson',
+      data: '../../assets/mny/data/sullivan_actions.geojson',
+      cluster: true,
+      clusterRadius: 30,
+      clusterMaxZoom: 14,
+      clusterProperties: {
+        p0: ['+', ['case', ['==', ['get', 's'], 0], 1, 0]],
+        p1: ['+', ['case', ['==', ['get', 's'], 1], 1, 0]],
+        p2: ['+', ['case', ['==', ['get', 's'], 2], 1, 0]],
+        p3: ['+', ['case', ['==', ['get', 's'], 3], 1, 0]],
+      },
+    });
+
+    map.addLayer({
+      id: 'unclustered',
+      type: 'circle',
+      source: 'actions',
+      filter: ['!', ['has', 'point_count']],
+      paint: {
+        'circle-color': ['match', ['get', 's'], 0, '#C5D7E0', 1, '#6D96AE', 2, '#54B99B', 3, '#EAAD43', '#9AB'],
+        'circle-radius': 5,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': '#ffffff',
+      },
+    });
+
+    // ── jurisdiction hover → readout; click → its worklist ───────────────
+    map.on('mousemove', 'juris-fill', (e) => {
+      const p = e.features[0].properties;
+      map.getCanvas().style.cursor = 'pointer';
+      map.setFilter('juris-fill-hover', ['==', ['get', 'name'], p.name]);
+      jurName.textContent = p.name;
+      jurCount.innerHTML = p.n
+        ? `<strong style="color:#2D3E4C">${p.n}</strong> action${p.n === 1 ? '' : 's'} · ${p.p1} in progress · ${p.p2} completed`
+        : 'No actions recorded';
+      readout.style.opacity = '1';
+    });
+    map.on('mouseleave', 'juris-fill', () => {
+      map.getCanvas().style.cursor = '';
+      map.setFilter('juris-fill-hover', ['==', ['get', 'name'], '']);
+      readout.style.opacity = '0';
+    });
+    map.on('click', 'juris-fill', (e) => {
+      const p = e.features[0].properties;
+      // a town on the map is a jurisdiction, so it opens the jurisdiction worklist
+      if (p.n) window.location.href = `jurisdiction-prioritization.html?jurisdiction=${encodeURIComponent(p.name)}`;
+    });
+
+    // ── single-action popup ──────────────────────────────────────────────
+    map.on('click', 'unclustered', (e) => {
+      const p = e.features[0].properties;
+      const prec = { 1: 'exact coordinates', 2: 'geocoded address', 3: 'town centroid', 4: 'county centroid' }[p.p] || 'unknown';
+      new maplibregl.Popup({ closeButton: false, offset: 12 })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="min-width:190px;max-width:260px">
+             <div style="font-family:'Oswald',sans-serif;text-transform:uppercase;font-size:12px;color:#6D96AE;font-weight:500;">${p.j || 'Sullivan County'}</div>
+             <div style="font-size:13px;color:#2D3E4C;font-weight:600;margin-top:3px;line-height:1.35;">${p.n || 'Untitled action'}</div>
+             <div style="font-size:12px;color:#37576B;margin-top:4px;">${STATUS_LABELS[p.s]}</div>
+             <div style="font-size:11px;color:#6D96AE;margin-top:2px;">Located by: ${prec}</div>
+             <a href="action-view.html" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#EAAD43;text-decoration:none;">View action →</a>
+           </div>`
+        )
+        .addTo(map);
+    });
+    map.on('mouseenter', 'unclustered', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'unclustered', () => { map.getCanvas().style.cursor = ''; });
+
+    map.on('sourcedata', (e) => {
+      if (e.sourceId === 'actions' && map.isSourceLoaded('actions')) {
+        const shim = document.getElementById('mapLoading');
+        if (shim) { shim.style.opacity = '0'; setTimeout(() => shim.remove(), 500); }
+      }
+    });
+  });
+
+  // ── donut cluster markers ────────────────────────────────────────────────
+  const markers = {};
+  let markersOnScreen = {};
+
+  function updateMarkers() {
+    const newMarkers = {};
+    for (const feature of map.querySourceFeatures('actions')) {
+      if (!feature.properties.cluster) continue;
+      const id = feature.properties.cluster_id;
+      let marker = markers[id];
+      if (!marker) {
+        const el = createDonutChart(feature.properties);
+        el.addEventListener('click', () => {
+          map.getSource('actions').getClusterExpansionZoom(id).then((zoom) => {
+            map.easeTo({ center: feature.geometry.coordinates, zoom: Math.min(zoom, 15) });
+          });
+        });
+        marker = markers[id] = new maplibregl.Marker({ element: el }).setLngLat(feature.geometry.coordinates);
+      }
+      newMarkers[id] = marker;
+      if (!markersOnScreen[id]) marker.addTo(map);
+    }
+    for (const id in markersOnScreen) if (!newMarkers[id]) markersOnScreen[id].remove();
+    markersOnScreen = newMarkers;
+  }
+
+  map.on('render', () => {
+    if (!map.getSource('actions') || !map.isSourceLoaded('actions')) return;
+    updateMarkers();
+  });
+
+  function createDonutChart(props) {
+    const counts = [props.p0, props.p1, props.p2, props.p3];
+    const offsets = [];
+    let total = 0;
+    for (const c of counts) { offsets.push(total); total += c; }
+
+    const fontSize = total >= 100 ? 16 : total >= 10 ? 13 : 11;
+    const r = total >= 100 ? 26 : total >= 10 ? 20 : 16;
+    const r0 = Math.round(r * 0.62);
+    const w = r * 2;
+
+    // Generated data-viz, not a registry icon — the Map primitive draws its own
+    // cluster markers, so this SVG carries no <!-- icon: --> tag.
+    let html = `<div><svg class="mny-donut" width="${w}" height="${w}" viewBox="0 0 ${w} ${w}" text-anchor="middle" style="font:${fontSize}px 'Oswald',sans-serif;display:block;filter:drop-shadow(0 1px 3px rgba(45,62,76,.28))">`;
+    for (let i = 0; i < counts.length; i++) {
+      html += donutSegment(offsets[i] / total, (offsets[i] + counts[i]) / total, r, r0, colors[i]);
+    }
+    html += `<circle cx="${r}" cy="${r}" r="${r0}" fill="white"/>
+      <text dominant-baseline="central" transform="translate(${r}, ${r})">${total.toLocaleString()}</text></svg></div>`;
+
+    const el = document.createElement('div');
+    el.innerHTML = html;
+    return el.firstChild;
+  }
+
+  function donutSegment(start, end, r, r0, color) {
+    if (end - start === 1) end -= 0.00001;
+    const a0 = 2 * Math.PI * (start - 0.25);
+    const a1 = 2 * Math.PI * (end - 0.25);
+    const x0 = Math.cos(a0), y0 = Math.sin(a0);
+    const x1 = Math.cos(a1), y1 = Math.sin(a1);
+    const largeArc = end - start > 0.5 ? 1 : 0;
+    return `<path d="M ${r + r0 * x0} ${r + r0 * y0} L ${r + r * x0} ${r + r * y0} A ${r} ${r} 0 ${largeArc} 1 ${r + r * x1} ${r + r * y1} L ${r + r0 * x1} ${r + r0 * y1} A ${r0} ${r0} 0 ${largeArc} 0 ${r + r0 * x0} ${r + r0 * y0}" fill="${color}"/>`;
+  }
+})();
+</script>
+
+</body>
+</html>

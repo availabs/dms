@@ -284,7 +284,11 @@ export function SectionEdit({ i, value, attributes, siteType, format, onChange, 
     // Clean in-page-nav anchor id (Phase 3). Emitted on the section wrapper so the
     // rail can scroll to it; decoupled from title/level. The legacy `#Title` id on
     // the header row below is kept as a back-compat alias.
-    const anchorId = value?.anchorId || (value?.navLabel ? slugifyAnchor(value.navLabel) : undefined);
+    // A section with an `anchor` already carries it as its outer element's id (sectionArray.jsx), which the rail
+    // then targets: no second id here unless an explicit, different `anchorId` asks for one.
+    const anchorId = value?.anchor
+        ? (value?.anchorId && value.anchorId !== value.anchor ? value.anchorId : undefined)
+        : value?.anchorId || (value?.navLabel ? slugifyAnchor(value.navLabel) : undefined);
 
     return (
         <div id={anchorId}
@@ -308,7 +312,7 @@ export function SectionEdit({ i, value, attributes, siteType, format, onChange, 
                             HelpComp={HelpComp}
                             sectionTheme={theme}
                         />
-                        <div className={theme.menuPosition}>
+                        <div className={theme.menuPosition} data-dms-edit-chrome="">
                             <NavigableMenu
                                 config={sectionMenuItems}
                                 title={'Settings'}
@@ -564,7 +568,9 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
         : null;
 
     // Clean in-page-nav anchor id (Phase 3) — see SectionEdit for rationale.
-    const anchorId = value?.anchorId || (value?.navLabel ? slugifyAnchor(value.navLabel) : undefined);
+    const anchorId = value?.anchor
+        ? (value?.anchorId && value.anchorId !== value.anchor ? value.anchorId : undefined)
+        : value?.anchorId || (value?.navLabel ? slugifyAnchor(value.navLabel) : undefined);
 
     // Live-resolve a report graph's own section title against whichever real route it's bound
     // to (dynamic-reports-authoring-gaps.md — "Static graph text vs. live route resolution").
@@ -593,7 +599,7 @@ export function SectionView({ i, value, attributes, siteType, format, isActive, 
             <div className={theme.topBar}>
                 <div className={theme.topBarSpacer}/>
                 <div className={theme.topBarButtonsView}>
-                    <div className={theme.menuPosition}>
+                    <div className={theme.menuPosition} data-dms-edit-chrome="">
                         {(showEditIcons) && (
                             <>
                                 {value.hideInView ? (theme.hiddenPill

@@ -1,0 +1,423 @@
+/* WCDB Design System tokens — Hanssen-inspired editorial.
+ * Injected by wcdb_theme.js (the theme's `fonts` list, read as raw text) so
+ * the variables and fonts are available wherever this theme is active.
+ *
+ * Mode: <html data-mode="dark"> (default) | <html data-mode="light">
+ */
+
+@import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap");
+
+/* ── Typefaces — Magistral+ (display) · Barlow (body) · Geist Mono (chrome) ──
+ * Replaced Instrument Serif italic + Geist on 2026-11-07; the rationale and
+ * the role rules live in the design system README ("Type").
+ *
+ * MAGISTRAL+ is derived from ParaGraph's MagistralC by
+ * public/fonts/magistralc/_derived/build_magistral_plus.py (weights 400/700/900
+ * x widths 100/88/76%; font-stretch picks the width). Served from public/ at
+ * /fonts/…. Those files are UNTRACKED and NOT licensed for production: a build
+ * from a clean checkout has none, and every headline falls back to Barlow.
+ * License Magistral before this ships.
+ *
+ * BARLOW is bundled from ./fonts/barlow (SIL OFL, licence beside the files);
+ * its @font-face rules are in ./fonts/barlow/barlow.css, whose URLs the theme
+ * points at the plugin's own copy (the API host for an installed plugin).
+ * size-adjust: 104% matches Geist's measured x-height and set width, so every
+ * body size tuned for Geist keeps its footprint. */
+@font-face { font-family: "Magistral Plus"; font-weight: 400; font-stretch: 100%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-400-100.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 400; font-stretch: 88%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-400-88.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 400; font-stretch: 76%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-400-76.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 700; font-stretch: 100%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-700-100.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 700; font-stretch: 88%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-700-88.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 700; font-stretch: 76%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-700-76.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 900; font-stretch: 100%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-900-100.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 900; font-stretch: 88%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-900-88.otf") format("opentype"); }
+@font-face { font-family: "Magistral Plus"; font-weight: 900; font-stretch: 76%; font-style: normal; font-display: swap;
+  src: url("/fonts/magistralc/_derived/MagistralPlus-orig-900-76.otf") format("opentype"); }
+
+:root {
+  /* ── Color — Dark (primary) ─────────────────────────────────── */
+  --page-bg: #0e1011;
+  --bg-0: #0a0a0a;
+  --bg-1: #0e1011;
+  --bg-2: #141618;
+  --bg-3: #1c1e20;
+  --bg-4: #1f2122;
+  --bg-5: #2a2c2e;
+
+  --card-bg: #1f2122;
+  --card-bg-soft: #1a1c1d;
+  --inv-bg: #f5f5f5;
+  --inv-ink: #0a0a0a;
+  --inv-ink-2: #4a4a4a;
+  --inv-line: rgba(10, 10, 10, 0.10);
+
+  --line-1: rgba(255, 255, 255, 0.06);
+  --line-2: rgba(255, 255, 255, 0.10);
+  --line-3: rgba(255, 255, 255, 0.18);
+
+  --ink-1: #f5f5f5;
+  --ink-2: #c8c8c8;
+  --ink-3: #8a8a8a;
+  --ink-4: #5a5a5a;
+  --ink-inv: #0a0a0a;
+
+  --accent: #f5f5f5;
+  --accent-ink: #0a0a0a;
+  --accent-soft: rgba(245, 245, 245, 0.08);
+
+  --on-air: #ff3b2f;
+  --on-air-soft: rgba(255, 59, 47, 0.12);
+
+  /* ── Dialogs ──
+   * The veil behind a modal and the card's lift off it. Tokens rather than
+   * literals because the admin is used in BOTH modes: the near-black scrim the
+   * dark mockups were drawn with reads as a blackout in light mode, where the
+   * page it is covering is already pale.
+   */
+  --scrim: rgba(10, 10, 10, 0.72);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.5);
+
+  /* ── Type ── */
+  --font-display: "Magistral Plus", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+
+  --tx-9xl: clamp(72px, 12vw, 200px);
+  --tx-8xl: clamp(56px, 8vw, 128px);
+  --tx-hero: clamp(56px, 6vw, 88px);
+  --tx-7xl: 80px;
+  --tx-6xl: 64px;
+  --tx-5xl: 48px;
+  --tx-4xl: 36px;
+  --tx-3xl: 28px;
+  --tx-2xl: 22px;
+  --tx-xl: 18px;
+  --tx-lg: 16px;
+  --tx-md: 14px;
+  --tx-sm: 12px;
+  --tx-xs: 11px;
+
+  /* ── Radii ── */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-pill: 999px;
+}
+
+/* Light mode ─ flips ink/line/page/card. Inverted card flips dark. */
+:root[data-mode="light"] {
+  --page-bg: #fafaf9;
+  --bg-0: #fafaf9;
+  --bg-1: #ffffff;
+  --bg-2: #f5f5f4;
+  --bg-3: #ececea;
+  --bg-4: #ffffff;
+  --bg-5: #e5e5e3;
+
+  --card-bg: #ffffff;
+  --card-bg-soft: #f5f5f4;
+  --inv-bg: #0e1011;
+  --inv-ink: #f5f5f5;
+  --inv-ink-2: #c8c8c8;
+  --inv-line: rgba(255, 255, 255, 0.10);
+
+  --line-1: rgba(10, 10, 10, 0.06);
+  --line-2: rgba(10, 10, 10, 0.12);
+  --line-3: rgba(10, 10, 10, 0.20);
+
+  --ink-1: #0a0a0a;
+  --ink-2: #2a2a2a;
+  --ink-3: #6a6a6a;
+  --ink-4: #a0a0a0;
+  --ink-inv: #fafaf9;
+
+  --accent: #0a0a0a;
+  --accent-ink: #fafaf9;
+  --accent-soft: rgba(10, 10, 10, 0.06);
+
+  --scrim: rgba(10, 10, 10, 0.35);
+  --shadow-modal: 0 24px 60px rgba(10, 10, 10, 0.18);
+}
+
+/* The logo SVG is a single white file (logo_white.svg). In light mode we
+ * invert it to black via CSS — avoids needing two synchronized image sources.
+ */
+[data-mode="light"] .wcdb-logo-img {
+  filter: invert(1);
+}
+
+/* The animated underline on top-nav items lives in CSS because it uses
+ * pseudo-elements that Tailwind class strings can't easily express.
+ */
+.wcdb-navitem {
+  position: relative;
+}
+.wcdb-navitem::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  height: 2px;
+  background: linear-gradient(to right, var(--ink-1), var(--ink-3));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.wcdb-navitem:hover::after,
+.wcdb-navitem[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+/* On-air pulse + equalizer keyframes (used by widgets later) */
+@keyframes wcdb-pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.5; transform: scale(0.85); }
+}
+@keyframes wcdb-equalizer {
+  0%, 100% { transform: scaleY(0.3); }
+  50%      { transform: scaleY(1); }
+}
+
+/* ── The notch chip ───────────────────────────────────────────────────────
+ * Ported from the design system's `_shared.css`. The brand's cut-corner join:
+ * a label that reads as the surface BELOW pushing up into the image above it,
+ * rather than a badge sitting on top of it. The two masked pseudo-elements are
+ * what sell it — they carve the concave curves either side of the corner.
+ *
+ * `--chip` is the colour of whatever the chip belongs to (the block beneath
+ * the photo, usually `--bg-2`).
+ *
+ * This is the INLINE variant. The design-system original is `position:
+ * absolute` inside a `relative` parent; a Card cell is a grid item and cannot
+ * be absolutely positioned from the section config, so this variant flows in
+ * place and is put in the bottom-left corner by being the last cell in an
+ * overlaid stack. Same silhouette, no positioning contract.
+ * ───────────────────────────────────────────────────────────────────────── */
+.wcdb-chip-inline {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* Left padding is 16px, not the design's 14: it is what aligns the chip's
+   * WORD with the album art in the block below (the section there insets its
+   * content by `pl-4` = 16px). The two are stacked and read as one column, so
+   * their text edges have to agree — the design leaves them 10px apart. */
+  padding: 11px 16px 9px 16px;
+  background: var(--chip, var(--bg-2));
+  /* Square on three sides — the chip meets the card's bottom and left edges,
+   * so only the corner that faces INTO the image is rounded. `!important`
+   * because the Card's justify utilities put a `rounded-md` on this very
+   * element, which rounded the other three and let the photo show through the
+   * gaps — which in turn made the chip read as a separate, lighter box rather
+   * than a piece of the block below it. */
+  border-radius: 0 18px 0 0 !important;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+/* The two masked fillers that sell the cut-corner join: each is a 20px square
+ * of the chip's own colour with a quarter-disc bitten out, so the surfaces meet
+ * on a concave curve instead of a hard step. Ported from the design system's
+ * `.wcdb-chip--bl` (`_shared.css`), which pins them to the RIGHT of the chip
+ * and ABOVE it. */
+.wcdb-chip-inline::before,
+.wcdb-chip-inline::after {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: inherit;
+  /* NB the stop is FEATHERED (19.5 → 20.5) rather than hard at 20px. A
+   * radial-gradient mask with a hard stop is rasterised without antialiasing,
+   * so the concave edge came out visibly jagged next to the topnav's notches —
+   * which are plain `border-radius` and get the browser's path antialiasing for
+   * free. A 1px transition band is enough for the compositor to smooth it and
+   * is imperceptible as blur against a solid fill. (The design system's
+   * `_shared.css` still has the hard stop; it has the same artefact.) */
+  -webkit-mask: radial-gradient(circle 20px at 100% 100%, transparent 0 19.5px, #000 20.5px);
+          mask: radial-gradient(circle 20px at 100% 100%, transparent 0 19.5px, #000 20.5px);
+}
+/* …to the right of the chip */
+.wcdb-chip-inline::before { bottom: 0; left: 100%; transform: scaleY(-1); }
+/* …and above its left edge */
+.wcdb-chip-inline::after  { bottom: 100%; left: 0; transform: scaleY(-1); }
+
+/* ── Inverted surfaces ────────────────────────────────────────────────────
+ * A block that flips the mode (the footer) carries `.wcdb-inv`. Anything
+ * inside it that would otherwise use a page-level colour has to be re-pointed
+ * at the `--inv-*` set, or it renders invisible against its own background.
+ * Mirrors `.wcdb-card-inv` in the design system's `_shared.css`.
+ * ───────────────────────────────────────────────────────────────────────── */
+/* The inverted card's own inset. It has to live here rather than on the
+ * section, because a section's padding is applied OUTSIDE its card surface —
+ * using it would shrink the card instead of insetting its contents, which is
+ * exactly how the footer ended up 32px narrower per side than the cards above
+ * it. The design's footer is `p-10`; 40px matches. */
+.wcdb-inv {
+  padding: 40px;
+}
+.wcdb-inv hr {
+  width: 100%;
+  border: 0;
+  height: 1px;
+  background: var(--inv-line);
+}
+
+/* ── The on-air panel: identity anchored to the photo's bottom edge ────────
+ * The rail's show card is ordinary Card cells: photo, scrim, slot, title, host,
+ * genre chip. It used to overlap them with fixed negative margins (the photo
+ * gave back 178px for the text). That only fits ONE text height. Magistral's
+ * title wraps to two lines at 48px, so the chip landed 36px below the photo and
+ * the whole rail ran 40px past the screen, clipping Now playing.
+ *
+ * Here the card's cell grid becomes a bottom-justified column of a set height.
+ * The photo and scrim sit absolutely behind it, and the text stacks up from the
+ * bottom. The chip therefore always meets the photo's bottom-left corner,
+ * whether the title is one line or three. `!important` beats the cells' inline
+ * margins/padding (the seed's `cellMarginBottom` etc.), so this needs no
+ * section edit. The hook is the photo's `wcdb-onair-photo` class (`imgOnAir`), at its
+ * EXACT depth inside a Card cell (cell > value > wrapper > img). A looser `:has(img)`
+ * also matches every ancestor whose first child contains the photo — the rail's
+ * section grid included — and drags Now playing into the flex column.
+ *
+ * Height = the screen, minus the rail's 8px inset top and bottom, minus the
+ * Now playing block below (104px art + 24px label row + gaps + padding = 148px;
+ * 72px art on phones = 130px). Change --wcdb-np-h if that block changes. */
+:root { --wcdb-np-h: 130px; }
+@media (min-width: 768px) { :root { --wcdb-np-h: 148px; } }
+
+:has(> :first-child > * > * > img.wcdb-onair-photo) {
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: calc(100svh - 16px - var(--wcdb-np-h));
+  min-height: 420px;
+}
+/* The photo fills the box, behind everything. The cell centres its value, so
+ * the two wrappers between the cell and the <img> are stretched explicitly. */
+:has(> :first-child > * > * > img.wcdb-onair-photo) > :first-child {
+  position: absolute;
+  inset: 0;
+  margin: 0 !important;
+  align-items: stretch !important;
+}
+:has(> :first-child > * > * > img.wcdb-onair-photo) > :first-child > *,
+:has(> :first-child > * > * > img.wcdb-onair-photo) > :first-child > * > * {
+  height: 100%;
+}
+:has(> :first-child > * > * > img.wcdb-onair-photo) > :first-child img.wcdb-onair-photo {
+  height: 100% !important;
+  min-height: 0 !important;
+}
+/* The scrim: the WHOLE photo, behind the type, fading to nothing at the top.
+ * It used to cover the lower 60% and still had 12% opacity at its top edge, so
+ * the photo visibly brightened along a line 3/4 of the way up. Full height and a
+ * gradient that ends fully transparent leaves no edge. Dark at the foot, where
+ * the type sits; overrides the section's inline `cellBgColor` gradient. */
+:has(> :first-child > * > * > img.wcdb-onair-photo) > :nth-child(2) {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: linear-gradient(to top,
+    rgba(10,10,10,0.92) 0%,
+    rgba(10,10,10,0.70) 22%,
+    rgba(10,10,10,0.35) 48%,
+    rgba(10,10,10,0.10) 72%,
+    rgba(10,10,10,0) 100%) !important;
+}
+/* The type, positioned so it paints above the two absolute layers. */
+:has(> :first-child > * > * > img.wcdb-onair-photo) > :nth-child(n+3) {
+  position: relative;
+  margin-bottom: 0 !important;
+}
+
+/* ── The show page hero photo ───────────────────────────────────────────────
+ * The photo's section spans the rows of the text stack beside it (rowspan), and
+ * the STACK must set the height. If the photo's own height counted, the grid
+ * would share its excess among the stacked rows and open page-background gaps
+ * between them. So the <img> is absolutely positioned inside its cell, which
+ * grows to fill the section. Every wrapper between the section and the cell is
+ * given the full height, the cell grid becomes a column, and the department
+ * chip (the next cell) rides up over the photo's bottom-left corner.
+ * Below md the sections stack, so the photo needs a height of its own (380px).
+ * Hook: `wcdb-show-photo` (imgShowHero), scoped to its own section wrapper
+ * (`.group[id]`) so no page wrapper above the section is touched. */
+.group[id]:has(img.wcdb-show-photo) *:has(img.wcdb-show-photo) { height: 100%; }
+/* The Card's grid holds ONE card (pageSize 1); a grid item set to height:100%
+ * resolves against its content-sized row, so make the grid a column and let
+ * the card grow instead. */
+:has(> * > :first-child > * > * > img.wcdb-show-photo) {
+  display: flex !important;
+  flex-direction: column;
+}
+:has(> * > :first-child > * > * > img.wcdb-show-photo) > * {
+  flex: 1 1 auto;
+  height: auto !important;
+}
+:has(> :first-child > * > * > img.wcdb-show-photo) {
+  display: flex !important;
+  flex-direction: column;
+}
+:has(> :first-child > * > * > img.wcdb-show-photo) > :first-child {
+  position: relative;
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 380px;
+  margin: 0 !important;
+}
+@media (min-width: 768px) {
+  :has(> :first-child > * > * > img.wcdb-show-photo) > :first-child { min-height: 0; }
+}
+img.wcdb-show-photo {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+}
+:has(> :first-child > * > * > img.wcdb-show-photo) > :nth-child(2) {
+  position: relative;
+  margin-top: -40px !important;
+}
+
+/* ── The show hero: ONE height for every show (desktop) ─────────────────────
+ * The photo spans the four text blocks beside it, so fixing each block's height
+ * fixes the photo too: 252 + 130 + 40 + 185 = 607px for every show. The blocks'
+ * text is clamped to fit (heroTitle / heroDesc 2 lines, heroHost 1 line, at most
+ * 2 airings), and the heights are the measured worst cases (2-line name AND
+ * description; two airings). A block's painted card is stretched to its fixed
+ * height (the card wraps the fixed-height wrapper), so a short block leaves
+ * card colour, not a page-background gap.
+ * Hooks: the sections' anchorIds (seed-wcdb-public-pages.mjs, show page).
+ * Below md the blocks stack under the photo and size to their content. */
+@media (min-width: 768px) {
+  #hero-identity { height: 252px; }
+  #hero-airs     { height: 130px; }
+  #hero-next     { height: 40px; }
+  #hero-record   { height: 185px; }
+  :is(#hero-identity, #hero-airs, #hero-next, #hero-record) { overflow: hidden; }
+  /* The id is on the section's INNER wrapper (header row + content); the painted
+   * card wraps it, so its fixed height already sizes the card. Stretch only the
+   * content: stretching the header row too pushed the content out of view. */
+  :is(#hero-identity, #hero-airs, #hero-next, #hero-record) > :last-child { height: 100%; }
+  /* The identity and next-on-air blocks end in a hairline (heroRule); stretch
+   * their card so the rule sits at the foot of the fixed block, not under the
+   * text with the spare space below it. */
+  :is(#hero-identity, #hero-next) > :last-child .grid { display: flex !important; flex-direction: column; flex: 1 1 auto; }
+  :is(#hero-identity, #hero-next) > :last-child .grid > * { flex: 1 1 auto; }
+}

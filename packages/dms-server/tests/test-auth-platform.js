@@ -166,7 +166,9 @@ async function main() {
     await post('umgr@t', { type: 'group', target: 'Viewers', project: 'siteA', heading: 'g1', ...A });
     assert.ok((await inbox('viewer@t')).includes('g1'));
     await refused(post('umgr@t', { type: 'group', target: 'siteA Admin', project: 'siteA', heading: 'g2', ...A }));
-    await refused(post('umgr@t', { type: 'group', target: 'Viewers', project: 'siteA', heading: 'g3' }), /authority/); // no auth row named
+    await refused(post('umgr@t', { type: 'group', target: 'Viewers', heading: 'g3' }), /authority|not found/); // no site named
+    await post('umgr@t', { type: 'group', target: 'Viewers', project: 'siteA', heading: 'g3b' });       // `project` names it (gap 15)
+    assert.ok((await inbox('viewer@t')).includes('g3b'));
   });
   await t('to a group: a level alone sends nothing', async () => {
     await refused(post('viewer@t', { type: 'group', target: 'Viewers', project: 'siteA', heading: 'g4' }));
@@ -178,8 +180,10 @@ async function main() {
     await refused(post('gmgr@t', { type: 'project', project: 'siteA', heading: 'p2', ...A }));
     await refused(post('viewer@t', { type: 'project', project: 'siteA', heading: 'p3' }));
   });
-  await t('to a project with no auth row named: refused', async () => {
-    await refused(post('c0@t', { type: 'project', project: 'siteC', heading: 'p4' }));
+  await t('to a project, named by `project` alone: judged on that site\'s row as with `app`', async () => {
+    await refused(post('viewer@t', { type: 'project', project: 'siteA', heading: 'p4' }));
+    await post('umgr@t', { type: 'project', project: 'siteA', heading: 'p5' });
+    assert.ok((await inbox('target@t')).includes('p5'));
   });
   await t('to all: AVAIL members only', async () => {
     await refused(post('old10@t', { type: 'all', heading: 'a1' }));

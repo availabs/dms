@@ -154,10 +154,10 @@ const groupSample = (variant, { box, wrapper1, wrapper2, note }) => section(6, `
     <p class="mt-2 text-caption text-ink-muted">wrapper1 ${code(wrapper1)}<br>wrapper2 ${code(wrapper2)}</p>`);
 
 export const GROUP_VARIANTS = [
-  ['header', { box: 'p-2', wrapper1: 'w-full border-b border-line bg-surface', wrapper2: 'mr-auto w-full max-w-6xl px-8 py-10', align: 'left-aligned · cap', note: 'Unboxed: no shadow or radius; sits on the page background. Page titles, heroes.' }],
-  ['content', { box: 'rounded-card border border-line bg-surface p-4 shadow-card', wrapper1: 'w-full py-6', wrapper2: 'mr-auto w-full max-w-6xl px-5', align: 'left-aligned · cap', note: 'The page body. Sections carry their own boxed chrome on the grid.' }],
+  ['header', { box: 'p-2', wrapper1: 'w-full border-b border-line bg-surface', wrapper2: 'mr-auto in-data-[dms-sidenav=none]:ml-auto w-full max-w-6xl px-8 py-10', align: 'beside the side nav; centred without one · cap', note: 'Unboxed: no shadow or radius; sits on the page background. Page titles, heroes.' }],
+  ['content', { box: 'rounded-card border border-line bg-surface p-4 shadow-card', wrapper1: 'w-full py-6', wrapper2: 'mr-auto in-data-[dms-sidenav=none]:ml-auto w-full max-w-6xl px-5', align: 'beside the side nav; centred without one · cap', note: 'The page body. Sections carry their own boxed chrome on the grid.' }],
   ['auth', { box: 'mx-auto max-w-xs rounded-card border border-line bg-surface p-4 shadow-card', wrapper1: 'flex w-full flex-1 bg-surface-alt p-6', wrapper2: 'mx-auto flex w-full max-w-md flex-col justify-center', align: 'centred (intentional)', note: 'Sign-in and sign-up: one boxed column, centred. The only centred band.' }],
-  ['footer', { box: 'border-t border-line p-2', wrapper1: 'w-full border-t border-line bg-surface-alt', wrapper2: 'mr-auto w-full max-w-6xl px-8 py-6', align: 'left-aligned · cap', note: 'The bottom band: flat, quieter contrast.' }],
+  ['footer', { box: 'border-t border-line p-2', wrapper1: 'w-full border-t border-line bg-surface-alt', wrapper2: 'mr-auto in-data-[dms-sidenav=none]:ml-auto w-full max-w-6xl px-8 py-6', align: 'beside the side nav; centred without one · cap', note: 'The bottom band: flat, quieter contrast.' }],
 ];
 
 export function layoutsHtml(name) {
@@ -185,7 +185,7 @@ export function layoutsHtml(name) {
       contentGroup(GROUP_VARIANTS.map(([v, o]) => groupSample(v, o)), { title: 'LayoutGroup variants' }),
       contentGroup([section(12, `
     <h3 class="${CLS.h3}">LayoutGroup wrapper classes</h3>
-    <p class="mt-1 text-small text-ink-muted">The class strings the theme's layoutGroup styles will carry. Product bands use mr-auto so they hug the side nav; only auth centres with mx-auto.</p>
+    <p class="mt-1 text-small text-ink-muted">The class strings the theme's layoutGroup styles will carry. Product bands use mr-auto so they hug the side nav, and in-data-[dms-sidenav=none]:ml-auto so they centre when a layout has none (the page marks its root data-dms-sidenav). Auth always centres with mx-auto.</p>
     <div class="mt-4">
 ${table(['Variant', 'wrapper1', 'wrapper2', 'Alignment'], GROUP_VARIANTS.map(([v, o]) => [code(v), code(o.wrapper1), code(o.wrapper2), o.align]), 'data-wrapper-table')}
     </div>`), section(12, `
@@ -193,7 +193,7 @@ ${table(['Variant', 'wrapper1', 'wrapper2', 'Alignment'], GROUP_VARIANTS.map(([v
     <p class="mt-1 text-small text-ink-muted">Inside a LayoutGroup the section grid takes sectionArray.layouts.centered, or layouts.fullwidth when the author sets the group's Full Width to show.</p>
     <div class="mt-4">
 ${table(['group.full_width', 'Class applied', 'Result'], [
-    [code("'off' (default)"), code('layouts.centered: mr-auto max-w-6xl'), 'Sections capped at the brand width, left-aligned'],
+    [code("'off' (default)"), code('layouts.centered: mr-auto in-data-[dms-sidenav=none]:ml-auto max-w-6xl'), 'Sections capped at the brand width, beside the side nav (centred with none)'],
     [code("'show'"), code("layouts.fullwidth: ''"), 'Sections fill the band: maps, wide tables'],
   ], 'data-section-width')}
     </div>`), section(12, `
@@ -229,7 +229,7 @@ ${table(['Setting', 'Value', 'Theme key'], [
     ['container', code(`w-full grid grid-cols-${GRID.size} gap-0`), code('…container')],
     ['sizes', GRID.spans.map((n) => code(String(n))).join(' '), code('…sizes')],
     ['defaultSize', code(String(GRID.size)), code('…defaultSize')],
-    ['centered', code('mr-auto max-w-6xl'), code('…layouts.centered')],
+    ['centered', code('mr-auto in-data-[dms-sidenav=none]:ml-auto max-w-6xl'), code('…layouts.centered')],
     ['sectionPadding', code('p-3'), code('…sectionPadding')],
     ['gutter', 'section padding (gap-0); the border, radius and background sit on the inner box', code('…defaultPaddingStep')],
   ])}

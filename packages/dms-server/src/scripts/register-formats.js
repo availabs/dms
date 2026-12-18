@@ -73,6 +73,36 @@ function loadRows(o) {
   return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'inherit'] }));
 }
 
+/**
+ * What differs between two `authRules` values (`{ <kind>: { owner, ops: { <op>: rule }, escape, … } }`), one line
+ * per changed operation or setting, before → after.
+ * @param {object|string|null} before - stored
+ * @param {object|string|null} after - from the format files
+ * @returns {string[]} lines like `      note.ops.create: ["create-note"] → {"blank":true}`
+ */
+function ruleChanges(before, after) {
+  const parse = (v) => { try { return (typeof v === 'string' ? JSON.parse(v) : v) || {}; } catch (e) { return {}; } };
+  const show = (v) => (v === undefined ? '(none)' : JSON.stringify(v));
+  const keys = (x, y) => [...new Set([...Object.keys(x || {}), ...Object.keys(y || {})])].sort();
+  const lines = [];
+  const b = parse(before);
+  const a = parse(after);
+  for (const kind of keys(b, a)) {
+    for (const key of keys(b[kind], a[kind])) {
+      const was = b[kind] && b[kind][key];
+      const is = a[kind] && a[kind][key];
+      if (key === 'ops') {
+        for (const op of keys(was, is)) {
+          if (JSON.stringify((was || {})[op]) !== JSON.stringify((is || {})[op])) lines.push(`      ${kind}.ops.${op}: ${show((was || {})[op])} → ${show((is || {})[op])}`);
+        }
+      } else if (JSON.stringify(was) !== JSON.stringify(is)) {
+        lines.push(`      ${kind}.${key}: ${show(was)} → ${show(is)}`);
+      }
+    }
+  }
+  return lines;
+}
+
 async function main() {
   const o = parseArgs();
   process.env.DMS_DB_ENV = o.db;
@@ -93,12 +123,16 @@ async function main() {
     const h = have.get(type);
     if (!h) { changes.push(`  + ${type}`); continue; }
     const diff = COLS.filter(c => canonical(h[c]) !== canonical(w[c]));
-    if (diff.length) changes.push(`  ~ ${type}  (${diff.join(', ')})`); else same++;
+    if (!diff.length) { same++; continue; }
+    changes.push(`  ~ ${type}  (${diff.join(', ')})`);
+    // the rules are what a change is usually about: show each operation that changes, before and after
+    if (diff.includes('authRules')) changes.push(...ruleChanges(h.authRules, w.authRules));
   }
   // --merge: add and update only (a plugin's rows beside the core set); nothing is removed
   if (!o.merge) for (const type of have.keys()) if (!want.has(type)) changes.push(`  - ${type}`);
+  if (!have.size) console.log(`  nothing is registered for ${o.app} yet, so every row is new\n`);
   console.log(`  already current   ${same}`);
-  console.log(`  to write          ${changes.filter(c => !c.startsWith('  - ')).length}`);
+  console.log(`  to write          ${changes.filter(c => /^  [+~] /.test(c)).length}`);
   console.log(`  to remove         ${changes.filter(c => c.startsWith('  - ')).length}`);
   for (const c of changes) console.log(c);
 

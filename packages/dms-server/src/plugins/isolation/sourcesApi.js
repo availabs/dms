@@ -36,13 +36,23 @@ async function viewOf(db, viewId) {
 /** Whether `plugin` owns the source (stamped when it created it) and so may write its views. */
 const ownsSource = (plugin, sourceMetadata) => parse(sourceMetadata).dms_plugin === plugin;
 
+async function tableExists(db, v) {
+  const rows = db.type === 'postgres'
+    ? rowsOf(await db.query(`SELECT 1 FROM information_schema.tables WHERE table_schema = $1 AND table_name = $2`, [v.table_schema || 'public', v.table_name]))
+    : rowsOf(await db.query(`SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = $1`, [v.table_name]));
+  return rows.length > 0;
+}
+
 async function access(db, spec, viewId, write) {
   const v = await viewOf(db, viewId);
   const own = ownsSource(spec.name, v.source_metadata);
   if (!own && (write || !spec.sourcesRead.includes(v.source_name))) {
     throw bad(write ? `view ${viewId} is not one of ${spec.name}'s sources` : `view ${viewId}: ${spec.name} has not declared it reads "${v.source_name}"`, 403);
   }
-  if (!v.table_name) throw bad(`view ${viewId} has no table yet`, 409);
+  // A new view can name a table that isn't made yet (createDamaView fills in a default name): say so here, as for a
+  // view naming none, rather than let the query fail in the database adapter, which logs it as a server error
+  // (stage4-app-platform-gaps.md: the "no such table" line at a plugin's first start).
+  if (!v.table_name || !(await tableExists(db, v))) throw bad(`view ${viewId} has no table yet`, 409);
   if (write && db.type === 'postgres' && spec.isolated && !(await PG.isOwnedTable(db, spec.name, v.table_schema, v.table_name))) {
     throw bad(`view ${viewId}'s table is not a table the server owns for ${spec.name} (create or adopt it through host.tables)`, 409);
   }

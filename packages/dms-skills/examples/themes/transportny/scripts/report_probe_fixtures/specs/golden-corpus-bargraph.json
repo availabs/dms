@@ -1,0 +1,33 @@
+{
+  "title": "Golden Corpus - Bar Graph",
+  "description": "Golden-corpus representative page for BarGraph (report_probe.mjs batch mode). Kept live intentionally, not disposable — see report-probe-expect-and-golden-corpus.md.",
+  "graphs": [
+    {
+      "key": "overview",
+      "title": "Speed by Day of Week",
+      "graphType": "BarGraph",
+      "measure": "speed",
+      "resolution": "weekday",
+      "comparisonMode": "plain",
+      "why": "Golden-corpus representative for the BarGraph code path."
+    }
+  ],
+  "routes": [
+    {
+      "id": "nb",
+      "route_id": 2195805,
+      "name": "NY-9D Northbound",
+      "startDate": "2025-01-01",
+      "endDate": "2025-02-28",
+      "graphs": ["overview"]
+    },
+    {
+      "id": "sb",
+      "route_id": 2195804,
+      "name": "NY-9D Southbound",
+      "startDate": "2025-01-01",
+      "endDate": "2025-02-28",
+      "graphs": ["overview"]
+    }
+  ]
+}

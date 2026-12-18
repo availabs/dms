@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scale Filter — MitigateNY</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'mny-900': '#2D3E4C', 'mny-700': '#37576B', 'mny-400': '#6D96AE',
+            'mny-200': '#C5D7E0', 'mny-100': '#E0EBF0', 'mny-50': '#F3F8F9',
+            'mny-y700': '#EAAD43', 'mny-y500': '#F1CA87', 'mny-y50': '#FCF6EC',
+          },
+          fontFamily: {
+            display: ['"Oswald"', 'sans-serif'],
+            proxima: ['"Source Sans 3"', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+  <link rel="stylesheet" href="../../theme/index.css.additions">
+  <style>
+    /* As avl-graph.css: bars draw at 0.75 fill-opacity, full on hover. */
+    rect.bar { fill-opacity: .75; }
+    rect.bar:hover { fill-opacity: 1; }
+    /* Review scaffolding — never ships. */
+    .review-note { border: 1.5px dashed #B0369A; background: #FBF1F9; }
+  </style>
+</head>
+<!--
+  ============================================================================
+  SCALE FILTER — the BarGraph quick-crop control (graph_new `showScaleFilter`).
+  ============================================================================
+  Live target : county template, page 1300806 (`the_risk/natural_hazards`), the four
+                stacked bar graphs at the bottom: loss by year (2736924), loss by month
+                (2736926), last 5 years – events (2736927), last 5 years – damage (2736928).
+  Data        : the sections' own cached rows (element-data.data), read 2026-10-06.
+  Task        : src/dms/planning/tasks/completed/bargraph-scale-filter-log-stops.md
+  Theme port  : mny theme → avlGraph.styles[default].scaleFilter* tokens. Direction A
+                is the one ported; B and C are kept here for review.
+-->
+<body class="min-h-screen font-proxima text-mny-700"
+      style="background-color:#F4F4F4;background-image:linear-gradient(0deg,rgba(244,244,244,0.96),rgba(244,244,244,0.96)),url('../../assets/mny/topolines.png');background-size:500px;">
+
+<main class="max-w-[1440px] mx-auto md:px-4 xl:px-[64px] py-10">
+
+  <header data-dms="layoutGroup" class="mb-8">
+    <p class="font-display text-[12px] font-[500] uppercase tracking-wider text-mny-400">LHMP · Natural hazards · Graph controls</p>
+    <h1 class="font-display text-[36px] font-[500] uppercase leading-none text-mny-900 mt-2">Scale filter</h1>
+    <p class="text-[16px] leading-[1.6] max-w-[780px] mt-4">The quick-pick control above the dollar bar graphs. One outlier year (2012, $332M) flattens every other bar, so the control crops the value axis to show the smaller ones. The stops are spaced <b>evenly in orders of magnitude</b> between the tallest bar and the smallest one, rounded to 1, 2 or 5 × 10ⁿ, and each button names the value it crops to.</p>
+  </header>
+
+  <!-- ================================================================
+       01 — BEFORE
+       ================================================================ -->
+  <section data-dms="layoutGroup" class="mb-12">
+    <h2 class="font-display text-[24px] font-[500] uppercase leading-none text-mny-900 mb-4">01 · Today</h2>
+    <div data-dms="section" class="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-6 items-start">
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <div id="before-ctrl"></div>
+        <div id="before-chart"></div>
+      </div>
+      <div class="review-note rounded-[8px] p-4 text-[13px] leading-[1.5]">
+        <p class="font-display text-[11px] uppercase tracking-wider text-[#B0369A] mb-2">What's wrong</p>
+        <ul class="list-disc pl-4 space-y-1.5">
+          <li><b>75% and 50% are the same picture as Max.</b> They crop to $249M and $166M; every bar but 2012 still sits on the floor.</li>
+          <li><b>5% ($16.6M)</b> is the only useful stop, and still hides everything under ~$1M (16 of 29 years).</li>
+          <li><b>Percent labels</b> say nothing about what's shown. The axis top is $16,585,091.</li>
+          <li><b>Cut bars run past the plot</b> into the margin and stop at the SVG edge, so they read as "just reaches the top".</li>
+          <li>The <code>mny</code> theme's scale tokens are never read: the control is grey text with a currentColor border.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       02 — CONTROL DIRECTIONS
+       ================================================================ -->
+  <section data-dms="layoutGroup" class="mb-12">
+    <h2 class="font-display text-[24px] font-[500] uppercase leading-none text-mny-900 mb-1">02 · Control</h2>
+    <p class="text-[14px] mb-5">Loss by year, same data. Click any stop. All three use the cut-bar treatment from §03 (A).</p>
+    <div data-dms="section" class="grid grid-cols-1 gap-6">
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-3">A · Track <span class="ml-2 px-2 py-[2px] rounded-full bg-mny-y50 text-[#8a5a00] border border-mny-y700 text-[10px] tracking-wider">Recommended · ported</span></p>
+        <div id="a-ctrl"></div>
+        <div id="a-chart"></div>
+        <p class="text-[12px] text-mny-400 mt-2">The same pill track as the redesign's <i>To scale | ×10 steps</i> switch (natural-hazards.html), so the page has one scale control style. It sits top-right, out of the reading line of the chart, with an Oswald "Scale" lead-in that ties to the copy above the graph ("Use the scale feature…").</p>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-3">B · Track + magnifier glyphs</p>
+        <div id="b-ctrl"></div>
+        <div id="b-chart"></div>
+        <p class="text-[12px] text-mny-400 mt-2">A, plus a three-bar glyph per stop showing how far that crop zooms in. Explains itself to a first-time reader; costs width and needs an icon per state.</p>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-3">C · Segmented (the existing mny tokens)</p>
+        <div id="c-ctrl"></div>
+        <div id="c-chart"></div>
+        <p class="text-[12px] text-mny-400 mt-2">The <code>scaleWrapper / scaleItem / scaleItemActive / scaleItemInActive</code> strings already in the mny theme, wired as-is, with value labels. Square Oswald segments; heavier than the rest of the page's chart chrome.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       03 — CUT BARS
+       ================================================================ -->
+  <section data-dms="layoutGroup" class="mb-12">
+    <h2 class="font-display text-[24px] font-[500] uppercase leading-none text-mny-900 mb-1">03 · Cut bars</h2>
+    <p class="text-[14px] mb-5">Cropped to $2M. Bars taller than the crop are clipped at the top of the plot and marked as cut, so they don't read as exactly $2M. The tooltip still gives the true value.</p>
+    <div data-dms="section" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">A · Torn edge <span class="ml-2 px-2 py-[2px] rounded-full bg-mny-y50 text-[#8a5a00] border border-mny-y700 text-[10px] tracking-wider">Recommended · ported</span></p>
+        <div id="m-tear"></div>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">B · Break slashes</p>
+        <div id="m-slash"></div>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">C · Clip only</p>
+        <div id="m-clip"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       04 — THE FOUR GRAPHS, DIRECTION A
+       ================================================================ -->
+  <section data-dms="layoutGroup" class="mb-12">
+    <h2 class="font-display text-[24px] font-[500] uppercase leading-none text-mny-900 mb-1">04 · All four graphs</h2>
+    <p class="text-[14px] mb-5">Direction A with each graph's own stops. The stops come from the data, so every county gets its own.</p>
+    <div data-dms="section" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">Loss by year · spread 36,856×</p>
+        <div id="f-year-ctrl"></div><div id="f-year"></div>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">Loss by month · spread 1,580×</p>
+        <div id="f-month-ctrl"></div><div id="f-month"></div>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">Last 5 years – damage · spread 101×</p>
+        <div id="f-d5-ctrl"></div><div id="f-d5"></div>
+      </div>
+      <div class="bg-white rounded-[12px] shadow-sm p-4">
+        <p class="font-display text-[12px] uppercase tracking-wider text-mny-400 mb-2">Last 5 years – events · spread 2.6×</p>
+        <div id="f-e5-ctrl"></div><div id="f-e5"></div>
+        <p class="review-note rounded-[6px] p-2 mt-2 text-[12px]">No control: the largest year has 2.6× the events of the smallest, so every bar is already readable at full scale and no crop reveals anything. (Below 10× spread the control hides itself; a chart saved cropped still shows it, so it can be reset.)</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="tip" class="fixed z-50 pointer-events-none bg-white rounded-[6px] shadow-md border border-mny-100 px-3 py-2 text-[12px] opacity-0"></div>
+
+<script>
+// ================================================================== data
+// Cached rows of the four live sections (element-data.data), stacked by hazard.
+const DATA = {"year":{"bars":[{"index":"1996","Extreme Cold":0.0,"Lightning":11700000.0,"Flooding":8760000.0,"Tornado":3340000.0,"Wind":71000.0,"Snowstorm":27000.0},{"index":"1997","Extreme Cold":0.0,"Drought":200000.0,"Wind":90000.0,"Snowstorm":0.0},{"index":"1998","Drought":0.0,"Hurricane":30000.0,"Ice Storm":0.0,"Wind":65000.0,"Snowstorm":0.0},{"index":"1999","Drought":0.0,"Ice Storm":0.0,"Flooding":0.0,"Wind":144760.0,"Snowstorm":0.0},{"index":"2000","Extreme Cold":0.0,"Hail":0.0,"Hurricane":8121962.85,"Ice Storm":0.0,"Lightning":1170000.0,"Flooding":2300000.0,"Tornado":250000.0,"Wind":50000.0,"Snowstorm":0.0,"null":0.0},{"index":"2001","Drought":0.0,"Hail":0.0,"Extreme Heat":0.0,"Ice Storm":0.0,"Wind":0.0,"Snowstorm":0.0},{"index":"2002","Ice Storm":15000.0,"Lightning":300000.0,"Flooding":50000.0,"Wind":17000.0,"Snowstorm":0.0},{"index":"2003","Hurricane":373289.08,"Flooding":500000.0,"Tornado":100000.0,"Wind":150000.0,"Snowstorm":420000.0},{"index":"2004","Extreme Cold":20000.0,"Hail":0.0,"Hurricane":38209935.09,"Flooding":570000.0,"Wind":85000.0,"Snowstorm":50000.0},{"index":"2005","Extreme Cold":0.0,"Hail":0.0,"Hurricane":13075667.68,"Lightning":10000.0,"Flooding":65000.0,"Wind":102000.0,"Snowstorm":110000.0},{"index":"2006","Hail":0.0,"Extreme Heat":0.0,"Hurricane":111749100.42,"Wind":18000.0,"Snowstorm":0.0},{"index":"2007","Hail":0.0,"Hurricane":614982.97,"Ice Storm":0.0,"Flooding":0.0,"Wind":7000.0,"Snowstorm":0.0},{"index":"2008","Hail":0.0,"Flooding":5000.0,"Wind":33000.0,"Snowstorm":0.0},{"index":"2009","Hail":0.0,"Flooding":32000.0,"Tornado":0.0,"Wind":43000.0,"Snowstorm":0.0,"null":0.0},{"index":"2010","Hail":0.0,"Wind":9000.0,"Snowstorm":0.0},{"index":"2011","Hail":0.0,"Extreme Heat":0.0,"Hurricane":8088936.55,"Flooding":95000.0,"Wind":111000.0,"Snowstorm":0.0},{"index":"2012","Extreme Heat":0.0,"Hurricane":331593820.69,"Flooding":90000.0,"Wind":18000.0,"Snowstorm":0.0},{"index":"2013","Hail":1195000.0,"Flooding":15000.0,"Wind":2000.0,"Snowstorm":0.0},{"index":"2014","Hail":0.0,"Flooding":480000.0,"Tornado":10000.0,"Wind":40000.0,"Snowstorm":0.0},{"index":"2015","Hail":1000.0,"Wind":11000.0,"Snowstorm":0.0},{"index":"2016","Wind":17000.0},{"index":"2017","Flooding":50000.0,"Wind":79000.0,"Snowstorm":6800.0},{"index":"2018","Hail":20000.0,"Flooding":25000.0,"Tornado":0.0,"Wind":255000.0,"Snowstorm":250000.0},{"index":"2019","Wind":185000.0,"Snowstorm":0.0},{"index":"2020","Hail":5000.0,"Flooding":10000.0,"Wind":150000.0,"Snowstorm":0.0},{"index":"2021","Hail":0.0,"Hurricane":3650336.52,"Ice Storm":0.0,"Flooding":51000.0,"Wind":104800.0,"Snowstorm":0.0},{"index":"2022","Extreme Cold":0.0,"Wind":37500.0,"Snowstorm":0.0},{"index":"2023","Hail":0.0,"Flooding":20000.0,"Tornado":200000.0,"Wind":56250.0,"Snowstorm":0.0},{"index":"2024","Drought":0.0,"Hail":0.0,"Wind":84000.0,"Snowstorm":0.0}],"keys":["Extreme Cold","Lightning","Flooding","Tornado","Wind","Snowstorm","Drought","Hurricane","Ice Storm","Hail",null,"Extreme Heat"],"isDollars":true},"month":{"bars":[{"index":"Jan","Extreme Cold":20000.0,"Extreme Heat":0.0,"Ice Storm":0.0,"Flooding":8700000.0,"Wind":0.0,"Snowstorm":437000.0},{"index":"Feb","Ice Storm":0.0,"Wind":160000.0,"Snowstorm":50000.0},{"index":"Mar","Extreme Cold":0.0,"Extreme Heat":0.0,"Ice Storm":0.0,"Flooding":85000.0,"Wind":28000.0,"Snowstorm":336800.0},{"index":"April","Drought":0.0,"Hail":0.0,"Hurricane":13075667.68,"Flooding":0.0,"Tornado":200000.0,"Wind":23000.0,"Snowstorm":0.0},{"index":"May","Extreme Cold":0.0,"Hail":1215000.0,"Hurricane":3646897.94,"Flooding":50000.0,"Tornado":0.0,"Wind":294000.0,"Snowstorm":0.0,"null":0.0},{"index":"Jun","Hail":0.0,"Hurricane":117054982.97,"Flooding":15000.0,"Tornado":250000.0,"Wind":211100.0},{"index":"Jul","Extreme Cold":0.0,"Hail":6000.0,"Extreme Heat":0.0,"Hurricane":373289.08,"Lightning":210000.0,"Flooding":570000.0,"Tornado":110000.0,"Wind":425500.0,"null":0.0},{"index":"Aug","Drought":200000.0,"Hail":0.0,"Extreme Heat":0.0,"Hurricane":28088936.55,"Lightning":12920000.0,"Flooding":1852000.0,"Tornado":0.0,"Wind":386500.0},{"index":"Sep","Extreme Cold":0.0,"Drought":0.0,"Hail":0.0,"Hurricane":21650336.52,"Lightning":50000.0,"Flooding":610000.0,"Tornado":3340000.0,"Wind":149680.0},{"index":"Oct","Extreme Cold":0.0,"Hurricane":331593820.69,"Flooding":151000.0,"Wind":76000.0,"Snowstorm":0.0},{"index":"Nov","Drought":0.0,"Hurricane":24100.42,"Ice Storm":15000.0,"Flooding":55000.0,"Wind":218530.0,"Snowstorm":0.0},{"index":"Dec","Extreme Cold":0.0,"Drought":0.0,"Hail":0.0,"Flooding":1030000.0,"Wind":63000.0,"Snowstorm":40000.0}],"keys":["Extreme Cold","Extreme Heat","Ice Storm","Flooding","Wind","Snowstorm","Drought","Hail","Hurricane","Tornado",null,"Lightning"],"isDollars":true},"d5":{"bars":[{"index":"2020","Hail":5000.0,"Flooding":10000.0,"Wind":150000.0,"Snowstorm":0.0},{"index":"2021","Hail":0.0,"Hurricane":3650336.52,"Ice Storm":0.0,"Flooding":51000.0,"Wind":104800.0,"Snowstorm":0.0},{"index":"2022","Extreme Cold":0.0,"Wind":37500.0,"Snowstorm":0.0},{"index":"2023","Hail":0.0,"Flooding":20000.0,"Tornado":200000.0,"Wind":56250.0,"Snowstorm":0.0},{"index":"2024","Drought":0.0,"Hail":0.0,"Wind":84000.0,"Snowstorm":0.0}],"keys":["Hail","Flooding","Wind","Snowstorm","Hurricane","Ice Storm","Extreme Cold","Tornado","Drought"],"isDollars":true},"e5":{"bars":[{"index":"2020","Hail":6.0,"Flooding":1.0,"Wind":18.0,"Snowstorm":1.0},{"index":"2021","Hail":1.0,"Hurricane":4.0,"Ice Storm":1.0,"Flooding":8.0,"Wind":30.0,"Snowstorm":2.0},{"index":"2022","Extreme Cold":1.0,"Wind":15.0,"Snowstorm":2.0},{"index":"2023","Hail":3.0,"Flooding":1.0,"Tornado":1.0,"Wind":23.0,"Snowstorm":3.0},{"index":"2024","Drought":2.0,"Hail":1.0,"Wind":17.0,"Snowstorm":2.0}],"keys":["Hail","Flooding","Wind","Snowstorm","Hurricane","Ice Storm","Extreme Cold","Tornado","Drought"],"isDollars":false}};
+const PALETTE = ["#D72638","#007F5F","#F8A100","#38BFA7","#8F2D56","#E2C044","#6A4C93","#A8C686","#FF5D73","#5296A5","#CC5803","#F4B6C2","#6D597A","#2E294E","#D4A373","#73C2FB","#FFDD67","#845EC2","#F96167","#4B88A2"];
+
+// ================================================================== stops
+// Mirrors graph_new/components/utils.js getScaleFilterStops.
+function niceCandidates(v) {
+  const e = Math.floor(Math.log10(v)), out = [];
+  for (let k = e - 1; k <= e + 1; k++) for (const m of [1, 2, 5]) out.push(m * 10 ** k);
+  return out;
+}
+function stopsFor(chart, count = 3) {
+  let peak = 0, floor = Infinity;
+  for (const b of chart.bars) {
+    const h = chart.keys.reduce((a, k) => a + Math.max(0, +b[k] || 0), 0);
+    if (h > 0) { peak = Math.max(peak, h); floor = Math.min(floor, h); }
+  }
+  if (!(peak > 0) || peak / floor < 10) return { peak, stops: [] };
+  const stops = []; let ceiling = peak;
+  for (let k = 1; k <= count; k++) {
+    const raw = peak * (floor / peak) ** (k / (count + 1));
+    const pick = niceCandidates(raw).filter(c => c < ceiling && c >= floor)
+      .sort((a, b) => Math.abs(Math.log(a / raw)) - Math.abs(Math.log(b / raw)))[0];
+    if (pick !== undefined) { stops.push(pick); ceiling = pick; }
+  }
+  return { peak, stops };
+}
+// Mirrors graph_new/utils.js getCompactFormatFunc.
+function compact(n, dollars) {
+  const r = +(+n).toPrecision(3);
+  const u = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']].find(([d]) => Math.abs(r) >= d);
+  const s = u ? `${+(r / u[0]).toPrecision(3)}${u[1]}` : `${r}`;
+  return dollars ? `$${s}` : s;
+}
+const intFmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+// ================================================================== chart
+// A stacked bar chart drawn like avl-graph's BarGraph: margin 20/20/50/100, height 300,
+// palette by series order, 0.75 fill-opacity, ~10 value ticks, legend at the bottom.
+function tickStep(span, count) {
+  const step0 = span / count, p = 10 ** Math.floor(Math.log10(step0)), e = step0 / p;
+  return p * (e >= Math.sqrt(50) ? 10 : e >= Math.sqrt(10) ? 5 : e >= Math.sqrt(2) ? 2 : 1);
+}
+let CLIP = 0;
+function drawChart(host, chart, { crop = null, marker = 'tear', overrun = false } = {}) {
+  const W = host.clientWidth || 800, H = 300, M = { t: 20, r: 20, b: 50, l: 100 };
+  const w = W - M.l - M.r, h = H - M.t - M.b;
+  const totals = chart.bars.map(b => chart.keys.reduce((a, k) => a + (+b[k] || 0), 0));
+  const top = crop ?? Math.max(...totals);
+  const y = v => h - (v / top) * h;
+  const step = w / chart.bars.length, bw = step * 0.86;
+  const ts = tickStep(top, 10), ticks = [];
+  for (let v = 0; v <= top + ts * 1e-9; v += ts) ticks.push(v);
+  const fmt = v => chart.isDollars ? `$${intFmt.format(v)}` : intFmt.format(v);
+  const id = `clip${++CLIP}`;
+  let svg = `<svg width="${W}" height="${H}" class="block" style="font-family:'Source Sans 3',sans-serif">`;
+  svg += `<g transform="translate(${M.l},${M.t})">`;
+  // value axis + gridlines (mny chartDefaults: mny-400 11px/600 ticks, mny-100 rule)
+  for (const v of ticks) svg += `<line x1="0" x2="${w}" y1="${y(v)}" y2="${y(v)}" stroke="#2D3E4C" stroke-opacity=".12"/><text x="-8" y="${y(v)}" dy=".32em" text-anchor="end" font-size="11" font-weight="600" fill="#6D96AE">${fmt(v)}</text>`;
+  svg += `<line x1="0" x2="0" y1="0" y2="${h}" stroke="#E0EBF0" stroke-width="2"/><line x1="0" x2="${w}" y1="${h}" y2="${h}" stroke="#E0EBF0" stroke-width="2"/>`;
+  // bars
+  if (!overrun && crop != null) svg += `<clipPath id="${id}"><rect x="0" y="0" width="${w}" height="${h}"/></clipPath>`;
+  svg += `<g ${!overrun && crop != null ? `clip-path="url(#${id})"` : ''}>`;
+  chart.bars.forEach((b, i) => {
+    let acc = 0; const x = i * step + (step - bw) / 2;
+    chart.keys.forEach((k, ki) => {
+      const v = +b[k] || 0; if (!(v > 0)) return;
+      const y0 = y(acc), y1 = y(acc + v); acc += v;
+      svg += `<rect class="bar" data-i="${i}" x="${x}" y="${y1}" width="${bw}" height="${y0 - y1}" fill="${PALETTE[ki % PALETTE.length]}"/>`;
+    });
+  });
+  svg += `</g>`;
+  // cut-bar markers
+  if (!overrun && crop != null && marker !== 'clip') chart.bars.forEach((b, i) => {
+    if (!(totals[i] > crop)) return;
+    const x = i * step + (step - bw) / 2;
+    if (marker === 'tear') {
+      // A zigzag "tear" in the page colour, 7px under the cut, with a 2px gap above it.
+      const n = Math.max(2, Math.round(bw / 6)), seg = bw / n; let d = `M${x},7`;
+      for (let s = 1; s <= n; s++) d += ` L${x + seg * s - seg / 2},${s % 2 ? 3.5 : 10.5} L${x + seg * s},7`;
+      svg += `<path d="${d}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" pointer-events="none"/>`;
+    } else if (marker === 'slash') {
+      svg += `<path d="M${x - 1},11 L${x + bw + 1},5 M${x - 1},16 L${x + bw + 1},10" stroke="#fff" stroke-width="2" pointer-events="none"/>`;
+    }
+  });
+  // category axis
+  const every = chart.bars.length > 14 ? 3 : 1;
+  chart.bars.forEach((b, i) => {
+    if (i % every) return;
+    svg += `<text x="${i * step + step / 2}" y="${h + 16}" text-anchor="middle" font-size="11" font-weight="600" fill="#6D96AE">${b.index}</text>`;
+  });
+  svg += `</g></svg>`;
+  // legend
+  let lg = `<div class="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1 text-[12px]">`;
+  chart.keys.forEach((k, ki) => { lg += `<span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-[2px]" style="background:${PALETTE[ki % PALETTE.length]};opacity:.75"></span>${k}</span>`; });
+  host.innerHTML = svg + lg + `</div>`;
+  // tooltip: true values, cut or not
+  const tip = document.getElementById('tip');
+  host.querySelectorAll('rect.bar').forEach(r => {
+    r.addEventListener('mousemove', e => {
+      const i = +r.dataset.i; const b = chart.bars[i];
+      tip.innerHTML = `<div class="font-display uppercase text-mny-900 text-[13px] mb-1">${b.index}</div>` +
+        chart.keys.filter(k => +b[k] > 0).map((k) => `<div class="flex justify-between gap-4"><span>${k}</span><b class="tabular-nums">${fmt(b[k])}</b></div>`).join('') +
+        `<div class="flex justify-between gap-4 border-t border-mny-100 mt-1 pt-1"><span>Total</span><b class="tabular-nums">${fmt(totals[i])}</b></div>`;
+      tip.style.left = `${e.clientX + 14}px`; tip.style.top = `${e.clientY + 14}px`; tip.style.opacity = 1;
+    });
+    r.addEventListener('mouseleave', () => { tip.style.opacity = 0; });
+  });
+}
+
+// ================================================================== controls
+// Each direction renders the same item list: Max (with the peak) + the log stops.
+const STYLES = {
+  // Direction A: the exact token strings ported to src/themes/mny/theme.js.
+  A: {
+    wrapper: 'flex items-center gap-2 w-fit ml-auto mb-2',
+    label: 'font-display text-[10px] font-[500] uppercase tracking-wider text-[#6D96AE]',
+    track: 'inline-flex p-0.5 rounded-full bg-[#F3F8F9] border border-[#E0EBF0]',
+    item: 'px-3 py-1.5 rounded-full font-proxima text-[12px] font-[700] uppercase tracking-wider tabular-nums whitespace-nowrap cursor-pointer select-none transition-colors',
+    active: 'bg-[#2D3E4C] text-white',
+    inactive: 'text-[#37576B] hover:text-[#2D3E4C] hover:bg-white',
+    value: 'font-[400] opacity-75',
+  },
+  // C: the mny theme's existing (legacy, unread) scale tokens, wired as they are.
+  C: {
+    wrapper: 'mb-2',
+    label: null,
+    track: 'flex rounded-[8px] divide-x border w-fit border-[#E0EBF0] overflow-hidden',
+    item: 'px-[12px] py-[7px] font-[Oswald] font-medium text-[12px] text-[#2D3E4C] text-center leading-[100%] uppercase cursor-pointer',
+    active: 'bg-white',
+    inactive: 'bg-[#F3F8F9]',
+    value: 'font-[400] text-[#6D96AE]',
+  },
+  // Today's hardcoded control (and the default for any theme without the tokens).
+  BEFORE: {
+    wrapper: 'mb-2', label: null,
+    track: 'w-fit flex rounded-md p-1 divide-x border border-[#2D3E4C]',
+    item: 'font-semibold px-2 py-1 cursor-pointer select-none text-xs',
+    active: 'text-blue-600', inactive: 'text-gray-500 hover:text-gray-700', value: 'font-normal',
+  },
+};
+// Glyph for direction B: three bars at the heights they'd show under each crop.
+function glyph(level, on) {
+  const H = [[12, 3, 1], [12, 7, 2], [12, 12, 5], [12, 12, 11]][level];
+  const c = on ? '#fff' : '#6D96AE';
+  return `<svg width="14" height="12" viewBox="0 0 14 12" class="inline-block -mt-[2px] mr-1.5"><!-- icon: (scale-level glyph, not in registry) -->` +
+    H.map((v, i) => `<rect x="${i * 5}" y="${12 - v}" width="3.5" height="${v}" rx=".5" fill="${c}" opacity="${v === 12 && level ? .45 : 1}"/>`).join('') + `</svg>`;
+}
+function mountControl(ctrlHost, chartHost, chart, dir, { labels = 'values', marker = 'tear', initial = null, overrun = false } = {}) {
+  const S = STYLES[dir === 'B' ? 'A' : dir];
+  const { peak, stops } = stopsFor(chart);
+  let crop = initial;
+  const items = labels === 'percent'
+    ? [{ v: null, t: 'Max' }, { v: peak * .75, t: '75%' }, { v: peak * .5, t: '50%' }, { v: peak * .05, t: '5%' }]
+    : [{ v: null, max: true }, ...stops.map(v => ({ v }))];
+  const render = () => {
+    if (labels !== 'percent' && !stops.length) { ctrlHost.innerHTML = ''; drawChart(chartHost, chart, {}); return; }
+    ctrlHost.innerHTML = `<div class="${S.wrapper}" role="group" aria-label="Value axis scale">` +
+      (S.label ? `<span class="${S.label}">Scale</span>` : '') +
+      `<div class="${S.track}">` + items.map((it, i) => {
+        const on = it.v === crop;
+        const text = it.t ?? (it.max ? `Max <span class="${S.value}">${compact(peak, chart.isDollars)}</span>` : compact(it.v, chart.isDollars));
+        return `<button type="button" data-i="${i}" aria-pressed="${on}" class="${S.item} ${on ? S.active : S.inactive}">${dir === 'B' ? glyph(i, on) : ''}${text}</button>`;
+      }).join('') + `</div></div>`;
+    ctrlHost.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { crop = items[+b.dataset.i].v; render(); }));
+    drawChart(chartHost, chart, { crop, marker, overrun });
+  };
+  render();
+}
+
+const $ = id => document.getElementById(id);
+function all() {
+  const yr = DATA.year;
+  const { stops } = stopsFor(yr);
+  mountControl($('before-ctrl'), $('before-chart'), yr, 'BEFORE', { labels: 'percent', initial: stopsFor(yr).peak * .05, overrun: true });
+  mountControl($('a-ctrl'), $('a-chart'), yr, 'A', { initial: stops[1] });
+  mountControl($('b-ctrl'), $('b-chart'), yr, 'B', { initial: stops[1] });
+  mountControl($('c-ctrl'), $('c-chart'), yr, 'C', { initial: stops[1] });
+  drawChart($('m-tear'), yr, { crop: 2e6, marker: 'tear' });
+  drawChart($('m-slash'), yr, { crop: 2e6, marker: 'slash' });
+  drawChart($('m-clip'), yr, { crop: 2e6, marker: 'clip' });
+  mountControl($('f-year-ctrl'), $('f-year'), DATA.year, 'A');
+  mountControl($('f-month-ctrl'), $('f-month'), DATA.month, 'A', { initial: stopsFor(DATA.month).stops[1] });
+  mountControl($('f-d5-ctrl'), $('f-d5'), DATA.d5, 'A', { initial: stopsFor(DATA.d5).stops[2] });
+  mountControl($('f-e5-ctrl'), $('f-e5'), DATA.e5, 'A');
+}
+all();
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(all, 150); });
+</script>
+
+<div id="dsWidget" style="position:fixed;bottom:24px;right:24px;z-index:9999;font-family:'Source Sans 3',system-ui,sans-serif;">
+  <div id="dsPanel" style="position:absolute;bottom:52px;right:0;background:white;border-radius:10px;padding:12px 0;min-width:190px;box-shadow:0 4px 20px rgba(0,0,0,0.12);opacity:0;transform:translateY(8px) scale(0.95);pointer-events:none;transition:opacity 0.15s,transform 0.15s;">
+    <div style="font-family:'Oswald',sans-serif;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em;color:#6D96AE;padding:0 16px 8px;border-bottom:1px solid #E0EBF0;margin-bottom:4px;">MNY Design System</div>
+    <a href="../../design-system/theme.html" style="display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:13px;font-weight:600;color:#37576B;text-decoration:none;"><span style="font-size:10px;font-weight:500;color:#C5D7E0;min-width:14px;">1</span> Theme</a>
+    <a href="../../design-system/components.html" style="display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:13px;font-weight:600;color:#37576B;text-decoration:none;"><span style="font-size:10px;font-weight:500;color:#C5D7E0;min-width:14px;">4</span> Components</a>
+    <div style="border-top:1px solid #E0EBF0;margin:4px 0;"></div>
+    <a href="natural-hazards.html" style="display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:13px;font-weight:600;color:#37576B;text-decoration:none;"><span style="font-size:10px;font-weight:500;color:#C5D7E0;min-width:14px;">&bull;</span> LHMP Natural Hazards</a>
+    <a href="scale-filter.html" style="display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:13px;font-weight:600;color:#EAAD43;text-decoration:none;"><span style="font-size:10px;font-weight:500;color:#C5D7E0;min-width:14px;">&bull;</span> Scale Filter</a>
+  </div>
+  <button onclick="var p=document.getElementById('dsPanel');var o=p.style.opacity==='1';p.style.opacity=o?'0':'1';p.style.transform=o?'translateY(8px) scale(0.95)':'translateY(0) scale(1)';p.style.pointerEvents=o?'none':'auto';"
+          style="width:40px;height:40px;border-radius:10px;background:#2D3E4C;color:white;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.15);"
+          aria-label="Design system navigation">
+    <!-- icon: (menu, dsWidget chrome) -->
+    <svg xmlns="http://www.w3.org/2000/svg" style="width:20px;height:20px;" viewBox="0 0 20 20" fill="currentColor"><path d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 10.5a.75.75 0 0 1 .75-.75h7.5a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1-.75-.75ZM2 10a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 10Z"/></svg>
+  </button>
+</div>
+
+</body>
+</html>

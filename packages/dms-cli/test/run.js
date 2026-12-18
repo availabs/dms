@@ -13,7 +13,7 @@ import {
   describe, describeAsync, test, assert, assertEqual, assertIncludes, pass, summary,
 } from './harness.js';
 import { joinRoom, peekRoom, seedRoom } from './room-client.js';
-import { existsSync, unlinkSync } from 'fs';
+import { existsSync, unlinkSync, mkdtempSync, writeFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -88,6 +88,24 @@ async function run() {
     assert(sitePatterns.json, 'should return JSON');
     assert(Array.isArray(sitePatterns.json), 'is array');
     assertEqual(sitePatterns.json.length, 3, 'has 3 patterns');
+    pass();
+
+    test('site set-name: site_name and the pages patterns\' logo title (connector_small_fixes, item 5)');
+    const named = runCli('site set-name "Renamed Site" --logo-link /docs');
+    assert(named.json, `should return JSON: ${named.stdout || named.stderr || ''}`);
+    assertEqual(named.json.site.name, 'Renamed Site', 'site name');
+    assertEqual(named.json.site.was, 'CLI Test Site', 'the name before');
+    assert(named.json.patterns.length >= 1, 'at least one pages pattern named');
+    assertEqual(runCli('site show').json.site_name, 'Renamed Site', 'site show reads it');
+    for (const p of named.json.patterns) {
+      const row = runCli(`raw get ${p.id}`).json;
+      const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+      const theme = typeof data.theme === 'string' ? JSON.parse(data.theme) : data.theme;
+      assertEqual(theme.logo.title, 'Renamed Site', `pattern ${p.id} logo title`);
+      assertEqual(theme.logo.linkPath, '/docs', `pattern ${p.id} logo link`);
+    }
+    runCli('site set-name "CLI Test Site"');
+    assertEqual(runCli('site show').json.site_name, 'CLI Test Site', 'named back');
     pass();
   });
 
@@ -197,6 +215,73 @@ async function run() {
     const delResult = runCli(`section delete ${newSecId} --page ${homeSlug}`);
     assertIncludes(delResult.json.message, 'deleted', 'delete message');
     pass();
+
+    test('section create --element-type/--title/--level write the shape the page reads (design_to_live_page_fixes P2)');
+    {
+      const dataOf = (id) => runCli(`raw get ${id}`).json?.data || {};
+      // the flags alone
+      const a = runCli(`section create ${homeSlug} --element-type lexical --title 'Flags' --level 2`).json.id;
+      let d = dataOf(a);
+      let ok = assertEqual(d.element?.['element-type'], 'lexical', 'element-type inside data.element');
+      ok = assert(d['element-type'] === undefined, 'no top-level element-type') && ok;
+      ok = assertEqual(d.title, 'Flags', 'title at the top level (the section header reads it there)') && ok;
+      ok = assertEqual(String(d.level), '2', 'level at the top level') && ok;
+      ok = assert(!!d.trackingId, 'a trackingId') && ok;
+
+      // flags merge into --data: --data's element-data is kept, --element-type and --title override
+      const payload = { title: 'From data', size: '6', element: { 'element-type': 'Card', 'element-data': JSON.stringify({ text: 'kept' }) } };
+      const b = runCli(`section create ${homeSlug} --data '${JSON.stringify(payload)}' --element-type lexical --title 'Flag wins'`).json.id;
+      d = dataOf(b);
+      ok = assertEqual(d.element?.['element-type'], 'lexical', '--element-type overrides --data') && ok;
+      ok = assertEqual(d.element?.['element-data'], JSON.stringify({ text: 'kept' }), "--data's element-data kept") && ok;
+      ok = assertEqual(d.title, 'Flag wins', '--title overrides --data') && ok;
+      ok = assertEqual(d.size, '6', "--data's other keys kept") && ok;
+
+      // a flat --data (the old shape) is nested; element-data given as an object is stored as JSON text
+      const c = runCli(`section create ${homeSlug} --data '${JSON.stringify({ 'element-type': 'lexical', 'element-data': { text: 'flat' } })}'`).json.id;
+      d = dataOf(c);
+      ok = assertEqual(d.element?.['element-type'], 'lexical', 'flat element-type nested') && ok;
+      ok = assertEqual(d.element?.['element-data'], JSON.stringify({ text: 'flat' }), 'flat element-data nested as JSON text') && ok;
+      ok = assert(d['element-type'] === undefined && d['element-data'] === undefined, 'no top-level element keys') && ok;
+
+      // update --set element-type changes data.element and keeps its element-data
+      runCli(`section update ${b} --set element-type=Card`);
+      d = dataOf(b);
+      ok = assertEqual(d.element?.['element-type'], 'Card', 'update --set element-type writes data.element') && ok;
+      ok = assertEqual(d.element?.['element-data'], JSON.stringify({ text: 'kept' }), 'update keeps element-data') && ok;
+      ok = assert(d['element-type'] === undefined, 'update: no top-level element-type') && ok;
+      // update --data with a flat element-data keeps the element-type
+      runCli(`section update ${b} --data '${JSON.stringify({ 'element-data': JSON.stringify({ text: 'new' }) })}'`);
+      d = dataOf(b);
+      ok = assertEqual(d.element?.['element-type'], 'Card', 'update --data element-data keeps element-type') && ok;
+      ok = assertEqual(d.element?.['element-data'], JSON.stringify({ text: 'new' }), 'update --data element-data written') && ok;
+
+      for (const id of [a, b, c]) runCli(`section delete ${id} --page ${homeSlug}`);
+      if (ok) pass();
+    }
+
+    test('section create/update --anchor: checked, unique on the page, cleared by "" (design_to_live_page_round_2 P3)');
+    {
+      const dataOf = (id) => runCli(`raw get ${id}`).json?.data || {};
+      const a = runCli(`section create ${homeSlug} --element-type lexical --anchor visit`).json?.id;
+      let ok = assert(!!a, 'created with an anchor');
+      ok = assertEqual(dataOf(a).anchor, 'visit', 'anchor stored at the top level of data') && ok;
+      const bad = runCli(`section create ${homeSlug} --element-type lexical --anchor 'Visit Us'`, { expectError: true });
+      ok = assert(bad.exitCode !== 0 && /lowercase letters/.test(bad.stderr) && /visit-us/.test(bad.stderr), 'a bad anchor refused with a suggestion', bad.stderr) && ok;
+      const dup = runCli(`section create ${homeSlug} --element-type lexical --anchor visit`, { expectError: true });
+      ok = assert(dup.exitCode !== 0 && /already section/.test(dup.stderr), 'a duplicate on the page refused on create', dup.stderr) && ok;
+      const b = runCli(`section create ${homeSlug} --element-type lexical --anchor menu`).json?.id;
+      const dupU = runCli(`section update ${b} --anchor visit`, { expectError: true });
+      ok = assert(dupU.exitCode !== 0 && /already section/.test(dupU.stderr), 'a duplicate on the page refused on update', dupU.stderr) && ok;
+      runCli(`section update ${a} --anchor visit`);
+      ok = assertEqual(dataOf(a).anchor, 'visit', 'a section may keep its own anchor') && ok;
+      runCli(`section update ${a} --anchor ''`);
+      ok = assert(!dataOf(a).anchor, '"" clears it') && ok;
+      runCli(`section update ${b} --anchor visit`);
+      ok = assertEqual(dataOf(b).anchor, 'visit', 'free again once cleared') && ok;
+      for (const id of [a, b]) runCli(`section delete ${id} --page ${homeSlug}`);
+      if (ok) pass();
+    }
 
     test('section delete without --page clears sections and draft_sections of every page, in any pattern (F10)');
     {
@@ -331,6 +416,57 @@ async function run() {
   });
 
   // ================================================================
+  // PHASE 3c — Building a site from the CLI (stage4-app-platform-gaps.md, gaps 5 and 16)
+  // ================================================================
+
+  describe('Phase 3c — raw create from a file, source grants, groups and users', () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'dms-cli-'));
+    try {
+      test('raw create --data <file>');
+      const file = join(scratch, 'row.json');
+      writeFileSync(file, JSON.stringify({ from: 'file' }));
+      const created = runCli(`raw create ${manifest.app} test-from-file --data ${file}`);
+      assert(created.json?.id, 'created');
+      const got = runCli(`raw get ${created.json.id}`);
+      const data = typeof got.json.data === 'string' ? JSON.parse(got.json.data) : got.json.data;
+      assertEqual(data.from, 'file', 'data read from the file');
+      pass();
+
+      test('dataset grant sets, replaces and removes one group on an internal source');
+      const g1 = runCli("dataset grant test_dataset --group Editors --perms view-source,update-source");
+      assertEqual(JSON.stringify(g1.json.after), JSON.stringify(['view-source', 'update-source']), 'granted');
+      const g2 = runCli("dataset grant test_dataset --group Viewers --perms view-source");
+      assertEqual(JSON.stringify(g2.json.auth_permissions.groups.Editors), JSON.stringify(['view-source', 'update-source']), 'other groups kept');
+      const g3 = runCli("dataset grant test_dataset --group Editors --remove");
+      assertEqual(g3.json.auth_permissions.groups.Editors, undefined, 'removed');
+      assertEqual(JSON.stringify(g3.json.auth_permissions.groups.Viewers), JSON.stringify(['view-source']), 'the other stays');
+      const src = runCli(`raw get ${manifest.sources[0].id}`);
+      const srcData = typeof src.json.data === 'string' ? JSON.parse(src.json.data) : src.json.data;
+      const stored = typeof srcData.auth_permissions === 'string' ? JSON.parse(srcData.auth_permissions) : srcData.auth_permissions;
+      assertEqual(JSON.stringify(stored.groups), JSON.stringify({ Viewers: ['view-source'] }), 'stored on the source row');
+      const bad = runCli('dataset grant test_dataset --perms x', { expectError: true });
+      assert(bad.exitCode !== 0, 'no grantee is refused');
+      pass();
+
+      test('group create, user create (password from a 0600 file), group add-user');
+      const grp = runCli('group create cli_players');
+      assertIncludes(JSON.stringify(grp.json), 'cli_players', 'group created');
+      runCli('group create cli_gms');
+      const pw = join(scratch, 'pw');
+      writeFileSync(pw, 'PlayerPass1\n', { mode: 0o600 });
+      const user = runCli(`user create player1@test.com --group cli_players --password-file ${pw}`);
+      assertEqual(user.json.email, 'player1@test.com', 'user created');
+      const add = runCli('group add-user cli_gms player1@test.com');
+      assert(add.json?.message, 'added');
+      const dup = runCli(`user create player1@test.com --group cli_players --password-file ${pw}`, { expectError: true });
+      assert(dup.exitCode !== 0, 'an existing email is refused');
+      pass();
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
+  // ================================================================
   // PHASE 4 — Page-structure room sync (Bug 20)
   // ================================================================
   // A page's live-edit Yjs room wins over the DB once it has content, so a
@@ -421,6 +557,18 @@ async function run() {
     r = runCli(`raw update ${manifest.sections[0].id} --set title='Hero Raw'`);
     ok = assertEqual(r.json?.room_sync, undefined, 'section row: no room sync') && ok;
     if (ok) pass();
+
+    test('raw update --set: the value given replaces a list or object, it is not merged into it');
+    {
+      const sec = manifest.sections[0].id;
+      runCli(`raw update ${sec} --set 'grants.groups.editors=["a","b"]' --set grants.groups.viewers='["c"]'`);
+      runCli(`raw update ${sec} --set 'grants.groups.editors=[]'`);
+      const row = runCli(`raw get ${sec}`).json;
+      const g = (row?.data || row)?.grants?.groups || {};
+      ok = assertEqual(JSON.stringify(g.editors), '[]', 'the list is emptied');
+      ok = assertEqual(JSON.stringify(g.viewers), '["c"]', 'a sibling key is kept') && ok;
+      if (ok) pass();
+    }
 
     test('full replace to empty draft_sections empties the room (not "never-written")');
     r = runCli(`page update ${pageId} --data '{"draft_sections":[]}'`);

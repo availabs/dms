@@ -12,7 +12,7 @@ tables a scalable path.
 ## Current state (the pattern this replaces)
 
 A keyword search over N columns is wired entirely by configuration today (documented in the new
-skill [`skills/full-text-search-filter.md`](../../../skills/full-text-search-filter.md), reverse-
+skill [`skills/full-text-search-filter.md`](../../../packages/dms-skills/full-text-search-filter.md), reverse-
 engineered from the live MNY `actions_index` page — control `2239701`, consumers `2239704`/`2239700`):
 
 1. A `Filter` control with `operation: "like"` + `searchParamKey: "search"` (renders a text box).
@@ -74,7 +74,7 @@ document the `pg_trgm` recipe; **B** as a clean follow-on; `tsvector` only if a 
 - **dms-server** filter→SQL translation — confirm/standardize `like`→`ILIKE`; add `search`/tsvector
   emitter if pursued. (Same layer as `time-filter.js`.)
 - `migrateToV2.js` / `convertOldState.js` — include the new op in the scalar-op lists if needed.
-- Update the skill [`skills/full-text-search-filter.md`](../../../skills/full-text-search-filter.md)
+- Update the skill [`skills/full-text-search-filter.md`](../../../packages/dms-skills/full-text-search-filter.md)
   once shipped (replace the N-leaf recipe with the one-leaf form; keep the manual form as the BC note).
 
 ## Testing checklist

@@ -102,4 +102,24 @@ async function ensureEnvRow({ app, pgEnv, apply = false, log = () => {}, user = 
   return { create: type, row: apply ? await envRowOf(app, pgEnv) : null };
 }
 
-module.exports = { sourcesTable, viewsTable, envRowOf, envRowsOf, envRowUsage, ensureEnvRow, siteRowsOf };
+/**
+ * Lists the env row in its site row's `dms_envs`, if it is not there yet: the site it names as `parent_id`, else
+ * the app's one site row. The client and SSR take a site's pgEnvs from the env rows listed there
+ * (render/spa/utils/index.js pattern2routes), so an unlisted row is judged by auth but never queried. Dry run
+ * unless `apply`. Returns whether it added (or would add) the ref.
+ */
+async function listOnSite({ app, row, user = null, apply = true, log = () => {} }) {
+  if (!row) return false;
+  const { sites } = await envRowUsage(app, row);
+  if (sites.length) return false;   // already listed
+  const all = await siteRowsOf(app);
+  const site = all.find(r => `${r.id}` === `${row.data.parent_id}`) || (all.length === 1 ? all[0] : null);
+  if (!site) return false;
+  const current = Array.isArray(site.data.dms_envs) ? site.data.dms_envs : [];
+  log(`  + list #${row.id} in ${site.type} (#${site.id}) dms_envs`);
+  if (apply) await require('../routes/dms/dms.controller').createController(dmsDbEnv())
+    .setDataById(site.id, { dms_envs: [...current, { ref: `${app}+${row.type}`, id: +row.id }] }, user, app, site.type);
+  return true;
+}
+
+module.exports = { sourcesTable, viewsTable, envRowOf, envRowsOf, envRowUsage, ensureEnvRow, listOnSite, siteRowsOf };

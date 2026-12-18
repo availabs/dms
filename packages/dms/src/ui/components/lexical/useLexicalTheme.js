@@ -88,7 +88,41 @@ export function getLexicalTheme(theme, styleName) {
     if (textStyles.h6 && !lexicalStyles.heading_h6) mergedTheme.heading_h6 = textStyles.h6;
   }
 
+  // A style that recolours the text (a `Dark` style for dark bands) recolours the headings it doesn't define
+  // too: otherwise they come from the base style or textSettings in the base colour, black on a black band
+  // (design_to_live_page_round_2.md P6).
+  if (lexicalStyles !== baseStyle) {
+    const styleColor = textColorOf(lexicalStyles);
+    if (styleColor && styleColor !== textColorOf(baseStyle)) {
+      HEADING_KEYS.forEach(k => {
+        if (!lexicalStyles[k] && mergedTheme[k]) mergedTheme[k] = withTextColor(mergedTheme[k], styleColor);
+      });
+    }
+  }
+
   return mergedTheme;
+}
+
+const HEADING_KEYS = ['heading_h1', 'heading_h2', 'heading_h3', 'heading_h4', 'heading_h5', 'heading_h6'];
+
+// A Tailwind text-COLOUR class, unprefixed (`text-[#f4f0e6]`, `text-white`, `text-zinc-100/90`,
+// `text-[var(--ink)]`); sizes (`text-lg`, `text-[3.25rem]`) and alignments don't match.
+const TEXT_COLOR = /^text-(\[(#|rgba?\(|hsla?\(|oklch\(|color:|var\()[^\]]*\]|white|black|inherit|current|transparent|(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})(\/\d+)?$/;
+
+// The text colour a lexical style sets for its body: the last colour class of its shell, view container or paragraph.
+export function textColorOf(style) {
+  if (!style) return null;
+  for (const key of ['editorShell', 'editorViewContainer', 'paragraph']) {
+    const color = String(style[key] || '').split(/\s+/).filter(c => TEXT_COLOR.test(c)).pop();
+    if (color) return color;
+  }
+  return null;
+}
+
+// `classes` with its unprefixed text-colour classes replaced by `color`.
+export function withTextColor(classes, color) {
+  const kept = String(classes || '').split(/\s+/).filter(c => c && !TEXT_COLOR.test(c));
+  return [...kept, color].join(' ');
 }
 
 /**

@@ -17,7 +17,7 @@
  * Mounted before the hosted sites (sites/index.js), so a hosted site's own address serves /mcp and its
  * consent page is that site's.
  *
- * Task: planning/tasks/current/agent-themes-from-chat.md (library planning), P5.
+ * Task: planning/tasks/completed/agent-themes-from-chat.md (library planning), P5.
  */
 const express = require('express');
 const path = require('path');

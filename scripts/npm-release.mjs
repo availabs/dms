@@ -21,8 +21,8 @@ const args = new Set(process.argv.slice(2));
 const PUBLISH = args.has('--publish');
 const KEEP = args.has('--keep');
 
-// Publish order: the MCP server depends on the CLI; the starter's template depends on all of them.
-const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/dms-mcp', 'packages/create-dms-app'];
+// Publish order: the MCP server depends on the CLI and the skills; the starter's template depends on all of them.
+const PACKAGES = ['packages/dms', 'packages/dms-server', 'packages/dms-cli', 'packages/dms-skills', 'packages/dms-mcp', 'packages/create-dms-app'];
 // Never in a tarball: settings, databases, runtime files.
 const FORBIDDEN = [/(^|\/)\.env(\.|$)(?!example)/, /\.sqlite(-shm|-wal)?$/, /^package\/var\//, /^package\/logs\//, /\.config\.json$/];
 const ALLOWED = [/\.example\.config\.json$/, /\.env\.example$/];
@@ -110,6 +110,15 @@ async function main() {
       const form = await fetch(`http://127.0.0.1:${port}/list/create`);
       if (form.status !== 200 || !(await form.text()).includes('New site')) throw new Error('/list/create did not render the setup form');
       console.log('/ and /auth/login: redirect to the setup form');
+      // a refused write says so with its status: signed out, a create through /graph is 401 with { error }
+      const body = new URLSearchParams({ method: 'call', callPath: '["dms","data","create"]', arguments: JSON.stringify(['smoke_app', 'notes|note', { text: 'x' }]), pathSuffixes: '[]', paths: '[]' });
+      const create = await fetch(`http://127.0.0.1:${port}/graph`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+      const refused = await create.json().catch(() => ({}));
+      if (create.status !== 401 || !refused.error) throw new Error(`A signed-out create through /graph answered ${create.status} ${JSON.stringify(refused)}, expected 401 with an error`);
+      // a page address answers GET only: a POST there is not the app shell
+      const post = await fetch(`http://127.0.0.1:${port}/auth/login`, { method: 'POST', redirect: 'manual' });
+      if (post.status !== 405) throw new Error(`POST /auth/login answered ${post.status}, expected 405`);
+      console.log('signed-out create: 401; POST to a page address: 405');
     } catch (e) {
       console.error(log.split('\n').slice(-40).join('\n'));
       throw e;
@@ -130,6 +139,29 @@ async function main() {
     const again = formats();
     if (!/to write\s+0\b/.test(again) || !/to remove\s+0\b/.test(again)) throw new Error(`After --apply a second run should have nothing to do:\n${again}`);
     console.log(again.split('\n').filter(l => /already current|to write|to remove/.test(l)).join('\n'));
+  }
+
+  step('The skills are installed with the MCP server');
+  {
+    // every skill in the package (README.md is the index, each <name>.md a skill, examples/ beside them)
+    const source = path.join(repo, 'packages/dms-skills');
+    const installed = path.join(app, 'node_modules/@availabs/dms-skills');
+    const want = fs.readdirSync(source).filter(f => f.endsWith('.md'));
+    if (fs.existsSync(path.join(source, 'examples/README.md'))) want.push('examples/README.md');
+    const missing = want.filter(f => !fs.existsSync(path.join(installed, f)));
+    if (missing.length) throw new Error(`node_modules/@availabs/dms-skills is missing ${missing.join(', ')}`);
+    if (!fs.readFileSync(path.join(app, 'AGENTS.md'), 'utf8').includes('@availabs/dms-skills')) throw new Error("The app's AGENTS.md does not point at the skills");
+    const { listDocs, readDoc } = await import(path.join(app, 'node_modules/@availabs/dms-mcp/src/docs.js'));
+    const cwd = process.cwd();
+    process.chdir(app);
+    try {
+      const ids = listDocs().map(d => d.id);
+      const expected = want.filter(f => f !== 'LICENSE.md').map(f => `skills/${f}`);
+      const unlisted = expected.filter(id => !ids.includes(id));
+      if (unlisted.length) throw new Error(`docs_list does not list ${unlisted.join(', ')}`);
+      if (!readDoc('skills/README.md').text.includes('#')) throw new Error('docs_read could not read skills/README.md');
+      console.log(`${ids.filter(i => i.startsWith('skills/')).length} skills listed by docs_list from the installed package`);
+    } finally { process.chdir(cwd); }
   }
 
   if (!fs.existsSync(path.join(app, '.dms/data/dms.sqlite'))) throw new Error('The server did not create .dms/data/dms.sqlite in the app folder');

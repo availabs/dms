@@ -9,6 +9,9 @@
  * the server through the file intake guard and handed to the page; everything else is refused. Service workers,
  * downloads, pop-ups and dialogs are off.
  *
+ * A draft render (`hideEditChrome`, page_screenshot of a page's draft through its edit route) hides every element marked
+ * `data-dms-edit-chrome` (the page editor's own controls), as `data-dms-loading` marks what the render waits for.
+ *
  * playwright-core is an optional peer dependency (as puppeteer-core is for PDF export): loaded on the first
  * screenshot, so a server without it starts and answers with what to install. The browser: DMS_SCREENSHOT_CHROME,
  * else PUPPETEER_EXECUTABLE_PATH, the usual system paths, then Playwright's own download.
@@ -133,11 +136,12 @@ async function downscale(b, png, width, height, maxBytes) {
  *   token        a short-lived session for the caller, or null (signed out); given only to pages on `tokenOrigins`
  *   tokenOrigins the site origins that get the session (never a content origin)
  *   widths, fullPage, y, maxHeight, maxBytes, timeoutMs
+ *   hideEditChrome  hide the elements marked data-dms-edit-chrome before the shot (a draft through the editor)
  *   proxy(url, accept) → { contentType, body }  fetches an allowed public sub-resource (the file intake guard)
  * Returns [{ width, viewport_height, height, page_height, truncated, scaled, mime, data (Buffer), status, final_url,
- * blocked: [url…] }].
+ * blocked: [url…], edit_chrome_hidden? }].
  */
-async function renderShots(url, { allowed, siteApp, token = null, tokenOrigins = [], widths, fullPage = false, y = 0, maxHeight, maxBytes, timeoutMs, proxy }) {
+async function renderShots(url, { allowed, siteApp, token = null, tokenOrigins = [], widths, fullPage = false, y = 0, maxHeight, maxBytes, timeoutMs, proxy, hideEditChrome = false }) {
   active++;
   try {
     const b = await browser();
@@ -211,6 +215,17 @@ async function renderShots(url, { allowed, siteApp, token = null, tokenOrigins =
         if (requestPolicy(finalUrl, { allowed, siteApp, navigation: true }) !== 'allowed') {
           throw Object.assign(new Error('The page went to an address outside this site.'), { status: 400, code: 'left_site' });
         }
+        let chromeHidden = null;
+        if (hideEditChrome) {
+          chromeHidden = await page.evaluate(() => {
+            const n = document.querySelectorAll('[data-dms-edit-chrome]').length;
+            const st = document.createElement('style');
+            st.textContent = '[data-dms-edit-chrome]{display:none !important}';
+            document.head.appendChild(st);
+            return n;
+          }).catch(() => 0);
+          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {});
+        }
         const pageHeight = await page.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0)).catch(() => vh);
         let shot, height, truncated = false;
         if (fullPage) {
@@ -228,6 +243,7 @@ async function renderShots(url, { allowed, siteApp, token = null, tokenOrigins =
         out.push({
           width, viewport_height: vh, height: img.height, image_width: img.width, page_height: pageHeight, truncated, scaled,
           mime: img.mime, data: img.data, status, final_url: finalUrl, blocked: [...new Set(blocked)].slice(0, 20),
+          ...(chromeHidden != null ? { edit_chrome_hidden: chromeHidden } : {}),
         });
       } finally {
         await ctx.close().catch(() => {});

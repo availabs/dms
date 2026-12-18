@@ -3,6 +3,7 @@ import { createBrowserRouter, useRouteError } from "react-router";
 // The DOM RouterProvider (react-dom's flushSync). React Router 8 exports it only from here; 7 has it in both.
 import { RouterProvider } from "react-router/dom";
 import { falcorGraph } from "@availabs/avl-falcor"
+import { readRefusals } from "../../utils/falcorRefusals"
 import { cloneDeep } from "lodash-es"
 import { dmsDataLoader, withAuth, authProvider, dmsPageFactory, _setSyncAPI } from '../../'
 import { parseIfJSON } from '../../patterns/page/pages/_utils';
@@ -474,7 +475,8 @@ export default async function dmsSiteFactory(config) {
     const activationsAttr = siteAttributes.find(a => a?.key === 'plugin_activations');
     if (activationsAttr) activationsAttr.refAttributes = ["data ->> 'plugin'", "data ->> 'enabled'", "data ->> 'version'"];
 
-    falcor = falcor || falcorGraph(API_HOST)
+    // a refused write reaches the component with the server's message, not "[object Object]" (utils/falcorRefusals.js)
+    falcor = readRefusals(falcor || falcorGraph(API_HOST))
     // what the server supports (utils/serverCapabilities.js): read once, never awaited
     loadServerCapabilities(falcor)
     let data = await dmsDataLoader(falcor, dmsConfigUpdated, `/`);

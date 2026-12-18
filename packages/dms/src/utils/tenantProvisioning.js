@@ -381,6 +381,8 @@ export async function provisionTemplatePatterns(falcor, { app, siteInstance, sel
           const sourceRes = await falcor.call(['dms', 'data', 'create'], [app, sourceType, {
             name: sourceSpec.name,
             type: sourceSpec.source_type,
+            // the catalog lists an uncategorized source only under "Show all" (utils/lifecycle.js catalogVisibility)
+            ...(sourceSpec.categories ? { categories: sourceSpec.categories } : {}),
             ...(sourceSpec.config ? { config: JSON.stringify(sourceSpec.config) } : {}),
           }]);
           const sourceId = Object.keys(sourceRes?.json?.dms?.data?.byId || {}).find(k => k !== '$__path');

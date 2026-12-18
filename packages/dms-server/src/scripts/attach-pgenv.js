@@ -11,7 +11,9 @@
  * The pgEnv's sources and views are read from the pgEnv itself and get no rows (dama/pgEnv.js).
  *
  * The row is found, adopted from a `:dmsenv` row of the same name that predates `data.pgEnv`, or
- * created under the site row (`--site` names it when the app has several). Dry run by default. Idempotent.
+ * created under the site row (`--site` names it when the app has several), and listed in the site row's
+ * `dms_envs` (what the client reads a site's pgEnvs from), as the admin's attach does. Dry run by default.
+ * Idempotent.
  *
  * Tasks: planning/tasks/current/pgenv-auth-without-mirror-rows.md; the editor-side attach is
  * planning/tasks/current/pgenv-config-on-the-site-row.md.
@@ -35,11 +37,14 @@ async function main() {
   process.env.DMS_DB_ENV = o.db;                       // the row is written through the DMS controller of this db
   const { getDb, awaitReady } = require('../db');
   getDb(o.db); await awaitReady();
-  const { ensureEnvRow } = require('../dama/pgEnv');
+  const { ensureEnvRow, listOnSite } = require('../dama/pgEnv');
   console.log(`\nattach pgEnv — ${o.apply ? 'APPLY' : 'DRY RUN'}\n  db=${o.db}  app=${o.app}  pgEnv=${o.pgEnv}`);
   const r = await ensureEnvRow({ app: o.app, pgEnv: o.pgEnv, site: o.site || '', apply: o.apply, log: (l) => console.log(l) });
   console.log(`  env row: ${r.id ? `#${r.id} (already attached)` : r.create ? `${r.create} ${o.apply ? 'created' : 'to create'}` : `#${r.adopt} ${o.apply ? 'adopted' : 'to adopt'}`}`);
-  if (!o.apply && !r.id) console.log('\nDRY RUN — nothing was written. Re-run with --apply.');
+  // a row still to be created has no id to list; its listing is planned with it
+  const listed = r.row ? await listOnSite({ app: o.app, row: r.row, apply: o.apply, log: (l) => console.log(l) }) : !o.apply;
+  console.log(`  site dms_envs: ${listed ? (o.apply ? 'listed' : 'to list') : 'already listed'}`);
+  if (!o.apply && (!r.id || listed)) console.log('\nDRY RUN — nothing was written. Re-run with --apply.');
   process.exit(0);
 }
 
