@@ -338,6 +338,21 @@ async function main(db) {
             const lean = await (await get('?minutes=10&by=app&saturation=0', 'ops@avail.test')).json();
             assert.deepStrictEqual(lean.golden, body.golden);
             assert.ok(!('saturation' in lean) && lean.by === 'app' && lean.from && lean.to);
+            // a window by from / to (E6b: the Ops page's narrowed window and previous period), and a series' bucket size
+            const now = Date.now();
+            const win = await (await get(`?from=${now - 10 * 60000}&to=${now + 60000}&by=minute`, 'ops@avail.test')).json();
+            assert.strictEqual(win.step_ms, 60000);
+            assert.deepStrictEqual(win.golden.map(x => x.requests), [4]);
+            assert.ok(Array.isArray(win.saturation.series) && win.saturation.series.every(x => 'pool_waiting_pct' in x));
+            const iso = await (await get(`?from=${new Date(now - 10 * 60000).toISOString()}&to=${new Date(now + 60000).toISOString()}&by=app&saturation=0`, 'ops@avail.test')).json();
+            assert.deepStrictEqual(iso.golden.map(x => [x.app, x.requests]), [['a', 4]]);
+            const before = await (await get(`?from=${now - 3 * 86400000}&to=${now - 2 * 86400000}&by=hour&saturation=0`, 'ops@avail.test')).json();
+            assert.deepStrictEqual([before.step_ms, before.golden.length], [3600000, 0]);
+            const longMinutes = await (await get('?minutes=10080&by=minute&saturation=0', 'ops@avail.test')).json();
+            assert.strictEqual(longMinutes.step_ms, 3600000, 'a week of minute buckets reads the hourly rollup');
+            for (const bad of ['?from=x&to=1', `?from=${now}&to=${now - 1}`, `?from=${now}`]) {
+                assert.match((await (await get(bad, 'ops@avail.test')).json()).error, /from and to/, bad);
+            }
         } finally { server.close(); }
     });
 

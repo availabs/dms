@@ -1,16 +1,20 @@
 import React from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { AdminContext } from '../context'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { siteHoldsNamed, ALL_SITES } from '../../../dms-manager/auth/admin'
 import { dmsTelemetry, dmsTelemetryTestAlert } from '../../../api'
 import { opsPageTheme } from './ops.theme'
+import { OpsTimeChart, OpsSpark } from './opsTimeChart'
+import { fillBuckets, stepFor, windowLabel, change, MINUTE } from './opsChart'
 
 // The admin's Ops page (plat_observability E6; src/dms/planning/tasks/current/observability-e6-ops-page.md; mockup
 // design_system_v6/pages/admin-ops.html): how the server is doing, from the telemetry dms-server records (E1–E5, E8).
 // For a person the site row names for `all-sites`; every route it reads checks that again (telemetry/routes.js).
 // It writes nothing but the alert test email. One page, its sections anchored from the sidenav; it reloads each
 // minute while open, since rows are written once a minute.
+// E6b (observability-e6b-ops-dashboard-improvements.md): one filter for the whole page, kept in the URL: a range or a
+// window narrowed from a chart (`from` / `to`), and an app, set from the picker or by clicking an app anywhere.
 
 const RANGES = [
     { key: '1h', minutes: 60, series: 'minute', days: 1 },
@@ -62,9 +66,35 @@ export default function OpsPage() {
     const location = useLocation()
 
     const allowed = siteHoldsNamed(user, authPermissions, ALL_SITES, subdomain || '')
-    const [range, setRange] = React.useState(RANGES[1])
-    const [appFilter, setAppFilter] = React.useState(ALL_APPS)
-    const [peopleApp, setPeopleApp] = React.useState(app)
+    // the page's one filter, in the URL so a link shows the same view; a new filter is a history entry, so Back undoes
+    // a narrowing
+    const [params, setParams] = useSearchParams()
+    const range = RANGES.find(r => r.key === params.get('range')) || RANGES[1]
+    const fromParam = +params.get('from'), toParam = +params.get('to')
+    const narrowed = fromParam > 0 && toParam > fromParam ? { from: fromParam, to: toParam } : null
+    const appFilter = params.get('app') || ALL_APPS
+    const setFilter = React.useCallback((changes) => {
+        setParams(prev => {
+            const next = new URLSearchParams(prev)
+            for (const [k, v] of Object.entries(changes)) {
+                if (v === null || v === undefined || v === '' || v === ALL_APPS) next.delete(k); else next.set(k, String(v))
+            }
+            return next
+        }, { preventScrollReset: true })
+    }, [setParams])
+    const setRange = (r) => setFilter({ range: r.key === RANGES[1].key ? null : r.key, from: null, to: null })
+    const setAppFilter = (a) => setFilter({ app: a })
+    const toggleApp = (a) => setAppFilter(appFilter === a ? null : a)
+    const narrow = (from, to) => setFilter({ from, to })
+    // reads take the window: a narrowed one as from / to, else the range, ending now
+    const spanMs = narrowed ? narrowed.to - narrowed.from : range.minutes * MINUTE
+    const seriesBy = narrowed ? stepFor(spanMs) : range.series
+    const winKey = narrowed ? `${narrowed.from}-${narrowed.to}` : range.key
+    const win = React.useMemo(() => (narrowed ? { from: narrowed.from, to: narrowed.to } : { minutes: range.minutes }), [winKey]) // eslint-disable-line react-hooks/exhaustive-deps
+    // People reads one app: the app filter's, or this site's while every app is shown
+    const peopleApp = appFilter !== ALL_APPS ? appFilter : app
+    const [hover, setHover] = React.useState(null)            // the time charts' shared crosshair: a bucket index
+    const [loadedKey, setLoadedKey] = React.useState(null)    // the filter the shown answer belongs to
     const [data, setData] = React.useState({})
     const [errors, setErrors] = React.useState({})
     const [loadedAt, setLoadedAt] = React.useState(null)
@@ -91,47 +121,55 @@ export default function OpsPage() {
     const load = React.useCallback(async () => {
         if (!allowed) return
         const run = ++latest.current
-        const scope = { minutes: range.minutes, app: appFilter === ALL_APPS ? undefined : appFilter }
-        // Process stats come from the by=all read only; the other golden reads skip them (saturation=0).
+        const key = `${winKey}|${appFilter}`
+        const scope = { ...win, app: appFilter === ALL_APPS ? undefined : appFilter }
+        // the same span just before, for each tile's change
+        const to = narrowed ? narrowed.to : Date.now()
+        const prev = { from: to - 2 * spanMs, to: to - spanMs, app: scope.app }
+        // Process stats come from the by=all reads and the series (its per-bucket stats feed the tile trends); the
+        // other golden reads skip them (saturation=0). Queries and Postgres statements aren't recorded by app.
         const reads = {
             status: () => read('status'),
             alerts: () => read('alerts'),
             all: () => read('health', { ...scope, by: 'all' }),
-            series: () => read('health', { ...scope, by: range.series, saturation: 0 }),
-            byApp: () => read('health', { minutes: range.minutes, by: 'app', saturation: 0 }),
+            prev: () => read('health', { ...prev, by: 'all' }),
+            series: () => read('health', { ...scope, by: seriesBy }),
+            byApp: () => read('health', { ...win, by: 'app', saturation: 0 }),
             routes: () => read('health', { ...scope, by: 'route', saturation: 0 }),
             load: () => read('health', { ...scope, section: 'load', limit: 200 }),
             falcor: () => read('health', { ...scope, section: 'falcor', limit: 15 }),
             sync: () => read('health', { ...scope, section: 'sync' }),
-            queries: () => read('health', { minutes: range.minutes, section: 'queries', limit: 15 }),
-            errs: () => read('health', { ...scope, section: 'errors', limit: 25 }),
+            queries: () => read('health', { ...win, section: 'queries', limit: 15 }),
+            errs: () => read('health', { ...scope, section: 'errors', limit: 25, detail: 1 }),
         }
         const names = Object.keys(reads)
         const answers = await Promise.allSettled(names.map(n => reads[n]()))
         if (run !== latest.current) return   // a newer load started: drop this one
         const next = {}, failed = {}
         answers.forEach((a, i) => { if (a.status === 'fulfilled') next[names[i]] = a.value; else failed[names[i]] = a.reason?.message || 'failed' })
-        setData(next); setErrors(failed); setLoadedAt(new Date().toISOString())
-    }, [allowed, read, range, appFilter])
+        setData(next); setErrors(failed); setLoadedAt(new Date().toISOString()); setLoadedKey(key)
+    }, [allowed, read, win, winKey, narrowed?.to, spanMs, seriesBy, appFilter]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // People: its own reads, so picking another app reads only them
     const loadPeople = React.useCallback(async () => {
         if (!allowed || !peopleApp) return
         const run = ++latestPeople.current
         try {
-            const usage = await read('usage', { app: peopleApp, days: range.days, limit: 15 })
+            const to = narrowed ? narrowed.to : Date.now()
+            const usage = await read('usage', { app: peopleApp, from: to - spanMs, to, limit: 15 })
             if (run === latestPeople.current) { setPeople(p => ({ ...p, usage })); setPeopleError(e => ({ ...e, usage: null })) }
         } catch (e) { if (run === latestPeople.current) setPeopleError(x => ({ ...x, usage: e.message })) }
-    }, [allowed, read, peopleApp, range.days])
+    }, [allowed, read, peopleApp, winKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
     React.useEffect(() => { load() }, [load])
     React.useEffect(() => { loadPeople() }, [loadPeople])
     // rows are written once a minute: reload each minute while the tab is visible
     React.useEffect(() => {
         if (!allowed) return
+        if (narrowed && narrowed.to < Date.now() - 2 * MINUTE) return   // a past window: its rows are written
         const timer = setInterval(() => { if (document.visibilityState === 'visible') { load(); loadPeople() } }, RELOAD_MS)
         return () => clearInterval(timer)
-    }, [allowed, load, loadPeople])
+    }, [allowed, load, loadPeople, narrowed?.to]) // eslint-disable-line react-hooks/exhaustive-deps
     // return rates: always 12 weeks (D-E5-3), rebuilt once a day, so read once per app, not each minute
     React.useEffect(() => {
         if (!allowed || !peopleApp) return
@@ -146,20 +184,20 @@ export default function OpsPage() {
     React.useEffect(() => {
         if (!allowed || querySource !== 'pg') return
         let live = true
-        read('health', { minutes: range.minutes, section: 'pg', limit: 15 })
+        read('health', { ...win, section: 'pg', limit: 15 })
             .then(r => live && setPgRows(r.rows || [])).catch(e => live && setPgRows({ error: e.message }))
         return () => { live = false }
-    }, [allowed, read, querySource, range.minutes, loadedAt])
+    }, [allowed, read, querySource, win, loadedAt])
     // an opened query's slowest samples, when its row is opened
     React.useEffect(() => {
         setSlowRows(null)
         if (!openQuery) return
         let live = true
-        read('health', { minutes: range.minutes, section: 'slow', limit: 500, app: appFilter === ALL_APPS ? undefined : appFilter })
+        read('health', { ...win, section: 'slow', limit: 500, app: appFilter === ALL_APPS ? undefined : appFilter })
             .then(r => live && setSlowRows((r.rows || []).filter(x => x.fingerprint === openQuery).slice(0, 5)))
             .catch(e => live && setSlowRows({ error: e.message }))
         return () => { live = false }
-    }, [openQuery, range.minutes, appFilter, read])
+    }, [openQuery, win, appFilter, read])
     // the sidenav's section links are anchors on this page: scroll once the sections exist
     const loaded = loadedAt !== null
     React.useEffect(() => {
@@ -171,9 +209,9 @@ export default function OpsPage() {
     React.useEffect(() => {
         setErrorSamples(null)
         if (!openError) return
-        read('health', { minutes: range.minutes, section: 'errors', fingerprint: openError, limit: 5 })
+        read('health', { ...win, section: 'errors', fingerprint: openError, limit: 5 })
             .then(r => setErrorSamples(r.rows || [])).catch(e => setErrorSamples({ error: e.message }))
-    }, [openError, range.minutes, read])
+    }, [openError, win, read])
 
     if (!user?.authed || user?.isAuthenticating) return null
     if (!allowed) {
@@ -190,25 +228,46 @@ export default function OpsPage() {
     const nothing = (list, text = 'Nothing in this range.') => (list.length ? null : <div className={t.empty}>{text}</div>)
     const pill = (lvl) => <Pill activeStyle={PILL[lvl][0]} text={PILL[lvl][1]} />
 
-    // ── the six numbers ──
-    const cpu = sat.processes.length ? sat.processes.reduce((s, p) => s + (+p.cpu_pct || 0), 0) / sat.processes.length : null
-    const loop = sat.processes.length ? Math.max(...sat.processes.map(p => +p.loop_p99_ms || 0)) : null
-    const poolWait = sat.pools?.length ? Math.max(...sat.pools.map(p => +p.waiting_pct || 0)) : null
-    const kpis = [
-        { label: 'Requests', value: all ? short(all.rate_per_min) : '–', unit: '/min', note: all ? `${num(all.requests)} in range` : '', lvl: 'na' },
-        { label: 'Server errors', value: all ? (all.error_rate * 100).toFixed(2) : '–', unit: '%', note: all ? `${num(all.refused)} refused (4xx)` : '', lvl: all ? level(all.error_rate, thresholds.errorRate) : 'na' },
-        { label: 'Response p95', value: all ? ms(all.p95).split(' ')[0] : '–', unit: all ? ms(all.p95).split(' ')[1] : '', note: all ? `p99 ${ms(all.p99)}` : '', lvl: all ? level(all.p99, thresholds.p99Ms) : 'na' },
-        { label: 'Loop delay p99', value: loop === null ? '–' : Math.round(loop), unit: 'ms', note: 'slowest process', lvl: level(loop, thresholds.loopMs) },
-        { label: 'CPU', value: cpu === null ? '–' : Math.round(cpu), unit: '%', note: 'of one core, per process', lvl: 'na' },
-        { label: 'DB pool waits', value: poolWait === null ? '–' : poolWait, unit: '%', note: 'of samples, busiest pool', lvl: level(poolWait, thresholds.poolWaitingPct) },
+    // ── the time series: every bucket of the window, placed by time; an empty one is a gap ──
+    const seriesRows = data.series?.golden || []
+    const stepMs = data.series?.step_ms || (seriesBy === 'hour' ? 60 * MINUTE : MINUTE)
+    const winFrom = data.series?.from ? Date.parse(data.series.from) : null
+    const winTo = data.series?.to ? Date.parse(data.series.to) : null
+    const buckets = fillBuckets(seriesRows, { from: winFrom, to: winTo, step: stepMs })
+    const satBuckets = fillBuckets(data.series?.saturation?.series || [], { from: winFrom, to: winTo, step: stepMs })
+    const bucketMin = stepMs / MINUTE
+    const trend = (list, f) => list.map(b => (b.row ? f(b.row) : null))
+    const latencySeries = ['p50', 'p95', 'p99'].map((k, i) => ({ key: k, label: k, color: t.seriesColors[i], value: (r) => r[k], format: ms }))
+    const requestSeries = [
+        { key: 'ok', label: 'answered', color: t.requestColors[0], value: (r) => Math.max(0, (+r.requests || 0) - (+r.errors || 0) - (+r.refused || 0)), format: num },
+        { key: 'refused', label: 'refused (4xx)', color: t.requestColors[1], value: (r) => +r.refused || 0, format: num },
+        { key: 'errors', label: 'server errors (5xx)', color: t.requestColors[2], value: (r) => +r.errors || 0, format: num },
     ]
+    const perBucket = bucketMin === 1 ? 'minute' : 'hour'
+    const windowText = narrowed ? windowLabel(narrowed.from, narrowed.to) : `the last ${range.key}`
+    const prevText = narrowed ? 'the span before' : `the ${range.key} before`
 
-    // ── response-time series ──
-    const series = rows('series').length ? rows('series') : (data.series?.golden || [])
-    const yMax = Math.max(1, ...series.map(r => +r.p99 || 0))
-    const yTop = yMax <= 100 ? 100 : yMax <= 500 ? 500 : yMax <= 1000 ? 1000 : Math.ceil(yMax / 1000) * 1000
-    const pts = (key) => series.map((r, i) => `${series.length > 1 ? (i / (series.length - 1)) * 100 : 50},${100 - ((+r[key] || 0) / yTop) * 100}`).join(' ')
-    const xLabels = series.length ? [0, Math.floor(series.length / 2), series.length - 1].map(i => series[i]?.t) : []
+    // ── the six numbers, each with its trend over the window and its change against the span before ──
+    const prevAll = data.prev?.golden?.[0] || null
+    const prevSat = data.prev?.saturation || { processes: [], pools: [] }
+    const cpuOf = (st) => (st.processes.length ? st.processes.reduce((s, p) => s + (+p.cpu_pct || 0), 0) / st.processes.length : null)
+    const loopOf = (st) => (st.processes.length ? Math.max(...st.processes.map(p => +p.loop_p99_ms || 0)) : null)
+    const poolOf = (st) => (st.pools?.length ? Math.max(...st.pools.map(p => +p.waiting_pct || 0)) : null)
+    const cpu = cpuOf(sat), loop = loopOf(sat), poolWait = poolOf(sat)
+    const kpis = [
+        { label: 'Requests', value: all ? short(all.rate_per_min) : '–', unit: '/min', note: all ? `${num(all.requests)} in range` : '', lvl: 'na',
+            spark: trend(buckets, r => r.requests / bucketMin), chg: change(all?.rate_per_min, prevAll?.rate_per_min) },
+        { label: 'Server errors', value: all ? (all.error_rate * 100).toFixed(2) : '–', unit: '%', note: all ? `${num(all.refused)} refused (4xx)` : '', lvl: all ? level(all.error_rate, thresholds.errorRate) : 'na',
+            spark: trend(buckets, r => r.error_rate * 100), chg: change(all?.error_rate, prevAll?.error_rate) },
+        { label: 'Response p95', value: all ? ms(all.p95).split(' ')[0] : '–', unit: all ? ms(all.p95).split(' ')[1] : '', note: all ? `p99 ${ms(all.p99)}` : '', lvl: all ? level(all.p99, thresholds.p99Ms) : 'na',
+            spark: trend(buckets, r => r.p95), chg: change(all?.p95, prevAll?.p95) },
+        { label: 'Loop delay p99', value: loop === null ? '–' : Math.round(loop), unit: 'ms', note: 'slowest process', lvl: level(loop, thresholds.loopMs),
+            spark: trend(satBuckets, r => r.loop_p99_ms), chg: change(loop, loopOf(prevSat)) },
+        { label: 'CPU', value: cpu === null ? '–' : Math.round(cpu), unit: '%', note: 'of one core, per process', lvl: 'na',
+            spark: trend(satBuckets, r => r.cpu_pct), chg: change(cpu, cpuOf(prevSat)) },
+        { label: 'DB pool waits', value: poolWait === null ? '–' : poolWait, unit: '%', note: 'of samples, busiest pool', lvl: level(poolWait, thresholds.poolWaitingPct),
+            spark: trend(satBuckets, r => r.pool_waiting_pct), chg: change(poolWait, poolOf(prevSat)) },
+    ]
 
     // ── requests by app ──
     const byApp = (data.byApp?.golden || []).slice().sort((a, b) => b.requests - a.requests)
@@ -288,27 +347,43 @@ export default function OpsPage() {
         <div className={t.cellBar}><div className={t.barFill} style={{ width: `${Math.max(2, Math.min(100, share))}%` }} /><span className={t.barValue}>{value}</span></div>
     )
 
+    const appCell = (a) => (a
+        ? <button type='button' className={t.appLink} title={appFilter === a ? 'Show every app' : `Show only ${a}`}
+            onClick={(e) => { e.stopPropagation(); toggleApp(a) }}>{a}</button>
+        : 'no app')
+    const notByApp = (what) => (appFilter !== ALL_APPS ? <div className={t.scopeNote}>{`${what} aren't recorded by app: this shows every app.`}</div> : null)
+    const dim = loadedKey !== null && loadedKey !== `${winKey}|${appFilter}` ? t.loading : t.loaded
+
     return (
         <div className={t.page}>
             <div className={t.filters}>
                 <div className={t.rangeGroup} role='tablist' aria-label='Range'>
                     {RANGES.map(r => (
-                        <button key={r.key} type='button' role='tab' aria-selected={r.key === range.key}
-                            className={r.key === range.key ? t.rangeButtonOn : t.rangeButton} onClick={() => setRange(r)}>{r.key}</button>
+                        <button key={r.key} type='button' role='tab' aria-selected={!narrowed && r.key === range.key}
+                            className={!narrowed && r.key === range.key ? t.rangeButtonOn : t.rangeButton} onClick={() => setRange(r)}>{r.key}</button>
                     ))}
                 </div>
+                {narrowed && (
+                    <span className={t.windowChip}>
+                        {windowLabel(narrowed.from, narrowed.to)}
+                        <button type='button' className={t.windowChipClear} aria-label={`Back to the last ${range.key}`} title={`Back to the last ${range.key}`}
+                            onClick={() => setFilter({ from: null, to: null })}>✕</button>
+                    </span>
+                )}
                 <div className={t.filterSelect}>
                     <Select value={appFilter} onChange={v => setAppFilter(v || ALL_APPS)}
                         options={[{ label: 'All apps', value: ALL_APPS }, ...[...new Set([...appsSeen, ...(appFilter === ALL_APPS ? [] : [appFilter])])].map(a => ({ label: a, value: a }))]} />
                 </div>
                 <span className={t.spacer} />
-                <span className={t.updated}>{loadedAt ? `updated ${clock(loadedAt)} · reloads each minute` : 'loading…'}</span>
+                <span className={t.updated}>
+                    {!loadedAt ? 'loading…' : narrowed && narrowed.to < Date.now() - 2 * MINUTE ? `a past window · updated ${clock(loadedAt)}` : `updated ${clock(loadedAt)} · reloads each minute`}
+                </span>
             </div>
 
             <div className={t.title}>Ops</div>
             <p className={t.lede}>
-                Every site this server serves.{' '}
-                {sat.processes.length ? `${sat.processes.length} process${sat.processes.length === 1 ? '' : 'es'} reporting in this range.` : ''}
+                {appFilter === ALL_APPS ? 'Every site this server serves' : appFilter}, {windowText}.{' '}
+                {sat.processes.length ? `${sat.processes.length} process${sat.processes.length === 1 ? '' : 'es'} reporting.` : ''}
             </p>
 
             {off && <p className={t.notice}>Telemetry is off on this server (DMS_TELEMETRY=off). Nothing below is being recorded.</p>}
@@ -342,62 +417,54 @@ export default function OpsPage() {
                 </div>
             </div>
 
+            <div className={dim}>
             {/* servers (E2) */}
-            {section('servers', 'Are the servers behaving well?', 'Every request, by route, counted in memory and written once a minute.')}
+            {section('servers', 'Are the servers behaving well?', 'Every request, by route, counted in memory and written once a minute. Click or drag on a chart to narrow the page to that time; click an app to show only it.')}
             {failedNote('all')}
             <div className={t.kpis}>
                 {kpis.map(k => (
                     <div key={k.label} className={t.kpi}>
                         <div className={t.kpiHead}><span className={t.kpiLabel}>{k.label}</span>{k.lvl !== 'na' && pill(k.lvl)}</div>
-                        <div className={t.kpiValueRow}><span className={t.kpiValue}>{k.value}</span><span className={t.kpiUnit}>{k.unit}</span></div>
+                        <div className={t.kpiValueRow}>
+                            <span className={t.kpiValue}>{k.value}</span><span className={t.kpiUnit}>{k.unit}</span>
+                            <span className={t.spacer} />
+                            {k.chg && <span className={t.kpiChange} title={`against ${prevText}`}>{k.chg.text}</span>}
+                        </div>
                         <div className={t.kpiNote}>{k.note}</div>
+                        <OpsSpark values={k.spark} color={t.kpiSparkColor} className={t.kpiSpark} />
                     </div>
                 ))}
             </div>
             <div className={t.grid}>
                 <div className={t.wide}>
-                    <div className={t.cardPad}>
-                        <div className={t.padHeader}>
-                            <span className={t.cardTitle}>Response time, all requests · ms</span>
-                            <span className={t.legend}>
-                                {['p50', 'p95', 'p99'].map((k, i) => (
-                                    <span key={k} className={t.legendItem}><span className={t.legendSwatch} style={{ background: t.seriesColors[i] }} />{k}</span>
-                                ))}
-                            </span>
-                        </div>
-                        {series.length ? (
-                            <>
-                                <div className={t.chart}>
-                                    <div className={t.chartTicks}>
-                                        {[0, 0.5, 1].map(f => <span key={f} className={t.chartTick} style={{ top: `${100 - f * 100}%` }}>{num(Math.round(yTop * f))}</span>)}
-                                    </div>
-                                    <div className={t.chartPlot}>
-                                        <svg className={t.chartSvg} viewBox='0 0 100 100' preserveAspectRatio='none' aria-hidden='true'>
-                                            {[0, 50, 100].map(y => <line key={y} x1='0' x2='100' y1={y} y2={y} className={t.gridLine} strokeWidth='1' vectorEffect='non-scaling-stroke' />)}
-                                            {['p50', 'p95', 'p99'].map((k, i) => (
-                                                <polyline key={k} points={pts(k)} fill='none' stroke={t.seriesColors[i]} strokeWidth='2' strokeLinejoin='round' vectorEffect='non-scaling-stroke' />
-                                            ))}
-                                        </svg>
-                                        {series.length < 30 && ['p50', 'p95', 'p99'].map((k, i) => series.map((r, j) => (
-                                            <span key={`${k}${j}`} className={t.chartDot} title={`${clock(r.t)} ${k} ${ms(r[k])}`}
-                                                style={{ background: t.seriesColors[i], left: `${series.length > 1 ? (j / (series.length - 1)) * 100 : 50}%`, top: `${100 - ((+r[k] || 0) / yTop) * 100}%` }} />
-                                        )))}
-                                    </div>
-                                </div>
-                                <div className={t.chartX}>{xLabels.map((x, i) => <span key={i}>{clock(x)}</span>)}</div>
-                            </>
-                        ) : nothing([])}
+                    <div className={t.stack}>
+                        <OpsTimeChart title='Response time · ms' buckets={buckets} step={stepMs} series={latencySeries} scaleToggle
+                            threshold={thresholds.p99Ms ? { value: thresholds.p99Ms, label: `p99 alert ${ms(thresholds.p99Ms)}` } : null}
+                            hover={hover} onHover={setHover} onNarrow={narrow} tickFormat={(v) => num(v)}
+                            tooltipFoot={(r) => `${num(r.requests)} requests · ${pct(r.error_rate * 100, 2)} errors`} />
+                        <OpsTimeChart title={`Requests per ${perBucket}`} kind='bars' buckets={buckets} step={stepMs} series={requestSeries}
+                            hover={hover} onHover={setHover} onNarrow={narrow} tickFormat={short}
+                            tooltipFoot={(r) => `${num(r.requests)} in all · ${pct(r.error_rate * 100, 2)} server errors`} />
                     </div>
                 </div>
                 <div className={t.narrow}>
                     <div className={t.cardPad}>
                         <span className={t.cardTitle}>Requests by app</span>
-                        <p className={t.cardNote}>{'"No app": hosted sites\' pages and files, and site-level loads.'}</p>
+                        <p className={t.cardNote}>{'Click an app to show only it. "No app": hosted sites\' pages and files, and site-level loads.'}</p>
                         <div className={t.bars}>
-                            {byApp.slice(0, 8).map(r => (
-                                bar({ key: r.app || '-', share: (r.requests / appTop) * 100, label: r.app || 'no app', muted: !r.app,
-                                    value: `${Math.round((r.requests / appTotal) * 100)}%` })
-                            ))}
+                            {byApp.slice(0, 12).map(r => {
+                                const share = (r.requests / appTop) * 100
+                                const value = `${Math.round((r.requests / appTotal) * 100)}%`
+                                if (!r.app) return bar({ key: '-', share, label: 'no app', muted: true, value })
+                                return (
+                                    <button key={r.app} type='button' aria-pressed={appFilter === r.app} onClick={() => toggleApp(r.app)}
+                                        className={appFilter === r.app ? t.barButtonOn : appFilter === ALL_APPS ? t.barButton : t.barButtonDim}>
+                                        <div className={t.barFill} style={{ width: `${Math.max(0, Math.min(100, share))}%` }} />
+                                        <span className={t.barLabel}>{r.app}</span>
+                                        <span className={t.barValue}>{value}</span>
+                                    </button>
+                                )
+                            })}
                         </div>
                         {nothing(byApp)}
                     </div>
@@ -408,6 +475,7 @@ export default function OpsPage() {
                             <span className={t.cardTitle}>Processes</span>
                             <span className={t.cardNote}>Event-loop delay says Node is overloaded: above 100 ms every request waits.</span>
                         </div>
+                        {notByApp('Process stats')}
                         <div className={t.tableScroll}>
                             <table className={t.table}>
                                 <thead><tr>
@@ -466,7 +534,7 @@ export default function OpsPage() {
                                         return (
                                             <tr key={`${r.app}|${r.method} ${r.route}`} className={t.tr}>
                                                 <td className={t.tdCode}>{r.method} {r.route}</td>
-                                                {appFilter === ALL_APPS && <td className={t.tdName}>{r.app || 'no app'}</td>}
+                                                {appFilter === ALL_APPS && <td className={t.tdName}>{appCell(r.app)}</td>}
                                                 <td className={t.tdTag}>{r.kind}</td>
                                                 <td className={t.tdRight}>{short(r.requests)}</td>
                                                 <td className={t.tdRight}>{ms(r.p50)}</td>
@@ -524,7 +592,7 @@ export default function OpsPage() {
                                 <tbody>
                                     {rows('sync').map(r => (
                                         <tr key={`${r.app}|${r.op}`} className={t.tr}>
-                                            <td className={t.tdName}>{r.app || 'no app'}</td><td className={t.tdTag}>{r.op}</td>
+                                            <td className={t.tdName}>{appCell(r.app)}</td><td className={t.tdTag}>{r.op}</td>
                                             <td className={t.tdRight}>{short(r.calls)}</td><td className={t.tdRight}>{short(r.changes)}</td>
                                             <td className={t.tdRight}>{ms(r.p95)}</td>
                                             <td className={t.tdRight}><span className={r.too_large ? t.warm : ''}>{num(r.too_large)}</span></td>
@@ -547,6 +615,7 @@ export default function OpsPage() {
                                 ))}
                             </div>
                         </div>
+                        {notByApp('Database queries')}
                         {querySource === 'server' ? (
                             <>
                                 {failedNote('queries')}
@@ -624,7 +693,7 @@ export default function OpsPage() {
                         <div className={t.tableScroll}>
                             <table className={t.table}>
                                 <thead><tr>
-                                    <th className={t.th}>error</th><th className={t.th}>where</th><th className={t.th}>app</th><th className={t.thRight}>count</th>
+                                    <th className={t.th}>error</th><th className={t.th}>trend</th><th className={t.th}>where</th><th className={t.th}>app</th><th className={t.thRight}>count</th>
                                     <th className={t.th}>first seen</th><th className={t.th}>last seen</th><th className={t.th}>release</th>
                                 </tr></thead>
                                 <tbody>
@@ -633,16 +702,22 @@ export default function OpsPage() {
                                         return (
                                             <React.Fragment key={`${e.app}|${e.fingerprint}`}>
                                                 <tr className={open ? t.trOpen : t.trClick} onClick={() => setOpenError(open ? null : e.fingerprint)}>
-                                                    <td className={t.tdCode}>{e.type ? `${e.type}: ${e.message}` : `${e.fingerprint} (no sample kept)`}</td>
+                                                    <td className={t.tdCode}>
+                                                        {e.type ? `${e.type}: ${e.message}` : `${e.fingerprint} (no sample kept)`}
+                                                        {e.seen_before === false && <span className={t.newBadge} title='Not counted before this window'><Pill activeStyle='status_warn' text='new' /></span>}
+                                                    </td>
+                                                    <td className={t.td} title={e.trend ? `per ${e.trend.step_ms >= 3600000 ? 'hour' : 'minute'}` : undefined}>
+                                                        <OpsSpark kind='bars' values={e.trend?.counts || []} color={t.errorTrendColor} className={t.errorTrend} />
+                                                    </td>
                                                     <td className={t.tdTag}>{e.source} · {e.kind}</td>
-                                                    <td className={t.tdName}>{e.app || 'no app'}</td>
+                                                    <td className={t.tdName}>{appCell(e.app)}</td>
                                                     <td className={t.tdRight}>{num(e.count)}</td>
                                                     <td className={t.tdMuted}>{clock(e.first_seen)}</td>
                                                     <td className={t.tdMuted}>{when(e.last_seen)}</td>
                                                     <td className={t.tdTag}>{(e.releases || []).length > 1 ? `${e.releases.length} releases` : (e.releases || [])[0] || '–'}</td>
                                                 </tr>
                                                 {open && (
-                                                    <tr><td colSpan={7} className={t.tdDetail}>
+                                                    <tr><td colSpan={8} className={t.tdDetail}>
                                                         {errorSamples === null ? <p className={t.detailLine}>loading…</p>
                                                             : errorSamples.error ? <p className={t.detailLine}>{errorSamples.error}</p>
                                                                 : errorSamples.map((s, i) => (
@@ -669,11 +744,10 @@ export default function OpsPage() {
                 <div className={t.cardHeader}>
                     <div>
                         <h2 className={t.sectionTitle}>What are people doing? · {peopleApp}</h2>
-                        <p className={t.sectionNote}>One app at a time: these numbers never follow a person across apps. Named by the permission each action needed.</p>
-                    </div>
-                    <div className={t.filterSelect}>
-                        <Select value={peopleApp} onChange={v => v && setPeopleApp(v)}
-                            options={[...new Set([app, ...appsSeen])].map(a => ({ label: a, value: a }))} />
+                        <p className={t.sectionNote}>
+                            One app at a time: these numbers never follow a person across apps. Named by the permission each action needed.
+                            {appFilter === ALL_APPS ? ' This site\'s app while every app is shown; pick an app at the top for another.' : ''}
+                        </p>
                     </div>
                 </div>
             </div>
@@ -695,7 +769,7 @@ export default function OpsPage() {
             <div className={t.grid}>
                 <div className={t.right}>
                     <div className={t.cardPad}>
-                        <span className={t.cardTitle}>What they did, last {range.days === 1 ? 'day' : `${range.days} days`}</span>
+                        <span className={t.cardTitle}>What they did, {windowText}</span>
                         <p className={t.cardNote}>Saved writes, by the permission each needed; signing in and opening the site.</p>
                         <div className={t.bars}>
                             {usageEvents.slice(0, 12).map(e => (
@@ -765,6 +839,8 @@ export default function OpsPage() {
                         ) : <div className={t.empty}>Return rates start after the first full week.</div>}
                     </div>
                 </div>
+            </div>
+
             </div>
 
             {/* telemetry's own cost (E1) */}

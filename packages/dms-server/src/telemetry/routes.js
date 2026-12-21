@@ -31,6 +31,24 @@ async function readStatus(db, { counts = false } = {}) {
     return out;
 }
 
+const MINUTE_MS = 60 * 1000;
+const YEAR_MS = 525600 * MINUTE_MS;
+/**
+ * The window a read covers: `from` and `to` (ms or ISO, both or neither; the Ops page's narrowed window and its
+ * previous-period read), else the last `minutes` (or `days`) to now. Capped at a year, `to` at most a minute ahead.
+ */
+function windowOf(q, { defaultMinutes = 60, unitMinutes = 1 } = {}) {
+    const now = Date.now();
+    const at = (v) => (typeof v !== 'string' || !v || v.length > 40 ? NaN : /^\d+$/.test(v) ? +v : Date.parse(v));
+    if (q.from !== undefined || q.to !== undefined) {
+        const from = at(q.from), to = Math.min(at(q.to), now + MINUTE_MS);
+        if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return { error: 'from and to must both be times, from before to' };
+        return { from: Math.max(from, to - YEAR_MS), to };
+    }
+    const span = Math.min(YEAR_MS, Math.max(MINUTE_MS, Math.floor(+(q.minutes ?? q.days) || defaultMinutes / unitMinutes) * unitMinutes * MINUTE_MS));
+    return { from: now - span, to: now };
+}
+
 // Platform-wide data, so a holder of `all-sites` on the site the request names (`dms_app` / X-DMS-App), as the
 // access log's no-app view; until 2026-12-11 this was membership of a group named AVAIL (permissions.js
 // allSitesAuthority). `holdsAllSites(site, user)` / `db`: tests; otherwise the site row of the request's app and the
@@ -51,15 +69,16 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
         }
     };
     app.get('/dms-admin/_telemetry/status', platformOnly((req, d) => readStatus(d, { counts: (req.query || {}).rows === '1' })));
-    // The golden signals (E2 §4): ?minutes=60 (≤ 1 year) &app= &kind= &route= &by=route|app|kind|status|all|minute|hour
+    // The golden signals (E2 §4): ?minutes=60 (≤ 1 year) or &from= &to= (windowOf) &app= &kind= &route=
+    //   &by=route|app|kind|status|all|minute|hour (a series also answers step_ms)
     //   (&saturation=0 leaves out the process and pool stats, for a caller that reads them from another request)
-    //   or one E3 / E4 section: &section=queries|falcor|load|sync|slow|pg|errors
+    //   or one E3 / E4 section: &section=queries|falcor|load|sync|slow|pg|errors (errors: &detail=1 adds seen_before, trend)
     app.get('/dms-admin/_telemetry/health', platformOnly(async (req, d) => {
         const read = require('./read');
         const q = req.query || {};
-        const minutes = Math.min(525600, Math.max(1, Math.floor(+q.minutes || 60)));
-        const to = Date.now();
-        const from = to - minutes * 60 * 1000;
+        const win = windowOf({ from: q.from, to: q.to, minutes: q.minutes });
+        if (win.error) return { error: win.error };
+        const { from, to } = win;
         const str = (v) => (typeof v === 'string' && v.length <= 300 ? v : null);
         const range = { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
         // E3: one inefficiency section instead of the golden signals (&by= sorts queries / falcor / pg; &db= &limit=)
@@ -73,7 +92,7 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
             // E4: error groups (&app= &source= &release=), or one group's samples with &fingerprint=
             errors: () => (str(q.fingerprint)
                 ? read.errorSamples(d, { from, to, fingerprint: str(q.fingerprint), limit: q.limit })
-                : read.topErrors(d, { from, to, app: str(q.app), source: str(q.source), release: str(q.release), limit: q.limit })),
+                : read.topErrors(d, { from, to, app: str(q.app), source: str(q.source), release: str(q.release), limit: q.limit, detail: q.detail === '1' })),
         };
         if (q.section !== undefined) {
             if (!SECTIONS[q.section]) return { ...range, error: `section must be one of ${Object.keys(SECTIONS).join(', ')}` };
@@ -81,20 +100,23 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
         }
         const by = ['route', 'app', 'kind', 'status', 'all', 'minute', 'hour'].includes(q.by) ? q.by : 'route';
         const golden = await read.golden(d, { from, to, app: str(q.app), kind: str(q.kind), route: str(q.route), by });
-        if (q.saturation === '0') return { ...range, by, golden };
-        const saturation = await read.saturation(d, { from, to, by: by === 'minute' || by === 'hour' ? by : null });
-        return { ...range, by, golden, saturation };
+        // a series answers its bucket size, so a client can place the points by time and show empty buckets as gaps
+        const step = by === 'minute' || by === 'hour' ? { step_ms: read.seriesStep(by, from, to) } : {};
+        if (q.saturation === '0') return { ...range, by, ...step, golden };
+        const saturation = await read.saturation(d, { from, to, by: step.step_ms ? (step.step_ms === MINUTE_MS ? 'minute' : 'hour') : null });
+        return { ...range, by, ...step, golden, saturation };
     }));
-    // E5 usage, one app at a time (reports stay per app, D3): ?app= (required) &days=30 (≤ 366) &limit=; with the most
+    // E5 usage, one app at a time (reports stay per app, D3): ?app= (required) &days=30 or &from= &to= (≤ a year) &limit=; with the most
     // active users and their emails (all-sites, D-E5-2) while the window is inside the id period
     app.get('/dms-admin/_telemetry/usage', platformOnly(async (req, d) => {
         const usage = require('./usage');
         const q = req.query || {};
         if (typeof q.app !== 'string' || !q.app || q.app.length > 200) return { error: 'app is required' };
-        const days = Math.min(366, Math.max(1, Math.floor(+q.days || 30)));
-        const to = Date.now();
+        const win = windowOf({ from: q.from, to: q.to, days: q.days }, { defaultMinutes: 30 * 1440, unitMinutes: 1440 });
+        if (win.error) return { error: win.error };
+        const { from, to } = win;
         const authDb = () => require('../db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite');
-        return usage.report(d, { app: q.app, from: to - days * 24 * 60 * 60 * 1000, to, limit: q.limit,
+        return usage.report(d, { app: q.app, from, to, limit: q.limit,
             emailOf: emailOf || ((ids) => usage.emailsFromAuth(authDb(), ids)) });
     }));
     // E8 alerts: settings, the last tick and every alert's state; and one test email to DMS_ALERT_EMAILS
@@ -102,4 +124,4 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
     app.post('/dms-admin/_telemetry/alerts/test', platformOnly(() => require('./alerts').sendTest()));
 }
 
-module.exports = { registerTelemetryRoutes, readStatus };
+module.exports = { registerTelemetryRoutes, readStatus, windowOf };

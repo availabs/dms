@@ -240,6 +240,17 @@ async function main(db) {
         const ss = await read.errorSamples(db, { ...range, fingerprint: top[0].fingerprint });
         assert.ok(ss.length >= 1 && ss.every(x => x.fingerprint === top[0].fingerprint));
 
+        // detail (the Ops page, E6b): a count per bucket summing to the group's count, and whether the fingerprint was
+        // counted before the window. Move siteR's r1 rows an hour back: siteR was seen before a 5-minute window, siteQ not.
+        const plain = await read.topErrors(db, range);
+        assert.ok(!('trend' in plain[0]) && !('seen_before' in plain[0]), 'no detail unless asked');
+        const det = await read.topErrors(db, { ...range, detail: true });
+        assert.deepStrictEqual(det.map(g => [g.app, g.seen_before, g.trend.step_ms, g.trend.counts.reduce((a, b) => a + b, 0)]),
+            [['siteR', false, MIN, 4], ['siteQ', false, MIN, 1]]);
+        await db.query(`UPDATE ${T.tableOf(db, 'error_metrics')} SET minute = $1 WHERE release = $2`, [new Date(Date.now() - 60 * MIN).toISOString(), 'r1']);
+        const later = await read.topErrors(db, { ...range, detail: true });
+        assert.deepStrictEqual(later.map(g => [g.app, g.count, g.seen_before]).sort(), [['siteQ', 1, false], ['siteR', 1, true]]);
+
         const app = express();
         app.use((req, res, next) => { req.availAuthContext = { user: { email: req.get('x-email') || 'ops@avail.test' } }; next(); });
         registerTelemetryRoutes(app, { db, holdsAllSites: async (site, user) => user.email === 'ops@avail.test' });
@@ -252,6 +263,8 @@ async function main(db) {
             const one = await (await fetch(`${base}&fingerprint=${top[0].fingerprint}`)).json();
             assert.ok(one.rows.length >= 1 && one.rows[0].fingerprint === top[0].fingerprint);
             assert.strictEqual((await fetch(base, { headers: { 'x-email': 'someone@site.test' } })).status, 403);
+            const d = await (await fetch(`${base}&detail=1`)).json();
+            assert.ok(d.rows.every(g => typeof g.seen_before === 'boolean' && Array.isArray(g.trend.counts)), JSON.stringify(d));
         } finally { server.close(); }
     });
 

@@ -149,8 +149,11 @@ had anyone waiting.
 app, kind, status, minute or hour; `saturation(db, { from, to, by? })` → per process `cpu_pct`, `heap_pct`,
 `loop_p99_ms`, `gc_ms_per_min`, … and per pool `waiting_pct`. Windows over 48 hours (or older than 30 days) read the
 hourly rollup plus the minutes it hasn't reached. Over HTTP: `GET /dms-admin/_telemetry/health?minutes=60&by=route`
-(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series; `&saturation=0` leaves saturation out, for a
-caller that reads it from another request), for holders of `all-sites` only.
+(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series, with the busiest pool's `pool_waiting_pct`
+per bucket, and answers `step_ms`, the bucket size, so a client places points by time and shows an empty bucket as a
+gap; `&saturation=0` leaves saturation out, for a caller that reads it from another request), for holders of
+`all-sites` only. Every telemetry read takes `&from=&to=` (ms or ISO, both or neither, at most a year) in place of
+`minutes` / `days`: the Ops page's narrowed window and its previous-period comparison.
 
 Measured cost (`npm run bench:telemetry-http`): about 2.7 µs added per request at p99 with 2,000 live keys
 (budget 100 µs).
@@ -255,7 +258,9 @@ sample has the browser's family and major version (`browser`), never the user ag
 
 **Reading them:** `topErrors(db, { from, to, app?, source?, release? })` → groups by count with `first_seen`,
 `last_seen`, `releases` and the latest sample; `errorSamples(db, { from, to, fingerprint })`. Over HTTP:
-`section=errors` on the health route (`&fingerprint=` for one group's samples).
+`section=errors` on the health route (`&fingerprint=` for one group's samples; `&detail=1`, the Ops page's, adds
+`seen_before`, whether the fingerprint was counted before the window, and `trend`, its count per minute or, over 6
+hours, per hour).
 
 Cost: about 5 µs to record an error on top of formatting its stack, which anything that logs the error pays
 anyway (another 5 µs). An error loop keeps one sample a minute and bounded caches (1,000 entries each).
@@ -294,7 +299,7 @@ What signed-in users do, per app (`src/telemetry/usage.js`; `planning/tasks/curr
 - **Daily totals** (the telemetry job, once per closed UTC day, 1 year, no user ids): `usage_daily` (events and
   distinct users per event), `active_users_daily` (DAU, WAU, MAU, new users = not seen in the id period before),
   `cohorts_weekly` (12-week retention, rebuilt while a cohort week is inside the id period, then frozen).
-- **Read**: `GET /dms-admin/_telemetry/usage?app=&days=30` (`all-sites`; D-E5-2): `active`, `events`, `cohorts`,
+- **Read**: `GET /dms-admin/_telemetry/usage?app=&days=30` or `&from=&to=` (`all-sites`; D-E5-2): `active`, `events`, `cohorts`,
   and `users` (the most active, with emails from the auth DB) while the window is inside the id period; `live`:
   distinct people so far today (UTC) and in the last 7 / 30 days, from the raw rows (null past the id period).
 - `DMS_TELEMETRY_USAGE=off` stops it; `DMS_TELEMETRY_USER_IDS=off` keeps counts without ids (users then read 0).

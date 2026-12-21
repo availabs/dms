@@ -36,6 +36,16 @@ const RAW_SPAN_MS = 48 * HOUR;
 const RAW_KEEP_MS = 30 * 24 * HOUR;
 const SAMPLE_MS = 10 * 1000;
 
+/**
+ * The bucket a series read of http_metrics answers in: an hour for `by: 'hour'`, and for `by: 'minute'` whenever the
+ * window reads the hourly rollup (longer than 48 hours, or older than the raw period). The Ops page places its points
+ * by it and shows a bucket with no rows as a gap.
+ */
+function seriesStep(by, from, to, now = Date.now()) {
+    if (by === 'hour') return HOUR;
+    return to - from > RAW_SPAN_MS || from < now - RAW_KEEP_MS ? HOUR : MINUTE;
+}
+
 const toMs = (v) => (v instanceof Date ? v.getTime() : typeof v === 'number' ? v : Date.parse(v));
 const iso = (ms) => new Date(ms).toISOString();
 
@@ -185,7 +195,22 @@ async function saturation(db, { from, to, by = null, now = Date.now() } = {}) {
             if (!byT.has(t)) byT.set(t, []);
             byT.get(t).push(r);
         }
-        out.series = [...byT.keys()].sort((a, b) => a - b).map(t => ({ t: iso(t), ...summarize(byT.get(t)) }));
+        // pool waits per bucket: the busiest pool's share of samples that found a client waiting
+        const poolT = new Map();
+        for (const r of pools) {
+            const k = `${r.t - (r.t % step)}\u0000${r.pool}`;
+            const p = poolT.get(k) || { samples: 0, waiting: 0 };
+            p.samples += +r.samples || 0; p.waiting += +r.waiting_samples || 0;
+            poolT.set(k, p);
+        }
+        const waitAt = new Map();
+        for (const [k, p] of poolT) {
+            const t = +k.split('\u0000')[0];
+            const v = p.samples ? round((p.waiting / p.samples) * 100) : 0;
+            waitAt.set(t, Math.max(waitAt.get(t) ?? 0, v));
+        }
+        out.series = [...byT.keys()].sort((a, b) => a - b)
+            .map(t => ({ t: iso(t), ...summarize(byT.get(t)), pool_waiting_pct: waitAt.has(t) ? waitAt.get(t) : null }));
     }
     return out;
 }
@@ -309,7 +334,7 @@ const sampleRow = (r) => ({ ...r, pid: +r.pid, user_id: r.user_id === null || r.
  * and last minute or hour it was counted), the releases it appeared in, and its latest sample (type, message, stack,
  * route) when one is still kept. By app, source or release when given.
  */
-async function topErrors(db, { from, to, app = null, source = null, release = null, limit = 50, now = Date.now() } = {}) {
+async function topErrors(db, { from, to, app = null, source = null, release = null, limit = 50, detail = false, now = Date.now() } = {}) {
     from = toMs(from); to = toMs(to);
     const where = [], params = [];
     if (app !== null && app !== undefined) { where.push('app = ?'); params.push(app); }
@@ -325,6 +350,7 @@ async function topErrors(db, { from, to, app = null, source = null, release = nu
         if (r.t < g.first) g.first = r.t;
         if (r.t > g.last) g.last = r.t;
         if (r.release) g.releases.add(r.release);
+        (g.rows || (g.rows = [])).push(r);
     }
     const list = [...groups.values()].sort((a, b) => b.count - a.count).slice(0, Math.max(1, Math.min(1000, +limit || 50)));
     const latest = new Map();
@@ -335,11 +361,38 @@ async function topErrors(db, { from, to, app = null, source = null, release = nu
             [iso(from), iso(to), ...fps]);
         for (const r of samples) if (!latest.has(r.fingerprint)) latest.set(r.fingerprint, sampleRow(r));
     }
+    // `detail` (the Ops page): each group's count per bucket over the window, and whether its fingerprint was counted
+    // before the window began (in the raw or the hourly rows still kept), so a new bug can be told from an old one
+    let before = null;
+    if (detail && list.length) {
+        const fps = [...new Set(list.map(g => g.fingerprint))];
+        before = new Set();
+        for (const [table, col] of [['error_metrics', 'minute'], ['error_metrics_hourly', 'hour']]) {
+            try {
+                const { rows: seen } = await db.query(
+                    `SELECT DISTINCT fingerprint FROM ${T.tableOf(db, table)} WHERE ${col} < $1 AND fingerprint IN (${fps.map((_, i) => `$${i + 2}`).join(', ')})`,
+                    [iso(from), ...fps]);
+                for (const r of seen) before.add(r.fingerprint);
+            } catch { /* the hourly table may not exist yet */ }
+        }
+    }
+    const trendStep = to - from > 6 * HOUR ? HOUR : MINUTE;
+    const trendFrom = from - (from % trendStep);
+    const trendOf = (g) => {
+        const counts = new Array(Math.max(1, Math.ceil((to - trendFrom) / trendStep))).fill(0);
+        for (const r of g.rows) {
+            const i = Math.floor((r.t - trendFrom) / trendStep);
+            if (i >= 0 && i < counts.length) counts[i] += +r.count || 0;
+        }
+        return { from: iso(trendFrom), step_ms: trendStep, counts };
+    };
     return list.map(g => {
         const s = latest.get(g.fingerprint);
-        return { app: g.app, source: g.source, kind: g.kind, fingerprint: g.fingerprint, count: g.count,
+        const o = { app: g.app, source: g.source, kind: g.kind, fingerprint: g.fingerprint, count: g.count,
             first_seen: iso(g.first), last_seen: iso(g.last), releases: [...g.releases].sort(),
             type: s ? s.type : null, message: s ? s.message : null, route: s ? s.route : null, stack: s ? s.stack : null };
+        if (detail) Object.assign(o, { seen_before: before.has(g.fingerprint), trend: trendOf(g) });
+        return o;
     });
 }
 
@@ -353,5 +406,5 @@ async function errorSamples(db, { from, to, fingerprint, limit = 50 } = {}) {
     return rows.map(sampleRow);
 }
 
-module.exports = { golden, saturation, rowsOf, topQueries, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements,
+module.exports = { seriesStep, golden, saturation, rowsOf, topQueries, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements,
     topErrors, errorSamples };
