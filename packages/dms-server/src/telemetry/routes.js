@@ -3,21 +3,23 @@
  * GET /dms-admin/_telemetry/status — the telemetry writer's own state, for holders of `all-sites` only
  * (planning/tasks/current/observability-e1-telemetry-foundation.md §5). The first thing the Ops page (E6) shows,
  * and how the D4 budget is checked on a live server: this process's settings and current minute, the last flush,
- * the last 60 writer_stats rows of this process, the job runner's state, and the row count of every table.
+ * the last 60 writer_stats rows of this process and the job runner's state; with ?rows=1 also the row count of every
+ * table (opt-in since 2026-12-19: a count(*) reads a whole Postgres table, and the Ops page doesn't show them).
  */
 
 const T = require('./index');
 const jobs = require('./jobs');
 
-async function readStatus(db) {
-    const out = { ...T.status(), lastJobs: jobs.lastRun(), writerStats: [], jobState: [], rows: {} };
+async function readStatus(db, { counts = false } = {}) {
+    const out = { ...T.status(), lastJobs: jobs.lastRun(), writerStats: [], jobState: [] };
+    if (counts) out.rows = {};
     try {
         await T.ensureTables(db);
         const ws = T.tableOf(db, 'writer_stats');
         out.writerStats = (await db.query(
             `SELECT * FROM ${ws} WHERE host = $1 AND pid = $2 ORDER BY minute DESC LIMIT 60`, [T.HOST, T.PID])).rows;
         out.jobState = await jobs.jobState(db);
-        for (const def of T.tables.values()) {
+        if (counts) for (const def of T.tables.values()) {
             for (const p of T.physicalTables(db, def)) {
                 const { rows } = await db.query(`SELECT count(1) AS n FROM ${p.table}`);
                 out.rows[p.name] = +rows[0].n;
@@ -33,7 +35,7 @@ async function readStatus(db) {
 // access log's no-app view; until 2026-12-11 this was membership of a group named AVAIL (permissions.js
 // allSitesAuthority). `holdsAllSites(site, user)` / `db`: tests; otherwise the site row of the request's app and the
 // DMS db. `authDbEnv` is no longer read; the option is accepted so older callers keep working.
-function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) {
+function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf = null } = {}) {
     const { ALL_SITES } = require('../routes/auth/grants');
     const platformOnly = (handler) => async (req, res) => {
         try {
@@ -48,8 +50,9 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) 
             res.status(500).json({ error: e.message });
         }
     };
-    app.get('/dms-admin/_telemetry/status', platformOnly((req, d) => readStatus(d)));
+    app.get('/dms-admin/_telemetry/status', platformOnly((req, d) => readStatus(d, { counts: (req.query || {}).rows === '1' })));
     // The golden signals (E2 §4): ?minutes=60 (≤ 1 year) &app= &kind= &route= &by=route|app|kind|status|all|minute|hour
+    //   (&saturation=0 leaves out the process and pool stats, for a caller that reads them from another request)
     //   or one E3 / E4 section: &section=queries|falcor|load|sync|slow|pg|errors
     app.get('/dms-admin/_telemetry/health', platformOnly(async (req, d) => {
         const read = require('./read');
@@ -78,9 +81,25 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null } = {}) 
         }
         const by = ['route', 'app', 'kind', 'status', 'all', 'minute', 'hour'].includes(q.by) ? q.by : 'route';
         const golden = await read.golden(d, { from, to, app: str(q.app), kind: str(q.kind), route: str(q.route), by });
+        if (q.saturation === '0') return { ...range, by, golden };
         const saturation = await read.saturation(d, { from, to, by: by === 'minute' || by === 'hour' ? by : null });
-        return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), by, golden, saturation };
+        return { ...range, by, golden, saturation };
     }));
+    // E5 usage, one app at a time (reports stay per app, D3): ?app= (required) &days=30 (≤ 366) &limit=; with the most
+    // active users and their emails (all-sites, D-E5-2) while the window is inside the id period
+    app.get('/dms-admin/_telemetry/usage', platformOnly(async (req, d) => {
+        const usage = require('./usage');
+        const q = req.query || {};
+        if (typeof q.app !== 'string' || !q.app || q.app.length > 200) return { error: 'app is required' };
+        const days = Math.min(366, Math.max(1, Math.floor(+q.days || 30)));
+        const to = Date.now();
+        const authDb = () => require('../db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite');
+        return usage.report(d, { app: q.app, from: to - days * 24 * 60 * 60 * 1000, to, limit: q.limit,
+            emailOf: emailOf || ((ids) => usage.emailsFromAuth(authDb(), ids)) });
+    }));
+    // E8 alerts: settings, the last tick and every alert's state; and one test email to DMS_ALERT_EMAILS
+    app.get('/dms-admin/_telemetry/alerts', platformOnly((req, d) => require('./alerts').status(d)));
+    app.post('/dms-admin/_telemetry/alerts/test', platformOnly(() => require('./alerts').sendTest()));
 }
 
 module.exports = { registerTelemetryRoutes, readStatus };

@@ -5,7 +5,8 @@
  * Usage: node tests/test-auth.js
  *
  * Environment variables:
- *   DMS_AUTH_DB_ENV  — auth database config (default: auth-sqlite)
+ *   DMS_AUTH_DB_ENV  — auth database config (default: auth-sqlite-test, a local SQLite file;
+ *                      src/index.js's own default, auth-sqlite, can name a real server on a dev machine)
  *   DMS_DB_ENV       — DMS database config (default: dms-sqlite-test)
  *   DMS_TEST_DB      — alias for DMS_DB_ENV (for consistency with other tests)
  */
@@ -17,7 +18,7 @@ const fs = require('fs');
 const PORT = 3097;
 const BASE = `http://localhost:${PORT}`;
 
-const AUTH_DB = process.env.DMS_AUTH_DB_ENV || 'auth-sqlite';
+const AUTH_DB = process.env.DMS_AUTH_DB_ENV || 'auth-sqlite-test';
 const DMS_DB = process.env.DMS_TEST_DB || process.env.DMS_DB_ENV || 'dms-sqlite-test';
 const IS_SQLITE = AUTH_DB.includes('sqlite');
 
@@ -27,7 +28,8 @@ process.env.DMS_DB_ENV = DMS_DB;
 
 // Clean stale auth DB for SQLite (PostgreSQL gets a fresh schema via Docker reset)
 if (IS_SQLITE) {
-  const dbPath = path.join(__dirname, '..', 'src', 'db', 'data', 'auth.sqlite');
+  const cfg = require('../src/db/config').loadConfig(AUTH_DB);
+  const dbPath = path.resolve(__dirname, '..', 'src', 'db', 'configs', cfg.filename);
   for (const suffix of ['', '-shm', '-wal']) {
     try { fs.unlinkSync(dbPath + suffix); } catch (_) {}
   }

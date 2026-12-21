@@ -22,7 +22,8 @@ Observing a request must not make it slower; that would defeat the purpose (owne
   an app, a status class. Anything else belongs in an `append` table.
 
 Check it with `npm run bench:telemetry` (add `--pg` against the Docker harness) whenever the writer changes, and
-on a live server with `GET /dms-admin/_telemetry/status` (holders of `all-sites` on the site the request names): `writer_stats` holds the writer's own cost
+on a live server with `GET /dms-admin/_telemetry/status` (holders of `all-sites` on the site the request names; add `?rows=1` for each telemetry table's row count, a
+`count(*)` per table, so off by default since 2026-12-19): `writer_stats` holds the writer's own cost
 every minute.
 
 ## Adding a metric
@@ -148,7 +149,8 @@ had anyone waiting.
 app, kind, status, minute or hour; `saturation(db, { from, to, by? })` → per process `cpu_pct`, `heap_pct`,
 `loop_p99_ms`, `gc_ms_per_min`, … and per pool `waiting_pct`. Windows over 48 hours (or older than 30 days) read the
 hourly rollup plus the minutes it hasn't reached. Over HTTP: `GET /dms-admin/_telemetry/health?minutes=60&by=route`
-(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series), for holders of `all-sites` only.
+(`&app=`, `&kind=`, `&route=`; `by=minute|hour` adds a saturation series; `&saturation=0` leaves saturation out, for a
+caller that reads it from another request), for holders of `all-sites` only.
 
 Measured cost (`npm run bench:telemetry-http`): about 2.7 µs added per request at p99 with 2,000 live keys
 (budget 100 µs).
@@ -233,13 +235,23 @@ digit runs of 6+ replaced), `route` (the template or Falcor pattern, never a raw
 | `server` | `uncaughtException`, `unhandledRejection` | `utils/process-safety.js`'s `onFault` hook (the process stays up as before) |
 | `falcor` | the method (`get`, `set`, `call`) | E3's route wrapper (`telemetry/falcor.js`), keyed by route pattern. A failed route answers 200 with a `$error` value, so E2's 5xx counts never see it. A `$error` a route *returns* on purpose isn't recorded |
 | `express` | `route`, or `ssr` for a server render | the error middleware mounted last in `src/index.js` (`next(err)`); an error with a 4xx status (a malformed body, a refusal) is the client's and isn't recorded |
+| `client` | `onerror`, `rejection`, `render`, `route` | the page tracker (`public/analytics.js`): uncaught errors and unhandled rejections, and React Router's render / loader / action errors, which DmsSite passes it (`RouterProvider onError`; a 4xx response a loader throws on purpose is left out). Sent with the next batch to the analytics collector, which calls `recordClient` |
 
 `release` is `DMS_RELEASE`, else the server's version plus `git rev-parse --short HEAD` when the checkout has one.
 App, route and user come from the request (E3's context) when there is one. Code that swallows an error it wants
 seen calls `require('./telemetry/errors').record(err, { source, kind })`.
 
-Browser errors (the tracker, a page error boundary) are the client half of E4, waiting on the web-analytics
-tracker's owner (D-E4-1).
+**Browser errors** (`source` `client`, since 2026-12-20). The tracker keeps at most 10 a page load and one per type
+and message, leaves out errors from extensions and other origins (`Script error.` with no stack), and sends them as
+`errors` beside the batch's events with the build's `release` (the tracker tag's `data-release`: `VITE_DMS_RELEASE`,
+else `<template commit>+<dms commit>`, set by `vite.config.js` at build). The collector (`routes/analytics`) applies the
+visits' drops (unknown app or site, tracking off, ignored IP, another app's host) and also drops a crawler's user agent
+(Playwright's headless Chrome among them), a developer's host unless `DMS_ANALYTICS_ALLOW_DEV_HOSTS=1`, and more than
+30 a minute from one IP. Fields are untrusted: cut to size, scrubbed like a server sample, `route` without its query.
+A browser stack is minified and has no source map, so its frames are the file name without its build hash
+(`index-3f9aB2cd.js` → `index.js`) and the function name when the bundle kept one (Chrome and Firefox formats). The
+sample has the browser's family and major version (`browser`), never the user agent, and no user. New-error alerts
+(E8) leave browser errors out: any visitor's page can send one, with its own text.
 
 **Reading them:** `topErrors(db, { from, to, app?, source?, release? })` → groups by count with `first_seen`,
 `last_seen`, `releases` and the latest sample; `errorSamples(db, { from, to, fingerprint })`. Over HTTP:
@@ -264,12 +276,73 @@ Mounted first after the telemetry middleware, before the hub redirect, CORS, aut
 host answers it alike (a site's own `/health` page is untouched: the path is under `/_dms/`). Point the monitor at
 `https://<any served host>/_dms/health`, expecting 200. DAMA databases aren't checked.
 
+## Product events (E5)
+
+What signed-in users do, per app (`src/telemetry/usage.js`; `planning/tasks/current/observability-e5-product-events.md`).
+
+- **`user_events`**: app × user id × event × row kind → count, per minute per process. Kept
+  `DMS_TELEMETRY_USER_ID_DAYS` (90), with no hourly rollup. That setting caps **every** table holding a user id (D7).
+- **Events are named by the formats**: a row write by the verbs its rule needs, whoever writes it
+  (`routes/auth/judge.js` `verbsFor`, put on the decision as `needs`), joined with `+`. A publish is
+  `publish-page` (or `edit-page+publish-page` when it also edits); a write with no rule, by its op. No type is named
+  in the server; a new pattern's verbs become its events.
+- **Counted when the write commits**: the guard (`assertDataWrite`) notes the write on the request's `reqMeta`;
+  `appendChangeLog` (and `/sync/push`) count it in `afterCommit`. A rollback counts nothing, a cascade's rows aren't
+  counted, an edit that changes nothing isn't a write.
+- **Not row writes**: `sign-in` (password login), `session` (a token renewal: the client renews on each load, so
+  readers who never write count as active), `upload` (the DMS file upload route).
+- **Daily totals** (the telemetry job, once per closed UTC day, 1 year, no user ids): `usage_daily` (events and
+  distinct users per event), `active_users_daily` (DAU, WAU, MAU, new users = not seen in the id period before),
+  `cohorts_weekly` (12-week retention, rebuilt while a cohort week is inside the id period, then frozen).
+- **Read**: `GET /dms-admin/_telemetry/usage?app=&days=30` (`all-sites`; D-E5-2): `active`, `events`, `cohorts`,
+  and `users` (the most active, with emails from the auth DB) while the window is inside the id period; `live`:
+  distinct people so far today (UTC) and in the last 7 / 30 days, from the raw rows (null past the id period).
+- `DMS_TELEMETRY_USAGE=off` stops it; `DMS_TELEMETRY_USER_IDS=off` keeps counts without ids (users then read 0).
+- **`session_links`** (append, `links: true`, the id period): app × the tracker's `session_id` × `user_id`, the link
+  between a browser's analytics session and a signed-in user, so the app's pageviews and UI events can be read per
+  user (join `session_id` with the app's analytics table). The server writes it from a **verified token**: the auth
+  pattern sends `dmsAnalytics.session()` as `analytics_session` with the password sign-in and each token renewal
+  (`POST /login`, `POST /auth`); the browser never claims an id. Once per app, session and user per process an hour.
+  `DMS_TELEMETRY_USER_IDS=off` stores no link at all; sign-out calls `dmsAnalytics.reset()`, so the next pageviews
+  start a new session. The analytics table itself stays anonymous (D3).
+
+## Alerts (E8)
+
+Email to `DMS_ALERT_EMAILS` (a comma list) through the server's SMTP sender (`SMTP_*`), when the telemetry crosses a
+threshold (`src/telemetry/alerts.js`; `planning/tasks/current/observability-e8-alerts.md`). Off when the list is
+empty, SMTP isn't configured, or `DMS_ALERTS=off`; the start log says which.
+
+- **Every minute**, 20 s past the boundary, over the last 5 closed minutes, read from the database (so all processes
+  on one Postgres count). One process sends: the holder of the `alerts:runner` lease in `job_state`.
+- **Conditions** (fire, then resolve): `error_rate` (5xx share > `DMS_ALERT_ERROR_RATE`, 0.05), `latency` (p99 of
+  `api` / `graph` / `sync` / `ssr` > `DMS_ALERT_P99_MS`, 5000), both only with ≥ `DMS_ALERT_MIN_REQUESTS` (50);
+  per process `loop:` (event-loop p99 > `DMS_ALERT_LOOP_MS`, 500) and `heap:` (> `DMS_ALERT_HEAP_PCT`, 85 % of the
+  limit); per Postgres pool `pool:` (waiting in > `DMS_ALERT_POOL_WAITING_PCT`, 25 %, of samples).
+- **Events** (once): `restart:` a process started where the one before stopped without a clean shutdown (a SIGTERM
+  writes a `stopped:` marker; `DMS_ALERT_RESTARTS=all|unclean|off`; processes told apart by `process_metrics.started_ms`,
+  since a container's host and pid repeat); `new_error:` an E4 group not seen in the 90 days before the window (10
+  named per mail; server groups only, not browser errors).
+- **One email per tick** with every change; a condition firing again within `DMS_ALERT_COOLDOWN` (30m) of its last
+  "firing" mail waits; at most `DMS_ALERT_MAX_PER_HOUR` (12) mails an hour. State (`alert:<key>`) is written only
+  after a send succeeds, so a failed send is retried next tick.
+- The mail has route templates, apps, hosts and scrubbed error messages: no stacks, no user ids.
+- `GET /dms-admin/_telemetry/alerts` (settings, last tick, each alert's state with its `title`, the line the mail
+  said) and `POST /dms-admin/_telemetry/alerts/test` (one test mail to the list), both `all-sites`.
+
+## The Ops page (E6)
+
+The admin pattern's **Ops** entry (`patterns/admin/pages/ops.jsx`; `planning/tasks/current/observability-e6-ops-page.md`)
+shows all of the above on one page, for a person the site row names for `all-sites` (`dms-manager/auth/admin.js
+siteHoldsNamed`); it reads the routes here through `api/index.js dmsTelemetry`, reloads each minute, and writes nothing
+but the alert test mail.
+- The server being **down** isn't alerted from inside it: that's the uptime monitor on `/_dms/health` (E7).
+
 ## Settings
 
 `DMS_TELEMETRY`, `DMS_TELEMETRY_USER_IDS`, `DMS_TELEMETRY_MAX_KEYS`, `DMS_TELEMETRY_MAX_APPEND`,
 `DMS_TELEMETRY_FLUSH_MS`, `DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`, `DMS_TELEMETRY_DB`,
 `DMS_TELEMETRY_SLOW_MS`, `DMS_TELEMETRY_SLOW_MAX`, `DMS_TELEMETRY_FALCOR`, `DMS_LOG_GRAPH`, `DMS_TELEMETRY_ERRORS`,
-`DMS_RELEASE`:
+`DMS_RELEASE`, E5's `DMS_TELEMETRY_USAGE`, `DMS_TELEMETRY_USER_ID_DAYS`, and E8's `DMS_ALERTS`, `DMS_ALERT_*`:
 `documentation/dms-server-env.md`.
 
 **An `int` measure is rounded when written**: Postgres stores it as `BIGINT`, and one fraction would fail the whole
@@ -281,4 +354,6 @@ minute's insert. Declare `{ type: 'real' }` for anything fractional (ms, MB).
 Server health: `npm run test:telemetry-http` (in `npm test`), `npm run test:pg:telemetry-http`,
 `npm run bench:telemetry-http`. Inefficiencies: `npm run test:telemetry-db` (in `npm test`),
 `npm run test:pg:telemetry-db`, `npm run bench:telemetry-db`. Errors: `npm run test:telemetry-errors` (in `npm test`),
-`npm run test:pg:telemetry-errors`.
+`npm run test:pg:telemetry-errors`. Alerts: `npm run test:telemetry-alerts` (in `npm test`),
+`npm run test:pg:telemetry-alerts`. Product events: `npm run test:telemetry-usage` (in `npm test`),
+`npm run test:pg:telemetry-usage`.

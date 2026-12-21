@@ -16,6 +16,13 @@ CREATE TABLE IF NOT EXISTS public.failed_logins (
 
 CREATE INDEX IF NOT EXISTS idx_failed_logins_ip ON public.failed_logins(ip);
 
+-- `failed_logins.user_email` / `reason` (ITS #2 / #10): the address a failed sign-in tried (whether or not the
+-- account exists) and why it failed (bad_password, unknown_user, locked_ip, locked_account), so one account attacked from many
+-- addresses is locked and visible (auth/handlers/auth.js login).
+ALTER TABLE public.failed_logins ADD COLUMN IF NOT EXISTS user_email text;
+ALTER TABLE public.failed_logins ADD COLUMN IF NOT EXISTS reason text;
+CREATE INDEX IF NOT EXISTS idx_failed_logins_user_email ON public.failed_logins(user_email);
+
 -- `users.session_version`: folded into the stamp every login token carries
 -- (auth/utils/crypto.js passwordStamp). Bumping it signs the user out of every
 -- device. 0 gives the same stamp as before the column existed.

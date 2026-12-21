@@ -269,7 +269,10 @@ Unit and integration (an Express app over HTTP, fake clock, SQLite + Postgres):
 
 Budget (D4), on the realistic rig (E1 §8, a site restored from garage's backup, never production):
 - [x] Micro-benchmark: the middleware adds ≤ 0.1 ms p99 per request → **2.7 µs** p99 (p50 1.6 µs), 2,000 live keys, three runs. End to end on a local Express app the difference is inside run-to-run noise (p50 47–48 µs without, 48–50 µs with)
-- [~] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off: no difference beyond run-to-run noise (carried from E1); results recorded here as the baseline → SPA done on both (no difference; one fix found, see Real-data run); SSR not yet run
-- [ ] Multi-tenant: a hub tenant's run is attributed to its app only (carried from E1)
+- [~] `perf/` on MitigateNY and a TransportNY site, SPA and SSR, telemetry on vs off: no difference beyond run-to-run noise (carried from E1); results recorded here as the baseline → SPA done on both (no difference; one fix found, see Real-data run); SSR: attribution checked (12-19, below), the on/off timing comparison not run
+- [x] Multi-tenant: a hub tenant's run is attributed to its app only (carried from E1). 12-19, an SSR build of this tree (`deploy/build_ssr.mjs` into a scratch folder, `NODE_ENV=production DMS_SSR=1`, API baked as `api.localhost`, production hosts blocked), the rig as a hub with
+  `npmrdsv5` as tenant `tny`: 40 server renders plus hydrated loads on both hosts → `[ssr]` 34 under
+  `mitigat-ny-prod`, 28 under `npmrdsv5`, 2 with no app (each host's first request, before the host cache fills, as
+  designed); no SSR errors. p50 59 ms / 29 ms, p95 1,082 ms (the hub's first cold renders) / 126 ms
 - [x] The `[graph]` line's cost measured and recorded (§7) → ~2 µs a line, ~1 KB/s of log per visitor (Real-data run)
 - [x] `writer_stats` during the `perf/` run: `busy_ms` and `max_block_ms` within budget at real load; keys per minute recorded → busy ≤ 2.2 ms/min, block 1.2 ms, ≤ 16 keys/min

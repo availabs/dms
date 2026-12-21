@@ -12,6 +12,13 @@
 
 const RENEW_AFTER_S = 60 * 60;
 
+// The page tracker's session id (public/analytics.js), sent with a sign-in and each token check: the server links
+// it to the user it verified, so the site's pageviews can be read per signed-in user (plat_observability E5).
+// Undefined without the tracker, or with analytics off for the page.
+export const analyticsSession = () => {
+    try { return window.dmsAnalytics?.config?.disabled ? undefined : window.dmsAnalytics?.session?.(); } catch { return undefined; }
+};
+
 const storedToken = () => {
     try { return window.localStorage.getItem('userToken'); } catch { return null; }
 };
@@ -52,7 +59,7 @@ const forgetRefusedToken = (checked) => {
 export const renewSession = ({ AUTH_HOST, PROJECT_NAME }) => {
     const token = storedToken();
     if (!token) return Promise.resolve({ state: 'none' });
-    return callAuthServer(`${AUTH_HOST}/auth`, { token, project: PROJECT_NAME })
+    return callAuthServer(`${AUTH_HOST}/auth`, { token, project: PROJECT_NAME, analytics_session: analyticsSession() })
         .then(res => {
             if (res.error) {
                 console.log('Auth Error:', res.error);

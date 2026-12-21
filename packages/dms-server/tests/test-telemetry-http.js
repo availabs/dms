@@ -315,7 +315,7 @@ async function main(db) {
     });
 
     console.log('\nhealth route and sync:');
-    await t('GET /dms-admin/_telemetry/health: 401 signed out, 403 for an app admin, 200 with golden + saturation for a holder of all-sites', async () => {
+    await t('GET /dms-admin/_telemetry/health: 401 signed out, 403 for an app admin, 200 with golden + saturation for a holder of all-sites, saturation=0 leaves it out', async () => {
         await fresh();
         T._reset({ db, env: { DMS_TELEMETRY: 'on' } });             // real clock: the route's window is now
         T.count('http_metrics', { app: 'a', kind: 'api', method: 'GET', route: '/r', status_class: '2xx' }, { requests: 4 });
@@ -335,6 +335,9 @@ async function main(db) {
             assert.strictEqual(body.by, 'app');
             assert.deepStrictEqual(body.golden.map(x => [x.app, x.requests]), [['a', 4]]);
             assert.ok(Array.isArray(body.saturation.processes) && Array.isArray(body.saturation.pools));
+            const lean = await (await get('?minutes=10&by=app&saturation=0', 'ops@avail.test')).json();
+            assert.deepStrictEqual(lean.golden, body.golden);
+            assert.ok(!('saturation' in lean) && lean.by === 'app' && lean.from && lean.to);
         } finally { server.close(); }
     });
 

@@ -10,11 +10,16 @@
  * request", so no preflight):
  *
  *   { app, type, events: [ { name, url, referrer, title, hostname, screen, language, session_id, ts,
- *                            bot_hint?, props? }, … ] }
+ *                            bot_hint?, props? }, … ],
+ *     errors?: [ { kind, type, message, stack, route, host }, … ], release? }
+ *
+ * `errors` are the page's browser errors (plat_observability E4): recorded in the telemetry tables
+ * (telemetry/errors.js recordClient), never in the analytics table.
  */
 const net = require('net');
 
 const MAX_BATCH = 50;
+const MAX_ERRORS = 10;   // the tracker sends at most 10 per page load
 // Client timestamps are trusted within this window (batched events are a few seconds old at most);
 // anything outside it is stamped with the server's clock.
 const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
@@ -53,12 +58,15 @@ function parseBody(body) {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('expected { app, type, events: [...] }');
   if (!Array.isArray(parsed.events)) throw new Error('expected { app, type, events: [...] }');
   if (parsed.events.length > MAX_BATCH) throw new Error(`at most ${MAX_BATCH} events per request`);
+  const errors = Array.isArray(parsed.errors) ? parsed.errors.filter(e => e && typeof e === 'object' && !Array.isArray(e)).slice(0, MAX_ERRORS) : [];
   return {
     app: typeof parsed.app === 'string' ? parsed.app.trim() : '',
     // the site's instance name ('prod'). A site row's whole type ('prod:site') is accepted too: DmsSite's
     // configure() sent that from 2026-12-08's builds, and every pageview was dropped until this read it
     type: typeof parsed.type === 'string' ? parsed.type.trim().replace(/:site$/, '') : '',
     events: parsed.events.filter(e => e && typeof e === 'object' && !Array.isArray(e)),
+    errors,
+    release: typeof parsed.release === 'string' ? parsed.release.trim().slice(0, 100) : '',
   };
 }
 
@@ -328,6 +336,7 @@ function createRateLimiter({ windowMs = 60_000, max = 120, clock = Date.now } = 
 
 module.exports = {
   MAX_BATCH,
+  MAX_ERRORS,
   INSERT_COLUMNS,
   UTM,
   parseBody,

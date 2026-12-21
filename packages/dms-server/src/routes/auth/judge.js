@@ -180,4 +180,29 @@ function ownersIn(rule) {
   return [...out.values()];
 }
 
-module.exports = { judge, ownersIn, STRUCTURAL };
+/**
+ * The verbs a write NEEDS under a rule, whoever is asking: the judge's requirement step without the grants check.
+ * Usage telemetry names a write by them (plat_observability E5), so an `<app> Admin`'s publish and an editor's are
+ * both `publish-page`, with no type named here. One verb per requirement (a requirement is any of its verbs: the
+ * first named); `*`, `read` and blank-owner requirements name nothing. Sorted. Empty when the rule says nothing (no rule, no op, an edit changing nothing):
+ * the caller then names the write by its op.
+ */
+function verbsFor(rule, { op, keys = [], patch = {}, split = false, maps = null, scope = 'flat' }) {
+  if (Array.isArray(op)) return [];
+  if (!STRUCTURAL.includes(op)) return [op];
+  if (!rule || !rule.ops || (rule.appliesWhen === 'split' && !split)) return [];
+  if (op === 'edit' && keys.length === 0) return [];
+  const spec = rule.ops[op] !== undefined ? rule.ops[op] : rule.ops['*'];
+  if (spec === undefined) return [];
+  const requirements = op === 'edit' ? editRequirements(spec, rule.owner, { keys, patch, maps, scope }) : req(spec, rule.owner);
+  // each requirement is ANY of its verbs: it is named by its first (the one its declaration lists first)
+  const out = new Set();
+  for (const r of requirements) {
+    const alts = r.anyOf ? r.anyOf.flatMap(a => a.perms || []) : (r.perms || []);
+    const named = alts.find(p => p !== '*' && p !== 'read');
+    if (named) out.add(named);
+  }
+  return [...out].sort();
+}
+
+module.exports = { judge, verbsFor, ownersIn, STRUCTURAL };

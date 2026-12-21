@@ -13,14 +13,17 @@
  *    rerun never doubles an hour. At most MAX_HOURS hours per table per tick.
  *  - pg_stat_statements: each tick, a snapshot of every open Postgres database that has the extension
  *    (pgStatements.js; E3).
+ *  - Usage (E5): each closed UTC day's anonymous totals from user_events (usage.js dailyTotals).
  *  - Retention: rows older than the table's period are deleted in batches of BATCH, with a pause between batches,
- *    so no delete holds a long lock.
+ *    so no delete holds a long lock. A table holding a user id is never kept longer than DMS_TELEMETRY_USER_ID_DAYS
+ *    (90; D7, owner 2026-12-19).
  */
 
 const H = require('./histogram');
 const T = require('./index');
 const pgStatements = require('./pgStatements');   // defines its table before any tick ensures and prunes tables
 require('./errors');                              // E4: its tables rolled up and pruned with the rest
+const usage = require('./usage');                 // E5: user_events, and the daily totals step
 
 const TICK_MS = 10 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -175,10 +178,17 @@ function runJobs({ db = null, now = Date.now(), force = false, pgDatabases = nul
                 }
             }
             summary.pg = await pgStatements.snapshot({ databases: pgDatabases, now });
+            summary.usage = await usage.dailyTotals(db, now);
             const last = await getState(db, 'retention:last');
             if (force || !last || now - ms(last) >= DAY) {
                 for (const def of T.tables.values()) {
                     const keep = { raw: parseDuration(def.retention.raw), hourly: def.retention.hourly && parseDuration(def.retention.hourly) };
+                    // rows with a user id: never past the id period (an hourly rollup keeps the key, so it too)
+                    if ((def.identAt && def.identAt.length) || (def.identCols && def.identCols.length)) {
+                        const cap = usage.idDays() * DAY;
+                        keep.raw = Math.min(keep.raw, cap);
+                        if (keep.hourly) keep.hourly = Math.min(keep.hourly, cap);
+                    }
                     for (const p of T.physicalTables(db, def)) {
                         const period = p.variant === 'hourly' ? keep.hourly : keep.raw;
                         if (!period) continue;

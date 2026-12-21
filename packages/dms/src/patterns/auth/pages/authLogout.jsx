@@ -16,6 +16,8 @@ export default function AuthLogout () {
             window.localStorage.removeItem('userToken');
         }
         syncSessionCookie(null);
+        // the page's analytics session was linked to this user (E5): the next pageviews start a new one
+        window.dmsAnalytics?.reset?.();
         setUser({authed: false})
         navigate(location?.state?.from || defaultRedirectUrl);
     }, []);

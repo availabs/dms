@@ -23,6 +23,9 @@ const T = require('./index');
 const SAMPLE_MS = 10 * 1000;
 const MB = 1048576;
 const LOOP_RESOLUTION_MS = 100;  // monitorEventLoopDelay's readings include its own timer interval: subtracted
+// When this process started (ms): a container's host name and pid can repeat across restarts, so E8's restart
+// alert tells processes apart by this.
+const STARTED_MS = Math.round(Date.now() - process.uptime() * 1000);
 
 T.defineTable('process_metrics', {
     kind: 'aggregate',
@@ -34,7 +37,7 @@ T.defineTable('process_metrics', {
         { name: 'heap_total_mb', type: 'real', agg: 'max' }, { name: 'heap_limit_mb', type: 'real', agg: 'max' },
         { name: 'external_mb', type: 'real', agg: 'max' },
         { name: 'loop_p99_ms', type: 'real', agg: 'max' }, { name: 'loop_max_ms', type: 'real', agg: 'max' },
-        { name: 'active_handles', agg: 'max' },
+        { name: 'active_handles', agg: 'max' }, { name: 'started_ms', agg: 'max' },
         { name: 'ws_clients', agg: 'max' }, { name: 'sync_rooms', agg: 'max' }, 'ws_broadcasts', { name: 'ws_broadcast_kb', type: 'real' },
         // the dataset result cache (routes/uda/resultCache.js), deltas since the last sample (E3)
         'uda_cache_queries', 'uda_cache_hits', 'uda_cache_misses', 'uda_cache_evictions',
@@ -75,7 +78,7 @@ function sample() {
             try { heapLimitMb = require('v8').getHeapStatistics().heap_size_limit / MB; } catch { heapLimitMb = 0; }
         }
         const m = {
-            samples: 1,
+            samples: 1, started_ms: STARTED_MS,
             cpu_user_ms: first ? 0 : cpu.user / 1000,
             cpu_system_ms: first ? 0 : cpu.system / 1000,
             gc_count: gc.count, gc_major_count: gc.major, gc_ms: gc.ms,
@@ -138,4 +141,4 @@ function stop() {
 // tests
 function _setSources(s) { sources = { ...sources, ...s }; }
 
-module.exports = { start, stop, sample, _setSources, SAMPLE_MS };
+module.exports = { start, stop, sample, _setSources, SAMPLE_MS, STARTED_MS };

@@ -12,8 +12,9 @@
  *
  * Sources: `server` (uncaught exception / unhandled rejection, from utils/process-safety.js), `falcor` (a route that
  * threw, from telemetry/falcor.js; a `$error` value a route returns on purpose is not an exception), `express` (an
- * error passed to next(), SSR's included: `middleware()`, mounted last; not one with a 4xx status, the client's). `record(err, opts)` is the one entry
- * point and never throws. Recording is O(1) on a fingerprint cache hit; an error loop costs one hash per distinct
+ * error passed to next(), SSR's included: `middleware()`, mounted last; not one with a 4xx status, the client's), and
+ * `client` (a browser's, sent by the tracker with its pageviews: routes/analytics; `recordClient`). `record(err, opts)`
+ * is the server's entry point, `recordClient(e, opts)` the browser's; neither throws. Recording is O(1) on a fingerprint cache hit; an error loop costs one hash per distinct
  * stack and one count per throw.
  */
 
@@ -31,7 +32,7 @@ T.defineTable(METRICS, {
 T.defineTable(SAMPLES, {
     kind: 'append',
     columns: ['app', 'source', 'kind', 'fingerprint', 'release', 'type', 'message', 'stack', 'route',
-        { name: 'user_id', type: 'int' }],
+        { name: 'user_id', type: 'int' }, 'browser'],
     retention: { raw: '90d' },
 });
 
@@ -93,6 +94,26 @@ function frames(stack) {
     return out;
 }
 
+// A browser stack's frames. Chrome: "    at fn (https://host/assets/index-3f9aB2cd.js:1:48213)"; Firefox and Safari:
+// "fn@https://host/assets/index-3f9aB2cd.js:1:48213". Builds are minified and carry no source maps (D-E4-4), so a
+// frame is the file's name without its content hash, and the function's name when the bundle kept one: errors group
+// within a build and mostly across builds. Frames from extensions and from the tracker itself are skipped.
+const CLIENT_FRAME_RE = /^\s*(?:at (?:(.*?) \()?|(.*?)@)?(\S+?):\d+(?::\d+)?\)?\s*$/;
+function clientFrames(stack) {
+    const out = [];
+    for (const line of String(stack || '').split('\n')) {
+        const m = CLIENT_FRAME_RE.exec(line);
+        if (!m || !/[/.]/.test(m[3])) continue;
+        const url = m[3];
+        if (/-extension:\/\/|^extensions::/.test(url) || /\/analytics\.js(\?|$)/.test(url)) continue;
+        const file = url.split(/[?#]/)[0].split('/').pop().replace(/-[\w-]{8}(?=\.m?js$)/, '');
+        const fn = String(m[1] || m[2] || '?').replace(/^async /, '').replace(/^new /, '') || '?';
+        out.push(`${file}:${fn}`);
+        if (out.length >= FP_FRAMES) break;
+    }
+    return out;
+}
+
 const typeOf = (err) => (err instanceof Error ? (err.name || err.constructor?.name || 'Error')
     : err === null ? 'null' : typeof err);
 const messageOf = (err) => {
@@ -114,8 +135,14 @@ function fingerprint(err) {
     const at = stack.indexOf('\n    at ');
     const framesText = at >= 0 ? stack.slice(at) : '';
     const fr = frameCache.get(framesText) ?? remember(frameCache, framesText, frames(framesText).join('\n'));
-    const key = `${type}\n${normalizeMessage(message)}\n${fr}`;
-    return fpCache.get(key) ?? remember(fpCache, key, crypto.createHash('sha1').update(key).digest('hex').slice(0, 16));
+    return hashOf(`${type}\n${normalizeMessage(message)}\n${fr}`);
+}
+const hashOf = (key) => fpCache.get(key) ?? remember(fpCache, key, crypto.createHash('sha1').update(key).digest('hex').slice(0, 16));
+/** A browser error's fingerprint: the same rule, with the browser's frames (and `client` in it, apart from the server's). */
+function clientFingerprint(type, message, stack) {
+    const framesText = String(stack || '');
+    const fr = frameCache.get(`c\n${framesText}`) ?? remember(frameCache, `c\n${framesText}`, clientFrames(framesText).join('\n'));
+    return hashOf(`client\n${type}\n${normalizeMessage(message)}\n${fr}`);
 }
 
 // ── scrubbing (D-E4-2) ────────────────────────────────────────────────────────────────────────────
@@ -173,6 +200,40 @@ function record(err, opts = {}) {
     } catch { return null; }   // telemetry never breaks error handling
 }
 
+const CLIENT_KINDS = new Set(['onerror', 'rejection', 'render', 'route']);
+/**
+ * One browser error, as the analytics collector received it: `e` = { kind, type, message, stack, route } from the
+ * tracker (untrusted: every field is cut to size and scrubbed like a server sample); `opts` = { app, release,
+ * browser } from the collector. No user: the collector doesn't know who is signed in.
+ */
+function recordClient(e, { app = '', release: rel = '', browser = null } = {}) {
+    if (!enabled || !e || typeof e !== 'object') return null;
+    try {
+        const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+        const kind = CLIENT_KINDS.has(e.kind) ? e.kind : 'onerror';
+        const type = str(e.type, 100) || 'Error';
+        const message = str(e.message, 2000);
+        const stack = str(e.stack, 8000);
+        const releaseOf = str(rel, 100);
+        const fp = clientFingerprint(type, message, stack);
+        T.count(METRICS, { app, source: 'client', kind, fingerprint: fp, release: releaseOf }, { count: 1 });
+        const minute = Math.floor(Date.now() / 60000);
+        if (minute !== sampledMinute) { sampledMinute = minute; sampledThisMinute.clear(); }
+        if (!sampledThisMinute.has(fp)) {
+            sampledThisMinute.add(fp);
+            T.append(SAMPLES, {
+                app, source: 'client', kind, fingerprint: fp, release: releaseOf, type,
+                message: scrub(message).slice(0, MESSAGE_MAX),
+                stack: stack ? sampleStack(stack) : null,
+                route: str(e.route, 500).split(/[?#]/)[0] || null,
+                user_id: null,
+                browser: browser ? String(browser).slice(0, 40) : null,
+            });
+        }
+        return fp;
+    } catch { return null; }
+}
+
 /** Express error middleware, mounted last: records `next(err)` and passes it on unchanged. */
 function middleware() {
     return function telemetryErrors(err, req, res, next) {
@@ -192,5 +253,5 @@ function _reset({ env = null } = {}) {
     sampledMinute = 0; sampledThisMinute.clear();
 }
 
-module.exports = { record, middleware, fingerprint, normalizeMessage, frames, scrub, configure, release: () => release,
+module.exports = { record, recordClient, middleware, fingerprint, clientFingerprint, normalizeMessage, frames, clientFrames, scrub, configure, release: () => release,
     METRICS, SAMPLES, _reset };

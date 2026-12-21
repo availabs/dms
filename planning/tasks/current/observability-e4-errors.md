@@ -1,6 +1,6 @@
 # Observability E4: error tracking — server exceptions, failed Falcor routes, client errors
 
-**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) (primary), [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) · **Status:** doing · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [plat_observability](../../../../../planning/initiatives/plat_observability.md) (primary), [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) · **Status:** done: server and browser parts built and checked on the rig (12-20); the tracker change waits on amuro's review · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 **Project:** DMS library (dms-server, the tracker) · **Topic:** dms-server · **Started:** 2026-12-18
 
@@ -96,7 +96,7 @@ all-sites route only.
 
 ## Decisions for the owner
 
-- [x] **D-E4-1 · Client errors through amuro's tracker and collector?** → **(a) server capture now, the client part once amuro agrees** (owner, 2026-12-18). The initiative says to coordinate before
+- [x] **D-E4-1 · Client errors through amuro's tracker and collector?** → **(a) server capture now, the client part once amuro agrees** (owner, 2026-12-18); **then (b): build it now and ask amuro to review the diff** (owner, 2026-12-20: "Do them"). The initiative says to coordinate before
   changing `public/analytics.js` or `routes/analytics/`. Options: (a) build server capture now and the client part
   once amuro agrees; (b) build both now and ask amuro to review the tracker diff; (c) a separate small error script
   and endpoint, leaving the analytics files alone (a second script tag and request path to maintain).
@@ -139,14 +139,52 @@ there). **The client part waits for amuro** (D-E4-1): the tracker, the collector
 7. No `user_id` index or join: samples hold the numeric id only (D-E4-2); names come from the auth DB when a page
    shows them (E6).
 
+## Implementation (browser part, 2026-12-20)
+
+Built as designed, with these changes:
+1. **The page boundary (D-E4-3) is React Router's own.** Every route already has an error element (the patterns'
+   error pages, `RootErrorBoundary` elsewhere), so a render error in a route shows the pattern's "something went wrong"
+   page, not a blank one; the line in "What exists today" was out of date. Capture is `RouterProvider`'s `onError`
+   (React Router 8), passed through DmsSite's auth provider: render, loader and action errors, once each, with the
+   route pattern (`kind` `render` or `route`). A 4xx response a loader throws on purpose isn't sent. An error outside
+   the router reaches the window's `error` event, which the tracker listens to; no second boundary was added.
+2. **The server fingerprints browser errors, not the browser.** The tracker keeps one per type and message a page
+   load (a cheap key) and sends type, message and stack; `errors.js clientFrames` makes the frames (Chrome and
+   Firefox formats, file name without its build hash, function name, extension and tracker frames skipped). The
+   rules stay in one place and the tracker stays small.
+3. **Release:** `vite.config.js` puts `data-release` on the tracker tag at build: `VITE_DMS_RELEASE`, else
+   `<template commit>+<dms commit>` (what `deploy-info.json` names), else the build time. A dev server has none.
+4. **The collector also drops** a crawler's user agent (Playwright's headless Chrome included), a developer's host
+   unless `DMS_ANALYTICS_ALLOW_DEV_HOSTS=1`, and more than 30 a minute per IP. Errors can come alone (`events: []`).
+5. **New-error alerts (E8) leave browser errors out**: any visitor's page can send one, with its own text, which
+   would land in the ops mail. They are read on the Ops page, where a client sample shows its browser.
+6. `error_samples` gained `browser` (family + major version); the writer adds the column to an existing table.
+7. **SSR and hydration:** a failure in the server render is recorded by the server (`ssr`); if the hydrated page
+   then fails too, that is a second failure, recorded as `client`. Nothing records one failure twice.
+
+**Size:** the tracker went from 4.17 to 5.23 KB gzipped (+1.06 KB, under the 1.5 KB budget; total under 6 KB). All
+of it runs only when an error happens or a batch is sent. The `perf/` on/off run was not done: no new work runs on a
+page that has no errors.
+
+**Checked on the rig** (12-20, the E5 rig: MitigateNY restore, this server code, the Vite dev client): an uncaught
+error, an unhandled rejection, a failed data load (Falcor's rejection) and a render error (the page view made to throw
+by rewriting its module in the browser only) each reached `error_metrics` / `error_samples` as `client` with the
+scrubbed message (`[email]`, `[n]`), route (`/*` from React Router for the render error), `Chrome 151` and no user; an
+extension error, a cross-origin `Script error.` and a repeat were not sent; the page showed the pattern's error page;
+the Ops page lists them as `client · onerror / rejection / render` and opens their samples. The build's tag carried
+`data-release="0a863768+10f07f1a"`. Tests: `test-telemetry-errors` 14/14, `test-analytics` 23/23,
+`test-telemetry-alerts` 13/13, on SQLite and Postgres.
+
 ## Files Requiring Changes
 
 - [x] `packages/dms-server/src/telemetry/errors.js`: new; tables, fingerprint, scrub, `record`, `error()` helper
 - [x] `packages/dms-server/src/utils/process-safety.js` / `src/index.js`: the fault hook; the last error middleware
 - [x] `packages/dms-server/src/telemetry/falcor.js`: record route throws
 - [x] `packages/dms-server/src/telemetry/read.js`, `routes.js`: `topErrors`, `errorSamples`, `section=errors`
-- [ ] Client (D-E4-1, waiting on amuro): `public/analytics.js`, `routes/analytics/collect.js`, the boundary in
-  `render/spa/dmsSiteFactory.jsx` (D-E4-3)
+- [x] Client: dms-template `public/analytics.js` (`error`, listeners, `errors` in the batch) and `vite.config.js`
+  (`data-release`); `routes/analytics/index.js` + `collect.js` (`errors`, `collectErrors`); `telemetry/errors.js`
+  (`recordClient`, `clientFrames`, `browser`); `render/spa/dmsSiteFactory.jsx` (`onError`); `telemetry/alerts.js`
+  (server groups only); the Ops page's sample line. **amuro to review the tracker and collector diff.**
 - [x] Tests: `tests/test-telemetry-errors.js` (+ `-pg`) (the tracker size check comes with the client part); docs: `telemetry.md`,
   `dms-server-env.md` (`DMS_TELEMETRY_ERRORS`, `DMS_RELEASE`), `tests/CLAUDE.md`
 
@@ -159,7 +197,9 @@ there). **The client part waits for amuro** (D-E4-1): the tracker, the collector
 - [x] Samples: one per fingerprint per minute, the rest counted; scrubbing (email, token, digits, query string);
   size caps; no user id with `DMS_TELEMETRY_USER_IDS=off`
 - [x] An error loop (10,000 throws a second) stays within budget and bounded memory
-- [ ] Client (D-E4-1, waiting on amuro): onerror / rejection / boundary captured, per-page caps, cross-origin `Script error.` dropped,
-  batched with pageviews; collector drops as for visits; tracker size and the `perf/` run within the D4 budget
-- [~] Multi-tenant: errors attributed to the request's app; SSR and hydration don't double-count one failure (server side: app from the request, checked; the hydration half comes with the client part)
+- [x] Client: onerror / rejection / render captured, per-page caps, cross-origin `Script error.` and extension errors
+  dropped, batched with pageviews; collector drops as for visits; tracker size within budget (+1.06 KB gz). The
+  `perf/` on/off run not done (nothing new runs on a page without errors)
+- [x] Multi-tenant: errors attributed to the request's app (server: from the request; browser: the app the tracker is
+  configured with, which DmsSite sets to the tenant's: by the code, not run on a tenant host); SSR and hydration don't double-count one failure (deviation 7)
 - [x] `change_log` untouched; `DMS_TELEMETRY_ERRORS=off`

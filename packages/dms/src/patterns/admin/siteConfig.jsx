@@ -12,7 +12,7 @@ import ErrorPage from "./components/errorPage.jsx";
 import DefaultMenu from "./components/menu";
 
 import adminFormat, { pattern, themeFormat } from "./admin.format.js";
-import { siteCan, patternCan, tabPermission, VIEW_PATTERN_LIST, MANAGE_TENANTS, MANAGE_STORAGE, AUTH_USERS, AUTH_GROUPS, EDIT_PATTERN } from "../../dms-manager/auth/admin";
+import { siteCan, patternCan, tabPermission, VIEW_PATTERN_LIST, MANAGE_TENANTS, MANAGE_STORAGE, AUTH_USERS, AUTH_GROUPS, EDIT_PATTERN, siteHoldsNamed, ALL_SITES } from "../../dms-manager/auth/admin";
 import { canOpenManagePage } from "../../dms-manager/auth/permissions";
 import { adminNavOptions } from "../../utils/userMenus";
 
@@ -29,6 +29,7 @@ const NewSite = lazyComponent('admin/NewSite', () => import("./pages/createSite"
 const ThemeList = lazyComponent('admin/ThemeList', () => import("./pages/themes/list"));
 const TenantsPage = lazyComponent('admin/TenantsPage', () => import("./pages/tenants"));
 const TenantOverviewPage = lazyComponent('admin/TenantOverviewPage', () => import("./pages/tenantOverview"));
+const OpsPage = lazyComponent('admin/OpsPage', () => import("./pages/ops"));
 const SiteSettingsPage = lazyComponent('admin/SiteSettingsPage', () => import("./pages/siteSettings"));
 const ThemeEdit = lazyComponent('admin/ThemeEdit', () => import("./pages/themes/editTheme"));
 const PatternEditor = lazyComponent('admin/PatternEditor', () => import("./pages/patternEditor"));
@@ -256,6 +257,16 @@ const adminConfig = ({
             path: "tenants/:tenantId/:sub?",
             action: "edit",
           },
+          // Ops (plat_observability E6; pages/ops.jsx): the server's telemetry, for a person the site row names for
+          // all-sites. Loads nothing through the route: the page reads the telemetry routes, which check again.
+          {
+            type: (props) => (
+              <SectionGroup card={false} padding="p-0" maxWidth="max-w-7xl">
+                <OpsPage {...props} />
+              </SectionGroup>
+            ),
+            path: "ops",
+          },
           // This app's Settings, on every app: sub pages from settingsRegistry.js (pages/siteSettings.jsx). Loads the
           // site row ("edit"): Storage reads its `patterns`.
           {
@@ -467,6 +478,14 @@ const getMenuItems = (baseUrl, authPath, user, { app, authPermissions, isMultiTe
       name: "Sites",
       path: `${baseUrl}`,
       icon: 'Home',
+    }] : []),
+    // The server's telemetry (pages/ops.jsx), one page whose sections are anchors: all-sites holders only.
+    ...(siteHoldsNamed(user, authPermissions, ALL_SITES) ? [{
+      name: "Ops",
+      path: `${baseUrl}/ops`,
+      icon: 'Zap',
+      subMenus: [['Servers', 'servers'], ['Where time goes', 'time'], ['Errors', 'errors'], ['People per app', 'users'], ['Telemetry', 'writer']]
+        .map(([name, id]) => ({ name, path: `${baseUrl}/ops#${id}` })),
     }] : []),
     // {
     //     name: 'Datasets',

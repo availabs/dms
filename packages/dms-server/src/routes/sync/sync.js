@@ -624,7 +624,7 @@ function createSyncRoutes(dbName) {
         // onto an existing row replaces its whole data, so keys it leaves out are judged as removed.
         let writeData = item.data;
         try {
-          const judged = await assertDataWrite({ user, subdomain: getSubdomain(req) }, op, item.app,
+          const judged = await assertDataWrite({ user, subdomain: getSubdomain(req), reqMeta: pushMeta }, op, item.app,
             stored || { id: item.id ?? null, type: item.type, data: item.data || {} },
             op === 'edit' ? (typeof item.data === 'string' ? JSON.parse(item.data) : (item.data || {})) : null,
             { replace: action === 'I' });
@@ -771,6 +771,8 @@ function createSyncRoutes(dbName) {
               );
               revision = revRows[0]?.revision;
             }
+            // usage telemetry (E5): the write the guard judged, counted once it commits
+            if (pushMeta.usage && pushMeta.usage.length) tx.afterCommit(() => require('../../telemetry/usage').commit(pushMeta));
 
             return { resultItem, revision };
           });

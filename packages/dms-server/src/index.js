@@ -96,7 +96,7 @@ require('./routes/dms/write-checks').registerWriteCheck('site', require('./route
 // parse their own bodies and set their own CORS. The auth database and port are read at request time.
 require('./mcp').mountMcp(app, { getDb: () => getDb(authDbEnv), port: () => PORT });
 
-app.use(createSitesMiddleware({
+const sitesMiddleware = createSitesMiddleware({
   sitesDir: `${appRoot}-sites`,
   aliasOf: (host) => (resolveTenantHost(host, hubRootDomain())?.alias ? hubRootDomain() : null),
   // a hosted build's index.html links its site's sheet: the app and type its deploy-info.json was built with,
@@ -110,7 +110,8 @@ app.use(createSitesMiddleware({
     });
     return siteCss.applyToHtml(html, siteCss.headInfo(sheet));
   },
-}));
+});
+app.use(sitesMiddleware);
 
 const PORT = process.env.PORT || 3001;
 
@@ -120,27 +121,14 @@ app.use(express.json({ limit: "500mb" })); // to support JSON-encoded bodies
 app.use(express.urlencoded({
   limit: "100mb", extended: true,
 })); // to support URL-encoded bodies
-app.use(function (req, res, next) {
-  // only a cross-origin request carries Origin; with none, no header (it used to say "undefined")
-  if (req.get('origin')) res.header('Access-Control-Allow-Origin', req.get('origin'));
-  res.header('Cache-Control', 'no-store,no-cache,must-revalidate');
-  res.header('Access-Control-Allow-Credentials', true);
-  res.header(
-    'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-DMS-App'
-  );
-
-  res.header(
-    'Access-Control-Allow-Methods',
-    'GET,PUT,POST,DELETE,PATCH,OPTIONS'
-  );
-
-  if (req.method === 'OPTIONS') {
-    return res.end()
-  }
-
-  return next();
-});
+// CORS (cors.js, ITS plan 1.3): every origin until DMS_CORS_ORIGINS is set; then only this server's own sites, the
+// listed origins (sites hosted elsewhere, e.g. Netlify) and, by DMS_CORS_ALLOW_LOCALHOST (on unless
+// NODE_ENV=production), localhost may call the API from a browser.
+const cors = require('./cors');
+app.use(cors.corsMiddleware(cors.createCorsCheck({
+  servesHost: (hostname) => sitesMiddleware.servesHost(hostname) || !!resolveTenantHost(hostname, hubRootDomain()),
+})));
+console.log(cors.describe());
 
 // #################################################################
 // #################################################################
@@ -198,6 +186,8 @@ if (storage.type === 'local' && storage.dataDir) {
 const authDbEnv = process.env.DMS_AUTH_DB_ENV || 'auth-sqlite';
 const { getDb, awaitReady } = require('./db');
 registerAuthRoutes(app, getDb(authDbEnv));
+// Sign-in logs and request log files pruned to DMS_LOG_RETENTION_DAYS, daily (auth/retention.js, ITS #9). Off when unset.
+require('./auth/retention').startLogRetention({ getAuthDb: () => getDb(authDbEnv), logsDir: require('./utils/var-dir').logsDir() });
 
 // The page host's session cookie (auth/session.js): POST /_session from the page itself; read only by the SSR
 // mount below to render pages as the signed-in user. The API never reads it.
@@ -217,6 +207,7 @@ require('./telemetry/routes').registerTelemetryRoutes(app, { authDbEnv });
 require('./telemetry').activate();
 require('./telemetry/jobs').start();
 require('./telemetry/process').start();     // the 10 s saturation sampler (E2); DMS_TELEMETRY_PROCESS=off stops it
+require('./telemetry/alerts').start();      // E8: email to DMS_ALERT_EMAILS on thresholds over the telemetry; off without it
 
 // Format declarations — what scripts/register-formats.js registered for a site, read-only (routes/auth/formats.js)
 require('./routes/auth/formats').registerFormatRoutes(app);
@@ -652,7 +643,8 @@ async function setupAndListen() {
   const flushAndExit = (signal) => {
     console.log(`[shutdown] ${signal}: flushing telemetry and access log`);
     const cap = new Promise(r => setTimeout(r, 3000));
-    Promise.race([Promise.allSettled([require('./telemetry').flushNow(3000), require('./access-log').flush()]), cap])
+    Promise.race([Promise.allSettled([require('./telemetry').flushNow(3000), require('./access-log').flush(),
+      require('./telemetry/alerts').markStopped()]), cap])   // a clean stop: the next start isn't alerted as a crash
       .finally(() => process.exit(0));
   };
   process.once('SIGTERM', () => flushAndExit('SIGTERM'));

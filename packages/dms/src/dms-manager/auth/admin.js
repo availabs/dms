@@ -34,6 +34,11 @@ export const INSTALL_PLUGINS = 'install-plugins';
 // a site's plugin activations, its Settings → Plugins page (judged again by dms-server's …/plugins routes)
 export const ACTIVATE_PLUGINS = 'activate-plugins';
 
+// The server-wide pages: the auth pattern's all-sites pages and the admin's Ops page (telemetry). An explicit verb
+// (dms-server routes/auth/grants.js EXPLICIT_VERBS): held only by a person the site row names; `*`, `${app} Admin`
+// and groups never pass. Judged again by every route that reads the data.
+export const ALL_SITES = 'all-sites';
+
 // Site level, but stay on the auth pattern: they gate auth routes.
 export const AUTH_USERS = 'auth-users';
 export const AUTH_GROUPS = 'auth-groups';
@@ -74,6 +79,14 @@ const SITE_RULE = { owner: 'site', ops: {} };
 export function siteCan(user, app, siteAuthPermissions, perm) {
     if (!user?.authed) return false;
     return can({ user, app, rule: SITE_RULE, owners: { site: siteAuthPermissions }, op: perm }).allow;
+}
+
+// Whether the site row names `user` for the explicit verb `perm` (ALL_SITES), as dms-server's siteHoldsNamed does:
+// the site's grants for the request's subdomain ('' → the `*` entry), `users.<id>` only.
+export function siteHoldsNamed(user, siteAuthPermissions, perm, subdomain = '') {
+    if (!user?.authed || user.id == null) return false;
+    const grants = resolveSubdomainAuthPermissions(siteAuthPermissions, subdomain) || {};
+    return [].concat(grants.users?.[user.id] || []).includes(perm);
 }
 
 // Whether `user` holds pattern-level `perm` on `pattern`, judged by the pattern rule:

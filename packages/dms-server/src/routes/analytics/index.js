@@ -53,6 +53,8 @@ const allowDevHosts = () => process.env.DMS_ANALYTICS_ALLOW_DEV_HOSTS === '1';
 const fail = (res, e) => res.status(e.status || 500).json({ error: e.message });
 
 const limiter = collect.createRateLimiter({ max: parseInt(process.env.DMS_ANALYTICS_RATE_PER_MIN, 10) || 120 });
+// browser errors (E4) have their own, smaller budget per IP: a page in an error loop sends 10 at most, but many tabs can
+const errorLimiter = collect.createRateLimiter({ max: 30 });
 
 function clientIp(req) {
   return collect.normalizeIp(req.ip || (req.socket && req.socket.remoteAddress));
@@ -68,9 +70,9 @@ function originHost(req) {
 async function collectEvents(req) {
   let payload;
   try { payload = collect.parseBody(req.body); } catch (e) { return { status: 400, body: { ok: false, error: e.message } }; }
-  const { app, type, events } = payload;
-  const drop = (reason) => ({ status: 202, body: { ok: false, inserted: 0, dropped: events.length, reason } });
-  if (!events.length) return { status: 200, body: { ok: true, inserted: 0, dropped: 0 } };
+  const { app, type, events, errors } = payload;
+  const drop = (reason) => ({ status: 202, body: { ok: false, inserted: 0, dropped: events.length, ...(errors.length ? { errors: 0 } : {}), reason } });
+  if (!events.length && !errors.length) return { status: 200, body: { ok: true, inserted: 0, dropped: 0 } };
   if (!APP_NAME.test(app) || !TYPE_NAME.test(type)) return drop('app and type are required');
 
   const { siteId, types, settings } = await store.readSettings(app);
@@ -80,11 +82,14 @@ async function collectEvents(req) {
 
   const ip = clientIp(req);
   if (collect.ipIgnored(ip, process.env.DMS_ANALYTICS_IGNORE_IP)) return drop('ignored IP');
-  const allowed = limiter.allow(ip || 'unknown', events.length);
-  if (!allowed) return drop('rate limit');
+  const allowed = events.length ? limiter.allow(ip || 'unknown', events.length) : 0;
+  if (events.length && !allowed) return drop('rate limit');
 
   const userAgent = req.get('user-agent') || '';
   const fromOrigin = originHost(req);
+  const recordedErrors = errors.length ? await collectErrors(payload, { app, ip, userAgent, fromOrigin, settings }) : 0;
+  const withErrors = (body) => (errors.length ? { ...body, errors: recordedErrors } : body);
+  if (!events.length) return { status: 200, body: withErrors({ ok: true, inserted: 0, dropped: 0 }) };
   const newestChrome = await store.newestChromeFor(app);
   const now = new Date();
   const rows = [];
@@ -107,7 +112,33 @@ async function collectEvents(req) {
     rows.push(row);
   }
   const inserted = await store.insertRows(app, rows);
-  return { status: 200, body: { ok: true, inserted, dropped: events.length - inserted } };
+  return { status: 200, body: withErrors({ ok: true, inserted, dropped: events.length - inserted }) };
+}
+
+/**
+ * A page's browser errors (plat_observability E4) → telemetry/errors.js recordClient; how many were recorded. The
+ * visits' drops apply (unknown app or site, tracking off, ignored IP: checked by the caller), and: a crawler's user
+ * agent, a developer's host (unless DMS_ANALYTICS_ALLOW_DEV_HOSTS=1), a host that belongs to another app, and more
+ * than 30 a minute from one IP.
+ */
+async function collectErrors({ errors, release }, { app, ip, userAgent, fromOrigin, settings }) {
+  if (collect.isBotAgent(userAgent)) return 0;
+  const host = fromOrigin || String(errors[0].host || '').toLowerCase();
+  if (!host) return 0;
+  if (collect.isDevHost(host)) { if (!allowDevHosts()) return 0; }
+  else {
+    const { belongs, known } = await hosts.hostBelongs(app, host, settings.allowed_hosts);
+    if (!belongs && known) return 0;
+  }
+  const n = errorLimiter.allow(ip || 'unknown', errors.length);
+  const { browser } = collect.parseUserAgent(userAgent);
+  const major = (/(?:Edg|OPR|Firefox|FxiOS|Chrome|CriOS|Version)\/(\d+)/.exec(userAgent) || [])[1];
+  const errorsModule = require('../../telemetry/errors');
+  let recorded = 0;
+  for (const e of errors.slice(0, n)) {
+    if (errorsModule.recordClient(e, { app, release, browser: major ? `${browser} ${major}` : browser })) recorded++;
+  }
+  return recorded;
 }
 
 function registerAnalyticsCollector(app, { sitesDir } = {}) {

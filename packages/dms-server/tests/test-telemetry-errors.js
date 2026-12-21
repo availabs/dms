@@ -255,6 +255,43 @@ async function main(db) {
         } finally { server.close(); }
     });
 
+    console.log('\nbrowser errors (the tracker, through the analytics collector):');
+    const chrome = (hash, line, fn = 'renderRow') => `TypeError: Cannot read properties of undefined (reading 'id')\n    at ${fn} (https://site.org/assets/index-${hash}.js:1:${line})\n    at Ab (https://site.org/assets/index-${hash}.js:1:${line + 900})\n    at https://site.org/assets/vendor-${hash}.js:9:77`;
+    const firefox = (hash, line) => `${fn2}@https://site.org/assets/index-${hash}.js:1:${line}\nAb@https://site.org/assets/index-${hash}.js:1:${line + 900}\n@https://site.org/assets/vendor-${hash}.js:9:77`;
+    const fn2 = 'renderRow';
+    await t('client frames: file names without their build hash, function names, extension and tracker frames skipped; Chrome and Firefox alike', async () => {
+        assert.deepStrictEqual(E.clientFrames(chrome('3f9aB2cd', 100)), ['index.js:renderRow', 'index.js:Ab', 'vendor.js:?']);
+        assert.deepStrictEqual(E.clientFrames(firefox('3f9aB2cd', 100)), ['index.js:renderRow', 'index.js:Ab', 'vendor.js:?']);
+        assert.deepStrictEqual(E.clientFrames(`Error: x\n    at f (chrome-extension://abc/content.js:1:1)\n    at g (https://site.org/analytics.js?v=1:2:3)\n    at h (https://site.org/assets/app-11112222.js:3:4)`), ['app.js:h']);
+        const fp = (stack, msg = "Cannot read properties of undefined (reading 'id')") => E.clientFingerprint('TypeError', msg, stack);
+        assert.strictEqual(fp(chrome('3f9aB2cd', 100)), fp(chrome('Zz9_x1-y', 4000)), 'another build and column: one group');
+        assert.notStrictEqual(fp(chrome('3f9aB2cd', 100)), fp(chrome('3f9aB2cd', 100, 'saveRow')), 'another function: apart');
+        assert.notStrictEqual(fp(chrome('3f9aB2cd', 100)), E.fingerprint(Object.assign(new TypeError("Cannot read properties of undefined (reading 'id')"), { stack: chrome('3f9aB2cd', 100) })),
+            'a browser error and a server error never share a group');
+    });
+    await t('recordClient: counted as source client with its kind and release; one scrubbed sample with the browser and no user; untrusted fields cut', async () => {
+        await fresh();
+        for (let i = 0; i < 3; i++) E.recordClient({ kind: 'render', type: 'TypeError', message: `bad row ${1000 + i} for a@b.org`, stack: chrome('3f9aB2cd', 100 + i), route: '/page/x?token=abc#h' }, { app: 'siteC', release: 'aaa+bbb', browser: 'Chrome 158' });
+        E.recordClient({ kind: 'evil', type: 'x'.repeat(500), message: 'y'.repeat(9000), stack: 42 }, { app: 'siteC', release: 'aaa+bbb' });
+        const c = (await counts()).filter(r => r.app === 'siteC');
+        const g = c.find(r => r.count === 3);
+        assert.ok(g && g.source === 'client' && g.kind === 'render' && g.release === 'aaa+bbb', JSON.stringify(c));
+        assert.ok(c.find(r => r.count === 1 && r.kind === 'onerror'), 'an unknown kind becomes onerror');
+        const s = (await samples()).filter(r => r.app === 'siteC');
+        const one = s.find(r => r.fingerprint === g.fingerprint);
+        assert.strictEqual(s.filter(r => r.fingerprint === g.fingerprint).length, 1);
+        assert.strictEqual(one.message, 'bad row 1000 for [email]');
+        assert.strictEqual(one.route, '/page/x');
+        assert.strictEqual(one.browser, 'Chrome 158');
+        assert.strictEqual(one.user_id, null);
+        const odd = s.find(r => r.fingerprint !== g.fingerprint);
+        assert.ok(odd.type.length <= 100 && odd.message.length <= 500 && odd.stack === null, JSON.stringify(odd).slice(0, 200));
+        const read1 = await read.errorSamples(db, { from: Date.now() - 10 * MIN, to: Date.now() + MIN, fingerprint: g.fingerprint });
+        assert.strictEqual(read1[0].browser, 'Chrome 158');
+        E._reset({ env: { DMS_TELEMETRY_ERRORS: 'off' } });
+        assert.strictEqual(E.recordClient({ type: 'Error', message: 'm' }, { app: 'siteC' }), null);
+    });
+
     await t('change_log is untouched by recorded errors and a flush', async () => {
         await fresh();
         const changeLog = db.type === 'postgres' ? 'dms.change_log' : 'change_log';

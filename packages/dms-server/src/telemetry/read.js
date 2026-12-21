@@ -301,7 +301,7 @@ async function pgStatements(db, { from, to, dbName = null, by = 'total', limit =
 
 // ── E4 ────────────────────────────────────────────────────────────────────────────────────────────
 
-const SAMPLE_COLS = 'ts, host, pid, app, source, kind, fingerprint, release, type, message, stack, route, user_id';
+const SAMPLE_COLS = 'ts, host, pid, app, source, kind, fingerprint, release, type, message, stack, route, user_id, browser';
 const sampleRow = (r) => ({ ...r, pid: +r.pid, user_id: r.user_id === null || r.user_id === undefined ? null : +r.user_id });
 
 /**

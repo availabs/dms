@@ -287,7 +287,7 @@ async function main(db) {
         assert.strictEqual((await rows(`${HTTP}_hourly`, `WHERE app = 'roll'`)).length, 1);
     });
 
-    await t('retention deletes only rows past each table\'s period (raw 30d, hourly 1y, append 90d)', async () => {
+    await t('retention deletes only rows past each table\'s period (raw 30d, append 90d; hourly 1y, but a key with user_id caps it at the id period, 90d)', async () => {
         const at = Date.UTC(2027, 3, 1, 0, 0, 0);
         const ins = (n, col, ts, extra = {}) => {
             const cols = [col, ...Object.keys(extra)];
@@ -296,8 +296,9 @@ async function main(db) {
         };
         await ins(HTTP, 'minute', at - 31 * DAY, { host: 'h', pid: 1, app: 'old' });
         await ins(HTTP, 'minute', at - 29 * DAY, { host: 'h', pid: 1, app: 'young' });
-        await ins(`${HTTP}_hourly`, 'hour', at - 400 * DAY, { app: 'old' });
-        await ins(`${HTTP}_hourly`, 'hour', at - 300 * DAY, { app: 'young' });
+        // this table's key holds user_id: its rollup keeps the id, so DMS_TELEMETRY_USER_ID_DAYS (90) caps it (E5, D7)
+        await ins(`${HTTP}_hourly`, 'hour', at - 91 * DAY, { app: 'old' });
+        await ins(`${HTTP}_hourly`, 'hour', at - 89 * DAY, { app: 'young' });
         await ins(EVENTS, 'ts', at - 91 * DAY, { host: 'h', pid: 1, app: 'old' });
         await ins(EVENTS, 'ts', at - 89 * DAY, { host: 'h', pid: 1, app: 'young' });
         const s = await jobs.runJobs({ db, now: at, force: true });
@@ -340,7 +341,7 @@ async function main(db) {
         registerTelemetryRoutes(app, { db, holdsAllSites: async (site, user) => user.email === 'ops@avail.test' });
         const server = http.createServer(app).listen(0);
         const port = server.address().port;
-        const get = (email) => fetch(`http://127.0.0.1:${port}/dms-admin/_telemetry/status`, { headers: email ? { 'x-email': email } : {} });
+        const get = (email, q = '') => fetch(`http://127.0.0.1:${port}/dms-admin/_telemetry/status${q}`, { headers: email ? { 'x-email': email } : {} });
         try {
             assert.strictEqual((await get()).status, 401);
             assert.strictEqual((await get('admin@site.test')).status, 403);
@@ -351,7 +352,9 @@ async function main(db) {
             assert.strictEqual(body.enabled, true);
             assert.strictEqual(body.userIds, true);
             assert.ok(body.tables.some(x => x.name === 'writer_stats'));
-            assert.ok(HTTP in body.rows && `${HTTP}_hourly` in body.rows);
+            assert.ok(!('rows' in body), 'row counts only on request');
+            const counted = await (await get('ops@avail.test', '?rows=1')).json();
+            assert.ok(HTTP in counted.rows && `${HTTP}_hourly` in counted.rows);
             assert.ok(body.jobState.some(x => x.name === 'runner'));
         } finally { server.close(); }
     });

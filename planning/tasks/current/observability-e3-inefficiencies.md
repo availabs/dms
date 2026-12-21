@@ -303,5 +303,7 @@ became heavy recently can stay below the cut; recorded here, not changed.
 - [x] `change_log` untouched
 - [x] Budget (D4): the query wrapper + ALS adds ≤ 0.1 ms p99 per request on the real-data rig's query mix, and the
   fingerprint cache hit rate is recorded; `writer_stats` within budget with the extra keys
-- [~] Real data (with E2's carried run): a MitigateNY and a TransportNY page load, SPA and SSR, each shows its top
-  fingerprints and queries per request; the first findings recorded here. SPA done (below); SSR not run, as in E2
+- [x] Real data (with E2's carried run): a MitigateNY and a TransportNY page load, SPA and SSR, each shows its top
+  fingerprints and queries per request; the first findings recorded here. SPA done (below). SSR 12-19 (E2's run):
+  `[ssr]` 0.62 queries / 0.9 ms of database per render under `mitigat-ny-prod` (p95 5.5 queries), 0.21 / 0.2 ms
+  under `npmrdsv5`: the shared page data serves most renders; a first render of a host, 6.5 queries

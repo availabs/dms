@@ -513,6 +513,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
        reqMeta?.ip || null, reqMeta?.userAgent || null, reqMeta?.authState || null]
     );
     const revision = rows[0]?.revision;
+    // usage telemetry (E5): the writes this request's guard judged, counted once they commit, never on a rollback
+    if (reqMeta && reqMeta.usage && reqMeta.usage.length) tx.afterCommit(() => require('../../telemetry/usage').commit(reqMeta));
     if (_notifyChange) {
       tx.afterCommit(() => {
         // a written row carries its tag (the stale-write guard's version, routes/sync/rowTag.js), as /sync/push's broadcast does

@@ -18,6 +18,8 @@ below that are unset (a SQLite database, a generated `JWT_SECRET`, `DMS_VAR_DIR`
 
 | Variable | Default | What it does |
 |---|---|---|
+| `DMS_CORS_ORIGINS` | unset: every origin allowed | Turns the API's CORS allow-list on. Then only this server's own sites (hosted sites, hub tenants and their domains, `DMS_PUBLIC_URL`) and the origins listed here may call it from a browser: comma-separated origins (`https://mitigateny.org`) or subdomain patterns (`https://*.example.org`). `self` alone allows the server's own sites only. Sites hosted elsewhere, e.g. on Netlify, must be listed or their pages can't read the API. Unset, empty or `*`: every origin, exactly as before 2026-12-20. With the list on, `Origin: null` (sandboxed frames, `file://`) is refused. `src/cors.js` |
+| `DMS_CORS_ALLOW_LOCALHOST` | on unless `NODE_ENV=production` | With the allow-list on, `1` lets `localhost`, `*.localhost`, `127.0.0.1` and `[::1]` (any port) call the API: a developer's local Vite against this server. `0` refuses them. |
 | `PORT` | `3001` | HTTP port. |
 | `HOST` | — (every interface) | Address to listen on. The `dms-server` launcher sets `127.0.0.1` when it is unset. |
 | `DMS_VAR_DIR` | — (`<package>/var`, logs in `<package>/logs`) | One folder for every file the server writes while running: uploads, plugins, compiled CSS, PDF exports, backups, the task host id, perf reports, request logs (`<DMS_VAR_DIR>/logs`). Relative to the working folder. A folder's own variable (`DMS_PLUGINS_DIR`, `DMS_CSS_DIR`, `DMS_PERF_DIR`, `DAMA_ETL_DIR`, `DMS_DELETE_BACKUP_DIR`, `DMS_TENANT_BACKUP_DIR`) still wins. The launcher sets `.dms/var` (`src/utils/var-dir.js`). |
@@ -117,6 +119,7 @@ no flag: the rules interpreter (`judge.js`) is the only judge.
 |---|---|---|
 | `DMS_ACCESS_LOG` | `on` | `off` stops recording refusals (`src/access-log`). |
 | `DMS_ACCESS_LOG_DAYS` | `90` | Rows not seen for this many days are deleted (checked at most once a day). |
+| `DMS_LOG_RETENTION_DAYS` | unset (off) | Whole days to keep the sign-in logs and request log files (ITS #9; `auth/retention.js`). When set, a daily job deletes `failed_logins` and `logins` rows older than this, keeping each user's latest sign-in per site, and removes `requests-*.jsonl` files (`DMS_LOG_REQUESTS`) older than this. Unset: nothing deleted. A value that isn't a positive whole number deletes nothing and logs a warning. |
 
 ## Telemetry
 
@@ -134,6 +137,20 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_TELEMETRY_SLOW_MS` | `500` | A statement this slow or slower is kept as a `slow_queries` sample (fingerprint, ms, rows, route). |
 | `DMS_TELEMETRY_SLOW_MAX` | `100` | Slow samples kept per process a minute; `db_metrics.slow` still counts the rest. |
 | `DMS_TELEMETRY_ERRORS` | `on` | `off` stops grouping and sampling errors (`error_metrics`, `error_samples`; `telemetry/errors.js`). |
+| `DMS_TELEMETRY_USAGE` | `on` | `off` stops counting product events (`user_events`; `telemetry/usage.js`, E5). |
+| `DMS_TELEMETRY_USER_ID_DAYS` | `90` | Days any telemetry row holding a user id is kept (`user_events`, `error_samples`, any table keyed by `user_id`, its hourly rollup included). Anonymous totals are kept 1 year (D7, owner 2026-12-19). |
+| `DMS_ALERT_EMAILS` | — | Comma list of addresses for E8 alerts (`telemetry/alerts.js`). Alerts are off without it or without SMTP (`SMTP_HOST`, `SMTP_FROM`). |
+| `DMS_ALERTS` | `on` | `off` stops alerts (so does `DMS_TELEMETRY=off`). |
+| `DMS_ALERT_NAME` | host name | The server's name in alert subjects. |
+| `DMS_ALERT_ERROR_RATE` | `0.05` | 5xx share of requests over 5 minutes that fires `error_rate`. |
+| `DMS_ALERT_MIN_REQUESTS` | `50` | Requests in the 5 minutes below which `error_rate` and `latency` don't fire. |
+| `DMS_ALERT_P99_MS` | `5000` | p99 (ms) of `api` / `graph` / `sync` / `ssr` requests that fires `latency`. |
+| `DMS_ALERT_LOOP_MS` | `500` | A process's event-loop p99 delay (ms) that fires `loop:`. |
+| `DMS_ALERT_HEAP_PCT` | `85` | Heap used, % of the limit, that fires `heap:`. |
+| `DMS_ALERT_POOL_WAITING_PCT` | `25` | % of samples with clients waiting on a Postgres pool that fires `pool:`. |
+| `DMS_ALERT_RESTARTS` | `unclean` | `unclean`: alert a restart after a crash / kill / OOM; `all`: also after a clean SIGTERM; `off`. |
+| `DMS_ALERT_COOLDOWN` | `30m` | A condition firing again within this of its last "firing" mail waits. |
+| `DMS_ALERT_MAX_PER_HOUR` | `12` | Alert emails an hour from one server, at most. |
 | `DMS_RELEASE` | version + commit | The release errors are recorded under. Default: `package.json`'s version plus `git rev-parse --short HEAD` when the server runs from a git checkout. A deploy can set a build id. |
 | `DMS_TELEMETRY_FALCOR` | `on` | `off` stops timing Falcor routes (`falcor_metrics`, `telemetry/falcor.js`). |
 | `DMS_TELEMETRY_PROCESS` | `on` | `off` stops the 10-second process sampler (`process_metrics`, `pool_metrics`, `telemetry/process.js`). |

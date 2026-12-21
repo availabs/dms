@@ -286,6 +286,37 @@ async function main() {
     assert.match(r.json.reason, /off/);
     await store.writeSettings(OPEN_APP, { enabled: true }, USERS[1]);
   });
+  await t('browser errors (E4): recorded beside the events with app, release and browser; the visits\' drops apply, plus bots, dev hosts and 30 a minute', async () => {
+    const E = require('../src/telemetry/errors');
+    const original = E.recordClient;
+    const got = [];
+    E.recordClient = (e, opts) => { got.push({ e, opts }); return 'fp'; };
+    try {
+      const err = (n = 1) => Array.from({ length: n }, (_, i) => ({ kind: 'onerror', type: 'TypeError', message: `boom ${i}`, stack: '', route: '/p', host: 'www.example-site.org' }));
+      const site = { origin: 'https://www.example-site.org' };
+      const r = await post({ app: APP, type: 'prod', events: [ev()], errors: err(2), release: 'abc+def' }, site);
+      assert.deepStrictEqual([r.json.inserted, r.json.errors], [1, 2], JSON.stringify(r.json));
+      assert.deepStrictEqual(got[0].opts, { app: APP, release: 'abc+def', browser: 'Chrome 151' });
+      assert.strictEqual(got[0].e.message, 'boom 0');
+      got.length = 0;
+      const only = await post({ app: APP, type: 'prod', events: [], errors: err(1) }, site);
+      assert.deepStrictEqual([only.status, only.json.errors], [200, 1], 'errors alone, no pageview');
+      assert.strictEqual((await post({ app: APP, type: 'prod', events: [], errors: err(15) }, site)).json.errors, 10, 'at most 10 a request');
+      got.length = 0;
+      const dropped = [
+        await post({ app: 'nosuchapp', type: 'prod', events: [], errors: err(1) }, site),
+        await post({ app: APP, type: 'nosuchtype', events: [], errors: err(1) }, site),
+        await post({ app: APP, type: 'prod', events: [], errors: err(1) }, { origin: 'https://evil.example.com' }),
+        await post({ app: APP, type: 'prod', events: [], errors: err(1) }, { ...site, 'user-agent': UA.bot }),
+        await post({ app: APP, type: 'prod', events: [], errors: err(1) }, { origin: 'http://localhost:5173' }),
+      ];
+      assert.deepStrictEqual(dropped.map(d => d.json.errors), [0, 0, 0, 0, 0], JSON.stringify(dropped.map(d => d.json)));
+      assert.strictEqual(got.length, 0);
+      let total = 0;
+      for (let i = 0; i < 5; i++) total += (await post({ app: APP, type: 'prod', events: [], errors: err(10) }, site)).json.errors;
+      assert.ok(total <= 30, `${total} a minute from one IP`);
+    } finally { E.recordClient = original; }
+  });
   await t('the rate limit (40 a minute here) caps one IP', async () => {
     const events = Array.from({ length: 50 }, () => ev({ session: 'burst' }));
     const r = await post({ app: OPEN_APP, type: 'prod', events }, { origin: 'https://somewhere.org' });

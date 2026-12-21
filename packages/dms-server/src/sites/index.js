@@ -253,7 +253,16 @@ function createSitesMiddleware({ sitesDir, reloadIntervalMs = 1000, aliasOf = nu
     return build;
   }
 
-  return function sitesMiddleware(req, res, next) {
+  // whether a page on this host name is one of these sites (cors.js asks, for the API's allowed origins)
+  sitesMiddleware.servesHost = (hostname) => {
+    refresh();
+    const host = normalizeHost(hostname);
+    const stand = aliasOf ? aliasOf(host) : null;
+    return !!(resolveSite(host) || (stand && resolveSite(normalizeHost(stand))));
+  };
+  return sitesMiddleware;
+
+  function sitesMiddleware(req, res, next) {
     refresh();
     const host = normalizeHost(req.headers.host);
     // `aliasOf` (index.js, the tenant hub): a host served as if it were another — a tenant's
@@ -302,7 +311,7 @@ function createSitesMiddleware({ sitesDir, reloadIntervalMs = 1000, aliasOf = nu
     // The build's own _redirects file is config, not content.
     if (pathname === '/_redirects') return afterStatic();
     build.serveStatic(req, res, afterStatic);
-  };
+  }
 }
 
 module.exports = { createSitesMiddleware, parseRedirects, normalizeHost };

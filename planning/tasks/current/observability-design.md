@@ -88,7 +88,7 @@ In a `telemetry` schema in the DMS database (**decided, D1**). Retention as draf
 | `process_metrics` | minute × host × process: CPU, RSS/heap, event-loop lag p99, GC, DB pool, WS/sync rooms | 30 d → hour rollup | E2 |
 | `db_queries` | snapshot deltas of `pg_stat_statements` + slow-query fingerprints, Falcor path timings and response sizes | 30 d | E3 |
 | `errors` | fingerprint × app × release: count, first/last seen, sample stack (server + client) | 90 d | E4 |
-| `events` | one row per identified product event (user, app, name, props) | 1 y | E5 |
+| `events` | one row per identified product event (user, app, name, props) | 90 d, configurable (D7); anonymous daily totals 1 y | E5 |
 | `web_vitals` | page × day: LCP/INP/CLS/TTFB p50/p75/p95 | 1 y | B2 |
 
 SQLite gets the same tables (dev and tests); `pg_stat_statements` is Postgres only.
@@ -112,7 +112,7 @@ SQLite gets the same tables (dev and tests); `pg_stat_statements` is Postgres on
 | E5 | Identified product events: user id on the tracker, server-derived admin events from `change_log` (edit, publish, create page, upload, section added), DAU/WAU/MAU and feature adoption | 1, 2 | E1, `plat_web_analytics` agreement |
 | E6 | Ops page (AVAIL group only): golden signals, top slow routes and queries, errors, active users per app (never one person across apps) | all | E2–E5 |
 | E7 | Public `/health` endpoint for an external uptime monitor: no sign-in, says only whether the server and its databases answer, leaks nothing (no versions, hosts or counts) | 3; ITS #11 | — |
-| E8 | Alerts: thresholds on E2–E4 data (server down or restarting, error rate, p99 latency, saturation, new error groups) sent by email / push / Slack, with a cool-down so one incident is one alert | 3; ITS #11 | E2–E4 |
+| E8 | Alerts: thresholds on E2–E4 data (unclean restarts, error rate, p99 latency, saturation, new error groups) sent by email to `DMS_ALERT_EMAILS` (owner, 2026-12-19: email only, recipients from env), with a cool-down so one incident is one alert. Built 2026-12-19: `observability-e8-alerts.md` | 3; ITS #11 | E2–E4 |
 
 **Bonuses:**
 
@@ -136,10 +136,12 @@ before E5 because the MitigateNY security remediation needs them (see "Security 
 - [x] D3 · Identity: user id on pageviews in `plat_web_analytics`'s table too, or only on new events? → **only on new events; reports stay per app** (owner, 2026-12-14). Who sees names inside an app's reports is settled in E5.
 - [x] D4 · Budgets: confirm the client (≤ 6 KB gz, ≤ 1% p75 LCP/INP) and server (≤ 0.1 ms p99) numbers. → **confirmed as written** (owner, 2026-12-14); every E/B task checks against them.
 - [x] D5 · Backup: who changes the garage dump job? → **ssangdod@albany.edu** (owner, 2026-12-14); done as part of E1.
-- [ ] D7 · E5 events' retention against the 90-day log / audit default the MitigateNY remediation adopted (ITS #9):
-  events carry a user id, so as drafted (1 year) they are a record of user activity kept past 90 days. Options: 90 days
-  for any row with a user id (aggregates kept longer), or classify events as product analytics with their own period
-  and say so in the runbook. Open; settle before E5 is built (owner, 2026-12-18).
+- [x] D7 · E5 events' retention against the 90-day log / audit default the MitigateNY remediation adopted (ITS #9).
+  → **Rows with a user id are kept 90 days by default, and the period is configurable; anonymous totals built from
+  them (daily counts, DAU / WAU / MAU saved at each day's close, cohort tables built daily) are kept 1 year**
+  (owner, 2026-12-19). So E5 needs a daily job that writes those totals while the ids still exist. Server-side events
+  can't be rebuilt later: `change_log`, their source, is itself pruned to 30 days (`DMS_SYNC_COMPACT_DAYS`, at
+  startup and every 24 h).
 - [ ] D6 · Privacy policy: do client sites' policies need to mention identified events? Open, kept in the loop; must be settled before E5 reaches a public client site. Text lives with `site-completeness-legal-gaps.md`.
 
 ### 5. Modes and test data (owner, 2026-12-14)
@@ -162,7 +164,7 @@ Of the 14 items, these touch observability:
 |---|---|---|---|
 | 11 | External uptime monitor (Pingdom, UptimeRobot, NYS-approved equivalent) **and** an APM ("Datadog, New Relic, etc."; task 2.5) | APM: E2 (rate, errors, latency per route; process saturation), E3 (database and Falcor), E4 (grouped errors), shown on E6, alerting from E8. Uptime: E7 gives the endpoint to poll | ITS has to accept an in-house APM for "etc."; B6 (OpenTelemetry export to Datadog / Grafana) is the fallback. Choosing and configuring the monitor service is infrastructure work |
 | 10 | Persist failed login attempts (task 1.2, a cutover blocker). ITS's comment in the tracker: "should be SEIM – shipping logs to a central aggregator … compliance with NYS standards for log retention and tamper-evident storage" | Persisting already exists outside this plan: `auth.failed_logins` (IP and time), and login locks an IP out after 5 failures in 30 minutes (`auth/handlers/auth.js`), which is also #2's app counter | **Not covered: SIEM.** Telemetry lives in the database, is left out of backups and is not tamper-evident; B6 exports metrics, not security logs. Shipping logs (server and nginx logs, auth events) to an aggregator is an infrastructure task outside this initiative. `failed_logins` records no account, so a targeted account isn't visible |
-| 9 | Log / audit retention policy, default 90 days (tasks 0.4, 3.3) | Every telemetry table has a retention period (E1): error samples 90 d; per-minute metrics 30 d, then hourly totals (no user ids) 1 y. `access_log` prunes at 90 days | E5's events (user ids, 1 y as drafted): D7. Outside this initiative: `failed_logins` is never pruned |
+| 9 | Log / audit retention policy, default 90 days (tasks 0.4, 3.3) | Every telemetry table has a retention period (E1): error samples 90 d; per-minute metrics 30 d, then hourly totals (no user ids) 1 y. `access_log` prunes at 90 days | E5's events: 90 days with user ids (configurable), anonymous totals 1 y (D7, decided 2026-12-19). Outside this initiative: `failed_logins` is never pruned |
 | 3 | Last-seen tracking for the 90-day dormant-account sweep (task 3.1) | Not needed from telemetry: the sweep should read last login (recorded at sign-in), since `DMS_TELEMETRY=off` must not break it | — |
 
 The rest of the tracker (#1 upgrades, #2 lockout, #4–7 encryption, secrets and TLS, #8 backup hashes, #12 restore
@@ -181,7 +183,7 @@ T0 changes only this doc and the initiative. The later tasks will touch, at leas
 ## Testing Checklist
 
 - [x] Design reviewed by the owner; D1–D5 answered (2026-12-14; D6 privacy policy stays open)
-- [ ] amuro agrees to the tracker and collector changes (E5, B2)
+- [ ] amuro agrees to the tracker and collector changes (E5, B2). E4 and E5 built them 2026-12-20 on the owner's word (D-E4-1 (b)): amuro to review the diff of `public/analytics.js` and `routes/analytics/`
 - [ ] Garage backup command located (owner named: ssangdod@albany.edu, D5)
 - [x] Budget measurement method agreed: a `perf/` run with the tracker on vs off (D4)
 - [ ] One task doc per essential (E1–E6) filed under `plat_observability`
