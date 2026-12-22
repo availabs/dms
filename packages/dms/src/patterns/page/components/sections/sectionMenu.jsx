@@ -120,21 +120,25 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
     
     // Registry of control type transformers - all use nested submenu pattern
     const controlItemTransformers = {
-        select: (item, value) => ({
-            id: item.key,
-            icon: item.icon,
-            name: item.label,
-            value: item.options?.find(opt => opt.value === value)?.label || value || '',
-            showValue: true,
-            items: item.options?.map(opt => ({
-                id: `${item.key}_${opt.value}`,
-                icon: opt.value === value ? 'CircleCheck' : 'Blank',
-                name: opt.label,
-                onClickGoBack: item.onClickGoBack,
-                onClickGoHome: item.onClickGoHome,
-                onClick: () => dwAPI.setDisplay(item.key, opt.value, item.onChange)
-            }))
-        }),
+        select: (item, value) => {
+            // `options` may be a function of { state }, for lists built from the section (e.g. its columns)
+            const options = (typeof item.options === 'function' ? item.options({ state }) : item.options) || [];
+            return {
+                id: item.key,
+                icon: item.icon,
+                name: item.label,
+                value: options.find(opt => opt.value === value)?.label || value || '',
+                showValue: true,
+                items: options.map(opt => ({
+                    id: `${item.key}_${opt.value}`,
+                    icon: opt.value === value ? 'CircleCheck' : 'Blank',
+                    name: opt.label,
+                    onClickGoBack: item.onClickGoBack,
+                    onClickGoHome: item.onClickGoHome,
+                    onClick: () => dwAPI.setDisplay(item.key, opt.value, item.onChange)
+                }))
+            };
+        },
         colorpicker: (item, value) => ({
             id: item.key,
             icon: item.icon,
