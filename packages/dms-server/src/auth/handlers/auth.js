@@ -92,23 +92,40 @@ async function mayAddToGroup(db, userData, body, ctx, group_name, project_name) 
 const LOCKOUT_INTERVAL = "30 minutes";
 const MAXIMUM_LOGIN_ATTEMPTS = 5;
 
+/**
+ * One line per failed sign-in, in a fixed format for fail2ban and a log shipper (ITS #2 / #10):
+ *   [auth] login_failed ip=<ip> email_hash=<12 hex> reason=<bad_password|unknown_user|locked_ip|locked_account>
+ * The address is hashed here (the table keeps it plain), so the container log carries no email.
+ */
+function logFailedLogin(ip, email, reason) {
+  const hash = require('crypto').createHash('sha256').update(email || '').digest('hex').slice(0, 12);
+  console.warn(`[auth] login_failed ip=${ip || '-'} email_hash=${hash} reason=${reason}`);
+}
+
 /** POST /login — verify credentials, check project access, return user object */
-async function login(db, { email, password, project, clientIp }) {
+async function login(db, { email, password, project, clientIp, analytics_session }) {
   if (!email || !password || !project) throw new Error('Email, password, and project are required.');
   email = email.toLowerCase();
 
 // console.log("dms-server/auth/handlers/auth::login::clientIp", clientIp);
 
-  const isLocked = await q.checkIfIpIsLocked(db, clientIp, LOCKOUT_INTERVAL, MAXIMUM_LOGIN_ATTEMPTS);
-  if (isLocked) {
-    await q.insertFailedLoginAttempt(db, clientIp);
+  // Two locks (ITS #2): this address after 5 failures in 30 minutes, and this account after 5 failures from any
+  // address. Same message for both, and for an account that doesn't exist, so it says nothing about who has one.
+  const ipLocked = await q.checkIfIpIsLocked(db, clientIp, LOCKOUT_INTERVAL, MAXIMUM_LOGIN_ATTEMPTS);
+  const accountLocked = !ipLocked && await q.checkIfAccountIsLocked(db, email, LOCKOUT_INTERVAL, MAXIMUM_LOGIN_ATTEMPTS);
+  if (ipLocked || accountLocked) {
+    const reason = ipLocked ? 'locked_ip' : 'locked_account';
+    await q.insertFailedLoginAttempt(db, clientIp, email, reason);
+    logFailedLogin(clientIp, email, reason);
     throw new Error(`You have failed to login after ${ MAXIMUM_LOGIN_ATTEMPTS } or more attempts and have been locked out for ${ LOCKOUT_INTERVAL }.`);
   }
 
   const { rows } = await q.getUserByEmail(db, email);
   const userData = rows[0];
   if (!userData || !comparePassword(password, userData.password)) {
-    await q.insertFailedLoginAttempt(db, clientIp);
+    const reason = userData ? 'bad_password' : 'unknown_user';
+    await q.insertFailedLoginAttempt(db, clientIp, email, reason);
+    logFailedLogin(clientIp, email, reason);
     throw new Error('Incorrect email or password.');
   }
 
@@ -116,17 +133,25 @@ async function login(db, { email, password, project, clientIp }) {
   if (!hasAccess) throw new Error(`You do not have access to project ${project}.`);
 
   await q.logLogin(db, email, project);
+  const usage = require('../../telemetry/usage');   // usage telemetry (E5)
+  usage.record(project, userData.id, 'sign-in');
+  usage.link(project, userData.id, analytics_session);   // this browser's analytics session is this user's
   return { user: await buildUserObject(db, email, userData.password, project, userData.id, userData.session_version) };
 }
 
 /** POST /auth — verify existing token, optionally switch project */
-async function auth(db, { token, project = null }) {
+async function auth(db, { token, project = null, analytics_session }) {
   const userData = await verifyAndGetUserData(db, token);
   const targetProject = project || userData.project;
 
   const hasAccess = await q.hasProjectAccess(db, userData.email, targetProject);
   if (!hasAccess) throw new Error(`You do not have access to project ${targetProject}.`);
 
+  // usage telemetry (E5): a signed-in visit (the client renews its token on each load), so readers who never
+  // write still count as active; and the page's analytics session (public/analytics.js) is this verified user's
+  const usage = require('../../telemetry/usage');
+  usage.record(targetProject, userData.id, 'session');
+  usage.link(targetProject, userData.id, analytics_session);
   return { user: await buildUserObject(db, userData.email, userData.password, targetProject, userData.id, userData.session_version) };
 }
 

@@ -13,7 +13,9 @@ const requestIp = require('request-ip');
 // an uncaught exception rather than exiting — see utils/process-safety.js for
 // the reasoning and the DMS_EXIT_ON_UNCAUGHT escape hatch.
 const { installProcessSafetyNets } = require('./utils/process-safety');
-installProcessSafetyNets({ logEntry });
+installProcessSafetyNets({ logEntry,
+  // uncaught faults are grouped and counted in error telemetry (src/telemetry/errors.js)
+  onFault: (kind, err) => require('./telemetry/errors').record(err, { source: 'server', kind }) });
 
 // Heap snapshot for OOM diagnosis — writes a .heapsnapshot file when heap exceeds threshold.
 // Run with: node --max-old-space-size=8192 src/index.js
@@ -35,7 +37,20 @@ if (HEAP_SNAPSHOT_THRESHOLD_MB > 0) {
 }
 
 const app = express();
+// Telemetry: every request timed, first in line so static files, SSR and the 404 count too (src/telemetry/http.js,
+// plat_observability E2). Synchronous and O(1); DMS_TELEMETRY_HTTP=off stops it.
+const telemetryHttp = require('./telemetry/http');
+app.use(telemetryHttp.middleware());
 app.use(compression())
+
+// GET /_dms/health for an external uptime monitor (src/health, plat_observability E7): before the hub redirect, CORS,
+// auth and the hosted sites, so every host answers it the same. 200 when the DMS and auth databases answer, else 503.
+require('./health').mountHealth(app, {
+  databases: () => [
+    ['dms', require('./db').getDb(process.env.DMS_DB_ENV || 'dms-sqlite')],
+    ['auth', require('./db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite')],
+  ],
+});
 
 // Site hosting: a request for a site's host gets that site's built client files
 // and never reaches the API routes, CORS or auth middleware below. Sites live in
@@ -81,7 +96,7 @@ require('./routes/dms/write-checks').registerWriteCheck('site', require('./route
 // parse their own bodies and set their own CORS. The auth database and port are read at request time.
 require('./mcp').mountMcp(app, { getDb: () => getDb(authDbEnv), port: () => PORT });
 
-app.use(createSitesMiddleware({
+const sitesMiddleware = createSitesMiddleware({
   sitesDir: `${appRoot}-sites`,
   aliasOf: (host) => (resolveTenantHost(host, hubRootDomain())?.alias ? hubRootDomain() : null),
   // a hosted build's index.html links its site's sheet: the app and type its deploy-info.json was built with,
@@ -95,7 +110,8 @@ app.use(createSitesMiddleware({
     });
     return siteCss.applyToHtml(html, siteCss.headInfo(sheet));
   },
-}));
+});
+app.use(sitesMiddleware);
 
 const PORT = process.env.PORT || 3001;
 
@@ -105,27 +121,14 @@ app.use(express.json({ limit: "500mb" })); // to support JSON-encoded bodies
 app.use(express.urlencoded({
   limit: "100mb", extended: true,
 })); // to support URL-encoded bodies
-app.use(function (req, res, next) {
-  // only a cross-origin request carries Origin; with none, no header (it used to say "undefined")
-  if (req.get('origin')) res.header('Access-Control-Allow-Origin', req.get('origin'));
-  res.header('Cache-Control', 'no-store,no-cache,must-revalidate');
-  res.header('Access-Control-Allow-Credentials', true);
-  res.header(
-    'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-DMS-App'
-  );
-
-  res.header(
-    'Access-Control-Allow-Methods',
-    'GET,PUT,POST,DELETE,PATCH,OPTIONS'
-  );
-
-  if (req.method === 'OPTIONS') {
-    return res.end()
-  }
-
-  return next();
-});
+// CORS (cors.js, ITS plan 1.3): every origin until DMS_CORS_ORIGINS is set; then only this server's own sites, the
+// listed origins (sites hosted elsewhere, e.g. Netlify) and, by DMS_CORS_ALLOW_LOCALHOST (on unless
+// NODE_ENV=production), localhost may call the API from a browser.
+const cors = require('./cors');
+app.use(cors.corsMiddleware(cors.createCorsCheck({
+  servesHost: (hostname) => sitesMiddleware.servesHost(hostname) || !!resolveTenantHost(hostname, hubRootDomain()),
+})));
+console.log(cors.describe());
 
 // #################################################################
 // #################################################################
@@ -183,6 +186,8 @@ if (storage.type === 'local' && storage.dataDir) {
 const authDbEnv = process.env.DMS_AUTH_DB_ENV || 'auth-sqlite';
 const { getDb, awaitReady } = require('./db');
 registerAuthRoutes(app, getDb(authDbEnv));
+// Sign-in logs and request log files pruned to DMS_LOG_RETENTION_DAYS, daily (auth/retention.js, ITS #9). Off when unset.
+require('./auth/retention').startLogRetention({ getAuthDb: () => getDb(authDbEnv), logsDir: require('./utils/var-dir').logsDir() });
 
 // The page host's session cookie (auth/session.js): POST /_session from the page itself; read only by the SSR
 // mount below to render pages as the signed-in user. The API never reads it.
@@ -195,6 +200,16 @@ app.use(createJwtMiddleware(authDbEnv));
 // Access log — the guards' refusals, counted (GET /dms-admin/:app/access-log, `${app} Admin` or a holder of all-sites)
 const { registerAccessLogRoutes } = require('./access-log');
 registerAccessLogRoutes(app);
+
+// Telemetry — the observability writer (src/telemetry; plat_observability E1): counted in memory, written once a
+// minute into the `telemetry` schema. GET /dms-admin/_telemetry/* needs all-sites. DMS_TELEMETRY=off stops it.
+require('./telemetry/routes').registerTelemetryRoutes(app, { authDbEnv });
+require('./telemetry').activate();
+require('./telemetry/jobs').start();
+require('./telemetry/process').start();     // the 10 s saturation sampler (E2); DMS_TELEMETRY_PROCESS=off stops it
+require('./telemetry/alerts').start();      // E8: email to DMS_ALERT_EMAILS on thresholds over the telemetry; off without it
+// E9: this start and its release, for the Ops page's release markers (after the tables exist; never blocks startup)
+setTimeout(() => require('./telemetry/releases').noteStart(), 5000).unref();
 
 // Format declarations — what scripts/register-formats.js registered for a site, read-only (routes/auth/formats.js)
 require('./routes/auth/formats').registerFormatRoutes(app);
@@ -289,6 +304,7 @@ app.post('/track/visit', async (req, res) => {
   try {
     const { app: visitApp, pageId, url, action } = req.body || {};
     if (!visitApp) return res.status(400).json({ error: 'app is required' });
+    req.telemetryApp = visitApp;   // the site it counts under in http_metrics (telemetry/http.js appOf)
     const userId = req.availAuthContext?.user?.id || null;
     const { getDb } = require('./db');
     const db = getDb(process.env.DMS_DB_ENV || 'dms-sqlite');
@@ -305,10 +321,11 @@ app.post('/track/visit', async (req, res) => {
   }
 });
 
-// Log graph requests to console. Uses res.on('finish') so the parsed Falcor
-// context (set by falcor-express on req._falcorContext) is always available,
+// Log graph requests to console, with DMS_LOG_GRAPH=1 only: telemetry's falcor_metrics and slow_queries hold what
+// this line was read for (plat_observability E3 D-E3-2, owner 2026-12-16; ~1 KB of log a second per visitor). Uses
+// res.on('finish') so the parsed Falcor context (set by falcor-express on req._falcorContext) is always available,
 // avoiding body-parser timing issues with URL-encoded POST bodies.
-app.use('/graph', (req, res, next) => {
+if (process.env.DMS_LOG_GRAPH === '1') app.use('/graph', (req, res, next) => {
   res.on('finish', () => {
     const ctx = req._falcorContext;
     let method, detail = '';
@@ -538,6 +555,8 @@ async function setupAndListen() {
       ssrSetup = require('url').pathToFileURL(fromApp.resolve('@availabs/dms/src/render/ssr2/express/setup.mjs')).href;
     }
     const { mountSSR } = await import(ssrSetup);
+    // Everything still unanswered from here on is server-rendered (or its static assets): telemetry's kind `ssr`
+    app.use(telemetryHttp.mark('ssr'));
     // Pages answer GET and HEAD. Any other method that no API route took (a POST to /auth/login, meant for
     // POST /login) is refused here rather than answered 200 with the app shell. No route has a server action.
     app.use((req, res, next) => {
@@ -598,6 +617,8 @@ async function setupAndListen() {
   app.use((req, res, next) => {
     res.status(404).send("Invalid Request.");
   });
+  // Errors passed to next(), SSR's included: grouped in error telemetry, then on to Express's handler unchanged
+  app.use(require('./telemetry/errors').middleware());
 
   // HOST unset: every interface, as always. The dms-server launcher sets 127.0.0.1 (bin/dms-server.js).
   const server = app.listen(...(process.env.HOST ? [PORT, process.env.HOST] : [PORT]), () => {
@@ -618,6 +639,18 @@ async function setupAndListen() {
     }
     console.log('');
   });
+
+  // A deploy's restart sends SIGTERM: write what telemetry and the access log hold in memory first (3 s cap),
+  // so the last minute isn't lost. A second signal takes the default action (exit at once).
+  const flushAndExit = (signal) => {
+    console.log(`[shutdown] ${signal}: flushing telemetry and access log`);
+    const cap = new Promise(r => setTimeout(r, 3000));
+    Promise.race([Promise.allSettled([require('./telemetry').flushNow(3000), require('./access-log').flush(),
+      require('./telemetry/alerts').markStopped()]), cap])   // a clean stop: the next start isn't alerted as a crash
+      .finally(() => process.exit(0));
+  };
+  process.once('SIGTERM', () => flushAndExit('SIGTERM'));
+  process.once('SIGINT', () => flushAndExit('SIGINT'));
 
   // the app content origin: static apps' files, on their own port (src/app_content)
   require('./app_content').listen();

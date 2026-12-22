@@ -9,6 +9,7 @@ import { domainsCardTheme } from './components/domainsCard.theme'
 import { pgEnvsCardTheme } from './components/pgEnvsCard.theme'
 import { pluginsCardTheme } from './components/pluginsCard.theme'
 import { pluginsPageTheme } from './pages/plugins.theme'
+import { opsPageTheme } from './pages/ops.theme'
 import { appSettingsCardTheme } from './components/appSettingsCard.theme'
 import { patternEditorTheme } from './pages/patternEditor/patternEditor.theme'
 import { settingsEditorTheme } from './pages/patternEditor/default/settings.theme'
@@ -54,6 +55,7 @@ export default {
     pgEnvsCard: pgEnvsCardTheme,
     pluginsCard: pluginsCardTheme,
     pluginsPage: pluginsPageTheme,
+    opsPage: opsPageTheme,
     settingsPages: settingsPagesTheme,
     perfTab: perfTabTheme,
     appSettingsCard: appSettingsCardTheme,

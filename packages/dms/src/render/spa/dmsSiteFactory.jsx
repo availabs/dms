@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useRef} from 'react'
-import { createBrowserRouter, useRouteError } from "react-router";
+import { createBrowserRouter, isRouteErrorResponse, useRouteError } from "react-router";
 // The DOM RouterProvider (react-dom's flushSync). React Router 8 exports it only from here; 7 has it in both.
 import { RouterProvider } from "react-router/dom";
 import { falcorGraph } from "@availabs/avl-falcor"
@@ -429,11 +429,21 @@ export function DmsSite (config) {
         <SiteUserMenuContext.Provider value={userMenuValue}>
           <AuthedRouteProvider
             router={router}
+            onError={reportRouterError}
           />
         </SiteUserMenuContext.Provider>
       </SiteReloadContext.Provider>
     )
 }
+
+// The router's render, loader and action errors, each once (React Router's onError), to the page tracker
+// (public/analytics.js), which sends them with its pageviews (plat_observability E4). The routes' error elements
+// still show them as before. A response a loader throws on purpose (a 404) isn't an error to fix.
+const reportRouterError = (error, info) => {
+    if (isRouteErrorResponse(error) && error.status < 500) return;
+    try { window.dmsAnalytics?.error?.(error, { kind: info?.errorInfo ? 'render' : 'route', route: info?.pattern || undefined }); }
+    catch { /* never breaks the page */ }
+};
 
 export default async function dmsSiteFactory(config) {
     // onResolvedSyncApp (optional): reports the app the caller should scope

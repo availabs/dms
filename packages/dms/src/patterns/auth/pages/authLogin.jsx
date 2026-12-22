@@ -2,7 +2,7 @@ import React, {useState} from "react";
 import {useNavigate, useLocation, Link} from "react-router";
 import {ThemeContext} from "../../../ui/useTheme";
 import {AuthContext} from "../context";
-import {callAuthServer, syncSessionCookie} from "../api";
+import {analyticsSession, callAuthServer, syncSessionCookie} from "../api";
 
 
 export default function AuthLogin ({ disableSignup, ...props }) {
@@ -30,7 +30,7 @@ export default function AuthLogin ({ disableSignup, ...props }) {
     const submit = React.useCallback(e => {
         e.preventDefault();
         e.stopPropagation();
-        AuthAPI.callAuthServer(`/login`, { ...credentials, project: PROJECT_NAME })
+        AuthAPI.callAuthServer(`/login`, { ...credentials, project: PROJECT_NAME, analytics_session: analyticsSession() })
             .then(res => {
                 if (res.error) {
                     setError(res.error);

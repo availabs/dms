@@ -106,7 +106,7 @@ async function signIns(db, body, ctx, now = Date.now()) {
 
 /**
  * POST /access/all/signins — the same across every site, by site, plus failed sign-ins per day.
- * `failed_logins` records an address and a time only: no site and no account, so it is not split.
+ * `failed_logins` has no site (a failure happens before the site is checked), so it is not split by site.
  */
 async function allSignIns(db, body, ctx, now = Date.now()) {
   await platformAdmin(db, body, ctx);

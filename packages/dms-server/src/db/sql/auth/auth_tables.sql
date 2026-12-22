@@ -163,10 +163,13 @@ CREATE TABLE public.logins (
 
 CREATE TABLE public.failed_logins (
     ip text NOT NULL,
-    attempted_at timestamp with time zone DEFAULT now() NOT NULL
+    attempted_at timestamp with time zone DEFAULT now() NOT NULL,
+    user_email text,
+    reason text
 );
 
 CREATE INDEX idx_failed_logins_ip ON public.failed_logins(ip);
+CREATE INDEX idx_failed_logins_user_email ON public.failed_logins(user_email);
 
 -- `push_subscriptions`: one row per device per topic (src/push/index.js). A browser's Web Push
 -- subscription (endpoint + keys), stored under the user who made it.

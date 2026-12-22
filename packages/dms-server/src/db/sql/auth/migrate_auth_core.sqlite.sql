@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS failed_logins (
 
 CREATE INDEX IF NOT EXISTS idx_failed_logins_ip ON failed_logins(ip);
 
+-- `failed_logins.user_email` / `reason` (ITS #2 / #10): the address a failed sign-in tried and why it failed
+-- (bad_password, unknown_user, locked_ip, locked_account). See migrate_auth_core.sql.
+ALTER TABLE failed_logins ADD COLUMN user_email TEXT;
+ALTER TABLE failed_logins ADD COLUMN reason TEXT;
+CREATE INDEX IF NOT EXISTS idx_failed_logins_user_email ON failed_logins(user_email);
+
 -- `users.session_version`: folded into the stamp every login token carries
 -- (auth/utils/crypto.js passwordStamp). Bumping it signs the user out of every
 -- device. 0 gives the same stamp as before the column existed.

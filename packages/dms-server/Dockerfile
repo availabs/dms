@@ -17,7 +17,8 @@
 #   DMS_STORAGE_TYPE            Storage backend: 'local' (default) or 's3'
 #   AWS_*                       S3 credentials (when DMS_STORAGE_TYPE=s3)
 
-FROM node:22-bookworm-slim
+# Node 24 LTS on Debian 13 (ITS #1, 2026-12-20; was node:22-bookworm-slim)
+FROM node:24-trixie-slim
 
 WORKDIR /app
 
@@ -43,8 +44,12 @@ RUN apt-get update && apt-get install -y \
 COPY package*.json ./
 RUN PUPPETEER_SKIP_DOWNLOAD=true npm install --omit=dev
 # The opt-in features (GIS uploads, PDF export, the perf runner) are optional peer dependencies: npm installs
-# them only when named. --no-save keeps package.json as committed.
-RUN PUPPETEER_SKIP_DOWNLOAD=true npm install --omit=dev --no-save gdal-async@^3.9.0 puppeteer-core@^24.43.1 pdf-lib@^1.17.1 playwright-core@^1.62.1
+# them only when named. npm 11 (Node 24) answers "up to date" and installs nothing when the named packages are
+# the project's own optional peers, so their entries are taken out for this install and package.json is put
+# back as committed afterwards (2026-12-20; npm 10 installed them either way).
+RUN cp package.json /tmp/package.json && npm pkg delete peerDependencies peerDependenciesMeta && \
+    PUPPETEER_SKIP_DOWNLOAD=true npm install --omit=dev --no-save gdal-async@^3.9.0 puppeteer-core@^24.43.1 pdf-lib@^1.17.1 playwright-core@^1.62.1 && \
+    cp /tmp/package.json package.json
 
 # Copy server source (includes db configs)
 COPY src/ ./src/

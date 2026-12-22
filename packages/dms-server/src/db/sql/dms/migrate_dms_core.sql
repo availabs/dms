@@ -135,3 +135,19 @@ ALTER TABLE dms.formats
     ADD COLUMN IF NOT EXISTS auth_vocabulary jsonb,
     ADD COLUMN IF NOT EXISTS auth_rules      jsonb,
     ADD COLUMN IF NOT EXISTS child_refs      jsonb;
+
+-- ── Telemetry (plat_observability E1, 2026-12-15) ───────────────────────────
+-- The schema the telemetry writer (src/telemetry) creates its tables in, plus
+-- its jobs' state. The metric and event tables themselves are created by the
+-- writer from each defineTable() declaration, so this only holds what every
+-- table shares. Its DATA stays out of backups (pg_dump --exclude-table-data
+-- 'telemetry.*') and preview-stack seeds (deploy/stacks.mjs).
+CREATE SCHEMA IF NOT EXISTS telemetry;
+
+CREATE TABLE IF NOT EXISTS telemetry.job_state (
+    name        TEXT PRIMARY KEY,
+    value       TEXT,
+    owner       TEXT,
+    lease_until TIMESTAMPTZ,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

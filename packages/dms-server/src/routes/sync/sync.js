@@ -18,6 +18,7 @@ const { createController } = require('../dms/dms.controller.js');
 // Authorization comes from the switch, never from a named implementation. See routes/auth/index.js.
 const { assertDataWrite, reachableRows } = require('../auth');
 const { getSubdomain } = require('../../utils/subdomain');
+const syncTelemetry = require('../../telemetry/sync');   // payload counts per app (plat_observability E3)
 const {
   isSplitType,
   changeLogData,
@@ -395,6 +396,7 @@ function createSyncRoutes(dbName) {
 
       const payloadKB = +(byteLen / 1024).toFixed(1);
       console.log(`[sync/bootstrap] app=${app} ${scope} → ${items.length} items, ${payloadKB}KB, rev=${revision}, ${durationMs}ms`);
+      syncTelemetry.record(app, 'bootstrap', { changes: items.length, ms: Date.now() - t0 });
       logEntry({
         _type: 'sync-bootstrap',
         timestamp: new Date().toISOString(),
@@ -482,6 +484,7 @@ function createSyncRoutes(dbName) {
         // does today, but for the cost of one count(*) rather than the whole
         // payload. Clients that understand `tooLarge` read the tail from
         // `latestRevision` and advance to it.
+        syncTelemetry.record(app, 'delta', { changes: count, tooLarge: true, behind: Number(revision) - sinceRev, ms: durationMs });
         return res.json({
           tooLarge: true,
           count,
@@ -536,6 +539,7 @@ function createSyncRoutes(dbName) {
       const payloadKB = +(payload.length / 1024).toFixed(1);
       const durationMs = Date.now() - t0;
       console.log(`[sync/delta] app=${app} ${scope} since=${sinceRev} → ${changes.length} changes, ${payloadKB}KB, rev=${revision}, ${durationMs}ms`);
+      syncTelemetry.record(app, 'delta', { changes: changes.length, behind: Number(revision) - sinceRev, ms: durationMs });
       logEntry({
         _type: 'sync-delta',
         timestamp: new Date().toISOString(),
@@ -557,6 +561,7 @@ function createSyncRoutes(dbName) {
   // ---- Push: client mutation ----
 
   router.post('/sync/push', async (req, res) => {
+    const t0 = Date.now();
     try {
       if (requireAuth && !req.availAuthContext?.user) {
         return res.status(401).json({ error: 'Authentication required' });
@@ -619,7 +624,7 @@ function createSyncRoutes(dbName) {
         // onto an existing row replaces its whole data, so keys it leaves out are judged as removed.
         let writeData = item.data;
         try {
-          const judged = await assertDataWrite({ user, subdomain: getSubdomain(req) }, op, item.app,
+          const judged = await assertDataWrite({ user, subdomain: getSubdomain(req), reqMeta: pushMeta }, op, item.app,
             stored || { id: item.id ?? null, type: item.type, data: item.data || {} },
             op === 'edit' ? (typeof item.data === 'string' ? JSON.parse(item.data) : (item.data || {})) : null,
             { replace: action === 'I' });
@@ -766,6 +771,8 @@ function createSyncRoutes(dbName) {
               );
               revision = revRows[0]?.revision;
             }
+            // usage telemetry (E5): the write the guard judged, counted once it commits
+            if (pushMeta.usage && pushMeta.usage.length) tx.afterCommit(() => require('../../telemetry/usage').commit(pushMeta));
 
             return { resultItem, revision };
           });
@@ -800,6 +807,7 @@ function createSyncRoutes(dbName) {
       }
 
       res.json({ item: tagged, revision: Number(revision) });
+      syncTelemetry.record(resultItem.app, 'push', { changes: 1, ms: Date.now() - t0 });
     } catch (err) {
       console.error('[sync/push] error:', err.message);
       res.status(500).json({ error: 'Internal server error' });

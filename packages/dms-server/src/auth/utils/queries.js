@@ -351,12 +351,31 @@ const checkIfIpIsLocked = async (db, ip, LOCKOUT_INTERVAL, MAXIMUM_LOGIN_ATTEMPT
   return +num_failed_attempts >= MAXIMUM_LOGIN_ATTEMPTS;
 }
 
-const insertFailedLoginAttempt = async (db, ip) => {
+// The per-account lock (ITS #2): failures for one address in the window, from any IP. Only real failures count
+// (bad_password, unknown_user), not attempts refused while locked (locked_ip, locked_account), so the lock ends LOCKOUT_INTERVAL after the
+// last real failure even if someone keeps trying. Same interpolation note as checkIfIpIsLocked.
+const checkIfAccountIsLocked = async (db, email, LOCKOUT_INTERVAL, MAXIMUM_LOGIN_ATTEMPTS) => {
+  if (!email) return false;
+  const cutoff = db.type === 'sqlite'
+    ? `datetime('now', '-${ LOCKOUT_INTERVAL }')`
+    : `NOW() - INTERVAL '${ LOCKOUT_INTERVAL }'`;
+  const { rows } = await db.query(`
+    SELECT COUNT(1) AS num_failed_attempts
+      FROM failed_logins
+      WHERE user_email = $1
+        AND reason IN ('bad_password', 'unknown_user')
+        AND attempted_at >= ${cutoff};
+  `, [email]);
+  return +rows[0].num_failed_attempts >= MAXIMUM_LOGIN_ATTEMPTS;
+}
+
+// reason: bad_password | unknown_user | locked_ip | locked_account (ITS #10). user_email is the address tried, whether or not it exists.
+const insertFailedLoginAttempt = async (db, ip, user_email = null, reason = null) => {
   const sql = `
-    INSERT INTO failed_logins(ip)
-      VALUES($1);
+    INSERT INTO failed_logins(ip, user_email, reason)
+      VALUES($1, $2, $3);
   `;
-  await db.query(sql, [ip]);
+  await db.query(sql, [ip, user_email, reason]);
 }
 
 module.exports = {
@@ -411,6 +430,7 @@ module.exports = {
 
   // failed logins
   checkIfIpIsLocked,
+  checkIfAccountIsLocked,
   insertFailedLoginAttempt,
 
   // Messages

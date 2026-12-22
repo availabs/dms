@@ -1046,6 +1046,39 @@ async function storageJob(API_HOST, user, app, res) {
 	return body.result;
 }
 
+/**
+ * The server's telemetry reads (dms-server src/telemetry/routes.js; the admin's Ops page), for holders of `all-sites`
+ * on `app`, the site the request names. `path`: `health`, `usage`, `usage/apps`, `alerts`, `status`; `query`: its
+ * parameters. Resolves to the route's JSON; throws its `error` (a PermissionError on 401 / 403).
+ */
+export async function dmsTelemetry({ API_HOST = '', user, app, path, query = {} }) {
+	const qs = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString();
+	const res = await authedFetch(`${API_HOST}/dms-admin/_telemetry/${path}${qs ? `?${qs}` : ''}`, { user, app });
+	const body = await res.json().catch(() => ({}));
+	if (!res.ok || body.error) throw Object.assign(new Error(body.error || `Telemetry request failed (${res.status})`), { status: res.status });
+	return body;
+}
+
+/** One test email to the server's alert list (POST /dms-admin/_telemetry/alerts/test). Resolves to `{ sent, recipients, error }`. */
+export async function dmsTelemetryTestAlert({ API_HOST = '', user, app }) {
+	const res = await authedFetch(`${API_HOST}/dms-admin/_telemetry/alerts/test`, { user, app, method: 'POST' });
+	const body = await res.json().catch(() => ({}));
+	if (!res.ok) throw Object.assign(new Error(body.error || `Telemetry request failed (${res.status})`), { status: res.status });
+	return body;
+}
+
+/**
+ * A telemetry write (plat_observability E9): `path` `slo` ({ app, target, latency_ms }), `slo/remove` ({ app }),
+ * `alerts/ack` ({ key }), `alerts/silence` ({ key, minutes }). Resolves to the route's JSON; throws its `error`.
+ */
+export async function dmsTelemetryWrite({ API_HOST = '', user, app, path, body = {} }) {
+	const res = await authedFetch(`${API_HOST}/dms-admin/_telemetry/${path}`,
+		{ user, app, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+	const out = await res.json().catch(() => ({}));
+	if (!res.ok || out.error) throw Object.assign(new Error(out.error || `Telemetry request failed (${res.status})`), { status: res.status });
+	return out;
+}
+
 export async function dmsStoragePlan({ API_HOST = '', user, app, parents = [], kinds = [], only, quick = false }) {
 	const res = await authedFetch(`${API_HOST}/dms/${encodeURIComponent(app)}/storage/plan`,
 		{ user, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ parents, kinds, ...(only ? { only } : {}), ...(quick ? { quick } : {}) }) });

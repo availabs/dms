@@ -40,7 +40,7 @@ const RULES = require('./rules');
 const { noteGrantsChange } = require('./summary');
 const owners = require('./owners');
 const { appSnapshot, grantsAt, ruleFor, mapsFor, sourceOfView, clearSnapshots, isDmsEnv } = owners;
-const { judge, ownersIn, STRUCTURAL } = require('./judge');
+const { judge, verbsFor, ownersIn, STRUCTURAL } = require('./judge');
 const { applyMode, refuse } = require('./report');
 const { authMode, NO_CHANGE } = require('./settings');
 const { requireUser, requireUserOrOpen, requireFalcorUser, refusal, requestApp, ANON_CALLER } = require('./requestUser');
@@ -178,8 +178,21 @@ async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read',
   // `reach` along the walk (owners.js reachFor). No reach anywhere above → `open`, today's path exactly.
   let reach;
   try { reach = owners.reachFor(snap, r, { op, subdomain }); } catch (e) { return deny(`lookup failed: ${e.message}`); }
+  // A write's decision carries `needs`: the verbs its format's rule requires, whoever is asking (judge.js
+  // verbsFor), which usage telemetry names the write by (plat_observability E5). Worked out on every write
+  // decision, allowed or not, since `log` mode lets a refused write through; not at all with usage off.
+  const needs = () => {
+    try {
+      const { rule } = ruleFor(snap, r);
+      const { maps, scope } = mapsFor(snap, r);
+      return verbsFor(rule, { op, keys, patch: parseJson(patch) || {}, split: isSplitType((r && r.type) || ''), maps, scope });
+    } catch { return []; }
+  };
   // a decision about a reach-limited row is enforced whatever DMS_AUTH_MODE says (report.js applyMode)
-  const mark = (d) => (reach.limited ? { ...d, reachLimited: true } : d);
+  const mark = (d) => {
+    const o = reach.limited ? { ...d, reachLimited: true } : d;
+    return op !== 'read' && !Array.isArray(op) && require('../../telemetry/usage').on() ? { ...o, needs: needs() } : o;
+  };
 
   const sealed = sealRefused(snap, r, op, row, patch, keys);
   if (sealed) return mark(sealed);
@@ -279,6 +292,9 @@ async function assertDataWrite(router, op, app, row, patch, { replace = false, s
   if (skipNoChange && op === 'edit' && !isSplitType((row && row.type) || '') && parseJson(row && row.data) && planEdit(row, patch, { replace }).keys.length === 0) return NO_CHANGE;
   const d = await authorize({ row, verb: op, patch, replace, user, app, subdomain, fresh: true });
   if (applyMode(d, { ...reportCtx({ row, app, verb: op, user }, { kind: getKind(row.type || '') }), mode })) {
+    // usage telemetry (E5): counted once the write commits (dms.controller.js appendChangeLog)
+    require('../../telemetry/usage').note(router && router.reqMeta, {
+      app: app || (row && row.app) || '', userId: user && user.id, kind: getKind((row && row.type) || ''), op, needs: d.needs });
     return d.write !== undefined ? d.write : patch;
   }
   throw refusal(user ? `Not authorized: ${d.reason}` : 'Sign in to do this', user);

@@ -329,6 +329,7 @@ function createFileUploadDmsHandler(controller) {
           try { fs.unlinkSync(processedPath); } catch (e) {}
         }
 
+        require('../../telemetry/usage').record(app, user_id, 'upload', 'source');   // usage telemetry (E5)
         res.json({ ok: true, app, source_id: sourceId, view_id: viewId, dl_url });
       } catch (err) {
         console.error('[file_upload_dms] failed:', err.message);

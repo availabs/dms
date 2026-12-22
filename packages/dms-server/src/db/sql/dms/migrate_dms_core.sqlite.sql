@@ -74,3 +74,14 @@ CREATE INDEX IF NOT EXISTS idx_data_items_tags
 ALTER TABLE formats ADD COLUMN auth_vocabulary TEXT;
 ALTER TABLE formats ADD COLUMN auth_rules TEXT;
 ALTER TABLE formats ADD COLUMN child_refs TEXT;
+
+-- Telemetry (plat_observability E1, 2026-12-15). SQLite has no schemas, so
+-- the writer's tables carry a telemetry_ prefix. The metric tables are created
+-- by the writer (src/telemetry) from its defineTable() declarations.
+CREATE TABLE IF NOT EXISTS telemetry_job_state (
+    name        TEXT PRIMARY KEY,
+    value       TEXT,
+    owner       TEXT,
+    lease_until TEXT,
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -122,24 +122,28 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
     
     // Registry of control type transformers - all use nested submenu pattern
     const controlItemTransformers = {
-        // a control's option list can be a function of the section's state (Card's "Reorder by")
-        select: (item, value, options = typeof item.options === 'function'
-            ? item.options({ state: componentAPI?.state, dwAPI, settingsAPI }) || []
-            : item.options) => ({
-            id: item.key,
-            icon: item.icon,
-            name: item.label,
-            value: options?.find(opt => opt.value === value)?.label || value || '',
-            showValue: true,
-            items: options?.map(opt => ({
-                id: `${item.key}_${opt.value}`,
-                icon: opt.value === value ? 'CircleCheck' : 'Blank',
-                name: opt.label,
-                onClickGoBack: item.onClickGoBack,
-                onClickGoHome: item.onClickGoHome,
-                onClick: () => dwAPI.setDisplay(item.key, opt.value, item.onChange)
-            }))
-        }),
+        select: (item, value) => {
+            // `options` may be a function of the section's state, for lists built from the section
+            // (its columns, Card's "Reorder by")
+            const options = (typeof item.options === 'function'
+                ? item.options({ state: componentAPI?.state || state, dwAPI, settingsAPI })
+                : item.options) || [];
+            return {
+                id: item.key,
+                icon: item.icon,
+                name: item.label,
+                value: options.find(opt => opt.value === value)?.label || value || '',
+                showValue: true,
+                items: options.map(opt => ({
+                    id: `${item.key}_${opt.value}`,
+                    icon: opt.value === value ? 'CircleCheck' : 'Blank',
+                    name: opt.label,
+                    onClickGoBack: item.onClickGoBack,
+                    onClickGoHome: item.onClickGoHome,
+                    onClick: () => dwAPI.setDisplay(item.key, opt.value, item.onChange)
+                }))
+            };
+        },
         colorpicker: (item, value) => ({
             id: item.key,
             icon: item.icon,

@@ -65,7 +65,9 @@ CREATE TABLE IF NOT EXISTS logins (
 -- migrate_auth_core.sqlite.sql for the matching backfill.
 CREATE TABLE IF NOT EXISTS failed_logins (
     ip TEXT NOT NULL,
-    attempted_at TEXT DEFAULT (datetime('now')) NOT NULL
+    attempted_at TEXT DEFAULT (datetime('now')) NOT NULL,
+    user_email TEXT,
+    reason TEXT
 );
 
 -- Signup requests table
@@ -216,6 +218,7 @@ CREATE INDEX IF NOT EXISTS idx_groups_in_projects_group ON groups_in_projects(gr
 CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_email);
 CREATE INDEX IF NOT EXISTS idx_messages_new_sent_to ON messages_new(sent_to);
 CREATE INDEX IF NOT EXISTS idx_failed_logins_ip ON failed_logins(ip);
+CREATE INDEX IF NOT EXISTS idx_failed_logins_user_email ON failed_logins(user_email);
 
 -- Insert default data
 INSERT OR IGNORE INTO projects (name, created_at, created_by) VALUES ('avail_auth', datetime('now'), 'admin@availabs.org');
