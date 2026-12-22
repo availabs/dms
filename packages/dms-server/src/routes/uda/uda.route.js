@@ -98,6 +98,39 @@ async function assertIndexWrite(router, env, sourceId) {
   }
 }
 
+// ---- Values in a `set`. The router delivers a value to a set route only when it is a primitive or carries a
+// `$type`: it walks into anything else as a branch, and since the path ends there, a plain object or array arrives
+// as `{}` whatever it held (falcor-router jsongMerge). Writing that would empty the attribute and report success, so:
+//   - JSON text, a number, a boolean or null is written as is
+//   - `{ $type: 'atom', value }` writes `value`, stored as its JSON text would be
+//   - anything else is refused before the route writes anything
+// `metadata` is replaced whole, so send all of it. '{}' (or an atom holding {}) still clears it on purpose.
+// sources.update / views.update take plain objects: a call's arguments don't go through that merge.
+
+// Postgres array columns: the driver needs a real array here, and JSON text everywhere else.
+const ARRAY_COLUMNS = ['category', 'source_dependencies', 'view_dependencies'];
+
+function setValue(path, attribute, sent) {
+  if (sent === null || typeof sent !== 'object') return sent;
+  if (sent.$type !== 'atom' || sent.value === undefined) {
+    throw new Error(`Nothing was saved: ${path}.${attribute} arrived with no usable value. A plain object or array can't be `
+      + `sent through set. Send JSON.stringify(value), or { $type: 'atom', value }. To clear it, send '{}' or null.`);
+  }
+  const { value } = sent;
+  if (value === null || typeof value !== 'object') return value;
+  return Array.isArray(value) && ARRAY_COLUMNS.includes(attribute.trim()) ? value : JSON.stringify(value);
+}
+
+// The updates a set route was given, as { env: { id: { attribute: value } } }, every value checked.
+const setUpdates = (jsonGraph, kind) => Object.fromEntries(Object.entries(jsonGraph.uda).map(([env, node]) => [
+  env,
+  Object.fromEntries(Object.entries(node[kind].byId).map(([id, attributes]) => [
+    id,
+    Object.fromEntries(Object.entries(attributes).map(([attribute, sent]) =>
+      [attribute, setValue(`uda[${env}].${kind}.byId[${id}]`, attribute, sent)])),
+  ])),
+]));
+
 // Echo every column of a written row at `basePath`.
 const rowPathValues = (basePath, row) => Object.keys(row).map(key => ({
   path: [...basePath, key],
@@ -259,11 +292,11 @@ module.exports = [
     },
     set: async function(jsonGraph) {
       try {
-        const pgEnvs = Object.keys(jsonGraph.uda);
+        const updates = setUpdates(jsonGraph, 'sources');
         const result = [];
 
-        for (const pgEnv of pgEnvs) {
-          const sourcesById = jsonGraph.uda[pgEnv].sources.byId;
+        for (const pgEnv of Object.keys(updates)) {
+          const sourcesById = updates[pgEnv];
           const ids = Object.keys(sourcesById);
 
           for (const sourceId of ids) {
@@ -487,11 +520,11 @@ module.exports = [
     },
     set: async function(jsonGraph) {
       try {
-        const pgEnvs = Object.keys(jsonGraph.uda);
+        const updates = setUpdates(jsonGraph, 'views');
         const result = [];
 
-        for (const pgEnv of pgEnvs) {
-          const viewsById = jsonGraph.uda[pgEnv].views.byId;
+        for (const pgEnv of Object.keys(updates)) {
+          const viewsById = updates[pgEnv];
           const ids = Object.keys(viewsById);
 
           for (const viewId of ids) {

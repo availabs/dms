@@ -758,12 +758,10 @@ export async function udaCreateView(falcor, { env, source_id, version, copy_from
  * whatever else a dataType put there. Writing a fresh object would silently drop all
  * of it.
  *
- * The value is `JSON.stringify`d because the `sources.byId[id][attr]` set route writes
- * whatever the Falcor router leaves at the leaf: a plain object is descended into as a
- * BRANCH, nothing reaches the leaf, and the column is written `{}` while the call
- * reports success. (`{$type:'atom'}` persists the envelope itself as data.) A JSON
- * string is the only shape that survives — see the uda-source-attribute-set-blanks
- * task. Postgres casts it back to jsonb on assignment.
+ * The value is `JSON.stringify`d so it is safe on either write path. The `sources.byId[id][attr]`
+ * SET route can't receive a plain object (the Falcor router hands it over as `{}`): it refuses
+ * one, and a server from before that check writes the `{}` over the column — see the
+ * uda-source-attribute-set-blanks-objects task. Postgres casts the text back to jsonb on assignment.
  *
  * @param {Function} mutate - (metadata) => metadata, applied to a fresh read
  * @returns {Object} the metadata that was written

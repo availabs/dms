@@ -289,6 +289,8 @@ GET: uda["myapp+ds"].sources.byId[101]["name", "title", "config"]
 SET: uda["myapp+ds"].sources.byId[101] = { name: "Updated Name" }
 ```
 
+**Setting an object or array** (`metadata`, `statistics`, `auth_permissions`, `categories`, …): send JSON text (`JSON.stringify(value)`) or an atom (`{ $type: "atom", value }`). A plain object or array is refused and nothing is saved, because Falcor hands it to the route as `{}`. The value replaces the stored one whole; `"{}"` or `null` clears it. The same holds for `views.byId`. The `uda.sources.update` and `uda.views.update` calls take plain objects.
+
 In DMS mode, attributes are extracted from the `data` JSON column. Special handling: `source_id` returns `COALESCE(data->>'source_id', CAST(id AS TEXT))`.
 
 #### `uda[{keys}].sources.byId[{integers}].views.length`

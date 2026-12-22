@@ -42,9 +42,12 @@ const NEXT = { ...FULL, columns: [...FULL.columns, { name: 'year', type: 'INTEGE
   const V = pg ? 'data_manager.views' : 'views';
   const APP = `setvalues_${Date.now()}`;
 
-  /** Set attributes on one or more rows of a collection, as one request: { id: { attribute: value } }. */
+  /**
+   * Set the same attributes on one or more rows of a collection: { id: { attribute: value } }. The rows share one path,
+   * so the route gets them in one call; the router makes a separate call for each separate path.
+   */
   const set = (env, kind, byId) => graph.setAsync({
-    paths: Object.entries(byId).map(([id, attributes]) => ['uda', env, kind, 'byId', +id, Object.keys(attributes)]),
+    paths: [['uda', env, kind, 'byId', Object.keys(byId).map(Number), Object.keys(Object.values(byId)[0])]],
     jsonGraph: { uda: { [env]: { [kind]: { byId } } } },
   });
   /** The refusal's message, or null when the set went through. A route's throw comes back as an error value. */
@@ -116,7 +119,7 @@ const NEXT = { ...FULL, columns: [...FULL.columns, { name: 'year', type: 'INTEGE
       await refused(set(DAMA_DB, kind, { [id]: { statistics: { rows: 4 } } }), 'statistics');
       assert.strictEqual((await extAttr(kind, id, 'statistics')).rows, 3);
     });
-    await test('one refused value stops the whole set: another attribute, and another row, are not written', async () => {
+    await test('one refused value stops the whole route call: another attribute, and another row, are not written', async () => {
       const [a, b] = [await make(), await make()];
       const text = kind === 'sources' ? 'description' : 'version';
       const before = [(await extRow(kind, a))[text], (await extRow(kind, b))[text]];
