@@ -56,6 +56,13 @@ sites still on Netlify, which go on the allow-list. The default allows every ori
 `deploy-b3nson`, `deploy-ctp`, `deploy-dmsdocs`. Some (devtny, tnyprod, weather) have since moved to mercury
 (`deploy/targets.json` `hostedOn`), and those need no listing.
 
+**MitigateNY's public address is `https://hazardmitigation.ny.gov`** (checked 2026-12-22: www.mitigateny.org answers 302 to
+it), **and every county has its own address under it** (`suffolk.hazardmitigation.ny.gov`, `erie.…`; dozens in legacy
+prod's request log). The list on legacy prod has to include both `https://hazardmitigation.ny.gov` and
+`https://*.hazardmitigation.ny.gov`: with only the mitigateny.org names, as in `.env.example`, or only the main address,
+those sites would stop loading data. The same log shows pages on `*.availabs.com` (chat, fusion, capitalregionindicators,
+the dev hub), www.capitalregionindicators.org and www.transportny.org calling it too: build the list from that log.
+
 **Limitations, for ITS:**
 1. The Netlify list is kept by hand. A domain left off is a site that stops loading data, so it changes whenever a
    site moves to or from Netlify. This goes away as their DNS moves to mercury.
