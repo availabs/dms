@@ -6,7 +6,10 @@
  *
  * Per database:
  *  - the queue: queued and running now, the oldest queued task's wait;
- *  - stuck: running longer than DMS_ALERT_TASK_STUCK (6h);
+ *  - stuck: running longer than DMS_ALERT_TASK_STUCK (6h), the 20 newest;
+ *  - both only for tasks queued / started within DMS_ALERT_TASK_MAX_AGE (30d): an older one was left behind (its host is
+ *    gone, or it came with the old etl_contexts), nothing will run it, and it would alert for good and crowd out the
+ *    new ones. Those are only counted (`old`);
  *  - the window: tasks that finished in it, done and failed, by worker, with run times; the latest failures;
  *  - schedules that should have fired more than DMS_ALERT_SCHEDULE_LATE (15m) ago and haven't (a claimed schedule has
  *    no next fire time while its run is going, so it never counts).
@@ -30,6 +33,7 @@ function limits(env = process.env) {
         stuckMs: parse(env.DMS_ALERT_TASK_STUCK, 6 * UNITS.h),
         queuedMs: parse(env.DMS_ALERT_TASK_QUEUED, 30 * MINUTE),
         lateMs: parse(env.DMS_ALERT_SCHEDULE_LATE, 15 * MINUTE),
+        maxAgeMs: parse(env.DMS_ALERT_TASK_MAX_AGE, 30 * UNITS.d),
     };
 }
 
@@ -60,17 +64,21 @@ async function readOne(db, { from, to, now, lim }) {
     const T = tasksTable(db);
     const fromAgo = Math.max(0, Math.round((now - from) / 1000));
     const toAgo = Math.max(0, Math.round((now - to) / 1000));
-    const out = { queued: 0, running: 0, oldest_queued_s: null, stuck: [], done: 0, failed: 0, workers: [], failures: [], missed: [] };
+    const out = { queued: 0, running: 0, oldest_queued_s: null, old: { queued: 0, running: 0 }, stuck: [], done: 0, failed: 0, workers: [], failures: [], missed: [] };
 
+    const maxAge = ago(db, Math.round(lim.maxAgeMs / 1000));
     const { rows: q } = await db.query(
-        `SELECT status, COUNT(1) AS n, MAX(${secsBetween(db, 'queued_at', nowSql(db))}) AS oldest FROM ${T}
-         WHERE status IN ('queued', 'running') GROUP BY status`);
+        `SELECT status, CASE WHEN COALESCE(started_at, queued_at) >= ${maxAge} THEN 1 ELSE 0 END AS recent,
+                COUNT(1) AS n, MAX(${secsBetween(db, 'queued_at', nowSql(db))}) AS oldest FROM ${T}
+         WHERE status IN ('queued', 'running') GROUP BY 1, 2`);
     for (const r of q) {
-        if (r.status === 'queued') { out.queued = +r.n; out.oldest_queued_s = round(r.oldest); } else out.running = +r.n;
+        if (!+r.recent) out.old[r.status] = +r.n;
+        else if (r.status === 'queued') { out.queued = +r.n; out.oldest_queued_s = round(r.oldest); } else out.running = +r.n;
     }
     const { rows: stuck } = await db.query(
         `SELECT task_id, worker_path, source_id, host_id, ${secsBetween(db, 'started_at', nowSql(db))} AS running_s FROM ${T}
-         WHERE status = 'running' AND started_at < ${ago(db, '$1')} ORDER BY started_at LIMIT 20`, [Math.round(lim.stuckMs / 1000)]);
+         WHERE status = 'running' AND started_at < ${ago(db, '$1')} AND started_at >= ${maxAge}
+         ORDER BY started_at DESC LIMIT 20`, [Math.round(lim.stuckMs / 1000)]);
     out.stuck = stuck.map(r => ({ task_id: +r.task_id, worker_path: r.worker_path, source_id: r.source_id === null ? null : +r.source_id, host: r.host_id, running_s: round(r.running_s) }));
 
     const { rows: fin } = await db.query(
@@ -123,7 +131,7 @@ async function report({ from, to, now = Date.now(), dbs = null } = {}) {
             out.push({ env, error: e.message });
         }
     }
-    return { databases: out, limits: { stuck_ms: lim.stuckMs, queued_ms: lim.queuedMs, late_ms: lim.lateMs } };
+    return { databases: out, limits: { stuck_ms: lim.stuckMs, queued_ms: lim.queuedMs, late_ms: lim.lateMs, max_age_ms: lim.maxAgeMs } };
 }
 
 module.exports = { report, limits, _setEnvs: (list) => { envs = list; } };

@@ -245,6 +245,23 @@ async function main(db) {
         const before = await damaTasks.report({ from: now - 2 * HOUR, to: now - HOUR, now, dbs: { d1: dama } });
         assert.strictEqual(before.databases[0].done + before.databases[0].failed, 0, 'the window bounds what finished');
     });
+    await t('tasks past the age limit are counted, not alerted; the newest stuck come first, 20 at most', async () => {
+        const now = Date.now();
+        const read = async () => (await damaTasks.report({ from: now - HOUR, to: now, now, dbs: { d1: dama } })).databases[0];
+        const D31 = 31 * 86400;
+        const before = await read();
+        await dama.query(`INSERT INTO ${tbl('tasks')} (host_id, worker_path, status, queued_at) VALUES ('gone', 'w/old', 'queued', ${agoSql(D31)})`);
+        for (let i = 0; i < 25; i++) await dama.query(`INSERT INTO ${tbl('tasks')} (host_id, worker_path, status, queued_at, started_at) VALUES ('gone', 'w/old', 'running', ${agoSql(D31 + i)}, ${agoSql(D31 + i)})`);
+        const d = await read();
+        assert.deepStrictEqual(d.old, { queued: 1, running: 25 });
+        assert.deepStrictEqual([d.queued, d.running, d.stuck.length], [before.queued, before.running, before.stuck.length]);
+        assert.ok(Math.abs(d.oldest_queued_s - before.oldest_queued_s) < 120, String(d.oldest_queued_s));
+        for (let i = 0; i < 25; i++) await dama.query(`INSERT INTO ${tbl('tasks')} (host_id, worker_path, status, queued_at, started_at) VALUES ('h', 'w/many', 'running', ${agoSql(90000 + i * 600)}, ${agoSql(90000 + i * 600)})`);
+        const many = (await read()).stuck.map(s => s.running_s);
+        assert.strictEqual(many.length, 20);
+        assert.ok(many.every((s, i) => !i || s >= many[i - 1]) && many[0] < 30000, String(many));
+        await dama.query(`DELETE FROM ${tbl('tasks')} WHERE worker_path IN ('w/old', 'w/many')`);
+    });
     await t('alerts: a waiting queue fires; stuck, failed and missed are emailed once each', async () => {
         await fresh({}, { damaDbs: { d1: dama } });
         const s = await tick(1);

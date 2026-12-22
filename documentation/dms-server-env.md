@@ -154,6 +154,7 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_ALERT_MAX_PER_HOUR` | `12` | Alert emails an hour from one server, at most. |
 | `DMS_ALERT_FAILED_LOGINS` | `30` | Failed sign-ins in 5 minutes, all sites together, that fire `failed_logins` (E9; read from the auth database, `failed_logins`). |
 | `DMS_ALERT_TASK_STUCK` | `6h` | A DAMA task running longer than this is mailed once as `task_stuck` and listed under Ops → Background jobs (E9, `telemetry/damaTasks.js`). |
+| `DMS_ALERT_TASK_MAX_AGE` | `30d` | A DAMA task queued or started longer ago than this no longer counts as waiting or stuck: it was left behind and nothing will run it. Ops → Background jobs shows how many there are. |
 | `DMS_ALERT_TASK_QUEUED` | `30m` | The oldest queued DAMA task waiting longer than this fires `task_queue:<pgEnv>`. |
 | `DMS_ALERT_SCHEDULE_LATE` | `15m` | A DAMA schedule this far past its `next_fire_at` is mailed once as `schedule_missed`. |
 | `DMS_ALERT_RUNBOOK_URL` | — | A page of your own on what to do; added under each alert mail's built-in "What to do" lines and on the Ops page. |

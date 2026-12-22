@@ -224,6 +224,9 @@ export function OpsJobs({ report, error }) {
                             <div className={t.stat}><div className={t.kpiLabel}>schedules late</div><div className={t.statValue}>{num(d.missed.length)}</div>
                                 <div className={t.statNote}>{`more than ${dur(lim.late_ms / 1000)} past due`}</div></div>
                         </div>
+                        {d.old && d.old.queued + d.old.running > 0 && (
+                            <div className={t.cardNote}>{`Not counted: ${num(d.old.queued)} queued and ${num(d.old.running)} running, from more than ${dur(lim.max_age_ms / 1000)} ago`}</div>
+                        )}
                         {d.stuck.length > 0 && <>
                             <div className={t.subHead}>running too long</div>
                             {d.stuck.map(s => <div key={s.task_id} className={t.evidenceRow}><span className={t.releaseName}>task {s.task_id}</span><span className={t.evidenceText}>{s.worker_path}</span><span className={t.hot}>{dur(s.running_s)}</span><span className={t.cardNote}>{s.host}{s.source_id === null ? '' : ` · source ${s.source_id}`}</span></div>)}
