@@ -176,24 +176,18 @@ async function signupRequest(db, { email, project, addToGroup, sendEmail = true 
   if (addToGroup) {
     if (addToGroup !== `${project} Public`) throw new Error(`Self-signup can only join ${project} Public.`);
 
-    // Check if user already exists
+    // An email that has an account proves nothing here: the caller has shown neither its password nor its inbox.
+    // So nothing is changed and nobody is signed in; /signup/assign/group joins an existing account, with its password.
     const { rows: existingUsers } = await q.getUserByEmail(db, email);
-    const existingUser = existingUsers[0];
+    if (existingUsers[0]) throw new Error('This email already has an account. Sign up with its password to join this project.');
 
-    if (existingUser) {
-      // User exists — add directly to group
-      await q.assignUserToGroup(db, email, addToGroup, 'signup-verified');
-      const user = await buildUserObject(db, email, existingUser.password, project, existingUser.id);
-      return { user };
-    } else {
-      // User doesn't exist — create awaiting request, generate verification token
-      await db.query("DELETE FROM signup_requests WHERE user_email = $1 AND project_name = $2 AND state = 'awaiting'", [email, project]);
-      await q.createSignupRequest(db, email, project, 'awaiting');
-      const token = await signToken({ group: addToGroup, project, email, from: 'signup-request-addToGroup' }, '24h');
-      // Email would be sent here (Phase 5)
-      if (!sendEmail) return { token };
-      return { message: 'Your request has been received. You should receive an email shortly.' };
-    }
+    // No account yet — create awaiting request, generate verification token
+    await db.query("DELETE FROM signup_requests WHERE user_email = $1 AND project_name = $2 AND state = 'awaiting'", [email, project]);
+    await q.createSignupRequest(db, email, project, 'awaiting');
+    const token = await signToken({ group: addToGroup, project, email, from: 'signup-request-addToGroup' }, '24h');
+    // Email would be sent here (Phase 5)
+    if (!sendEmail) return { token };
+    return { message: 'Your request has been received. You should receive an email shortly.' };
   }
 
   // No addToGroup — create awaiting request for email verification

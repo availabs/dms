@@ -289,6 +289,30 @@ async function main() {
     const r = await authH.signupRequest(db, { email: 'req1@t', project: 'siteA', addToGroup: 'siteA Public', sendEmail: false }, ctx);
     assert.ok(r.token);
   });
+  await t('self-signup addToGroup: an existing account is refused, unchanged and not signed in', async () => {
+    const before = await groupsOf('outsider@t');
+    for (const email of ['outsider@t', 'Outsider@T']) {
+      for (const sendEmail of [false, true]) {
+        let result;
+        await refused((async () => {
+          result = await authH.signupRequest(db, { email, project: 'siteA', addToGroup: 'siteA Public', sendEmail }, ctx);
+        })(), /already has an account/);
+        assert.strictEqual(result, undefined, 'no user or token comes back');
+      }
+    }
+    assert.deepStrictEqual(await groupsOf('outsider@t'), before);
+    assert.strictEqual(await q.hasProjectAccess(db, 'outsider@t', 'siteA'), false);
+    const { rows } = await db.query('SELECT state FROM signup_requests WHERE user_email = $1', ['outsider@t']);
+    assert.strictEqual(rows.length, 0, 'no request is written');
+  });
+  await t('an existing account joins through /signup/assign/group with its password, not without it', async () => {
+    const before = await groupsOf('outsider@t');
+    await refused(authH.signupAssignGroup(db, { email: 'outsider@t', password: 'wrong', project: 'siteA' }, ctx), /./);
+    assert.deepStrictEqual(await groupsOf('outsider@t'), before, 'a wrong password changes nothing');
+    const r = await authH.signupAssignGroup(db, { email: 'outsider@t', password: 'pw', project: 'siteA' }, ctx);
+    assert.ok(!r.user && !r.token, 'joining does not sign in');
+    assert.deepStrictEqual((await groupsOf('outsider@t')).sort(), [...before, 'siteA Public'].sort());
+  });
   await t('invite: auth-users into a plain group; protected refused; level 5 into Admin now refused', async () => {
     const r = await authH.sendInvite(db, { token: tok['mgr@t'], user_email: 'inv1@t', group_name: 'Viewers', project_name: 'siteA', ...A }, ctx);
     assert.ok(r.token);
