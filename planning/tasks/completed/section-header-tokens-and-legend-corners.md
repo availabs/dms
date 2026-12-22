@@ -11,7 +11,7 @@ This is the `@availabs/dms` half of
 in the parent repo — read that for the why, the design contract, and the site-side values. This file
 is the library contract and, more importantly, the back-compat argument.
 
-Sibling: [`avlgraph-legend-and-padding-theming.md`](../current/avlgraph-legend-and-padding-theming.md) owns
+Sibling: [`avlgraph-legend-and-padding-theming.md`](./avlgraph-legend-and-padding-theming.md) owns
 the legend's *chrome* (class tokens, caption, ramp geometry) and the card padding. This file owns
 the *section header band* and legend *placement*. They meet inside the same card; neither's changes
 touch the other's files.

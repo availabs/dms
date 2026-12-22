@@ -3,7 +3,7 @@
 **Initiatives:** [dms_page_load_performance](../../../../../planning/initiatives/dms_page_load_performance.md) (primary), [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) · **Status:** done (2026-11-27, owner: committed and deployed) · **Created by:** ssangdod@albany.edu · **Edited by:** —
 
 **Topic:** dms-server / auth · **Filed:** 2026-11-10 (found on the tenant hub rig, during
-[tenant-external-domains.md](../current/tenant-external-domains.md) Phase A)
+[tenant-external-domains.md](./tenant-external-domains.md) Phase A)
 
 ## Objective
 

@@ -3,7 +3,7 @@
 Convert old NPMRDS reports (npmrds_production admin2.reports) into new DMS
 report pages (npmrdsv5+npmrds_sub), preserving as much old data as possible.
 
-See src/dms/planning/tasks/current/old-reports-conversion.md for the full
+See src/dms/planning/tasks/completed/old-reports-conversion.md for the full
 design, data-shape mapping, and known gaps.
 
 Reads:

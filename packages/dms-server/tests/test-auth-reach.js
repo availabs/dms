@@ -391,16 +391,13 @@ async function run() {
       });
     });
   } finally { server.close(); }
-  await t('the socket: a reach-limited row goes out without its data; any other row as it came', async () => {
-    const { stripReachLimited } = require('../src/routes/sync/ws');
+  await t('the socket: a notice names the row and nothing in it (who gets one: test-sync-access.js)', async () => {
+    const { noticeOf } = require('../src/routes/sync/ws');
     const priv = { type: 'change', revision: 1, action: 'U', item: { ...(await rowOf(privatePage)) } };
-    const out = await stripReachLimited(APP, priv);
+    const out = noticeOf(priv);
     assert.strictEqual(out.item.data, undefined);
     assert.strictEqual(out.item.dataOmitted, true);
-    assert.strictEqual(out.item.reachLimited, true);
     assert.strictEqual(+out.item.id, privatePage);
-    const open = { type: 'change', revision: 2, action: 'U', item: { ...(await rowOf(openPage)) } };
-    assert.strictEqual(await stripReachLimited(APP, open), open);
   });
 
   console.log('\nDMS file upload with auth_permissions');

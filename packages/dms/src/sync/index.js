@@ -16,9 +16,12 @@ import { configure, bootstrapSkeleton, bootstrapPattern, isPatternLoaded,
          onInvalidate, onStatusChange, getStatus, getWS, onWSChange, getPendingCount,
          isCollabReady,
          registerCollabRoom, unregisterCollabRoom, updateCollabPeers, getCollabInfo, onCollabChange,
-         resetAndRebootstrap, clearPendingMutations, ensureTaggedMirror,
+         resetAndRebootstrap, clearPendingMutations, ensureTaggedMirror, ensureOwnMirror, mirrorIsMine,
          getConflicts, onConflict, dismissConflicts } from './sync-manager.js';
-import { isLocal, addToScope, getSyncedTypes, clearScope } from './sync-scope.js';
+import { isLocal as inScope, addToScope, getSyncedTypes, clearScope } from './sync-scope.js';
+
+// Served locally only while the local copy was fetched for whoever is signed in now
+const isLocal = (app, type) => mirrorIsMine() && inScope(app, type);
 
 let _ready = false;
 let _initPromise = null;
@@ -57,6 +60,8 @@ export async function initSync(app, apiHost = '', siteType = '') {
 
     // a mirror made before rows carried tags is re-fetched in full once (the stale-write guard's versions)
     await ensureTaggedMirror();
+    // and one made for someone else is re-fetched for whoever is here now
+    await ensureOwnMirror();
 
     if (_DEV) console.log('[sync]   skeleton bootstrap...');
     await bootstrapSkeleton();

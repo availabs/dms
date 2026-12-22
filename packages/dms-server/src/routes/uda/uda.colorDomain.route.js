@@ -15,7 +15,7 @@ module.exports = [
             try {
               // view-source on the view's source (readAuth.js); a refused read gets an empty domain
               const readable = await canRead({ env, viewId, user: this.user, subdomain: this.subdomain || '', app: this.requestApp || null, kind: 'data' });
-              const domain = readable ? await colorDomain(env, viewId, optionsKey) : { breaks: [], min: 0, max: 0, count: 0 };
+              const domain = readable ? await colorDomain(env, viewId, optionsKey, { user: this.user, subdomain: this.subdomain || '', app: this.requestApp || null }) : { breaks: [], min: 0, max: 0, count: 0 };
               result.push({
                 path: ['uda', env, 'viewsById', viewId, 'colorDomain', optionsKey],
                 value: $atom(domain),

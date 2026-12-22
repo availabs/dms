@@ -1,6 +1,6 @@
 # Auth: the route-chain ACL is overwritten not merged, and `dms.data.edit` has no authorization
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** next (decision made 2026-09-30, see "Decision" section; was: blocked:decision, before that: "DIAGNOSED 2026-07-29, not fixed … Nothing here has been changed for defects A-C. They need an owner …") · **Created by:** amuro@albany.edu · **Edited by:** rdubowsky@albany.edu, shaunak.sangdod@gmail.com
+**Initiatives:** [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) · **Status:** next (decision made 2026-09-30, see "Decision" section; was: blocked:decision, before that: "DIAGNOSED 2026-07-29, not fixed … Nothing here has been changed for defects A-C. They need an owner …") · **Created by:** amuro@albany.edu · **Edited by:** rdubowsky@albany.edu, shaunak.sangdod@gmail.com
 
 > **Status:** DIAGNOSED 2026-07-29, **not fixed** · surfaced while working TransportNY QA ticket row
 > 2197778 (landing page links to two sign-in-walled destinations). Defect B is security-relevant and

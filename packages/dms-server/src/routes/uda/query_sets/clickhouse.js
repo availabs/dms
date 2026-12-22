@@ -13,12 +13,14 @@
  * by getEssentials, so SQL references ${table_schema}.${table_name} directly.
  */
 
-const { sanitizeName, getResponseColumnName, quoteAlias, getEssentials, buildJoin, restoreLongColumnNames, substituteAnchorMarkers } = require('../utils');
+const { checkText } = require('../queryText');
+const { sanitizeName, getResponseColumnName, getEssentials, buildJoin, restoreLongColumnNames, substituteAnchorMarkers } = require('../utils');
 const {
   handleFiltersCH,
   handleFilterGroupsCH,
   handleHavingCH,
   handleOrderByCH,
+  sqlValueCH,
 } = require('./helpers');
 
 // ClickHouse only drops a selected column's table qualifier from its default
@@ -32,8 +34,15 @@ const {
 // `undefined` downstream. Force every attribute to carry an explicit alias so
 // the output key is never left to ClickHouse's collision-dependent default.
 const ALIAS_RE = /\s+as\s+("[^"]+"|\w+)\s*$/i;
-const withExplicitAlias = (attr) =>
-  ALIAS_RE.test(attr) ? attr : `${attr} as ${quoteAlias(getResponseColumnName(attr))}`;
+const withExplicitAlias = (attr) => {
+  let column = attr;
+  if (!ALIAS_RE.test(attr)) {
+    const name = getResponseColumnName(attr);
+    column = `${attr} as ${/^[A-Za-z_]\w*$/.test(name) ? name : `"${name.replace(/["'\\]/g, '')}"`}`;
+  }
+  checkText('A column', column);   // here, after every rewrite of its text
+  return column;
+};
 
 function buildCombinedWhereCH({ filter, exclude, gt, gte, lt, lte, like, filterGroups, joinPresent }) {
   const filterClause = handleFiltersCH({ filter, exclude, gt, gte, lt, lte, like, joinPresent });
@@ -97,7 +106,7 @@ async function simpleFilterLength(ctx, options) {
     filter, exclude, gt, gte, lt, lte, like, filterGroups, joinPresent,
   });
 
-  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH });
+  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH, reader: ctx.reader });
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
 
@@ -244,7 +253,7 @@ async function buildSimpleFilterSqlCH(ctx, options, attributes, indices = null) 
     filter, exclude, gt, gte, lt, lte, like, filterGroups, joinPresent,
   });
 
-  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH });
+  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH, reader: ctx.reader });
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
   let fromClause;
@@ -376,7 +385,7 @@ async function simpleFilter(ctx, options, attributes, indices) {
     (Object.keys(join.sources || {}).length > 1 ||
       (Object.keys(join.sources || {}).length === 1 && Object.keys(join.sources || {})[0] !== 'ds'));
 
-  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH });
+  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH, reader: ctx.reader });
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
   let fromClause;
@@ -484,7 +493,7 @@ async function simpleFilter(ctx, options, attributes, indices) {
             ? `${variant.label ?? ''} − ${seriesVariants[0]?.label ?? ''}`
             : `${seriesVariants[0]?.label ?? ''} − ${variant.label ?? ''}`)
         : String(variant.label ?? '');
-      const safeLabel = `'${labelText.replace(/'/g, "''")}'`;
+      const safeLabel = sqlValueCH(labelText);
       const armSelect = [
         ...baseArmAttrs.map((c) => withExplicitAlias(columnNameMap[c] || c)),
         ...projectedGroupBys,
@@ -598,7 +607,7 @@ async function dataById(ctx, ids, attributes) {
   if (!sanitizedAttrs.length) return [];
 
   const sql = `
-    SELECT id, ${sanitizedAttrs.join(', ')}
+    SELECT id, ${sanitizedAttrs.map((c) => { checkText('A column', c); return c; }).join(', ')}
     FROM ${table_schema}.${table_name}
     WHERE id IN {ids:Array(UInt64)}
   `;

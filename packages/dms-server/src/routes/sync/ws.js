@@ -10,8 +10,11 @@
 
 const { WebSocketServer } = require('ws');
 const { logEntry, initLogFile, isEnabled: isLoggingEnabled } = require('../../middleware/request-logger');
-const { isSplitType } = require('#db/table-resolver.js');
+const { isSplitType, resolveSplitMode } = require('#db/table-resolver.js');
 const { getKind } = require('#db/type-utils.js');
+const { loadGrantRows, rowLookups } = require('./grantRows');
+
+const { getSubdomain } = require('../../utils/subdomain');
 
 let wss = null;
 
@@ -51,6 +54,7 @@ const _stats = {
   broadcastSkipped: 0,     // Sends skipped due to bufferedAmount or readyState
   roomMsgCount: 0,         // Total room-level messages relayed
   messagesReceived: 0,     // Total inbound WS messages
+  roomsUnidentified: 0,    // Room joins by clients that never said who they are (older than `auth`)
   connectionsOpened: 0,
   connectionsClosed: 0,
   peakConnections: 0,
@@ -59,6 +63,7 @@ const _stats = {
 // Database reference (set during init)
 let _db = null;
 let _dbType = null;
+let _userFor = async () => null;   // token → user or null (auth/jwt.js userForToken)
 
 function tbl(name) {
   return _dbType === 'postgres' ? `dms.${name}` : name;
@@ -255,10 +260,82 @@ function cleanupConnection(ws) {
 
 // ---- Message handling ----
 
-async function handleMessage(ws, rawData) {
+/** Who a socket is, asked each time: a token expires, is signed out or loses a group while the socket stays open. */
+const socketUser = (ws) => (ws._token ? _userFor(ws._token) : Promise.resolve(null));
+
+const grantRows = async (app, ids) => (_db ? loadGrantRows(_db, await mainTableOf(app), ids) : []);
+
+async function mainTableOf(app) {
+  const { dmsMainTable } = require('../uda/utils');
+  let splitMode;
+  try { splitMode = require('#db/config.js').loadConfig(process.env.DMS_DB_ENV || 'dms-sqlite').splitMode; } catch { /* the resolver's default */ }
+  return dmsMainTable(_db, app, splitMode || resolveSplitMode());
+}
+
+/**
+ * ROOM ACCESS. Joining a row's room hands over its live-edit state, so it needs what reading the row needs;
+ * changing that state needs what saving the row needs (a signed-in user, then the site's auth mode, as a save).
+ *
+ * A client says who it is with `{ type: 'auth', token }` as its first message (an empty token: signed out). It is
+ * told of a refusal (`room-refused`) and goes on with ordinary saves. A client from before that message can't be
+ * told, and its page editor would take the silence for an empty page and save it so: DMS_SYNC_ROOMS=enforce covers
+ * those too, once every site has been redeployed (`unidentifiedRoomJoins` in the stats line stays at zero).
+ */
+const ROOM_TTL = 60_000;
+const roomsEnforced = () => String(process.env.DMS_SYNC_ROOMS || '').toLowerCase() === 'enforce';
+
+async function judgeRoom(ws, app, itemId, op) {
+  const user = await socketUser(ws);
+  if (!app || !/^\d+$/.test(String(itemId)) || (op === 'edit' && !user)) return false;
+  const [row] = await grantRows(app, [Number(itemId)]);
+  if (!row) return false;
+  if (op === 'read') return mayRead(app, { ...row, app }, user, ws._subdomain || '');
+  const { authorize, applyMode } = require('../auth');
+  const kind = getKind(row.type);
+  const d = await authorize({ row: { ...row, app }, verb: 'edit', fields: [kind === 'page' ? 'draft_sections' : 'element'], user, app, subdomain: ws._subdomain || '', fresh: false });
+  return applyMode(d, { guard: 'data', kind: `live edit ${kind}`, target: `${itemId} ${row.type}`, user, app, dedupe: true });
+}
+
+async function roomAllowed(ws, msg, op) {
+  if (!ws._identified && !roomsEnforced()) {
+    if (op === 'read') _stats.roomsUnidentified++;
+    return true;
+  }
+  const app = msg.app || (ws._apps.size === 1 ? [...ws._apps][0] : null);
+  const key = `${op}|${app}|${msg.itemId}`;
+  const hit = ws._roomRights.get(key);
+  if (hit && Date.now() - hit.at < ROOM_TTL) return hit.ok;
+  const ok = await judgeRoom(ws, app, msg.itemId, op).catch((e) => { console.error('[ws] room check failed:', e.message); return false; });
+  ws._roomRights.set(key, { at: Date.now(), ok });
+  if (!ok) safeSend(ws, JSON.stringify({ type: 'room-refused', itemId: msg.itemId, op }));
+  return ok;
+}
+
+/**
+ * One room's messages from one socket run in order: each may wait on a check or a load, and a `leave-room`
+ * overtaking an update would store the room without it. Everything else runs as it arrives.
+ */
+function receive(ws, rawData) {
   _stats.messagesReceived++;
+  let msg;
+  try { msg = JSON.parse(rawData); } catch (err) { console.error('[ws] message handling error:', err); return; }
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.itemId == null) { handleMessage(ws, msg); return; }
+  const prev = ws._roomChains.get(msg.itemId);
+  const next = prev ? prev.then(() => handleMessage(ws, msg)) : handleMessage(ws, msg);
+  ws._roomChains.set(msg.itemId, next);
+  next.then(() => { if (ws._roomChains.get(msg.itemId) === next) ws._roomChains.delete(msg.itemId); });
+}
+
+async function handleMessage(ws, msg) {
   try {
-    const msg = JSON.parse(rawData);
+    // Who this socket is; again whenever the client signs in or out
+    if (msg.type === 'auth') {
+      ws._identified = true;
+      ws._token = typeof msg.token === 'string' ? msg.token.replace(/^Bearer\s+/i, '') : '';
+      ws._roomRights.clear();
+      return;
+    }
 
     // Subscribe to app-level change notifications
     // Optionally scoped to a pattern's doc_type
@@ -281,6 +358,7 @@ async function handleMessage(ws, rawData) {
     if (msg.type === 'join-room') {
       const { itemId } = msg;
       if (!itemId) return;
+      if (!(await roomAllowed(ws, msg, 'read')) || ws.readyState !== 1) return;
       if (!ws._rooms) ws._rooms = new Set();
       ws._rooms.add(itemId);
       getRoom(itemId).add(ws);
@@ -344,6 +422,7 @@ async function handleMessage(ws, rawData) {
     if (msg.type === 'yjs-update') {
       const { itemId, update } = msg;
       if (!itemId || !update) return;
+      if (!(await roomAllowed(ws, msg, 'edit'))) return;
       const binaryUpdate = new Uint8Array(Buffer.from(update, 'base64'));
       const ydoc = await getOrCreateYDoc(itemId);
       if (ydoc && Y) {
@@ -358,6 +437,7 @@ async function handleMessage(ws, rawData) {
     if (msg.type === 'yjs-sync-response') {
       const { itemId, update } = msg;
       if (!itemId || !update) return;
+      if (!(await roomAllowed(ws, msg, 'edit'))) return;
       const binaryUpdate = new Uint8Array(Buffer.from(update, 'base64'));
       const ydoc = await getOrCreateYDoc(itemId);
       if (ydoc && Y) {
@@ -372,6 +452,7 @@ async function handleMessage(ws, rawData) {
     if (msg.type === 'yjs-awareness') {
       const { itemId, update } = msg;
       if (!itemId || !update) return;
+      if (!(await roomAllowed(ws, msg, 'edit'))) return;
       const binaryUpdate = new Uint8Array(Buffer.from(update, 'base64'));
       const ydoc = await getOrCreateYDoc(itemId);
       if (ydoc && awarenessProtocol) {
@@ -395,16 +476,21 @@ async function handleMessage(ws, rawData) {
  * Initialize WebSocket server attached to an HTTP server.
  * @param {http.Server} server - The HTTP server returned by app.listen()
  * @param {Object} [db] - Database adapter for yjs_states persistence
+ * @param {(token: string) => Promise<object|null>} [opts.userFor] - the user a client's token names
  */
-function initWebSocket(server, db = null) {
+function initWebSocket(server, db = null, { userFor } = {}) {
   _db = db;
+  _userFor = userFor || (async () => null);
   _dbType = db?.type || 'sqlite';
 
   wss = new WebSocketServer({ server, path: '/sync/subscribe' });
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    ws._subdomain = getSubdomain(req);
     ws._apps = new Set();
     ws._rooms = new Set();
+    ws._roomRights = new Map();
+    ws._roomChains = new Map();
     ws.isAlive = true;
     _stats.connectionsOpened++;
     if (wss.clients.size > _stats.peakConnections) {
@@ -412,7 +498,7 @@ function initWebSocket(server, db = null) {
     }
 
     ws.on('pong', () => { ws.isAlive = true; });
-    ws.on('message', (data) => handleMessage(ws, data));
+    ws.on('message', (data) => receive(ws, data));
     ws.on('close', () => { _stats.connectionsClosed++; cleanupConnection(ws); });
 
     ws.on('error', (err) => {
@@ -476,6 +562,7 @@ function initWebSocket(server, db = null) {
         closed: _stats.connectionsClosed,
         rooms: rooms.size,
         yjsDocs: yjsDocs.size,
+        roomsUnidentified: _stats.roomsUnidentified,
       },
       subscribers: appCounts,
       broadcast: {
@@ -495,7 +582,7 @@ function initWebSocket(server, db = null) {
     };
 
     logEntry(entry);
-    console.log(`[sync-stats] heap=${entry.memory.heapUsedMB}/${entry.memory.heapTotalMB}MB rss=${entry.memory.rssMB}MB clients=${clientCount} broadcasts=${_stats.broadcastCount} broadcastKB=${entry.broadcast.totalKB}`);
+    console.log(`[sync-stats] heap=${entry.memory.heapUsedMB}/${entry.memory.heapTotalMB}MB rss=${entry.memory.rssMB}MB clients=${clientCount} broadcasts=${_stats.broadcastCount} broadcastKB=${entry.broadcast.totalKB} unidentifiedRoomJoins=${_stats.roomsUnidentified}`);
   }, STATS_INTERVAL);
   statsInterval.unref();
 
@@ -577,32 +664,31 @@ function isSkeletonType(itemType) {
   return kind === 'pattern' || kind === 'site';
 }
 
-/**
- * A change to a row whose `reach` is limited (routes/auth reachLimited) goes out as a notification
- * only: the socket knows no user, so it cannot judge who may see the row. `dataOmitted` and
- * `reachLimited` say so; a client refetches through the judged paths (`/sync/delta`, Falcor). An
- * older client skips the message (it has no data to merge) and picks the change up on its next delta.
- * Every other message is returned as it came.
- */
-async function stripReachLimited(app, msg) {
-  const item = msg && msg.item;
-  if (!item || item.data == null || isSplitType(item.type || '')) return msg;
-  let limited = false;
-  try {
-    const { reachLimited } = require('../auth');
-    limited = await reachLimited({ id: item.id, app: item.app || app, type: item.type, data: item.data }, { app: item.app || app });
-  } catch (e) {
-    console.error('[ws] reach check failed, sending a notification only:', e.message);
-    limited = true;
-  }
-  if (!limited) return msg;
-  const out = { ...item, dataOmitted: true, reachLimited: true };
-  delete out.data;
-  delete out.tag;   // a hash of data the socket may not show
-  return { ...msg, item: out };
+/** A change without its contents: which row changed, for a client that may not see it (or can't be told apart). */
+function noticeOf(msg) {
+  const item = { ...msg.item, dataOmitted: true };
+  delete item.data;
+  delete item.tag;   // a hash of data this client may not see
+  return { ...msg, item };
 }
 
-// One chain per app, so the reach check (async: it may load the app's auth snapshot) never reorders
+/**
+ * Whether `user` may read a changed row, judged as `/sync/delta` judges it. A failed lookup reads as no: the
+ * client gets the notice and asks the delta, which answers with an error rather than a wrong answer.
+ */
+async function mayRead(app, item, user, subdomain) {
+  try {
+    const { readableItems } = require('../auth');
+    const a = item.app || app;
+    const [ok] = await readableItems([item], { app: a, user, subdomain, ...(_db ? rowLookups(_db, await mainTableOf(a), a) : {}) });
+    return ok;
+  } catch (e) {
+    console.error('[ws] read check failed, sending a notice only:', e.message);
+    return false;
+  }
+}
+
+// One chain per app, so the read check (async: it may load the app's auth snapshot) never reorders
 // an app's broadcasts.
 const sendChains = new Map();
 
@@ -610,14 +696,13 @@ function notifyChange(app, msg) {
   if (!appSubscribers.get(app)) return;
   const prev = sendChains.get(app) || Promise.resolve();
   const next = prev
-    .then(() => stripReachLimited(app, msg))
-    .then((out) => broadcastChange(app, out))
+    .then(() => broadcastChange(app, msg))
     .catch((e) => console.error('[ws] broadcast failed:', e.message));
   sendChains.set(app, next);
   next.then(() => { if (sendChains.get(app) === next) sendChains.delete(app); });
 }
 
-function broadcastChange(app, msg) {
+async function broadcastChange(app, msg) {
   const subs = appSubscribers.get(app);
   if (!subs) return;
   // Strip BEFORE serializing: JSON.stringify runs once, unconditionally, ahead
@@ -628,11 +713,16 @@ function broadcastChange(app, msg) {
   const payload = JSON.stringify(outbound);
   _stats.broadcastCount++;
   _stats.broadcastMsgBytes += payload.length;
+  // Contents go only to who may read the row; everyone else gets the notice. One verdict per person.
+  const hasContents = outbound.item?.data != null;
+  const notice = hasContents ? JSON.stringify(noticeOf(outbound)) : payload;
+  const verdicts = new Map();
 
   const itemType = outbound.item?.type;
   let recipientCount = 0;
 
-  for (const client of subs) {
+  let noticeCount = 0;
+  for (const client of [...subs]) {
     // If client has pattern subscriptions, only send if the change matches one
     if (client._patterns && client._patterns.size > 0 && itemType) {
       let matches = false;
@@ -650,7 +740,15 @@ function broadcastChange(app, msg) {
         continue;
       }
     }
-    safeSend(client, payload);
+    let ok = true;
+    if (hasContents) {
+      const user = await socketUser(client);
+      const who = `${user ? user.id : ''}|${user ? user.project : ''}|${client._subdomain || ''}`;
+      if (!verdicts.has(who)) verdicts.set(who, await mayRead(app, outbound.item, user, client._subdomain || ''));
+      ok = verdicts.get(who);
+    }
+    if (!ok) noticeCount++;
+    safeSend(client, ok ? payload : notice);
     recipientCount++;
   }
 
@@ -667,6 +765,7 @@ function broadcastChange(app, msg) {
     payloadKB: +(payload.length / 1024).toFixed(1),
     dataOmitted: outbound.item?.dataOmitted === true,
     recipients: recipientCount,
+    notices: noticeCount,
   });
 }
 
@@ -697,5 +796,5 @@ module.exports = {
   getWSS,
   // Exposed for testing
   stripSplitRowData,
-  stripReachLimited,
+  noticeOf,
 };

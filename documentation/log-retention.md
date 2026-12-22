@@ -18,7 +18,7 @@ allowed, as long as this table states it. Keep the table in step with the code w
 | Container logs (stdout / stderr, incl. the `[auth] login_failed` lines) | Docker on the host | host's log rotation | INFRA (Docker `log-opts`) | Docker; shipping to a central aggregator is ITS #10 |
 
 Dataset change history (`change_history` on DAMA sources) is content history, not a log; its growth is
-`planning/tasks/current/change-history-growth.md`.
+`planning/tasks/completed/change-history-growth.md`.
 
 To apply the 90-day policy on a server: set `DMS_LOG_RETENTION_DAYS=90`. The first run is a minute after start and
 logs what it removed (`[retention] removed …`). On a copy of production's auth database (50,207 sign-ins from 2018 on),

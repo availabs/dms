@@ -502,6 +502,6 @@ The Style/Legend/Popup editors build their column dropdowns from the layer's own
 ## Related tasks
 - [`datawrapper-join-support.md`](./datawrapper-join-support.md) — page-pattern dataWrapper join (server SQL join via WITH/CTE for tabular sections). Same "UDA-query-as-CTE" idea; reference for the linked-query UX (re-implement, don't share).
 - [`map-component-unification.md`](map-component-unification.md) — will merge the three `getLayerTileUrl`/`SymbologyViewLayer` copies; until then edit all three.
-- [`split-table-virtual-columns.md`](../current/split-table-virtual-columns.md) — auto-indexes on dataset columns; directly relevant to the join-column index perf lever.
+- [`split-table-virtual-columns.md`](./split-table-virtual-columns.md) — auto-indexes on dataset columns; directly relevant to the join-column index perf lever.
 
 > **Closed 2026-10-13** with the `dms_map_stack` initiative (done). The owner: "lets go through the rest the same way". Marked done.

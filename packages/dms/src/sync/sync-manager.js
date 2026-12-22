@@ -23,9 +23,18 @@ import {
   altId, getPendingMutation, deletePendingMutationsForItem, rebasePendingMutations,
   setItemTag, clearRevisionWatermarks,
 } from './idb-store.js';
-import { applyLocal, applyRemote, initFromData, getData } from './yjs-store.js';
+import { isEqual } from 'lodash-es';
+import { applyLocal, applyRemote, initFromData, getData, destroyDoc } from './yjs-store.js';
 import { addToScope, clearScope } from './sync-scope.js';
-import { isSplitType } from '../utils/type-utils.js';
+import { isSplitType, getKind } from '../utils/type-utils.js';
+
+// The server's stand-in for a row this user may not see: `data.id` holds this
+const NO_ACCESS = 'no-access';
+const NOTICE_DELAY_MS = 2000;
+// Whose copy the local store is (currentUserKey), stored, and as this tab last knew it
+const MIRROR_USER = 'mirror:user';
+let _mirrorUser = null;
+let _switching = null;
 
 // If a delta response exceeds this many changes, discard it and do a full
 // re-bootstrap for that scope instead.  This avoids applying extremely large
@@ -40,6 +49,7 @@ const STALE_DELTA_THRESHOLD = 1000;
 // anything it does send is under our threshold and can never be discarded
 // here; see sync-delta-change-log-bloat.md item B.
 function deltaQuery(params) {
+  params = `${params}&stubs=1`; // stand-ins for blocked rows, as Falcor serves them
   return `${params}&maxChanges=${STALE_DELTA_THRESHOLD}`;
 }
 
@@ -300,6 +310,7 @@ async function applyChanges(changes) {
 
     if (change.action === 'I' || change.action === 'U') {
       const dataStr = typeof change.data === 'string' ? change.data : JSON.stringify(change.data || {});
+      if (isNoAccess(dataStr)) destroyDoc(change.item_id);
       ops.push({ action: 'upsert', id: change.item_id, app: change.app, type: change.type, data: dataStr, tag: change.tag });
     } else if (change.action === 'D') {
       ops.push({ action: 'delete', id: change.item_id });
@@ -325,7 +336,9 @@ async function applyItems(items) {
     addToScope(item.app, item.type);
     try {
       const parsed = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
-      initFromData(item.id, parsed);
+      // a stand-in for a row this user can't see: nothing to edit, and nothing an earlier copy may merge into
+      if (parsed?.id === NO_ACCESS) destroyDoc(item.id);
+      else initFromData(item.id, parsed);
     } catch { /* ignore parse errors */ }
   }
 }
@@ -386,6 +399,7 @@ export async function bootstrapSkeleton() {
   }
 
   const scope = `skeleton:${_siteType}`;
+  const me = currentUserKey();
   const lastRev = await getLastRevision(scope);
   if (_DEV) console.log(`[sync]     skeleton lastRev=${lastRev} (${lastRev === null ? 'cold' : 'warm'})`);
 
@@ -394,9 +408,10 @@ export async function bootstrapSkeleton() {
     // on every load. The server follows refs from the site row to discover
     // children (pattern items, etc.) rather than using hardcoded type conventions.
     const t0 = performance.now();
-    const res = await fetch(apiUrl(`/sync/bootstrap?app=${encodeURIComponent(_app)}&skeleton=${encodeURIComponent(_siteType)}`), { headers: authHeaders() });
+    const res = await fetch(apiUrl(`/sync/bootstrap?app=${encodeURIComponent(_app)}&skeleton=${encodeURIComponent(_siteType)}&stubs=1`), { headers: authHeaders() });
     if (!res.ok) throw new Error(`skeleton bootstrap failed: ${res.status}`);
     const { items, revision } = await res.json();
+    if (currentUserKey() !== me) return; // someone else signed in meanwhile: this answer isn't theirs
     if (_DEV) console.log(`[sync]     skeleton: ${items.length} items (${(performance.now() - t0).toFixed(0)}ms)`);
 
     // The server response is authoritative for the skeleton. Clean up any
@@ -431,7 +446,9 @@ export async function bootstrapSkeleton() {
       }
     }
 
+    const accessChanged = await changesAccess(items);
     await applyItems(items);
+    if (accessChanged) refetchForAccess();
     // Always add the site type to scope — even with 0 items, the site type is a valid sync target
     addToScope(_app, _siteType);
     await setLastRevision(revision, scope);
@@ -493,20 +510,24 @@ function _runPatternBootstrap(patternType) {
 }
 
 async function _bootstrapPatternImpl(patternType) {
+  await _switching;
   const scope = `pattern:${patternType}`;
+  const me = currentUserKey();
   const lastRev = await getLastRevision(scope);
   if (_DEV) console.log(`[sync]     pattern '${patternType}' lastRev=${lastRev} (${lastRev === null ? 'cold' : 'warm'})`);
 
   try {
     if (lastRev === null) {
       const t0 = performance.now();
-      let url = `/sync/bootstrap?app=${encodeURIComponent(_app)}&pattern=${encodeURIComponent(patternType)}`;
+      let url = `/sync/bootstrap?app=${encodeURIComponent(_app)}&pattern=${encodeURIComponent(patternType)}&stubs=1`;
       if (_siteType) url += `&siteType=${encodeURIComponent(_siteType)}`;
       const res = await fetch(apiUrl(url), { headers: authHeaders() });
       if (!res.ok) throw new Error(`pattern bootstrap failed: ${res.status}`);
-      const { items, revision } = await res.json();
+      const { items, revision, withheld } = await res.json();
+      if (currentUserKey() !== me) return; // as in bootstrapSkeleton
       const tFetch = performance.now();
       if (_DEV) console.log(`[sync]     pattern '${patternType}': ${items.length} items (${(tFetch - t0).toFixed(0)}ms)`);
+      if (withheld) await dropWithheld(patternType, items);
       await applyItems(items);
       // Always add the pattern type to scope — even with 0 items, creates should go through sync
       addToScope(_app, patternType);
@@ -523,6 +544,7 @@ async function _bootstrapPatternImpl(patternType) {
       const res = await fetch(apiUrl(url), { headers: authHeaders() });
       if (!res.ok) throw new Error(`pattern delta failed: ${res.status}`);
       const payload = await res.json();
+      if (currentUserKey() !== me) return;
       const { changes = [], revision } = payload;
       if (_DEV) console.log(`[sync]     pattern '${patternType}' delta: ${deltaSize(payload)} changes (${(performance.now() - t0).toFixed(0)}ms)`);
 
@@ -537,6 +559,13 @@ async function _bootstrapPatternImpl(patternType) {
         // promise with itself — `TypeError: Chaining cycle detected`, raised
         // at the resolve boundary where the try/catch below cannot see it,
         // leaving the pattern permanently un-bootstrapped.
+        return _bootstrapPatternImpl(patternType);
+      }
+
+      // Rows this user couldn't see before have no newer revision to bring them: only a full fetch does
+      if (await changesAccess(changes)) {
+        await setLastRevision(null, scope);
+        refetchForAccess(patternType);
         return _bootstrapPatternImpl(patternType);
       }
 
@@ -661,6 +690,8 @@ export function connectWS() {
     console.log('[sync] WebSocket connected');
     wsRetryDelay = 500;
 
+    // Who we are, before anything that depends on it (a server that predates this message ignores it)
+    identifySocket();
     // Subscribe to our app
     ws.send(JSON.stringify({ type: 'subscribe', app: _app }));
 
@@ -709,16 +740,17 @@ export function connectWS() {
           return;
         }
 
-        // A row whose `reach` is limited arrives as a notification only (dms-server ws.js
-        // stripReachLimited): the socket cannot judge who may see it. Fetch it through the judged
-        // delta, which hands it over only if this user may read it. The scoped watermarks that
+        // A row this user may not see (or that the server couldn't judge) arrives as a notice without
+        // its contents (dms-server ws.js noticeOf). The judged delta says what became of it: nothing,
+        // or a stand-in if it was readable here before. The scoped watermarks that
         // delta reads are not the one advanced here.
         if (msg.item?.dataOmitted && (msg.action === 'I' || msg.action === 'U')) {
           await setLastRevision(msg.revision);
-          revalidateNow().catch(err => console.warn('[sync] revalidate after a reach-limited change failed:', err));
+          revalidateSoon();
           return;
         }
 
+        if ((msg.action === 'I' || msg.action === 'U') && await changesAccess([msg.item])) refetchForAccess();
         if (msg.action === 'I' || msg.action === 'U') {
           const remoteData = typeof msg.item.data === 'string'
             ? JSON.parse(msg.item.data) : msg.item.data;
@@ -1194,6 +1226,115 @@ function currentUserKey() {
 // A queued edit older than this is dropped with a notice rather than pushed (F3): a day-old copy of a row is
 // more likely to undo someone's work than to save the user's.
 const MAX_PENDING_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The local store is one per browser, and holds what one person could see. For anyone else every pattern is
+ * fetched in full again, which also removes what they may not see (dropWithheld).
+ */
+export async function ensureOwnMirror() {
+  const me = currentUserKey();
+  if ((await getState(MIRROR_USER)) !== me) {
+    await clearRevisionWatermarks();
+    await setState(MIRROR_USER, me);
+  }
+  _mirrorUser = me;
+}
+
+/**
+ * False once someone signs in or out with this tab open: the local copy was fetched for whoever was here before.
+ * Asked on every local read (index.js `isLocal`), which then goes to the server while the copy is fetched again.
+ */
+export function mirrorIsMine() {
+  if (_mirrorUser === null || currentUserKey() === _mirrorUser) return true;
+  switchMirror();
+  return false;
+}
+
+function switchMirror() {
+  if (_switching) return _switching;
+  _switching = (async () => {
+    clearScope();
+    _loadedPatterns.clear();
+    _patternLastVerified.clear();
+    await ensureOwnMirror();
+    identifySocket();
+    await bootstrapSkeleton();
+  })().catch(err => console.warn('[sync] switching user failed:', err.message))
+    .finally(() => { _switching = null; });
+  return _switching;
+}
+
+/** Tells the server who this socket is (dms-server ws.js `auth`); an empty token says signed out. */
+function identifySocket() {
+  if (!ws || ws.readyState !== 1) return;
+  ws.send(JSON.stringify({ type: 'auth', token: authHeaders().Authorization || '' }));
+}
+
+const isNoAccess = (data) => {
+  try { return (typeof data === 'string' ? JSON.parse(data) : data)?.id === NO_ACCESS; } catch { return false; }
+};
+
+/**
+ * Whether these incoming rows change what this user may see beyond themselves: a stand-in that is now a real row,
+ * or a site / pattern row whose grants differ from the local copy's.
+ */
+async function changesAccess(rows) {
+  for (const row of rows) {
+    if (row.data == null || row.action === 'D') continue;
+    const kind = getKind(row.type || '');
+    const holder = kind === 'pattern' || kind === 'site';
+    const local = await getItem(row.item_id ?? row.id);
+    if (!local) continue;
+    if (isNoAccess(local.data) !== isNoAccess(row.data)) return true;
+    if (!holder) continue;
+    const grantsOf = (d) => (typeof d === 'string' ? JSON.parse(d) : d)?.authPermissions ?? null;
+    if (!isEqual(grantsOf(local.data), grantsOf(row.data))) return true;
+  }
+  return false;
+}
+
+/** Every pattern is fetched in full again: the loaded ones now (all but `except`), the rest when next opened. */
+async function refetchForAccess(except = null) {
+  try {
+    const patterns = [..._loadedPatterns].filter(p => p !== except);
+    // a fetch already under way would write its watermark after the clear and hide the gap; `except` just did
+    // its own full fetch, so its watermark stands
+    await Promise.allSettled([..._inflightBootstraps.values()]);
+    const kept = except ? await getLastRevision(`pattern:${except}`) : null;
+    await clearRevisionWatermarks();
+    if (kept !== null) await setLastRevision(kept, `pattern:${except}`);
+    await Promise.all(patterns.map(p => _runPatternBootstrap(p)));
+  } catch (err) {
+    console.warn('[sync] refetch after an access change failed:', err.message);
+  }
+}
+
+/** The server kept rows back: whatever else this pattern has locally came from someone who could see it. */
+async function dropWithheld(patternType, items) {
+  const prefix = `${patternType.split('|')[0]}|`;
+  const keep = new Set(items.map(i => String(i.id)));
+  for (const p of await getAllPendingMutationsOrdered()) keep.add(String(p.item_id));
+  for (const { app, type } of await getDistinctAppTypesByApp(_app)) {
+    if (type !== patternType && !type.startsWith(prefix)) continue;
+    const gone = (await getItemsByAppType(app, type)).filter(r => !keep.has(String(r.id))).map(r => r.id);
+    if (!gone.length) continue;
+    gone.forEach(destroyDoc);
+    await deleteItemsByIds(gone);
+  }
+}
+
+// Notices come one per change to a row this user can't see; one check covers a burst of them.
+let _revalidateTimer = null;
+function revalidateSoon() {
+  if (_revalidateTimer) return;
+  _revalidateTimer = setTimeout(() => {
+    _revalidateTimer = null;
+    revalidateNow().catch(err => console.warn('[sync] revalidate after a notice failed:', err));
+  }, NOTICE_DELAY_MS);
+}
+
+/** The app this tab syncs, for messages about one of its rows. */
+export const getSyncApp = () => _app;
 
 /**
  * Once per browser profile: a mirror made before rows carried tags is re-fetched in full, so every row gets

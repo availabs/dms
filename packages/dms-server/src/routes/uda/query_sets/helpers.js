@@ -13,6 +13,13 @@ const { sanitizeName } = require('../utils');
 const { extractTimeFilterValues, buildTimeFilterCH } = require('../time-filter.js');
 
 
+/** A filter value as ClickHouse SQL. ClickHouse reads a backslash in a string as an escape, so it is doubled too. */
+function sqlValueCH(v) {
+  if (Array.isArray(v)) return v.map(sqlValueCH).join(', ');
+  if (v === null || typeof v === 'boolean' || Number.isFinite(v)) return String(v);
+  return `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
+}
+
 /**
  * Build a ClickHouse-safe WHERE clause from simple filter/exclude/gt/.../like
  * condition objects. Values are inlined into the SQL (escaped) rather than
@@ -29,9 +36,6 @@ function handleFiltersCH({
   like = {},
   joinPresent = false
 }) {
-  const escapeValue = (v) =>
-    typeof v === 'string' ? `'${v.replace(/'/g, "''")}'` : v;
-
   const isNullToken = (val) => ['null', 'not null'].includes(val);
 
   const splitValues = (arr) => {
@@ -46,13 +50,13 @@ function handleFiltersCH({
     const toCondition = (v) => {
       if (v === 'null') return `${col} IS NULL`;
       if (v === 'not null') return `${col} IS NOT NULL`;
-      return `${col} = ${escapeValue(v)}`;
+      return `${col} = ${sqlValueCH(v)}`;
     };
 
     const toNotCondition = (v) => {
       if (v === 'null') return `${col} IS NOT NULL`;
       if (v === 'not null') return `${col} IS NULL`;
-      return `${col} != ${escapeValue(v)}`;
+      return `${col} != ${sqlValueCH(v)}`;
     };
 
     if (type === 'filter') {
@@ -60,9 +64,9 @@ function handleFiltersCH({
         const { nullValues, realValues } = splitValues(val);
         const conditions = [];
         if (realValues.length === 1) {
-          conditions.push(`${col} = ${escapeValue(realValues[0])}`);
+          conditions.push(`${col} = ${sqlValueCH(realValues[0])}`);
         } else if (realValues.length > 1) {
-          conditions.push(`${col} IN (${realValues.map(escapeValue).join(', ')})`);
+          conditions.push(`${col} IN (${realValues.map(sqlValueCH).join(', ')})`);
         }
         if (nullValues.length) conditions.push(...nullValues.map(toCondition));
         return conditions.length > 1 ? `(${conditions.join(' OR ')})` : conditions[0];
@@ -75,9 +79,9 @@ function handleFiltersCH({
         const { nullValues, realValues } = splitValues(val);
         const conditions = [];
         if (realValues.length === 1) {
-          conditions.push(`${col} != ${escapeValue(realValues[0])}`);
+          conditions.push(`${col} != ${sqlValueCH(realValues[0])}`);
         } else if (realValues.length > 1) {
-          conditions.push(`${col} NOT IN (${realValues.map(escapeValue).join(', ')})`);
+          conditions.push(`${col} NOT IN (${realValues.map(sqlValueCH).join(', ')})`);
         }
         if (nullValues.length) conditions.push(...nullValues.map(toNotCondition));
         return conditions.length > 1 ? `(${conditions.join(' AND ')})` : conditions[0];
@@ -85,14 +89,14 @@ function handleFiltersCH({
       return toNotCondition(val);
     }
 
-    if (type === 'gt') return `${col} > ${escapeValue(val)}`;
-    if (type === 'gte') return `${col} >= ${escapeValue(val)}`;
-    if (type === 'lt') return `${col} < ${escapeValue(val)}`;
-    if (type === 'lte') return `${col} <= ${escapeValue(val)}`;
+    if (type === 'gt') return `${col} > ${sqlValueCH(val)}`;
+    if (type === 'gte') return `${col} >= ${sqlValueCH(val)}`;
+    if (type === 'lt') return `${col} < ${sqlValueCH(val)}`;
+    if (type === 'lte') return `${col} <= ${sqlValueCH(val)}`;
     if (type === 'like') {
       const likeStr = Array.isArray(val)
-        ? val.map((v) => `toString(${col}) LIKE '%${v}%'`).join(' OR ')
-        : `toString(${col}) LIKE '%${val}%'`;
+        ? val.map((v) => `toString(${col}) LIKE ${sqlValueCH(`%${v}%`)}`).join(' OR ')
+        : `toString(${col}) LIKE ${sqlValueCH(`%${val}%`)}`;
       return `(${likeStr})`;
     }
 
@@ -119,9 +123,6 @@ function handleFiltersCH({
 
 function handleFilterGroupsCH(node, hasExistingFilters = false, joinPresent = false) {
   if (!node || !node.groups?.length) return '';
-
-  const escapeValue = (v) =>
-    typeof v === 'string' ? `'${v.replace(/'/g, "''")}'` : v;
 
   // A bare column (no alias/dot, not a function-call expression) is ambiguous
   // once a join puts a same-named column in scope on another table — comparison-
@@ -155,7 +156,7 @@ function handleFilterGroupsCH(node, hasExistingFilters = false, joinPresent = fa
     const toCondition = (v) => {
       if (v === 'null') return `${col} IS NULL`;
       if (v === 'not null') return `${col} IS NOT NULL`;
-      return `${col} = ${escapeValue(v)}`;
+      return `${col} = ${sqlValueCH(v)}`;
     };
 
     switch (op) {
@@ -163,8 +164,8 @@ function handleFilterGroupsCH(node, hasExistingFilters = false, joinPresent = fa
         const nulls = vals.filter(v => v === 'null' || v === 'not null');
         const reals = vals.filter(v => v !== 'null' && v !== 'not null');
         const conds = [];
-        if (reals.length === 1) conds.push(`${col} = ${escapeValue(reals[0])}`);
-        else if (reals.length > 1) conds.push(`${col} IN (${reals.map(escapeValue).join(', ')})`);
+        if (reals.length === 1) conds.push(`${col} = ${sqlValueCH(reals[0])}`);
+        else if (reals.length > 1) conds.push(`${col} IN (${reals.map(sqlValueCH).join(', ')})`);
         conds.push(...nulls.map(toCondition));
         return conds.length > 1 ? `(${conds.join(' OR ')})` : (conds[0] || '');
       }
@@ -172,35 +173,35 @@ function handleFilterGroupsCH(node, hasExistingFilters = false, joinPresent = fa
         const nulls = vals.filter(v => v === 'null' || v === 'not null');
         const reals = vals.filter(v => v !== 'null' && v !== 'not null');
         const conds = [];
-        if (reals.length === 1) conds.push(`${col} != ${escapeValue(reals[0])}`);
-        else if (reals.length > 1) conds.push(`${col} NOT IN (${reals.map(escapeValue).join(', ')})`);
+        if (reals.length === 1) conds.push(`${col} != ${sqlValueCH(reals[0])}`);
+        else if (reals.length > 1) conds.push(`${col} NOT IN (${reals.map(sqlValueCH).join(', ')})`);
         const toNotCondition = (v) => {
           if (v === 'null') return `${col} IS NOT NULL`;
           if (v === 'not null') return `${col} IS NULL`;
-          return `${col} != ${escapeValue(v)}`;
+          return `${col} != ${sqlValueCH(v)}`;
         };
         conds.push(...nulls.map(toNotCondition));
         return conds.length > 1 ? `(${conds.join(' AND ')})` : (conds[0] || '');
       }
       // comparison ops take a SCALAR — use vals[0], not the raw `value` (a filterGroups leaf value is
-      // an array, e.g. ['2026-06-01']; passing the array to escapeValue stringifies it UNQUOTED →
+      // an array, e.g. ['2026-06-01']; passing the array to sqlValueCH stringifies it UNQUOTED →
       // `date >= 2026-06-01` parsed as Int64 arithmetic → type error on Date/String columns).
-      case 'gt': return `${col} > ${escapeValue(vals[0])}`;
-      case 'gte': return `${col} >= ${escapeValue(vals[0])}`;
-      case 'lt': return `${col} < ${escapeValue(vals[0])}`;
-      case 'lte': return `${col} <= ${escapeValue(vals[0])}`;
+      case 'gt': return `${col} > ${sqlValueCH(vals[0])}`;
+      case 'gte': return `${col} >= ${sqlValueCH(vals[0])}`;
+      case 'lt': return `${col} < ${sqlValueCH(vals[0])}`;
+      case 'lte': return `${col} <= ${sqlValueCH(vals[0])}`;
       case 'like': {
         const likeStr = Array.isArray(value)
-          ? value.map((v) => `toString(${col}) LIKE '%${v}%'`).join(' OR ')
-          : `toString(${col}) LIKE '%${value}%'`;
+          ? value.map((v) => `toString(${col}) LIKE ${sqlValueCH(`%${v}%`)}`).join(' OR ')
+          : `toString(${col}) LIKE ${sqlValueCH(`%${value}%`)}`;
         return `(${likeStr})`;
       }
       case 'time':
         return buildTimeFilterCH(value, col, false);
       case 'array_contains':
-        return `has(${col}, ${escapeValue(value)})`;
+        return `has(${col}, ${sqlValueCH(value)})`;
       case 'array_not_contains':
-        return `NOT has(${col}, ${escapeValue(value)})`;
+        return `NOT has(${col}, ${sqlValueCH(value)})`;
       default: return '';
     }
   };
@@ -270,6 +271,7 @@ function handleOrderByCH(orders) {
 }
 
 module.exports = {
+  sqlValueCH,
   handleFiltersCH,
   handleFilterGroupsCH,
   getClickhouseQueryParams,

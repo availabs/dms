@@ -7,10 +7,11 @@ const { rowTag } = require('../sync/rowTag');
 const { getKind, getParent, isSplitType } = require('#db/type-utils.js');
 
 // Every decision on this route comes from `routes/auth`: `authorize` for reads, `assertDataWrite` for writes.
-const { assertDataWrite, authorize, applyMode, NO_CHANGE } = require('../auth');
+const { assertDataWrite, authorize, applyMode, readableRows, readableSections, NO_CHANGE } = require('../auth');
 const { requireFalcorUser } = require('../auth/requestUser');
 const { checkWrite, checkMassEdit } = require('./write-checks');
 const { AUTH_DATA_KEYS } = require('../auth/owners');
+const { noAccessPattern } = require('../auth/noAccess');
 const { parseJson, GRANT_KEYS, EXPLICIT_VERBS } = require('../auth/grants');
 
 // What a by-id read fetches: the requested attributes, plus what the auth check judges a row by. With
@@ -75,6 +76,7 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
   // user={...}    → authenticated GET request
   const dataByIdResponse = async (rows, ids, atts, app = null, user = undefined, subdomain = '') => {
     const response = [];
+    const closed = user === undefined ? new Set() : await closedSections(rows, app, user, subdomain);
     for (const id of ids) {
       const row = rows.reduce((a, c) => (c.id == id ? c : a), {});
       const idStr = String(id);
@@ -83,7 +85,8 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
         const kind = getKind(row.type);
         const d = await authorize({ row: authSubject(row, app), verb: 'read', user, subdomain, app: app || row.app });
         // DMS reads were enforced before the mode existed, and stay so
-        const blocked = !applyMode(d, { guard: 'read', kind: `read ${kind}`, target: `${idStr} ${row.type}`, user, app: app || row.app || '', mode: 'enforce' });
+        const blocked = closed.has(idStr)
+          || !applyMode(d, { guard: 'read', kind: `read ${kind}`, target: `${idStr} ${row.type}`, user, app: app || row.app || '', mode: 'enforce' });
 
         if (blocked) {
           for (const att of atts) {
@@ -94,43 +97,8 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
             if (att === 'app') value = row.app || app || null;
             else if (att === 'type') value = row.type || null;
             else if (kind === 'pattern' && att === 'data') {
-              // Return minimal routing info so the client builds the route and
-              // redirects to login instead of 404ing. `theme` must be included:
-              // without it a transient auth failure renders the whole site with
-              // the default theme (and the login redirect unbranded). `config`
-              // stays out — schema info, not needed for routing/branding.
-              //
-              // `locations` and `retired_subdomains` are routing info too, and
-              // omitting them broke the very thing this stub exists for:
-              // getPatternMounts() / buildRetiredSubdomainMap()
-              // (render/spa/utils/index.js) read them to resolve every non-primary
-              // mount, so a pattern served at a `locations` mount registered NO
-              // route for a logged-out visitor. `/tsmo` then fell through to
-              // whatever catch-all sat at `/` and rendered THAT page instead of the
-              // login screen — the auth gate lives inside
-              // patterns/page/pages/view.jsx, so a route that never registers can
-              // never redirect. Exposes nothing sensitive: mount points are the
-              // same class of public routing data as `subdomain`/`base_url` above.
-              value = $atom({
-                id: 'no-access',
-                base_url: row.data?.base_url,
-                pattern_type: row.data?.pattern_type,
-                subdomain: row.data?.subdomain,
-                locations: row.data?.locations,
-                retired_subdomains: row.data?.retired_subdomains,
-                authPermissions: row.data?.authPermissions,
-                name: row.data?.name,
-                theme: row.data?.theme,
-                // The env row a pattern's datasets live under: a pattern's sources are judged on that row's
-                // grants, not the pattern's, so a user granted on the env but not on the pattern still
-                // finds them. An id only; the env row is read under its own rule.
-                dmsEnvId: row.data?.dmsEnvId,
-                // A pattern's `public` settings: what its type chooses to show everyone, whether or not
-                // they're granted on the row (e.g. where a nav widget files reports). Whatever the row
-                // holds there is readable by anyone who can load the site, signed out included; the
-                // type writes it from its own settings and keeps everything else out.
-                public: row.data?.public,
-              });
+              // routing info only, so the client can build the route and ask for a sign-in (routes/auth/noAccess.js)
+              value = $atom(noAccessPattern(row.data));
             } else value = 'no-access';
             response.push({ path, value });
           }
@@ -158,6 +126,40 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
     return response;
   };
 
+  // The ids of the sections among `rows` this caller may not read. A section's own rule says nothing about reads:
+  // it is as private as the pages that list it (routes/auth readableItems). Other kinds are judged by their own rule.
+  const closedSections = async (rows, app, user, subdomain) => {
+    const closed = new Set();
+    const typed = rows.filter((r) => r.type && (app || r.app));
+    for (const a of new Set(typed.map((r) => app || r.app))) {
+      const subjects = typed.filter((r) => (app || r.app) === a).map((r) => authSubject(r, a));
+      const lookups = await controller.rowLookups(a, app ? null : controller.legacyTable());
+      const ok = await readableSections(subjects, { app: a, user, subdomain, ...lookups });
+      subjects.forEach((s, i) => { if (!ok[i]) closed.add(String(s.id)); });
+    }
+    return closed;
+  };
+
+  // The reply to an edit of a stored row. Whoever could read the row before the edit gets it back as saved, even
+  // when the edit itself closed it to them; anyone else gets what a read would answer.
+  const editReply = async (router, stored, rows, id, app = null) => {
+    const a = app || stored.app;
+    const typed = rows.map((r) => ({ ...r, type: r.type || stored.type, app: r.app || a }));   // a reply row with no type would go unjudged
+    const reply = (...as) => dataByIdResponse(typed, [id], DATA_ATTRIBUTES, app, ...as);
+    if (!a || !stored.type || isSplitType(stored.type)) return reply();
+    const user = router.user || null;
+    const subdomain = router.subdomain || '';
+    try {
+      const lookups = await controller.rowLookups(a, app ? null : controller.legacyTable());
+      const [could] = await readableRows([authSubject(stored, a)], { app: a, user, subdomain, kind: 'edit reply', ...lookups });
+      return await (could ? reply() : reply(user, subdomain));
+    } catch (e) {
+      // the edit is done: a check that fails here must not report it as failed, so the client is told to read again
+      console.error('[dms.data.edit] reply check failed:', e.message);
+      return [{ path: ['dms', 'data', ...(app ? [app] : []), 'byId', String(id)], invalidated: true }];
+    }
+  };
+
   // The rows a write touches, as stored, for assertDataWrite: a split type resolves its own table
   // (every row in it is that type); anything else is read from the app's main table, never trusting
   // the type the client names.
@@ -178,14 +180,14 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
   // Read → judge → write, with the write checking (in its transaction) that the row is still what was
   // judged; when it changed in between, read and judge again (3 tries). `write(stored, expect)`.
   // Split rows are never compared (their edit doesn't depend on the stored data). `legacy` checks
-  // nothing, as before.
+  // nothing, as before. → `{ stored, rows }`: the row as it was judged, and what the write returned.
   const judgedWrite = async (app, id, type, write) => {
     for (let attempt = 0; ; attempt++) {
       const [stored] = await storedRows(app, [id], type);
       const expect = (type && isSplitType(type)) ? null
         : stored.missing ? { missing: true } : { type: stored.type, dataText: stored.data_text };
       try {
-        return await write(stored, expect);
+        return { stored, rows: await write(stored, expect) };
       } catch (e) {
         if (e.code !== 'DMS_STALE_ROW' || attempt >= 2) throw e;
       }
@@ -512,7 +514,7 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
           const [app, id, rawData, type, opts] = args;
           // `parent_id` is not a client's to edit (routes/dms/parentId.js): out before the guard judges the patch
           const data = controller.withoutParentId(rawData);
-          const rows = await judgedWrite(app, id, type, async (stored, expect) => {
+          const { stored: before, rows } = await judgedWrite(app, id, type, async (stored, expect) => {
             // only what the guard judged is written (the selected implementation's planEdit); nothing changed → no write
             const judged = await assertDataWrite(this, 'edit', app, stored, data, { skipNoChange: true });
             // the stale-write guard (routes/sync/rowTag.js): a caller that names the version it edited is refused
@@ -525,18 +527,18 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
             const toWrite = await checkWrite('edit', { app, type: stored.type, data: judged, stored: stored.data });
             return controller.setDataById(id, toWrite, this.user, app, type || null, this.reqMeta, { changeHistory: true, expect });
           });
-          return await dataByIdResponse(rows, [id], DATA_ATTRIBUTES, app);
+          return await editReply(this, before, rows, id, app);
         }
         // Legacy format: [id, data]
         const [id, rawData] = args;
         const data = controller.withoutParentId(rawData);
-        const rows = await judgedWrite(null, id, null, async (stored, expect) => {
+        const { stored: before, rows } = await judgedWrite(null, id, null, async (stored, expect) => {
           const judged = await assertDataWrite(this, 'edit', stored.app, stored, data, { skipNoChange: true });
           if (judged === NO_CHANGE) return controller.getDataById([id], DATA_ATTRIBUTES);
           const toWrite = await checkWrite('edit', { app: stored.app, type: stored.type, data: judged, stored: stored.data });
           return controller.setDataById(id, toWrite, this.user, null, null, this.reqMeta, { expect });
         });
-        return await dataByIdResponse(rows, [id], DATA_ATTRIBUTES);
+        return await editReply(this, before, rows, id);
       },
     },
     {
@@ -552,12 +554,18 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
         if (GRANT_KEYS.includes(column) && EXPLICIT_VERBS.some(v => JSON.stringify(maps || '').includes(`"${v}"`))) {
           throw new Error(`Not authorized: ${column} with ${EXPLICIT_VERBS.join(', ')} can't be mass-edited`);
         }
-        return controller.setMassData(app, type, column, maps, this.user?.id ?? null).then((rows) => {
-          return [{
-            path: ['dms', 'data', 'massedit'],
-            value: $atom(rows)
-          }]
-        });
+        const changed = await controller.setMassData(app, type, column, maps, this.user?.id ?? null);
+        // the changed rows go back with their contents only to someone who may read them
+        const main = isSplitType(type) ? [] : (changed || []).flat().filter((r) => r && r.type);
+        if (main.length) {
+          const ok = await readableRows(main.map((r) => authSubject(r, app)),
+            { app, user: this.user || null, subdomain: this.subdomain || '', kind: 'edit reply', ...await controller.rowLookups(app) });
+          main.forEach((r, i) => { if (!ok[i]) delete r.data; });
+        }
+        return [{
+          path: ['dms', 'data', 'massedit'],
+          value: $atom(changed)
+        }];
       },
     },
     {
@@ -566,23 +574,23 @@ function createRoutes(controller = createController(process.env.DMS_DB_ENV || 'd
         if (args.length >= 3) {
           // New format: [app, id, type]
           const [app, id, type] = args;
-          const rows = await judgedWrite(app, id, null, async (stored, expect) => {
+          const { stored: before, rows } = await judgedWrite(app, id, null, async (stored, expect) => {
             // a move: out of the old type (as a delete), into the new one (as a create)
             await assertDataWrite(this, 'delete', app, stored, null);
             await assertDataWrite(this, 'create', app, { id, type, data: stored.data }, null);
             return controller.setTypeById(id, type, this.user, app, this.reqMeta, { expect });
           });
-          return await dataByIdResponse(rows, [id], DATA_ATTRIBUTES, app);
+          return await editReply(this, before, rows, id, app);
         }
         // Legacy format: [id, type]
         const [id, type] = args;
-        const rows = await judgedWrite(null, id, null, async (stored, expect) => {
+        const { stored: before, rows } = await judgedWrite(null, id, null, async (stored, expect) => {
           // a move: out of the old type (as a delete), into the new one (as a create)
           await assertDataWrite(this, 'delete', stored.app, stored, null);
           await assertDataWrite(this, 'create', stored.app, { id, type, data: stored.data }, null);
           return controller.setTypeById(id, type, this.user, null, this.reqMeta, { expect });
         });
-        return await dataByIdResponse(rows, [id], DATA_ATTRIBUTES);
+        return await editReply(this, before, rows, id);
       },
     },
     {

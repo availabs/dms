@@ -356,7 +356,7 @@ odd places, the header alone on a sheet "just for some white space"; should page
 
 ## Findings outside this task
 
-- **Sync blanks pages on a SQLite server** → own task, [sync-sqlite-numeric-ids-blank-pages.md](../current/sync-sqlite-numeric-ids-blank-pages.md).
+- **Sync blanks pages on a SQLite server** → own task, [sync-sqlite-numeric-ids-blank-pages.md](./sync-sqlite-numeric-ids-blank-pages.md).
   First read as "CLI-seeded pages"; the cause (2026-10-31) is that SQLite returns ids as numbers and the browser
   mirror's ref lookups use strings. Postgres (production) is unaffected. The exporter prints whatever a browser
   shows, so a sync-on SQLite site would print blank too.

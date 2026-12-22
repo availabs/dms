@@ -6,7 +6,7 @@ Superseded 2026-11-04 by [auth-layer-simplification.md](./auth-layer-simplificat
 remaining items (Phase 2's `sourceReads.js`, Phase 3's level deletion) and replaced the design's
 structural-verb merge with the owner walk. Design: [research/unified-auth-api.md](../../research/unified-auth-api.md) ·
 Artifact: https://claude.ai/artifact/QKmF4GyzboVHSAVRwJvaCv
-Follows [row-auth-uda-unify-api.md](./row-auth-uda-unify-api.md) (Slices A–P), which left the walk,
+Follows [row-auth-uda-unify-api.md](../completed/row-auth-uda-unify-api.md) (Slices A–P), which left the walk,
 the merge and the judgment unified and named what had not moved.
 
 ## Objective

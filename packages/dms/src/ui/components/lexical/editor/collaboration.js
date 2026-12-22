@@ -14,7 +14,7 @@
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { encodeAwarenessUpdate, applyAwarenessUpdate } from 'y-protocols/awareness';
-import { getWS, onWSChange, registerCollabRoom, unregisterCollabRoom, updateCollabPeers } from '../../../../sync/sync-manager.js';
+import { getWS, getSyncApp, onWSChange, registerCollabRoom, unregisterCollabRoom, updateCollabPeers } from '../../../../sync/sync-manager.js';
 
 // --- Helpers ---
 
@@ -70,6 +70,7 @@ export class DmsCollabProvider {
     this.awareness = new Awareness(ydoc);
     this._connected = false;
     this._synced = false;
+    this._refused = false;
     this._listeners = new Map();
     this._wsHandler = null;
     this._docUpdateHandler = null;
@@ -95,11 +96,12 @@ export class DmsCollabProvider {
 
     // Listen for doc updates to send to server
     this._docUpdateHandler = (update, origin) => {
-      if (origin === 'remote') return;
+      if (origin === 'remote' || this._refused) return;
       const ws = getWS();
       if (ws && ws.readyState === 1) {
         ws.send(JSON.stringify({
           type: 'yjs-update',
+          app: getSyncApp(),
           itemId: this.itemId,
           update: uint8ToBase64(update),
         }));
@@ -109,7 +111,7 @@ export class DmsCollabProvider {
 
     // Listen for awareness changes to send to server
     this._awarenessUpdateHandler = ({ added, updated, removed }, origin) => {
-      if (origin === 'remote') return;
+      if (origin === 'remote' || this._refused) return;
       const changedClients = added.concat(updated).concat(removed);
       if (changedClients.length === 0) return;
       const ws = getWS();
@@ -117,6 +119,7 @@ export class DmsCollabProvider {
         const encodedUpdate = encodeAwarenessUpdate(this.awareness, changedClients);
         ws.send(JSON.stringify({
           type: 'yjs-awareness',
+          app: getSyncApp(),
           itemId: this.itemId,
           update: uint8ToBase64(encodedUpdate),
         }));
@@ -130,6 +133,9 @@ export class DmsCollabProvider {
         const msg = JSON.parse(event.data);
         if (msg.itemId !== this.itemId) return;
 
+        // not this user's to edit live: the editor keeps its own copy, and saves as it does with sync off
+        if (msg.type === 'room-refused') { this._refused = true; return; }
+
         if (msg.type === 'yjs-sync-step1') {
           const serverSV = base64ToUint8(msg.stateVector);
           const update = Y.encodeStateAsUpdate(this.doc, serverSV);
@@ -137,6 +143,7 @@ export class DmsCollabProvider {
           if (ws && ws.readyState === 1) {
             ws.send(JSON.stringify({
               type: 'yjs-sync-response',
+              app: getSyncApp(),
               itemId: this.itemId,
               update: uint8ToBase64(update),
             }));
@@ -179,10 +186,12 @@ export class DmsCollabProvider {
         this._currentWS.removeEventListener('message', this._wsHandler);
       }
       this._currentWS = websocket;
+      this._refused = false;
       websocket.addEventListener('message', this._wsHandler);
 
       websocket.send(JSON.stringify({
         type: 'join-room',
+        app: getSyncApp(),
         itemId: this.itemId,
       }));
 
@@ -238,6 +247,7 @@ export class DmsCollabProvider {
     if (ws && ws.readyState === 1) {
       ws.send(JSON.stringify({
         type: 'leave-room',
+        app: getSyncApp(),
         itemId: this.itemId,
       }));
     }

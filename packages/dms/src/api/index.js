@@ -42,6 +42,14 @@ async function loadFromLocalDB(sync, app, type, format, dmsAttrsConfigs, activeC
 
   const items = rows.map(row => {
     const parsed = typeof row.data === 'string' ? JSON.parse(row.data) : (row.data || {});
+    // the server's stand-in for a row this user can't see, in the shape the Falcor path gives it: every
+    // attribute reads 'no-access' (the pages key on `id`)
+    if (parsed.id === 'no-access') {
+      return {
+        ...Object.fromEntries(Object.values(format?.attributes || {}).map(a => [a.key, 'no-access'])),
+        ...parsed, app: row.app, type: row.type,
+      };
+    }
     return {
       ...parsed,
       id: String(row.id),
@@ -103,6 +111,7 @@ async function loadFromLocalDB(sync, app, type, format, dmsAttrsConfigs, activeC
     if (!needsRefResolution(item, idx)) continue;
     for (const [key, attrConfig] of Object.entries(dmsAttrsConfigs)) {
       // Parse JSON string refs if needed
+      if (item[key] === 'no-access') { item[key] = null; continue; }
       if (typeof item[key] === 'string') {
         try { item[key] = JSON.parse(item[key]); } catch { /* leave as-is */ }
       }
@@ -160,7 +169,7 @@ async function loadFromLocalDB(sync, app, type, format, dmsAttrsConfigs, activeC
             return {
               ...(typeof ref === 'object' ? ref : { id: ref }),
               ...parsed,
-              id: String(child.id),
+              id: parsed.id === 'no-access' ? parsed.id : String(child.id),
               type: child.type,
               created_at: child.created_at,
               updated_at: child.updated_at,

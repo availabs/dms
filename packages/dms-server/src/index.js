@@ -387,6 +387,8 @@ const syncDbEnv = process.env.DMS_DB_ENV || 'dms-sqlite';
 app.use(createSyncRoutes(syncDbEnv));
 
 async function setupAndListen() {
+  const secretIssue = require('./auth/utils/crypto').secretProblem();
+  if (secretIssue) console.warn(`[auth] WARNING: ${secretIssue}. Set a private one before anyone else can reach this server (everyone signs in again).`);
   await awaitReady();
 
   // Register workers and plugins — always, so handlers are available
@@ -658,7 +660,8 @@ async function setupAndListen() {
   // WebSocket for sync — attach after server is listening
   const { initWebSocket, notifyChange } = require('./routes/sync/ws');
   const syncDb = getDb(syncDbEnv);
-  initWebSocket(server, syncDb);
+  const { userForToken } = require('./auth/jwt');
+  initWebSocket(server, syncDb, { userFor: (token) => userForToken(token, getDb(authDbEnv)) });
   startCompaction(syncDb, syncDb.type);
 
   // Wire change notifications: controller → WS broadcast, push endpoint → WS broadcast.

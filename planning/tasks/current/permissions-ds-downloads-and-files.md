@@ -2,8 +2,8 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** doing · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Depends on
-[permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md) and
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub). Depends on
+[permissions-server-source-auth-core.md](../completed/permissions-server-source-auth-core.md) and
 [permissions-dama-admin-client-auth-headers.md](./permissions-dama-admin-client-auth-headers.md).
 
 ## Objective

@@ -22,6 +22,20 @@ function authMode() {
     return String(process.env.DMS_AUTH_MODE || 'log').toLowerCase() === 'enforce' ? 'enforce' : 'log';
 }
 
+/**
+ * DMS_AUTH_ANON=enforce: a refusal of a SIGNED-OUT caller bites even under `log`. Default: the mode decides. It needs
+ * no grants for the site's own people; anything a site means to accept signed out (a public form) needs its
+ * `public` grant first. The access log lists what it would refuse: signed-out `would-deny` rows.
+ */
+const anonEnforced = () => String(process.env.DMS_AUTH_ANON || '').toLowerCase() === 'enforce';
+
+/**
+ * DMS_AUTH_SECTIONS=log: a section, or a page row asked for through the dataset routes, whose page the caller may
+ * not read is served anyway and logged as a `would-deny`. Default: refused, whatever `DMS_AUTH_MODE` says, as the
+ * page itself is. The way back if a site turns out to depend on such a read. Only the exact word `log` loosens it.
+ */
+const sectionsMode = () => (String(process.env.DMS_AUTH_SECTIONS || '').toLowerCase() === 'log' ? 'log' : 'enforce');
+
 /** Runs `fn` (and everything it awaits or calls back) with every auth decision enforced. */
 function withEnforcedAuth(fn) {
     return enforceScope.run('enforce', fn);
@@ -34,4 +48,4 @@ function withEnforcedAuth(fn) {
  */
 const NO_CHANGE = Symbol('no change');
 
-module.exports = { authMode, withEnforcedAuth, NO_CHANGE };
+module.exports = { authMode, anonEnforced, sectionsMode, withEnforcedAuth, NO_CHANGE };

@@ -95,7 +95,7 @@ attachPgEnv({ app, pgEnv })
   shared by every app on it.
 - The env row's vocabulary and rules come from the `formats` table (`admin+dmsenv`), so the app's formats
   should be registered first. See the companion task
-  [new-app-auth-setup-and-db-constraints.md](./new-app-auth-setup-and-db-constraints.md) (A3, formats at
+  [new-app-auth-setup-and-db-constraints.md](../completed/new-app-auth-setup-and-db-constraints.md) (A3, formats at
   creation). Today no hub app has `formats` rows and the server falls back to the built-in copy, so attach
   cannot refuse on this until A3 lands.
 - **Detach** removes the env row and its `dms_envs` ref. It drops the env-level grants on that row, so it
@@ -252,7 +252,7 @@ may get pluggable sub pages like the pattern editor's.
   row, `ensureEnvRow` and `attach-pgenv.js`. Has the 2026-11-12 production incident.
 - [auth-snapshot-reload-on-miss.md](../completed/auth-snapshot-reload-on-miss.md) — what an unattached app costs per read.
 - [pgenv-mirror-into-dms.md](./pgenv-mirror-into-dms.md) — dropped; first built the env row.
-- [new-app-auth-setup-and-db-constraints.md](./new-app-auth-setup-and-db-constraints.md) — companion:
+- [new-app-auth-setup-and-db-constraints.md](../completed/new-app-auth-setup-and-db-constraints.md) — companion:
   what a new app gets by default; attach depends on its formats being registered.
 - [format-declarations-server-side.md](./format-declarations-server-side.md) — where the env row's rules
   and vocabulary come from.

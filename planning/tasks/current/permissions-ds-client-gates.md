@@ -2,9 +2,9 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** commit — lib b34ca5e1, not pushed (branch permissions_move) · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Client only. Can land before the
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub). Client only. Can land before the
 server tasks (it only hides UI), but needs the vocabulary decision from
-[permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md) (`create-source`, `create-view`).
+[permissions-server-source-auth-core.md](../completed/permissions-server-source-auth-core.md) (`create-source`, `create-view`).
 Route-level gating (`reqPermissions` actually blocking) is defect A of
 [auth-permission-chain-and-unguarded-writes.md](./auth-permission-chain-and-unguarded-writes.md); this task adds
 in-component gates so it doesn't depend on that fix.

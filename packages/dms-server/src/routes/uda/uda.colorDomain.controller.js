@@ -29,9 +29,10 @@
  *                                     match the distinct-value count
  */
 
-const { getEssentials, sanitizeName, buildCombinedWhere, getValuesExceptNulls, getValuesFromGroup, getColumnsFromGroup } = require('./utils');
+const { getEssentials, scopeRows, fromTable, sanitizeName, buildCombinedWhere, getValuesExceptNulls, getValuesFromGroup, getColumnsFromGroup, assertJoinRead } = require('./utils');
 const { buildSimpleFilterSql } = require('./query_sets/postgres');
 const { buildSimpleFilterSqlCH, chResultToRecordset } = require('./query_sets/clickhouse');
+const { checkText, checkQuery } = require('./queryText');
 const { ckmeans } = require('./colorDomain/ckmeans');
 
 const DEFAULTS = {
@@ -110,15 +111,15 @@ function buildFilterContext({ options, column, excludeNull, excludeZero, isDms, 
   return { whereClause, values };
 }
 
-async function buildColorDomainTarget({ env, view_id, options, safeColumn, whereClause, values }) {
-  const essentials = await getEssentials({ env, view_id, options });
-  const { db, table_schema, table_name } = essentials;
+async function buildColorDomainTarget({ env, view_id, options, safeColumn, whereClause, values, reader }) {
+  const essentials = await scopeRows(await getEssentials({ env, view_id, options }), reader);
+  const { db } = essentials;
 
   if (db.type !== 'postgres') {
     throw new Error('colorDomain: PostgreSQL only');
   }
 
-  const tableRef = `${table_schema}.${table_name}`;
+  const tableRef = fromTable(essentials);
   const join = options?.join;
   const joinedColumns = Array.isArray(join?.tileCols) ? join.tileCols.filter(Boolean) : [];
   const joinAttributeColumns = Array.isArray(join?.attributes)
@@ -178,7 +179,9 @@ async function buildColorDomainTarget({ env, view_id, options, safeColumn, where
     };
   }
 
-  const joinCtx = await getEssentials({ env, view_id: join.viewId, options: joinRuntimeOptions });
+  await assertJoinRead(reader, env, join.viewId);
+  const joinCtx = await scopeRows(await getEssentials({ env, view_id: join.viewId, options: joinRuntimeOptions }), reader);
+  joinCtx.reader = reader;
 
   // Per-dbType construction of the joined_cte body; the LEFT JOIN shell below
   // is shared. A ClickHouse join subquery runs on CH first and merges back as
@@ -277,7 +280,7 @@ async function buildColorDomainTarget({ env, view_id, options, safeColumn, where
     SELECT
       ${geoSelect}
       ${joinedSelect ? `, ${joinedSelect}` : ''}
-    FROM ${tableRef} geo
+    FROM ${fromTable(essentials, 'geo')}
     LEFT JOIN joined_cte
       ON geo.${quoteIdentifier(join.localKey)} = joined_cte.${quoteIdentifier(joinKey)}
   ) joined_data`;
@@ -297,7 +300,7 @@ async function buildColorDomainTarget({ env, view_id, options, safeColumn, where
  * @param {string|number} view_id — view identifier
  * @param {object|string} rawOptions — JSON or object with binning config
  */
-async function colorDomain(env, view_id, rawOptions) {
+async function colorDomain(env, view_id, rawOptions, reader = null) {
   const options = typeof rawOptions === 'string' ? JSON.parse(rawOptions) : rawOptions;
   const {
     column,
@@ -315,6 +318,10 @@ async function colorDomain(env, view_id, rawOptions) {
   }
   const safeColumn = sanitizeName(column);
   if (!safeColumn) throw new Error(`colorDomain: invalid column "${column}"`);
+
+  checkText('A column', column, 'pg');
+  checkQuery(options, [], 'pg');
+  if (options.join) checkQuery(options.join.options, options.join.attributes);
 
   const numbins = Math.max(2, Math.min(12, Number(rawNumbins) || 2));
 
@@ -334,7 +341,7 @@ async function colorDomain(env, view_id, rawOptions) {
     tableRef: domainTableRef,
     whereClause: domainWhereClause,
     values: domainValues,
-  } = await buildColorDomainTarget({ env, view_id, options, safeColumn, whereClause, values });
+  } = await buildColorDomainTarget({ env, view_id, options, safeColumn, whereClause, values, reader });
 
   // Bounds + count in one query — needed by every method to decide branching
   // and to return `{min, max, count}` alongside the breaks.

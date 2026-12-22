@@ -429,7 +429,7 @@ function ruleFor(snap, row) {
   let stamped = null;
   for (const a of ancestors(snap, row)) if ((stamped = stampedOn(a))) break;
   if (!stamped) return { rule: RULES[kind] || null, from: 'built-in' };
-  if (typeof stamped !== 'object' || !stamped.ops || typeof stamped.ops !== 'object') throw new Error(`the stamped ${kind} rule has no ops`);
+  if (typeof stamped !== 'object' || !stamped.ops || typeof stamped.ops !== 'object') throw Object.assign(new Error(`the stamped ${kind} rule has no ops`), { code: 'DMS_BAD_RULE' });
   // a rule stamped before the formats carried `read` reads as the built-in does; `read: []` says open
   const read = stamped.ops.read === undefined && RULES[kind] ? RULES[kind].ops.read : stamped.ops.read;
   return { rule: read === undefined ? stamped : { ...stamped, ops: { ...stamped.ops, read } }, from: 'stamped' };
@@ -473,7 +473,25 @@ async function sourceOfView(env, viewId, app = null) {
   return p && p.kind === 'source' ? (p.data.pgEnv ? p.data.source_id : p.id) : null;
 }
 
+/**
+ * The nearest row above `row` whose kind's rule says who may read it, or null. For a row of a kind with no `read`
+ * op (a page's section, a dataset row): its contents are as private as what holds it.
+ */
+function readOwner(snap, row) {
+  for (const a of ancestors(snap, row)) if (saysWhoReads(snap, a)) return a;
+  return null;
+}
+
+/** Does `row`'s own rule say who may read it? A rule that can't be used does: `authorize` refuses on it. */
+function saysWhoReads(snap, row) {
+  try {
+    const { rule } = ruleFor(snap, row);
+    return !!(rule && rule.ops && rule.ops.read !== undefined);
+  } catch { return true; }
+}
+
 module.exports = {
+  readOwner, saysWhoReads,
   snapshotFor, appSnapshot, clearSnapshots, clearPgEnv, snapshotLoads: () => loads, grantsAt, grantsOf, ruleFor, mapsFor,
   reachFor, rowReach, wrap, variantFor,
   parentOf, ancestors, sourceOfView, isDmsEnv, dmsDb, LEGACY_POSITIONS, AUTH_DATA_KEYS,

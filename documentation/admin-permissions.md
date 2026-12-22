@@ -121,11 +121,8 @@ aren't offered are kept and can still be removed.
   holding `view-page`, `edit-pattern`, `edit-pattern-permissions` or `delete-pattern` (otherwise the
   `no-access` stub). **Page rows** stay `view-page`-only, so admin permissions never expose page
   content. Auth and admin pattern rows are never stubbed: don't store secrets on them.
-- **Sync does no per-row permission filtering, except for `reach`.** `/sync/bootstrap` and
-  `/sync/delta` return every row in scope to any client (or any logged-in client with
-  `DMS_SYNC_AUTH=1`). With sync on, the read gate above is not a security boundary — for every row
-  but a reach-limited one (below), which sync judges like a Falcor read and the live socket sends as a
-  notification only.
+- **Sync follows the same rules** (2026-12-22): `/sync/bootstrap`, `/sync/delta`, the live broadcast and the live-edit
+  rooms are judged per row and per person, enforced under every mode.
 
 ## Reach: what reaches a row without naming anyone on it
 
@@ -171,8 +168,8 @@ auth_permissions: {
   rebuilding `{ groups, users }` can't drop it. To clear it, send `reach: {}`.
 - **Guard rail.** `override: false` is refused on the site row and pattern rows (their rules say
   `adminAlways: true`): it would lock the site's admins out of the site. The Access editor offers
-  only `inherit` on a pattern, nothing on the site row, and nothing on a section (a section's reads
-  are open on the server, so `reach` couldn't make one private).
+  only `inherit` on a pattern, nothing on the site row, and nothing on a section (a section has no read
+  rule of its own: it is as private as the pages that list it, see "Sections follow their pages").
 - **Capability.** A server that predates `reach` ignores it, so a private row would be readable there
   (it fails open). The Falcor path `dms.capabilities` answers `{ reach: true }` on a server that
   enforces it; an older one answers an empty atom. The client reads it once at boot
@@ -180,9 +177,23 @@ auth_permissions: {
   the presets only when it is true (prop `reachSupported` overrides; `reachSwitches` limits which
   switches a row may set).
 - **Not covered.** Files stored by the upload routes are served from `/files/…` by path, unjudged; a
-  row's Yjs collaboration room (`/sync/subscribe` `join-room`) is not judged either; and a page's
-  sections are not under the page on the server's walk (a section row's walk goes to the pattern), so
-  a page's reach does not reach its sections. Task for the first: `planning/tasks/current/gated-file-downloads.md`.
+  row's Yjs collaboration room is judged for current clients only until `DMS_SYNC_ROOMS=enforce`. Task for the first: `planning/tasks/current/gated-file-downloads.md`.
+
+## Sections follow their pages
+
+A section (`component`), and a page's edit history (`page-edit`), can be read by whoever can read a page that lists
+it. Granting or closing the page is all an author does. In order (`routes/auth readableItems`):
+
+1. its recorded parent (`data.parent_id`, the page that last saved it), if that page is readable;
+2. any page of its own pattern that lists it in `sections`, `draft_sections` or `history`: a section on an open and a
+   restricted page is readable;
+3. a page of another pattern that lists it, but only when its parent isn't known and no page of its own pattern
+   lists it;
+4. with none of those on record, its pattern.
+
+This is always enforced, whatever `DMS_AUTH_MODE` says, on reads by id, dataset queries over a site's own rows (which
+answer with the readable pages and sections only, counts included), the reply to an edit, and sync.
+`DMS_AUTH_SECTIONS=log` (dms-server-env.md) is the way back.
 
 ## The row's creator, and rule variants
 

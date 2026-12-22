@@ -2,7 +2,7 @@
 
 Living inventory of the old DAMA (`data_manager.sources`/`views`, Postgres `npmrds2` pgEnv @
 `neptune.availabs.org:5758`) sources and ClickHouse tables (`neptune.availabs.org:8123`) that back
-the NPMRDS old-reports-conversion task (`planning/tasks/current/old-reports-conversion.md`) and
+the NPMRDS old-reports-conversion task (`planning/tasks/completed/old-reports-conversion.md`) and
 NPMRDS "data product" work generally. Keep this current as new sources get investigated or
 registered — this is reference material, not task status (see `planning-rules.md`'s
 research-vs-documentation split).
@@ -82,7 +82,7 @@ since the expression is opaque SQL text with the whole FROM/JOIN scope already v
 freely reference `table1`'s columns inside its own body. This is now the general pattern for
 **any** future join that needs a computed key or needs to reference a previously-joined table:
 express it as a calculated column, use that as the `dsColumn`. Verified live against real data —
-see `planning/tasks/current/old-reports-conversion.md`'s round-3 notes for the full trace and the
+see `planning/tasks/completed/old-reports-conversion.md`'s round-3 notes for the full trace and the
 example query.
 
 Example `join.sources.table2` entry once both `table1` (ny_2025_tmc_meta) and `table2`

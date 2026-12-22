@@ -38,7 +38,7 @@
  */
 
 import * as Y from 'yjs';
-import { getWS, onWSChange, registerCollabRoom, unregisterCollabRoom } from './sync-manager.js';
+import { getWS, getSyncApp, onWSChange, registerCollabRoom, unregisterCollabRoom } from './sync-manager.js';
 
 function uint8ToBase64(uint8) {
   let binary = '';
@@ -84,7 +84,7 @@ export function onStructureRoomsChange(fn) {
  * `stubs` being the room's current (merged) array.
  */
 export function getStructureRooms() {
-  return [...rooms.entries()].map(([pageId, r]) => ({
+  return [...rooms.entries()].filter(([, r]) => !r.refused).map(([pageId, r]) => ({
     pageId, ready: r.ready, knownEmpty: r.knownEmpty,
     lastRemoteOpAt: r.lastRemoteOpAt, lastLocalAt: r.lastLocalAt,
     stubs: r.sectionsArray.toArray(),
@@ -101,7 +101,7 @@ export function getStructureRooms() {
  */
 export function replaceStructureRoomContents(pageId, stubs) {
   const room = rooms.get(String(pageId));
-  if (!room?.ready) return false;
+  if (!room?.ready || room.refused) return false;
   room.doc.transact(() => {
     room.sectionsArray.delete(0, room.sectionsArray.length);
     room.sectionsArray.push(stubs);
@@ -155,15 +155,16 @@ function connect(pageItemId) {
     // `lastLocalAt` is this tab's own most recent structural op.
     // `lastRemoteOpAt` is the last REAL peer op; unlike `lastRemoteAt` it is not
     // stamped at connect time (that stamp exists only for waitForQuiet).
+    refused: false,
     ready: false, lastLocalAt: 0, lastRemoteOpAt: 0,
   };
 
   const docUpdateHandler = (update, origin) => {
-    if (origin === 'remote') return;
+    if (origin === 'remote' || room.refused) return;
     room.lastLocalAt = Date.now();
     const ws = getWS();
     if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify({ type: 'yjs-update', itemId: pageItemId, update: uint8ToBase64(update) }));
+      ws.send(JSON.stringify({ type: 'yjs-update', app: getSyncApp(), itemId: pageItemId, update: uint8ToBase64(update) }));
     }
   };
   doc.on('update', docUpdateHandler);
@@ -173,12 +174,20 @@ function connect(pageItemId) {
       const msg = JSON.parse(event.data);
       if (msg.itemId !== pageItemId) return;
 
+      // The server won't share this room with this user (dms-server ws.js roomAllowed). The room's list is then
+      // no evidence of what the page holds: see `usable`.
+      if (msg.type === 'room-refused') {
+        room.refused = true;
+        markReady();
+        return;
+      }
+
       if (msg.type === 'yjs-sync-step1') {
         const serverSV = base64ToUint8(msg.stateVector);
         const update = Y.encodeStateAsUpdate(doc, serverSV);
         const ws = getWS();
         if (ws && ws.readyState === 1) {
-          ws.send(JSON.stringify({ type: 'yjs-sync-response', itemId: pageItemId, update: uint8ToBase64(update) }));
+          ws.send(JSON.stringify({ type: 'yjs-sync-response', app: getSyncApp(), itemId: pageItemId, update: uint8ToBase64(update) }));
         }
         if (room.knownEmpty === null) {
           clearTimeout(room.step1Timeout);
@@ -235,8 +244,9 @@ function connect(pageItemId) {
     if (!websocket || websocket.readyState !== 1 || currentWS === websocket) return;
     if (currentWS) currentWS.removeEventListener('message', wsHandler);
     currentWS = websocket;
+    room.refused = false; // a new connection asks again
     websocket.addEventListener('message', wsHandler);
-    websocket.send(JSON.stringify({ type: 'join-room', itemId: pageItemId }));
+    websocket.send(JSON.stringify({ type: 'join-room', app: getSyncApp(), itemId: pageItemId }));
     registerCollabRoom(pageItemId);
   };
   const unsubWSChange = onWSChange((ws) => { if (ws && ws.readyState === 1) attachWS(ws); });
@@ -252,7 +262,7 @@ function connect(pageItemId) {
     clearTimeout(room.step2Timeout);
     const ws = currentWS || getWS();
     if (ws && ws.readyState === 1) {
-      ws.send(JSON.stringify({ type: 'leave-room', itemId: pageItemId }));
+      ws.send(JSON.stringify({ type: 'leave-room', app: getSyncApp(), itemId: pageItemId }));
     }
     unregisterCollabRoom(pageItemId);
     doc.destroy();
@@ -341,6 +351,7 @@ function waitForQuiet(room, quietMs = 300, maxWaitMs = 1500) {
 // re-check-inside-transact logic, so this is factored out rather than
 // duplicated.
 function trySeed(room, seedSections) {
+  if (room.refused) return;
   if (!(room.knownEmpty === true && room.sectionsArray.length === 0 && Array.isArray(seedSections) && seedSections.length > 0)) return;
   room.doc.transact(() => {
     if (room.sectionsArray.length === 0) { // re-check inside transact: still racy across clients, not across this doc's own ticks
@@ -373,6 +384,10 @@ export function joinPageStructureRoom(pageItemId, seedSections) {
   return {
     sectionsArray: room.sectionsArray,
     ready: room.readyPromise,
+    // After `ready`: whether the server ever said what this room holds. False when it refused the room or never
+    // answered; `sectionsArray` is then empty whatever the page has, and writing from it would drop the page's
+    // sections. The caller saves the plain list instead.
+    usable: () => !room.refused && room.knownEmpty !== null,
     doc: room.doc,
     // Call after applying your own op, before reading `.sectionsArray` back
     // to send — see waitForQuiet's comment for why this matters.

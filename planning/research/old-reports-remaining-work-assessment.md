@@ -2,7 +2,7 @@
 
 > **Status**: decision-informing snapshot, written at the user's request after the Route Map
 > arc closed (rounds 41–51). The live task file
-> ([../tasks/current/old-reports-conversion.md](../tasks/current/old-reports-conversion.md))
+> ([../tasks/current/old-reports-conversion.md](../tasks/completed/old-reports-conversion.md))
 > stays the source of truth for implementation state; this doc captures the strategic
 > decomposition of what remains and the recommended ordering. It will go stale as rounds
 > land — check the task file's round ledger for anything newer than R51.

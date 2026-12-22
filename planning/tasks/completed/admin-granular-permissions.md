@@ -439,7 +439,7 @@ left both pages open to anyone logged in who typed the URL.
     auth-server requests.
 - **What the page gate does and doesn't do:** it decides who can *open* the pages. What the Users page
   *lists* is still decided by the auth server by group level. A user with `auth-users` but a level-0
-  group sees the page with 0 users. That's [auth-levels-to-permissions.md](../current/auth-levels-to-permissions.md).
+  group sees the page with 0 users. That's [auth-levels-to-permissions.md](./auth-levels-to-permissions.md).
 - **Verified live:** 15 new checks in the Playwright suite; the full suite passes 117/117.
   - lister and nobody → `/`
   - useradmin: Users stays open, Groups → `/`

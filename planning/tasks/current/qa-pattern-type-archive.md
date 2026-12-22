@@ -596,7 +596,7 @@ change the save path every page uses.
   supplies a `checkAuth` that waits while `user.isAuthenticating` (a config hook `DmsManager` already reads).
   (2) The shell kept the placeholder user in `CMSContext` behind the wrapper's cached render, so `PageView` stayed
   blank; `pages/shell.jsx` renders the shell with the live `AuthContext` user. Both are library defects, logged in
-  [`route-auth-check-judges-placeholder-user.md`](./route-auth-check-judges-placeholder-user.md), not fixed there.
+  [`route-auth-check-judges-placeholder-user.md`](../completed/route-auth-check-judges-placeholder-user.md), not fixed there.
 - When `pattern.qa.datasets` is set, `buildQaPages` puts two Spreadsheets on Tickets:
   - one over the install's tickets (title, severity, status, assignee, opened), with the Spreadsheet's own add-row,
     so a ticket can be created from the page.

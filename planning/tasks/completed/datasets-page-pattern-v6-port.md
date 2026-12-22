@@ -31,7 +31,7 @@ Closed 2026-10-15 (owner: "let's close them before we do new work"). The open it
 - Live finding 5 (unthemed surfaces): UdaTaskList, version.jsx and UI.DeleteModal themed 10/07; the Runs
   page 10/15 ([ui-raw-html-to-ui-components.md](../completed/ui-raw-html-to-ui-components.md) "Carried over"). The search
   page stays unrouted and unthemed (Decision 12: keep it, don't route it).
-- Mobile TopNav: moved to its own task, [default-layout-mobile-topnav.md](../current/default-layout-mobile-topnav.md).
+- Mobile TopNav: moved to its own task, [default-layout-mobile-topnav.md](./default-layout-mobile-topnav.md).
 - Schedule / runs never walked live: owner, 10/15: "no need". The Runs page was checked with a stubbed-data
   preview harness only.
 - Project-theme re-key audit beyond MNY / TNY / landbank:

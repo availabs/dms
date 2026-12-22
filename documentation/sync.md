@@ -23,7 +23,8 @@ No manual database setup is required. The `change_log` and `yjs_states` tables a
 | Variable | Side | Default | Description |
 |----------|------|---------|-------------|
 | `VITE_DMS_SYNC` | Client | (unset) | Set to `1` to enable the sync system |
-| `DMS_SYNC_AUTH` | Server | (unset) | When set, require JWT authentication on sync endpoints |
+| `DMS_SYNC_AUTH` | Server | (unset) | When set, require JWT authentication on sync endpoints. Restricted rows are protected without it |
+| `DMS_SYNC_ROOMS` | Server | (unset) | `enforce`: the live-edit room checks apply to older clients too (see dms-server-env.md) |
 | `DMS_SYNC_COMPACT_DAYS` | Server | `30` | Number of days to retain entries in `change_log` |
 | `DMS_SYNC_COMPACT_INTERVAL_HOURS` | Server | `24` | How often the server runs compaction (hours) |
 

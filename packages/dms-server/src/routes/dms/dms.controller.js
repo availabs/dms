@@ -16,6 +16,7 @@ const {
   currentTimestamp,
   QueryBuilder
 } = require('#db/query-utils.js');
+const { checkQuery, checkText, orEmpty, isKeyName } = require('../uda/queryText');
 const { resolveAuthPermissions, normaliseGrants, GRANT_KEYS } = require('../auth/grants');
 const { withTag } = require('../sync/rowTag');
 const { withSourceEditableDefault, refusesRowWrites, notEditableError } = require('./sourceEditable');
@@ -1056,10 +1057,12 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       };
 
       const promises = appKeys.flatMap(key =>
-        searchkeys.map(async searchkey => {
+        searchkeys.map(searchkey => orEmpty({ key: `${key}|${searchkey}`, rows: [] }, async () => {
           const [app, type] = key.split("+");
           const { fullName } = await ensureForRead(app, type);
           const searchkeyJSON = JSON.parse(searchkey) || null
+          checkText('A search', searchkeyJSON.wildKey, 'pg');
+          if (searchkeyJSON.defaultSearch) checkText('A search', searchkeyJSON.defaultSearch, 'pg');
           const wildKey = castForSqlite(searchkeyJSON.wildKey);
           const defaultSearch = searchkeyJSON.defaultSearch
             ? castForSqlite(searchkeyJSON.defaultSearch)
@@ -1077,7 +1080,7 @@ function createController(dbName = 'dms-sqlite', options = {}) {
               FROM ${fullName}
               WHERE app = $4
               AND type = $5
-              AND ${defaultSearch}`
+              AND (${defaultSearch})`
             : ''}
             LIMIT 1
           `
@@ -1091,7 +1094,7 @@ function createController(dbName = 'dms-sqlite', options = {}) {
                 rows: rows.map(({id}) => id)
               })
             )
-        })
+        }))
       );
       return Promise.all(promises)
     },
@@ -1120,7 +1123,8 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       return Promise.all(promises)
     },
 
-    filteredDataLength: (appKeys, options) => {
+    filteredDataLength: (appKeys, options) => orEmpty([], () => {
+      checkQuery(JSON.parse(options), [], 'pg');
       const {
         filter= {}, exclude = {},
         gt = {}, gte = {}, lt = {}, lte = {}, like = {}, notLike = {},
@@ -1171,9 +1175,10 @@ function createController(dbName = 'dms-sqlite', options = {}) {
         .then(data => [].concat(...data))
         // PostgreSQL COUNT returns bigint (string); normalize to number
         .then(rows => rows.map(r => ({ ...r, length: Number(r.length) })))
-    },
+    }),
 
-    filteredDataByIndex: (appKeys, indices, options = '{}', attributes = ['data']) => {
+    filteredDataByIndex: (appKeys, indices, options = '{}', attributes = ['data']) => orEmpty([], () => {
+      checkQuery(JSON.parse(options), [], 'pg');
       const [min, max] = extent(indices),
         length = (max - min) + 1;
       const {
@@ -1238,7 +1243,7 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       });
 
       return Promise.all(promises)
-    },
+    }),
 
     searchByTag: (appKeys, tag, searchType='byTag') => {
       // searchByTag operates on page content (sections)
@@ -1399,6 +1404,12 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       return Promise.all(promises)
     },
 
+    // What the read check looks up about rows it wasn't given (routes/auth readableItems), over the table
+    // `getDataById(…, app)` reads. `app`: whose rows, when the caller named none (the legacy by-id path).
+    rowLookups: async (app, table = null) =>
+      require('../sync/grantRows').rowLookups(dms_db, table || await mainTable(app), app),
+    legacyTable: () => tableName('data_items'),
+
     // Rows as a write's permission check needs them: parsed data plus the stored text (the
     // optimistic check in assertRowUnchanged compares that). Main table only.
     // `created_by` rides along: a rule may ask for the row's creator (judge.js `creator: true`).
@@ -1431,8 +1442,9 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       // When app is provided, resolve per-app table; otherwise data_items (legacy)
       const table = app ? await mainTable(app) : tableName('data_items');
 
+      // a column of the row, or one key of its data; anything else is left out
       let cols = attributes
-        .filter(d => d != 'id')
+        .filter(d => d != 'id' && (/^\w+$/.test(d) || /^data\s*->>?\s*'[^'"\\]+'$/.test(d)))
         .map(col => {
           if(col.includes('data ->> ')){
             let attr = col.split('->>')[1].trim().replace(/[']/g, '')
@@ -1556,34 +1568,33 @@ function createController(dbName = 'dms-sqlite', options = {}) {
       await assertSourceEditable(app, type);
       const { fullName } = await ensureForWrite(app, type);
 
-      const columnToUpdate = sanitizedName.includes('data->>') ? column :
-        (dbType === 'postgres' ? `data->>'${column}'` : `json_extract(data, '$.${column}')`);
+      if (!isKeyName(column)) throw new Error(`${column} cannot be mass-edited: not a column name`);
 
       return Promise.all(
         maps.map(({invalidValue, validValue}) => {
-          const sanitizedApp = sanitizeName(app);
-          const sanitizedType = sanitizeName(type);
-          const sanitizedValue = sanitizeName(validValue);
-          const stringValidValue = JSON.stringify({[sanitizedName]: sanitizedValue});
-          const stringInvalidValue = Array.isArray(invalidValue) ? `[${invalidValue.map(v => `"${v}"`)}]` : invalidValue;
-          const isComparingNull = stringInvalidValue === 'null' || stringInvalidValue === null;
-
-          if(!sanitizedApp || !sanitizedType || !sanitizedValue) return;
+          if (typeof validValue !== 'string' || !validValue.trim()) return;
+          const wrong = Array.isArray(invalidValue) ? `[${invalidValue.map(v => `"${v}"`)}]` : invalidValue;
+          const isNull = wrong == null || wrong === 'null';
+          const field = dbType === 'postgres' ? 'data->>$5' : 'json_extract(data, $5)';
 
           const sql = `
             UPDATE ${fullName}
-            SET data = ${jsonMerge('data', `'${stringValidValue}'`, dbType)},
+            SET data = ${jsonMerge('data', dbType === 'postgres' ? '$1::jsonb' : '$1', dbType)},
                 updated_at = ${now()},
-                updated_by = ${user != null ? `'${user}'` : 'NULL'}
-            WHERE app = '${sanitizedApp}'
-            AND type = '${sanitizedType}'
-            AND ${columnToUpdate} ${isComparingNull ? `IS null` : `= '${stringInvalidValue}'`}
+                updated_by = $2
+            WHERE app = $3
+            AND type = $4
+            AND ${field} ${isNull ? 'IS NULL' : '= $6'}
             RETURNING id, app, type, data,
               ${typeCast('created_at', 'TEXT', dbType)} AS created_at, created_by,
               ${typeCast('updated_at', 'TEXT', dbType)} AS updated_at, updated_by;
           `;
 
-          return dms_db.promise(sql);
+          return dms_db.promise(sql, [
+            JSON.stringify({ [sanitizedName]: validValue.trim() }), user ?? null, app, type,
+            dbType === 'postgres' ? sanitizedName : `$.${sanitizedName}`,
+            ...(isNull ? [] : [String(wrong)]),
+          ]);
         })
       )
     },

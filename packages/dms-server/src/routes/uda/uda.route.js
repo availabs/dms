@@ -621,7 +621,7 @@ module.exports = [
         for (const env of envs) {
           for (const viewId of viewIds) {
             for (const option of options) {
-              const numRows = await canReadView(this, env, viewId, 'data') ? await simpleFilterLength(env, viewId, option) : 0;
+              const numRows = await canReadView(this, env, viewId, 'data') ? await simpleFilterLength(env, viewId, option, reader(this)) : 0;
 
               result.push({
                 path: ["uda", env, "viewsById", viewId, "options", option, "length"],
@@ -650,7 +650,7 @@ module.exports = [
           for (const viewId of viewIds) {
             for (const option of options) {
               const rows = await canReadView(this, env, viewId, 'data')
-                ? await simpleFilter(env, viewId, option, attributes, { from: indices[0], to: indices[indices.length - 1] })
+                ? await simpleFilter(env, viewId, option, attributes, { from: indices[0], to: indices[indices.length - 1] }, reader(this))
                 : [];
 
               indices.forEach((i, ii) => {
@@ -687,7 +687,7 @@ module.exports = [
           for (const viewId of viewIds) {
             for (const option of options) {
               const rows = await canReadView(this, env, viewId, 'data')
-                ? await simpleFilter(env, viewId, option, ['id'], { from: indices[0], to: indices[indices.length - 1] })
+                ? await simpleFilter(env, viewId, option, ['id'], { from: indices[0], to: indices[indices.length - 1] }, reader(this))
                 : [];
 
               indices.forEach((i, ii) => {
@@ -1112,7 +1112,7 @@ module.exports = [
 
         for (const env of envs) {
           for (const viewId of viewIds) {
-            const rows = await canReadView(this, env, viewId, 'data') ? await dataById(env, viewId, ids, attributes) : [];
+            const rows = await canReadView(this, env, viewId, 'data') ? await dataById(env, viewId, ids, attributes, reader(this)) : [];
 
             ids.forEach((id) => {
               const row = rows.find(r => +r.id === +id);

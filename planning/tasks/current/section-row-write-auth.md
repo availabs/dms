@@ -3,7 +3,7 @@
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** next · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 An auth task on its own. It was task 11 of the
-[auth-levels-to-permissions.md](./auth-levels-to-permissions.md) hub. The owner moved it out on 2026-10-27
+[auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) hub. The owner moved it out on 2026-10-27
 because it is about section authorization, not the levels-to-permissions migration. It builds on that branch's
 guards: `routes/dms/dataAuth.js` (internal rows) and `routes/uda/sourceAuth.js` (source grants).
 

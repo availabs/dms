@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary) · **Status:** built · **Release:** commit — on `permissions_move`, uncommitted · **Created by:** amuro@albany.edu · **Edited by:** —
 
-Part of [server-side-auth-general.md](./server-side-auth-general.md) (hub). Depends on [row-auth-resolver.md](./row-auth-resolver.md).
+Part of [server-side-auth-general.md](../completed/server-side-auth-general.md) (hub). Depends on [row-auth-resolver.md](./row-auth-resolver.md).
 **Client work, plus one server read.**
 
 ## Objective
@@ -230,7 +230,7 @@ plus a dialect pin on the mock.
 
 "Writing `authVocabulary` requires `grant` on the pattern row" is a **write-path** rule, and the dms
 write path still runs the other author's `judge()`. It belongs to
-[row-auth-dms-writes.md](./row-auth-dms-writes.md) (task 5) with the rest of the write gate; adding
+[row-auth-dms-writes.md](../completed/row-auth-dms-writes.md) (task 5) with the rest of the write gate; adding
 a second, separate check here would be the thing task 7 exists to undo. Until then the exposure is a
 hand-crafted Falcor write — the general unguarded-write problem, not a new one.
 

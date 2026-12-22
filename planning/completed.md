@@ -96,6 +96,8 @@
 
 ## dms-server
 
+- [query-text-checks.md](./tasks/completed/query-text-checks.md) - The SQL text a request supplies (calculated columns, filters, joins, map filters) is checked before it reaches a database, joined datasets are read under their own grants, and bulk edits bind their values. `DMS_QUERY_TEXT=log` is the way back (2026-12-22)
+- [section-reads-follow-their-page.md](./tasks/completed/section-reads-follow-their-page.md) - A section is as private as the pages that list it on every route that answers with rows: reads by id, dataset queries over a site's own rows, edit replies, sync. Enforced from the start; `DMS_AUTH_SECTIONS=log` is the way back (2026-12-22)
 - [publish-to-the-hub.md](./tasks/completed/publish-to-the-hub.md) - Publishing to the hub: server sign-up, static app releases and rollback, per-app content origins, `dms publish`, MCP publish tools (2026-12-14)
 - [plugin-host-api.md](./tasks/completed/plugin-host-api.md) - Plugin host API ("option 2"): server plugins get one `host` (db incl. ClickHouse and credentials, metadata, lineage, tasks, storage, auth, dms controller; plugin API 1.2), and every app data type uses it instead of requiring dms-server internals (2026-12-13)
 - [plugin-host-2b.md](./tasks/completed/plugin-host-2b.md) - Plugin host 2b: DAMA metadata writes through `host.metadata` (updateDamaView, mergeDamaViewMetadata, updateDamaSource, mergeDamaSourceMetadata); about 60 raw writes in the data types and wcdb converted; wcdb's music tables as DAMA sources (2026-12-13)
@@ -527,3 +529,76 @@
 - [Server result cache for dataset (UDA) queries](./tasks/completed/uda-result-cache.md) · done · closed with `dms_page_load_performance`
 - [A performance test for DMS sites: every page of a pattern, in every mode that matters](./tasks/completed/perf-measurement-tool.md) · done · closed with `dms_page_load_performance`
 - [Indexes for the slowest queries left after the RSC work](./tasks/completed/perf-slow-query-indexes.md) · done · closed with `dms_page_load_performance`
+
+## Closed 2026-12-22 · old tasks under `dms_data_safety` and `dms_permissions_move`
+
+The owner's rule: a task nobody has worked on for a long time that isn't strictly needed gets closed. Reasons are at the top of each doc.
+
+- [permission-domain-single-source.md](./tasks/completed/permission-domain-single-source.md) - One place to declare a permission: `permissionDomain`, and `authVocabulary` derived from it. **Done** (2026-12-22)
+- [route-auth-check-judges-placeholder-user.md](./tasks/completed/route-auth-check-judges-placeholder-user.md) - Route auth runs on the placeholder user while sign-in is still loading. **Done** (2026-12-22)
+- [client-open-row-rule-shows-every-editor.md](./tasks/completed/client-open-row-rule-shows-every-editor.md) - Client: a row that grants only `public` is "open", so every signed-in member sees every editor on it. **Done** (2026-12-22)
+- [permissions-blank-row-read-only.md](./tasks/completed/permissions-blank-row-read-only.md) - Permissions: a row with no grants is read-only (read allowed, edit refused). **Done** (2026-12-22)
+- [permissions-server-source-auth-core.md](./tasks/completed/permissions-server-source-auth-core.md) - Datasets permissions core: a source check that fails closed, sees the pattern, and knows who is asking. **Done** (2026-12-22)
+- [auth-levels-to-permissions.md](./tasks/completed/auth-levels-to-permissions.md) - Auth and datasets: replace auth levels with named permissions (hub). **Done** (2026-12-22)
+- [row-auth-uda-unify-api.md](./tasks/completed/row-auth-uda-unify-api.md) - Row auth: UDA decides through the same six functions as DMS. **Done** (2026-12-22)
+- [row-auth-scoped-grants.md](./tasks/completed/row-auth-scoped-grants.md) - Row auth: grants carry a scope, so a page grant stops governing the pattern. **Done** (2026-12-22)
+- [sync-sqlite-numeric-ids-blank-pages.md](./tasks/completed/sync-sqlite-numeric-ids-blank-pages.md) - Sync on a SQLite server: pages go blank a second after loading. **Done** (2026-12-22)
+- [orphan-sweeper.md](./tasks/completed/orphan-sweeper.md) - Orphan sweeper: remove rows nothing can reach, with a dry run and an apply. **Done** (2026-12-22)
+- [expired-session-shows-no-permission.md](./tasks/completed/expired-session-shows-no-permission.md) - Auth: an expired session shows "You do not have permission" instead of redirecting to login. **Dropped** (2026-12-22)
+- [routes-keep-pre-login-pattern-stubs.md](./tasks/completed/routes-keep-pre-login-pattern-stubs.md) - Routes keep pre-login pattern stubs after a client-side sign-in. **Dropped** (2026-12-22)
+- [server-side-auth-general.md](./tasks/completed/server-side-auth-general.md) - Row auth: one resolver for every DMS surface (hub). **Dropped** (2026-12-22)
+- [row-auth-dms-writes.md](./tasks/completed/row-auth-dms-writes.md) - Row auth 5: replace `judge()` with the resolver, keeping everything around it. **Dropped** (2026-12-22)
+- [row-auth-uda.md](./tasks/completed/row-auth-uda.md) - Row auth 6: UDA onto the resolver, with an ancestry provider for external sources. **Dropped** (2026-12-22)
+- [row-auth-consolidate.md](./tasks/completed/row-auth-consolidate.md) - Row auth 7: retire the per-kind auth logic, leaving one decision module. **Dropped** (2026-12-22)
+- [row-auth-production-cutover.md](./tasks/completed/row-auth-production-cutover.md) - Row auth task 8: production is a cutover, not a migration path. **Dropped** (2026-12-22)
+- [pattern-auth-rules-as-data.md](./tasks/completed/pattern-auth-rules-as-data.md) - Auth rules as pattern data: one interpreter, rules each pattern carries, an Advanced auth tab. **Dropped** (2026-12-22)
+- [client-gates-ignore-row-level-grants.md](./tasks/completed/client-gates-ignore-row-level-grants.md) - Client: a page-level or source-level grant alone does not reach the page editor or the source page. **Dropped** (2026-12-22)
+- [children-by-type-path.md](./tasks/completed/children-by-type-path.md) - Children by type path only: no ref lists, no `parent_id`, every pattern. **Dropped** (2026-12-22)
+- [new-app-auth-setup-and-db-constraints.md](./tasks/completed/new-app-auth-setup-and-db-constraints.md) - A new app is created auth-complete, and the database refuses what the auth layer assumes away. **Dropped** (2026-12-22)
+- [delete-backup-restore.md](./tasks/completed/delete-backup-restore.md) - Restoring what a delete removed: a restore tool, and the backups it needs. **Dropped** (2026-12-22)
+- [permissions-access-diff-audit.md](./tasks/completed/permissions-access-diff-audit.md) - Permissions move: access diff by auth level × source, before each switch-over. **Dropped** (2026-12-22)
+- [permissions-grant-migration.md](./tasks/completed/permissions-grant-migration.md) - Permissions move: grant everyone the permissions that match the access they have today. **Dropped** (2026-12-22)
+
+## Closed 2026-12-22 · other old tasks
+
+The owner's rule: a task nobody has worked on for a long time that isn't strictly needed gets closed. Reasons are at the top of each doc.
+
+- [expand-client-column-types.md](./tasks/completed/expand-client-column-types.md) - Expand client column-types into a user-facing interaction system. **Dropped** (2026-12-22)
+- [gap0-section-grid-compound-cards-migration.md](./tasks/completed/gap0-section-grid-compound-cards-migration.md) - Migrate to a gap-0 section grid + per-section spacing/border/radius (B1-refined) — transportNY theme, design-system docs, mockups, and skills. **Done** (2026-12-22)
+- [multi-column-search-filter.md](./tasks/completed/multi-column-search-filter.md) - First-class multi-column search filter. **Dropped** (2026-12-22)
+- [card-layout-model-simplification.md](./tasks/completed/card-layout-model-simplification.md) - Card layout model — simplify to a predictable box model. **Done** (2026-12-22)
+- [card-context-menu-consolidation.md](./tasks/completed/card-context-menu-consolidation.md) - Card context menus — consolidate, organize, align vocabulary. **Dropped** (2026-12-22)
+- [persisted-cached-rows-freeze-section.md](./tasks/completed/persisted-cached-rows-freeze-section.md) - Control room served stale ticket statuses — `fetchMode: smart` on live data. **Done** (2026-12-22)
+- [filter-leaf-show-in-header.md](./tasks/completed/filter-leaf-show-in-header.md) - Unify server filters into ComplexFilters via a `showInHeader` leaf toggle. **Dropped** (2026-12-22)
+- [dynamic-report-nongraph-section-binding.md](./tasks/completed/dynamic-report-nongraph-section-binding.md) - Dynamic-Report route binding doesn't reach Map/Spreadsheet section types. **Done** (2026-12-22)
+- [duration-value-format-mm-ss.md](./tasks/completed/duration-value-format-mm-ss.md) - Duration value format (M:SS) for travel-time axes and tooltips. **Done** (2026-12-22)
+- [tooltip-swatch-muting-obscures-series-color.md](./tasks/completed/tooltip-swatch-muting-obscures-series-color.md) - Tooltip swatch muting makes a series unidentifiable. **Dropped** (2026-12-22)
+- [avlgraph-legend-and-padding-theming.md](./tasks/completed/avlgraph-legend-and-padding-theming.md) - AVL Graph — graph-chrome theming (legend, card padding, admin surface). **Done** (2026-12-22)
+- [hideifnull-leaves-section-chrome.md](./tasks/completed/hideifnull-leaves-section-chrome.md) - "Hide if No Data" leaves the section's chrome (empty bordered/white box). **Dropped** (2026-12-22)
+- [uda-constant-columns-and-long-attribute-keys.md](./tasks/completed/uda-constant-columns-and-long-attribute-keys.md) - UDA: constant-valued columns vanish on ungrouped-aggregate cards; one attribute key came back mutated. **Dropped** (2026-12-22)
+- [pattern-creation-refresh-bug.md](./tasks/completed/pattern-creation-refresh-bug.md) - Pattern Creation Refresh Bug. **Dropped** (2026-12-22)
+- [page-hierarchy-columns.md](./tasks/completed/page-hierarchy-columns.md) - Task: Page hierarchy columns. **Dropped** (2026-12-22)
+- [site-mgmt-pages-editor.md](./tasks/completed/site-mgmt-pages-editor.md) - Site Management: Pages Editor Tab. **Done** (2026-12-22)
+- [cli-page-create-default-index.md](./tasks/completed/cli-page-create-default-index.md) - CLI: `dms page create` defaults every page to `index '0'`. **Dropped** (2026-12-22)
+- [nav-active-state-most-specific-match.md](./tasks/completed/nav-active-state-most-specific-match.md) - Nav active state: the most specific matching item wins. **Dropped** (2026-12-22)
+- [page-root-resolution-index-tie.md](./tasks/completed/page-root-resolution-index-tie.md) - Page pattern: bare-URL root page resolves inconsistently when top-level indexes tie. **Dropped** (2026-12-22)
+- [newpage-creator-grant.md](./tasks/completed/newpage-creator-grant.md) - Give a page's creator full access on it (`newPage` / `duplicate` stamp `authPermissions`). **Dropped** (2026-12-22)
+- [remove-events-query-shim.md](./tasks/completed/remove-events-query-shim.md) - Remove `/events/query` + `newContextId` REST compat shim. **Dropped** (2026-12-22)
+- [dama-map21-migration.md](./tasks/completed/dama-map21-migration.md) - DAMA `map21` migration to the dms-server plugin system + HPMS TTM 2023 spec output. **Done** (2026-12-22)
+- [hover-font-tokens-inert-under-tailwind-v4.md](./tasks/completed/hover-font-tokens-inert-under-tailwind-v4.md) - Map hover popup font tokens are silently inert under Tailwind v4. **Dropped** (2026-12-22)
+- [default-theme-color-variant.md](./tasks/completed/default-theme-color-variant.md) - A second default theme with more colour. **Dropped** (2026-12-22)
+- [split-table-virtual-columns.md](./tasks/completed/split-table-virtual-columns.md) - Split Table Virtual Columns & Indexes. **Dropped** (2026-12-22)
+- [datasets-design-updates.md](./tasks/completed/datasets-design-updates.md) - Datasets pattern — implement design updates (DataManager redesign). **Dropped** (2026-12-22)
+- [uda-pk-removal-rejects-ingest-pk.md](./tasks/completed/uda-pk-removal-rejects-ingest-pk.md) - PK removal rejects the very constraint it exists to remove (`ogc_fid`). **Dropped** (2026-12-22)
+- [site-app-settings-pwa.md](./tasks/completed/site-app-settings-pwa.md) - Site app settings: per-tenant icon, name and colours; installable as an app (PWA). **Done** (2026-12-22)
+- [auth-reach.md](./tasks/completed/auth-reach.md) - Auth: `reach` on a row — switch off inheritance, switch off the admin override. **Done** (2026-12-22)
+- [multi-tenant.md](./tasks/completed/multi-tenant.md) - Multi-Tenant DMS. **Done** (2026-12-22)
+
+## Closed 2026-12-22 · the last undecided old tasks
+
+Decided by the owner: the tasks left undecided earlier that day. Reasons are at the top of each doc.
+
+- [tenant-external-domains.md](./tasks/completed/tenant-external-domains.md) - Tenants on their own domains, with their pattern subdomains. **Done** (2026-12-22)
+- [default-layout-mobile-topnav.md](./tasks/completed/default-layout-mobile-topnav.md) - Default Layout: logo and user menu below lg (mobile TopNav). **Done** (2026-12-22)
+- [change-history-growth.md](./tasks/completed/change-history-growth.md) - Change history: keep the history tables from growing without bound. **Dropped** (2026-12-22)
+- [old-reports-conversion.md](./tasks/completed/old-reports-conversion.md) - Old NPMRDS reports → new DMS report pages (automated conversion). **Done** (2026-12-22)

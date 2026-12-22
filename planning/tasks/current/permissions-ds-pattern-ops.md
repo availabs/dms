@@ -2,8 +2,8 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** commit — lib a943738b, not pushed (branch permissions_move) · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Depends on
-[permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md) (`isUserAuthedForPattern`,
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub). Depends on
+[permissions-server-source-auth-core.md](../completed/permissions-server-source-auth-core.md) (`isUserAuthedForPattern`,
 `requestUserId`) and [permissions-dama-admin-client-auth-headers.md](./permissions-dama-admin-client-auth-headers.md).
 
 ## Owner rule 2026-10-22 (from the stage 1 e2e)
