@@ -63,6 +63,22 @@ prod's request log). The list on legacy prod has to include both `https://hazard
 those sites would stop loading data. The same log shows pages on `*.availabs.com` (chat, fusion, capitalregionindicators,
 the dev hub), www.capitalregionindicators.org and www.transportny.org calling it too: build the list from that log.
 
+**Legacy prod's list, on since 2026-12-22** (148 observed addresses allowed, 16 refused as intended, 10 live pages unchanged). From two weeks of mercury's nginx log (every page address that called an
+API path, 211 of them), each opened in a headless browser to see which server it calls, then checked with `createCorsCheck`:
+
+- **Listed:** `hazardmitigation.ny.gov`, `mitigateny.org`, `devmny.org`, `hazarddata.org`, `b3nson.net` and `availabs.com`, each
+  with its `*.`. Hub prod and the dev hub are on it because their pages load map tiles from legacy prod
+  (`/dama-admin/…/tiles` addresses saved in content: tny, opdgig, fusion, landbank).
+- **Allowed without listing:** transportny.org, devtny.org and weatherenterprise.com, which legacy prod serves itself.
+- **Refused, and they do call legacy prod:** the sites' `*.netlify.app` addresses and deploy previews, and
+  `chipper-moonbeam-7149ca.netlify.app` (looks like a Land Bank build).
+- **`localhost`: allowed for now** (owner, 2026-12-22), with `DMS_CORS_ALLOW_LOCALHOST=1` beside the list, because the
+  client's default API host is legacy prod (`src/apiHost.js`, `.env.example`). From 9 to 22 December four people used local
+  pages against mercury. The plan asks for production origins only, so it has to come off before this item closes.
+  dms-template's `CLAUDE.md` tells an agent what to do when a local page is refused. Maps whose layers have legacy prod's
+  address saved in them can't be fixed from `.env`.
+- Not covered by the check: pages deeper than each site's home, and sites with no visits in those two weeks.
+
 **Limitations, for ITS:**
 1. The Netlify list is kept by hand. A domain left off is a site that stops loading data, so it changes whenever a
    site moves to or from Netlify. This goes away as their DNS moves to mercury.
