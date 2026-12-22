@@ -10,6 +10,7 @@ import {cellEditable} from "../utils/canEdit";
 import {handleMouseDown, handleMouseMove, handleMouseUp} from "../utils/mouse";
 import {MountContext} from "../../../mountContext";
 import {resolveMountPath} from "../../../../utils/mountPath";
+import {carryPageVariables} from "../../../../utils/nav";
 
 const justifyClass = {
     left: 'justify-start',
@@ -95,6 +96,11 @@ const LinkComp = ({attribute, columns, newItem, removeItem, value, mount, canDel
         // PRIMARY layout. Re-point it at the mount actually being served; no-op on
         // a root mount and on another pattern's path. See utils/mountPath.js.
         url = resolveMountPath(url, mount?.baseUrl, mount?.siteRootPaths);
+        // "Keep Page Variables": the link brings the URL page variables its destination page
+        // declares (utils/nav.js carryPageVariables). The link's own params win.
+        if (attribute.keepPageVariables && !attribute.persistSearchParams && typeof window !== 'undefined') {
+            url = carryPageVariables(url, window.location.search, mount?.pageVariables, { link: true, baseUrl: mount?.baseUrl });
+        }
         // The cell renderer spreads the WHOLE column object (attributeProps) in, so `props` carries
         // column-config keys (activeStyle, customName, linkText, normalName, formatFn, …). Forward
         // ONLY DOM-safe props to the <a>/<Link>; spreading the rest leaks invalid attributes and

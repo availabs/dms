@@ -60,4 +60,17 @@ describe("loadFilterOptions", () => {
         expect(options).toEqual([{ column: 'month', uniqValues: [{ label: 'Jan', value: 1 }, { label: 2, value: 2 }] }]);
         expect(calls.length).toBe(0);
     });
+
+    it("keeps an option's group, in the order written, and a regrouped list is a new key", async () => {
+        const grouped = [
+            { value: '36001', label: 'Albany County, whole county', group: 'Albany County' },
+            { value: '3600101000', label: 'Albany city', group: 'Albany County' },
+            { value: '36', label: 'New York State' },
+        ];
+        const s = state([{ ...col('geoid', external()), options: grouped }]);
+        const options = await loadFilterOptions({ state: s, apiLoad: async () => [] });
+        expect(options[0].uniqValues).toEqual(grouped);
+        const regrouped = state([{ ...col('geoid', external()), options: grouped.map(o => ({ ...o, group: 'Region' })) }]);
+        expect(filterOptionsKey(regrouped)).not.toBe(filterOptionsKey(s));
+    });
 });

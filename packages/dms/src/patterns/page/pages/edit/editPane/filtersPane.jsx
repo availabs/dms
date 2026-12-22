@@ -20,7 +20,7 @@ function FilterRow({ t, filter, filters, current, open, onToggle, onUpdate, onRe
   const chip = derived
     ? <span className={t.filterChip}><Icon icon='ArrowRight' className={t.icon} />{filter.derivedFrom}</span>
     : filter.useSearchParams
-      ? <span className={t.filterChip}><Icon icon='Link' className={t.icon} />url</span>
+      ? <span className={t.filterChip}><Icon icon='Link' className={t.icon} />{filter.carry ? 'url · kept' : 'url'}</span>
       : <span className={t.filterChip}>fixed</span>;
   const sources = [{ label: '— not derived —', value: '' },
     ...filters.filter(f => f.searchKey && f.searchKey !== filter.searchKey && !f.derivedFrom).map(f => ({ label: f.searchKey, value: f.searchKey }))];
@@ -64,6 +64,13 @@ function FilterRow({ t, filter, filters, current, open, onToggle, onUpdate, onRe
                 <span className={t.lineLabel}><span className={t.lineText}>Read from URL</span><span className={t.lineHint}>?{filter.searchKey || 'key'}= overrides the default</span></span>
                 <Switch size='small' enabled={!!filter.useSearchParams} setEnabled={e => onUpdate('useSearchParams', e)} />
               </div>
+              {/* nav links to this page bring the value along (utils/nav.js carryPageVariables) */}
+              {filter.useSearchParams ? (
+                <div className={t.line}>
+                  <span className={t.lineLabel}><span className={t.lineText}>Keep from the previous page</span><span className={t.lineHint}>menu links to this page carry ?{filter.searchKey || 'key'}=</span></span>
+                  <Switch size='small' enabled={!!filter.carry} setEnabled={e => onUpdate('carry', e || undefined)} />
+                </div>
+              ) : null}
               <div className={t.field}><FieldLabel text='derived from' />
                 <Select value={filter.derivedFrom || undefined} placeholder='— not derived —' options={sources} onChange={v => onUpdate('derivedFrom', v || undefined)} />
               </div>

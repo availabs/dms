@@ -119,6 +119,10 @@ async function simpleFilterLength(ctx, options) {
     ...getValuesExceptNulls(lt), ...getValuesExceptNulls(lte),
     ...getValuesExceptNulls(like),
   ];
+  // A join's own conditions bind their values right after the flat filters', so
+  // everything numbered after `oldValues` (the filter tree, each fan-out arm) follows.
+  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type });
+  oldValues.push(...joinValues);
   const newValues = getValuesFromGroup(filterGroups);
   const values = [...oldValues, ...newValues];
 
@@ -138,7 +142,6 @@ async function simpleFilterLength(ctx, options) {
   const hasArrayElements = groupBy?.[0]?.includes('jsonb_array_elements_text')
     || groupBy?.[0]?.includes('json_each');
 
-  const { joins, merges } = await buildJoin({join});
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
 
@@ -299,6 +302,10 @@ async function buildSimpleFilterSql(ctx, options, attributes, indices = null) {
     ...getValuesExceptNulls(lt), ...getValuesExceptNulls(lte),
     ...getValuesExceptNulls(like),
   ];
+  // A join's own conditions bind their values right after the flat filters', so
+  // everything numbered after `oldValues` (the filter tree, each fan-out arm) follows.
+  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type });
+  oldValues.push(...joinValues);
   const newValues = getValuesFromGroup(filterGroups);
   const values = [...oldValues, ...newValues];
 
@@ -314,7 +321,6 @@ async function buildSimpleFilterSql(ctx, options, attributes, indices = null) {
     filterGroups, isDms, app, type, oldValues, dbType: db.type, joinPresent,
   });
 
-  const { joins, merges } = await buildJoin({join});
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
 
@@ -397,6 +403,10 @@ async function simpleFilter(ctx, options, attributes, indices) {
     ...getValuesExceptNulls(lt), ...getValuesExceptNulls(lte),
     ...getValuesExceptNulls(like),
   ];
+  // A join's own conditions bind their values right after the flat filters', so
+  // everything numbered after `oldValues` (the filter tree, each fan-out arm) follows.
+  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type });
+  oldValues.push(...joinValues);
   const newValues = getValuesFromGroup(filterGroups);
   const values = [...oldValues, ...newValues];
 
@@ -412,7 +422,6 @@ async function simpleFilter(ctx, options, attributes, indices) {
     filterGroups, isDms, app, type, oldValues, dbType: db.type, joinPresent,
   });
 
-  const { joins, merges } = await buildJoin({join});
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
 

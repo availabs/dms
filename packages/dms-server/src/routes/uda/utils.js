@@ -519,7 +519,7 @@ function getValuesFromGroup(node) {
   // `empty` / `notempty` are unary — buildLeafSQL emits no placeholder for them,
   // so emit no bind value here regardless of any stray `value` left on the leaf,
   // keeping the values array in lockstep with the emitted $N placeholders.
-  if (node.op === 'empty' || node.op === 'notempty') return [];
+  if (node.op === 'empty' || node.op === 'notempty' || node.op === 'never') return [];
   // `time` op carries a structured value object — extract its bind values in
   // the same canonical order buildTimeFilterSQL mints placeholders.
   if (node.op === 'time') {
@@ -549,6 +549,9 @@ function buildLeafSQL(node, ctx, isDms, dbType) {
   // (data->>'x', or ds.data->>'x' under a join) — used verbatim like the sibling ops.
   if (op === 'empty') return `(${col} IS NULL OR ${col} = '')`;
   if (op === 'notempty') return `(${col} IS NOT NULL AND ${col} <> '')`;
+  // `never` matches no row: a join condition whose page variable is empty (the
+  // client's resolveJoinFilterGroups). No column, no value, no placeholder.
+  if (op === 'never') return '1 = 0';
 
   // External filters are already applied via old-style filter/like/etc. objects —
   // they exist in filterGroups only for UI tracking, not SQL generation.
@@ -669,16 +672,27 @@ function buildCombinedWhere({ filter, exclude, gt, gte, lt, lte, like, filterGro
   return oldWhere || (newWhere ? `WHERE ${newWhere}` : '');
 }
 
-const buildJoin = async ({ join }) => {
+/**
+ * JOIN / UNION / EXCEPT clauses for a request's `join`.
+ *
+ * A join entry may carry `filterGroups`: the join's own conditions (the client's
+ * resolveJoinFilterGroups), ANDed into its ON clause. Their values are BOUND, never
+ * spliced: placeholders are numbered from `startIndex + 1`, and the values come
+ * back in `values` for the caller to place at that position in its own list. A
+ * query set without bind parameters (ClickHouse) passes `compileFilterGroups`,
+ * which returns the condition with its values escaped inline.
+ */
+const buildJoin = async ({ join, startIndex = 0, dbType, compileFilterGroups }) => {
   const isJoinPresent =
     !!join &&
     (Object.keys(join.sources || {}).length > 1 ||
       (Object.keys(join.sources || {}).length === 1 && Object.keys(join.sources || {})[0] !== "ds"));
 
-  if(!isJoinPresent) return { joins: '', merges: '' };
+  if(!isJoinPresent) return { joins: '', merges: '', values: [] };
 
   const joins = [];
   const merges = [];
+  const values = [];
   
   for(let i=0; i< join.on.length; i++) {
     const singleJoinOnConfig = join.on[i];
@@ -711,11 +725,23 @@ const buildJoin = async ({ join }) => {
     } else if (singleJoinOnConfig.mergeStrategy === 'except') {
       merges.push(`EXCEPT SELECT * FROM ${fromExpr} as ${singleJoinOnConfig.table}`);
     } else {
-      joins.push(`${ singleJoinOnConfig.type } JOIN ${fromExpr} as ${singleJoinOnConfig.table} ON ${singleJoinOnConfig.on}`);
+      let on = singleJoinOnConfig.on;
+      const conditions = singleJoinOnConfig.filterGroups;
+      if (conditions?.groups?.length) {
+        let sql;
+        if (compileFilterGroups) {
+          sql = compileFilterGroups(conditions);
+        } else {
+          ({ sql } = handleFilterGroups({ filterGroups: conditions, isDms: !!singleJoinOnConfig.isDms, startIndex: startIndex + values.length, dbType }));
+          if (sql) values.push(...getValuesFromGroup(conditions));
+        }
+        if (sql) on = on ? `${on} AND ${sql}` : sql;
+      }
+      joins.push(`${ singleJoinOnConfig.type } JOIN ${fromExpr} as ${singleJoinOnConfig.table} ON ${on}`);
     }
   }
 
-  return { joins: joins.join('\n'), merges: merges.join('\n') }
+  return { joins: joins.join('\n'), merges: merges.join('\n'), values }
 }
 
 /**

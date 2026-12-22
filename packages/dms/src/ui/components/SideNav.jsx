@@ -4,6 +4,7 @@ import Icon from './Icon'
 import Button from './Button'
 import { ThemeContext, getComponentTheme } from '../useTheme'
 import { ABSOLUTE_URL } from '../../utils/nav'
+import { useCarryPageVariables } from '../useCarryPageVariables'
 // import menu from "../../patterns/datasets/components/menu";
 
 const NOOP = () => { return {} }
@@ -179,6 +180,9 @@ export const SideNavItem = ({
   const subMenuActivate = theme?.subMenuActivate || 'onClick'
   //console.log('sidenavItem', theme)
 	const navigate = useNavigate();
+	// page variables the destination accepts follow the reader (utils/nav.js carryPageVariables);
+	// `To` stays the bare path, which is what the active match compares
+	const carry = useCarryPageVariables();
 
 	const To = React.useMemo(() => {
 		if (!Array.isArray(navItem?.path)) {
@@ -291,12 +295,12 @@ export const SideNavItem = ({
 									onClick={(e) => {
 										e.stopPropagation();
 										if (navItem?.onClick) return navItem.onClick(To[0]);
-										if (To[0]) navigate(To[0]);
+										if (To[0]) navigate(carry(To[0], { link: !!navItem?.keepPageVariables, atClick: true }));
 									}}
 								>
 									{navItem?.name}
 								</div>) :
-								(<Link to={To[0]}
+								(<Link to={carry(To[0], { link: !!navItem?.keepPageVariables })}
 									className={`${className ? className : theme?.navItemContent} ${theme?.[`navItemContent_level_${depth+1}`]}`}
 								>
 									{navItem?.name}

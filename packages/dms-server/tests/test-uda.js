@@ -1945,6 +1945,57 @@ async function testClickHouseSeriesCombineDifference() {
   pass('the Postgres/SQLite fan-out refuses difference mode loudly');
 }
 
+// ============================================ buildJoin join conditions ============================================
+
+/**
+ * A join entry's `filterGroups` (the client's join conditions, "Only rows where…")
+ * is ANDed into that join's ON clause. Postgres / SQLite: values are bound, numbered
+ * after `startIndex`, and returned for the caller to place there. ClickHouse: the
+ * caller's compiler escapes them inline. `never` (an empty page variable) matches
+ * no row and binds nothing. Pure SQL-string test, like the pgFederated one below.
+ */
+async function testBuildJoinConditions() {
+  console.log('\n--- Unit: buildJoin join conditions ---');
+  const { buildJoin } = require('../src/routes/uda/utils');
+  const { handleFilterGroupsCH } = require('../src/routes/uda/query_sets/helpers');
+  const src = { pgFederated: { pgEnv: 'dms-postgres-test', table: 'places', schema: 'gis_datasets' } };
+  const entry = (table, filterGroups) => ({ table, type: 'left', mergeStrategy: 'join', on: `ds.year = ${table}.year`, filterGroups });
+  const hostile = "x' OR '1'='1";
+
+  const join = {
+    sources: { ds: {}, q: src, c: src },
+    on: [
+      entry('q', { op: 'AND', groups: [{ col: 'q.geoid', op: 'filter', value: [hostile] }] }),
+      entry('c', { op: 'AND', groups: [{ col: 'c.geoid', op: 'filter', value: ['36001'] }, { col: 'c.pop', op: 'gt', value: 2500 }] }),
+    ],
+  };
+  const { joins, values } = await buildJoin({ join, startIndex: 2, dbType: 'postgres' });
+  assert(joins.includes('as q ON ds.year = q.year AND ( q.geoid = ANY($3))') || /as q ON ds\.year = q\.year AND \(\s*q\.geoid = ANY\(\$3\)\)/.test(joins),
+    `first join's condition is numbered from startIndex + 1: ${joins}`);
+  assert(/as c ON ds\.year = c\.year AND \(\s*c\.geoid = ANY\(\$4\) and c\.pop > \$5\)/.test(joins),
+    `second join's conditions continue the numbering: ${joins}`);
+  assert(!joins.includes(hostile), 'a condition value never appears in the SQL text');
+  assert(JSON.stringify(values) === JSON.stringify([[hostile], ['36001'], 2500]), `values come back in placeholder order: ${JSON.stringify(values)}`);
+  pass('join conditions are bound, numbered after startIndex, across several joins');
+
+  const never = await buildJoin({ join: { sources: { ds: {}, q: src }, on: [entry('q', { op: 'AND', groups: [{ op: 'never' }] })] }, startIndex: 0, dbType: 'postgres' });
+  assert(never.joins.endsWith('ON ds.year = q.year AND (1 = 0)'), `never matches no row: ${never.joins}`);
+  assert(never.values.length === 0, 'never binds nothing');
+  pass('an empty page variable (never) joins no row and binds nothing');
+
+  const plain = await buildJoin({ join: { sources: { ds: {}, q: src }, on: [entry('q', undefined)] } });
+  assert(plain.joins.endsWith('ON ds.year = q.year') && plain.values.length === 0, 'a join without conditions is unchanged');
+  pass('a join without conditions is unchanged');
+
+  const ch = await buildJoin({
+    join: { sources: { ds: {}, q: src }, on: [join.on[0]] },
+    compileFilterGroups: (fg) => handleFilterGroupsCH(fg, false, false).replace(/^WHERE\s+/, ''),
+  });
+  assert(ch.joins.endsWith("ON ds.year = q.year AND (q.geoid = 'x'' OR ''1''=''1')"), `ClickHouse escapes the value inline: ${ch.joins}`);
+  assert(ch.values.length === 0, 'ClickHouse binds nothing');
+  pass('ClickHouse join conditions are escaped inline');
+}
+
 // ============================================ buildJoin pgFederated branch =========================================
 
 /**
@@ -2477,6 +2528,9 @@ async function run() {
 
     // buildJoin pgFederated branch (live Postgres join via ClickHouse postgresql())
     await testBuildJoinPgFederated();
+
+    // buildJoin: a join's own conditions, bound into its ON clause
+    await testBuildJoinConditions();
 
     // DAMA mode tests
     await testDamaModeSourcesCrud();

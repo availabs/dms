@@ -23,6 +23,7 @@ import {colorPickerTheme} from "./components/Colorpicker.theme";
 import {cardColumnPickerTheme} from "./components/CardColumnPicker.theme";
 import {labelTheme} from "./components/Label";
 import {pillTheme} from "./components/Pill.theme";
+import {tooltipTheme} from "./components/Tooltip.theme";
 import {switchTheme} from "./components/Switch.theme";
 import {fileInputTheme} from "./components/FileInput.theme";
 import {fieldLabelTheme} from "./components/FieldLabel.theme";
@@ -285,6 +286,7 @@ const components = {
     cardColumnPicker: cardColumnPickerTheme,
     label: labelTheme,
     pill: pillTheme,
+    tooltip: tooltipTheme,
     switch: switchTheme,
     fileInput: fileInputTheme,
     fieldLabel: fieldLabelTheme,

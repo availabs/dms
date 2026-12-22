@@ -1,4 +1,5 @@
-import React, {useCallback, useMemo, useRef} from "react";
+import React, {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import {parseOptionLines, formatOptionLines} from "../utils";
 import {useHandleClickOutside, isEqualColumns} from "../../../utils/utils";
 import {filterTheme} from "../RenderFilters.theme";
 import {PageContext} from "../../../../../../../context";
@@ -56,6 +57,23 @@ const RenderSearchKeySelector = ({filter, pageState, onChange}) => {
     )
 }
 
+// The fixed option list as text. Typing is kept local and committed on blur: each commit
+// rewrites column.options, which reloads the control's options.
+const OptionListEditor = ({ Textarea, options, onCommit }) => {
+    const saved = formatOptionLines(options);
+    const [text, setText] = useState(saved);
+    useEffect(() => { setText(saved); }, [saved]);
+    return (
+        <Textarea
+            value={text}
+            rows={4}
+            placeholder={'One per line: value | label | group\nLeave empty to list the column\'s values'}
+            onChange={e => setText(e.target.value)}
+            onBlur={() => { if (text !== saved) onCommit(parseOptionLines(text)); }}
+        />
+    );
+};
+
 export const RenderFilterValueSelector = ({
                                               loading, isEdit, filterColumn, filterOptions=[], state, setState, filterWithSearchParamKeys, columns, controlStyle: controlStyleProp, theme: themeProp
                                           }) => {
@@ -71,7 +89,7 @@ export const RenderFilterValueSelector = ({
     // component usable if ever rendered without a parent providing `theme` (dms/CLAUDE.md's
     // "local-default spread" convention).
     const theme = themeProp || {...themeFromContext, filters: {...filterTheme, ...getComponentTheme(themeFromContext, 'filters')}};
-    const {Switch, MultiSelect, Input, Button, ColumnTypes, FieldLabel} = UI;
+    const {Switch, MultiSelect, Input, Button, ColumnTypes, FieldLabel, Textarea} = UI;
     const options = useMemo(() => filterOptions.find(fo => fo.column === filterColumn.name)?.uniqValues, [filterOptions, filterColumn.name]);
     // The value control's multiselect style comes from the active filter DESIGN
     // (theme.filters.<style>.controlStyle, passed down by RenderFilters), with a
@@ -289,6 +307,26 @@ export const RenderFilterValueSelector = ({
                                         setState
                                     })}
                                 />
+
+                                {/* A fixed option list for this control (column.options), in place of the
+                                    column's own values: one per line, `value | label | group`. */}
+                                {
+                                    ['filter', 'exclude'].includes(filter.operation) ? (
+                                        <div className={theme.filters.optionListRow}>
+                                            <span className={theme.filters.settingLabelCell}><FieldLabel activeStyle={theme.filters.settingLabelStyle} text="Options: " /></span>
+                                            <OptionListEditor
+                                                Textarea={Textarea}
+                                                options={filterColumn.options}
+                                                onCommit={options => setState(draft => {
+                                                    const idx = draft.columns.findIndex(column => isEqualColumns(column, filterColumn));
+                                                    if (idx === -1) return;
+                                                    if (options.length) draft.columns[idx].options = options;
+                                                    else delete draft.columns[idx].options;
+                                                })}
+                                            />
+                                        </div>
+                                    ) : null
+                                }
 
                                 {
                                     isStaleFilter ? (

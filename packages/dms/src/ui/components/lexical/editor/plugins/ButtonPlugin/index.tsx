@@ -52,7 +52,7 @@ export function InsertButtonDialog({
   onClose: () => void;
   initialValues?: {
     linkText: string;
-    keepSearchParams: boolean;
+    keepSearchParams: boolean | 'variables';
     path: string;
     style: string;
     actionType?: 'navigate' | 'setParam';
@@ -95,7 +95,8 @@ export function InsertButtonDialog({
 
   const hasModifier = useRef(false);
   const [linkText, setLinkText] = useState(initialValues?.linkText || 'submit');
-  const [keepSearchParams, setKeepSearchParams] = useState(initialValues?.keepSearchParams || false);
+  // false: nothing · true: the whole address · 'variables': the page variables the destination reads
+  const [keepSearchParams, setKeepSearchParams] = useState<boolean | 'variables'>(initialValues?.keepSearchParams || false);
   const [path, setPath] = useState(initialValues?.path || '#');
   const [style, setStyle] = useState(initialValues?.style || defaultStyle);
   const [actionType, setActionType] = useState(initialValues?.actionType || 'navigate');
@@ -204,13 +205,17 @@ export function InsertButtonDialog({
       </FieldLabel>
 
       {actionType === 'navigate' && (
-        <div className="flex items-center gap-2">
-          <Switch
-            enabled={keepSearchParams}
-            setEnabled={(checked: boolean) => setKeepSearchParams(checked)}
+        <FieldLabel text="Keep from this page's address">
+          <Select
+            value={keepSearchParams === 'variables' ? 'variables' : keepSearchParams ? 'all' : 'none'}
+            onChange={(next: string) => { if (next) setKeepSearchParams(next === 'variables' ? 'variables' : next === 'all'); }}
+            options={[
+              { label: 'Nothing', value: 'none' },
+              { label: 'The page variables the destination reads', value: 'variables' },
+              { label: 'The whole address', value: 'all' },
+            ]}
           />
-          <span className="text-sm">Keep search params</span>
-        </div>
+        </FieldLabel>
       )}
 
       {actionType === 'navigate' && (

@@ -30,6 +30,7 @@ import { resolveSubdomainPath } from "../../../../../utils/subdomainPath";
 import { resolveMountPath } from "../../../../../utils/mountPath";
 import { scrollToAnchor } from "../../../../../utils/sectionAnchor";
 import { MountContext } from "../../../../mountContext";
+import { useCarryPageVariables } from '../../../../useCarryPageVariables';
 import { usePageActionsContext } from "../context/usePageActionsContext";
 
 /**
@@ -82,7 +83,12 @@ function ButtonComponent({nodeKey, linkText, path, keepSearchParams, style, acti
   // the absolute-ness alone can't tell an external site from a sibling product.
   // Remember which it was — see the navigation branch in handleClick.
   const isPlatformLink = typeof path === 'string' && path.startsWith('sub://');
-  const linkPath = keepSearchParams ? `${resolvedPath}${location.search}` : resolvedPath;
+  // keepSearchParams: true keeps the whole address; 'variables' keeps only the URL page variables
+  // the destination page declares (utils/nav.js carryPageVariables), read at click time below
+  const carry = useCarryPageVariables();
+  const keepVariables = (keepSearchParams as unknown) === 'variables';
+  const linkPath = keepVariables ? carry(resolvedPath, { link: true })
+    : keepSearchParams ? `${resolvedPath}${location.search}` : resolvedPath;
 
   const { theme: fullTheme = {}, UI } = React.useContext(ThemeContext) || {};
   const { onSetPageParam } = usePageActionsContext();

@@ -14,7 +14,8 @@ import { PageContext, CMSContext, DataSourceContext } from '../context';
 import { ThemeContext, mergeTheme, getComponentTheme as getThemeKey } from "../../../ui/useTheme";
 import { errorPageTheme } from "./errorPage.theme";
 import { PageStateScreen } from "../components/PageStatePanel";
-import { ABSOLUTE_URL } from "../../../utils/nav";
+import { ABSOLUTE_URL, pageVariableIndex } from "../../../utils/nav";
+import { MountContext } from "../../../ui/mountContext";
 import { resolveSubdomainPath } from "../../../utils/subdomainPath";
 import { setResponseStatus } from "../../../utils/requestScope";
 import { IslandsCaptureContext } from "../../../render/islands/captureContext";
@@ -85,6 +86,13 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
         let items = dataItemsNav(dataItems,baseUrl,false)
         return items
     }, [dataItems])
+
+    // each page's URL variables, so a link can carry the ones its destination accepts
+    // (ui/useCarryPageVariables.js reads it from MountContext)
+    const parentMount = React.useContext(MountContext);
+    const mountValue = React.useMemo(
+        () => ({ ...parentMount, baseUrl: parentMount?.baseUrl ?? baseUrl, pageVariables: pageVariableIndex(dataItems, baseUrl) }),
+        [parentMount, dataItems, baseUrl]);
 
     const menuItemsSecondNav = React.useMemo(() => {
         let items = dataItemsNav(theme?.navOptions?.secondaryNav?.navItems || [],baseUrl,false)
@@ -175,6 +183,7 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
       islandsCapture.island = {
         navItems: menuItems,
         secondNav: menuItemsSecondNav,
+        pageVariables: mountValue.pageVariables,
         baseUrl, app, type, siteType, authPermissions, authBaseUrl, hasEditor,
         // who holds site `*` (the page rule's escape), and no more of the site's grants than that
         siteAdmins: holdersOf(authOwners?.site, '*'),
@@ -212,6 +221,7 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
         additionalSectionAttributes: pattern?.additionalSectionAttributes || null,
       };
       return (
+        <MountContext.Provider value={mountValue}>
         <DataSourceContext.Provider value={dataSourceActions}>
         <PageContext.Provider
           value={{ item, pageState, setPageState, updatePageStateFilters, setActionParam, clearActionParam, dataItems, apiLoad, apiUpdate, format, busy, baseUrl }}
@@ -223,10 +233,12 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
           </ThemeContext.Provider>
         </PageContext.Provider>
         </DataSourceContext.Provider>
+        </MountContext.Provider>
       );
     }
   }
   return (
+      <MountContext.Provider value={mountValue}>
       <DataSourceContext.Provider value={dataSourceActions}>
       <PageContext.Provider
         value={{ item, pageState, setPageState, updatePageStateFilters, setActionParam, clearActionParam, dataItems, apiLoad, apiUpdate, format, busy, baseUrl }}
@@ -244,6 +256,7 @@ function PageView ({item, dataItems: allDataItems, attributes, apiLoad, apiUpdat
         </ThemeContext.Provider>
       </PageContext.Provider>
       </DataSourceContext.Provider>
+      </MountContext.Provider>
 
   )
 }

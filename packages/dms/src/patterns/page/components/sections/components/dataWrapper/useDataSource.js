@@ -614,7 +614,8 @@ export function useDataSource({ state, setState, sourceTypes = DEFAULT_SOURCE_TY
                 onJoinSourceChange(alias, joinVal);
             } else if (path === "view"){
                 onJoinViewChange(alias, joinVal);
-            } else if (path === "type") {
+            } else if (path === "type" || path === "filters") {
+                // "filters": the join's own conditions ("Only rows where…", sectionMenu)
                 setState(draft => {
                     set(draft.join.sources[alias], path, joinVal);
                 })

@@ -9,7 +9,7 @@
  * filters at runtime only, without touching config state. See the Phase 3→5
  * handoff notes in the datawrapper-rearchitecture task file.
  *
- * @param {Object}   state           - dataWrapper state (reads state.filters)
+ * @param {Object}   state           - dataWrapper state (reads state.filters and each join's filters)
  * @param {Function} setState        - immer updater
  * @param {boolean}  setReadyOnChange - if true, sets display.readyToLoad on filter change (View mode)
  */
@@ -18,7 +18,7 @@ import { useEffect, useContext } from "react";
 import { isEqual, get } from "lodash-es";
 import { PageContext } from "../../../../context";
 import { isGroup } from "../../ComplexFilters";
-import { resolveComparisonVariants, SELF_PARAM_KEY_SENTINEL, selfParamKey } from "./buildUdaConfig";
+import { resolveComparisonVariants, SELF_PARAM_KEY_SENTINEL, selfParamKey, sectionFilterTrees } from "./buildUdaConfig";
 
 export function usePageFilterSync({ state, setState, setReadyOnChange = false, sectionId, trackingId }) {
     const { pageState } = useContext(PageContext) || {};
@@ -41,7 +41,9 @@ export function usePageFilterSync({ state, setState, setReadyOnChange = false, s
             return !isEqual(node.value, normalized);
         };
 
-        if (!needsUpdate(state.filters)) return;
+        // every tree that can hold a page-variable leaf: the section's filters and each
+        // join's conditions (sectionFilterTrees)
+        if (!sectionFilterTrees(state).some(needsUpdate)) return;
 
         setState(draft => {
             const update = (node) => {
@@ -61,7 +63,7 @@ export function usePageFilterSync({ state, setState, setReadyOnChange = false, s
                     }
                 }
             };
-            update(draft.filters);
+            sectionFilterTrees(draft).forEach(update);
         });
     }, [pageState?.filters]);
 

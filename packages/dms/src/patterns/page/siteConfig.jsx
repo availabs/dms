@@ -245,6 +245,8 @@ const pagesConfig = ({
           attributes: [
             "title", "index", "authPermissions", "url_slug","parent",
             "published", "description", "icon", "navOptions", "hide_in_nav", "nav_link",
+            // each page's variables: a link carries the ones its destination accepts (utils/nav.js pageVariableIndex)
+            "filters",
             // needed when no page is registered at / and we're picking 0th page as /
             "sections", "section_groups"
             // No draft_sections / draft_section_groups: only the editor shows them, and the edit

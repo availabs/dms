@@ -62,6 +62,8 @@ const CommitInput = ({ initialValue = '', onCommit, validate, activeStyle, ...re
     );
 };
 const isEmpty = obj => Object.values(obj).every(v => !v || Object.keys(v).length === 0);
+// how many conditions a join's own filter tree holds (shown beside "Only rows where…")
+const joinConditionCount = node => !node ? 0 : Array.isArray(node.groups) ? node.groups.reduce((n, c) => n + joinConditionCount(c), 0) : 1;
 
 export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSource={}, dwAPI, settingsAPI, pageDataSources={}, siblingSections=[], ...rest }) => {
     const { isEdit, value, attributes, i, showDeleteModal, listAllColumns, state: rawState, setSectionState } = sectionState
@@ -120,13 +122,16 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
     
     // Registry of control type transformers - all use nested submenu pattern
     const controlItemTransformers = {
-        select: (item, value) => ({
+        // a control's option list can be a function of the section's state (Card's "Reorder by")
+        select: (item, value, options = typeof item.options === 'function'
+            ? item.options({ state: componentAPI?.state, dwAPI, settingsAPI }) || []
+            : item.options) => ({
             id: item.key,
             icon: item.icon,
             name: item.label,
-            value: item.options?.find(opt => opt.value === value)?.label || value || '',
+            value: options?.find(opt => opt.value === value)?.label || value || '',
             showValue: true,
-            items: item.options?.map(opt => ({
+            items: options?.map(opt => ({
                 id: `${item.key}_${opt.value}`,
                 icon: opt.value === value ? 'CircleCheck' : 'Blank',
                 name: opt.label,
@@ -650,6 +655,29 @@ export const getSectionMenuItems = ({ sectionState, actions, auth, ui, dataSourc
                                 }
                             }
                         ].filter(item => !item.cdn || item.cdn())
+                    },
+                    {
+                        // The join's own conditions: which rows of the joined dataset may match,
+                        // on top of the column pairs. Same builder as the section's filters, so a
+                        // condition can follow a page variable ("Use Page Filters"). A page-variable
+                        // condition with no value joins no row (buildUdaConfig resolveJoinFilterGroups).
+                        name: 'Only rows where…', id: `join_conditions_${sourceAlias}`, icon: 'Filter',
+                        cdn: () => canEditSection && isEdit && state.join.sources[sourceAlias].source && state.join.sources[sourceAlias].sourceInfo?.columns && (state.join.sources[sourceAlias].mergeStrategy || 'join') === 'join',
+                        value: joinConditionCount(state.join.sources[sourceAlias].filters) || undefined, showValue: true,
+                        items: [{
+                            id: `join_conditions_${sourceAlias}_editor`,
+                            // `key` forces a fresh builder per join (useImmer seeds on mount only)
+                            type: () => (
+                                <ComplexFilters
+                                    key={`join_conditions_${sourceAlias}`}
+                                    state={dwAPI.state}
+                                    setState={dwAPI.setState}
+                                    joinSource={state.join.sources[sourceAlias]}
+                                    value={state.join.sources[sourceAlias].filters}
+                                    onSave={(tree) => onJoinChange(sourceAlias, 'filters', tree)}
+                                />
+                            )
+                        }]
                     },
                     { type: 'separator', cdn: () => isEdit },
                     { name: 'Remove Dataset', icon: 'TrashCan', cdn: () => isEdit, onClickGoBack: true, onClick: () => dataSource.removeJoinSource(sourceAlias) },

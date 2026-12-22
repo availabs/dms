@@ -26,7 +26,8 @@ export function filterOptionsKey(state, isEdit = false) {
         isEdit, src.source_id ?? null, src.view_id ?? null, src.isDms ? src.type ?? null : null,
         tracked(state?.columns).map(c => [
             c.name, c.isDuplicate ? 1 : 0, c.type ?? null, c.optionOrderBy ?? null,
-            Array.isArray(c.options) ? c.options.length : 0,
+            // the fixed option list as written (values, labels, groups): any edit to it is a new key
+            Array.isArray(c.options) ? c.options.map(o => [o?.value ?? o, o?.label ?? null, o?.group ?? null]) : 0,
             (c.filters || []).map(f => [f.type ?? null, f.operation ?? null, f.values ?? []]),
         ]),
     ]);
@@ -87,7 +88,9 @@ export async function loadFilterOptions({ state, apiLoad, isEdit = false }) {
                 // directly and skip the DB query. Opt-in; no impact on data-driven filters.
                 const staticCol = (state.columns || []).find(c => c.name === columnName);
                 if (Array.isArray(staticCol?.options) && staticCol.options.length) {
-                    return { column: columnName, uniqValues: staticCol.options.map(o => ({ label: o.label ?? o.value, value: o.value })) };
+                    return { column: columnName, // `group` (optional) rides along: MultiSelect captions the options listed
+                    // together under one group. The author's order is kept as written.
+                    uniqValues: staticCol.options.map(o => ({ label: o.label ?? o.value, value: o.value, ...(o.group ? { group: o.group } : {}) })) };
                 }
                 // other filter values to filter by
 

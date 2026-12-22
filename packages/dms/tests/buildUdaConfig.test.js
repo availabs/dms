@@ -31,6 +31,7 @@ import {
   buildJoinOnClause,
   applyTableAliasToJoin,
   isJoinComplete,
+  sectionFilterTrees,
 } from "../src/patterns/page/components/sections/components/dataWrapper/buildUdaConfig.js";
 
 // ─── Helper: column shorthand ────────────────────────────────────────────────
@@ -1080,6 +1081,96 @@ describe("buildJoinOnClause", () => {
       table: "table2",
       on: "if(table1.f_system < 3, 'FREEWAY', 'NONFREEWAY') = table2.key",
     }]);
+  });
+});
+
+// ─── join conditions (join.sources[alias].filters) ──────────────────────────
+
+describe("join conditions", () => {
+  const cols = [{ name: "geoid", type: "text" }, { name: "year", type: "number" }];
+  const externalSource = { source_id: 1, view_id: 101, env: "dama", columns: cols };
+  const joinWith = (filters, extra = {}) => ({
+    sources: {
+      ds: {},
+      q: {
+        source: 1, view: 101, type: "left",
+        sourceInfo: { source_id: 1, view_id: 101, columns: cols, ...extra },
+        joinColumns: [{ dsColumn: "year", joinSourceColumn: "year" }],
+        filters,
+      },
+    },
+  });
+  const compareLeaf = (value) => ({ col: "geoid", op: "filter", value, usePageFilters: true, searchParamKey: "compare" });
+
+  it("adds the mapped conditions to the join's entry, alias-qualified", () => {
+    const [entry] = buildJoinOnClause({
+      join: joinWith({ op: "AND", groups: [{ col: "geoid", op: "filter", value: ["36"] }] }),
+      externalSource,
+    });
+    expect(entry.on).toBe("ds.year = q.year");
+    expect(entry.filterGroups).toEqual({ op: "AND", groups: [{ col: "q.geoid", op: "filter", value: ["36"] }] });
+  });
+
+  it("takes a page variable's value", () => {
+    const [entry] = buildJoinOnClause({
+      join: joinWith({ op: "AND", groups: [compareLeaf([])] }),
+      externalSource,
+      pageFilters: { compare: ["3600116694"] },
+    });
+    expect(entry.filterGroups.groups[0]).toMatchObject({ col: "q.geoid", op: "filter", value: ["3600116694"] });
+  });
+
+  it("matches nothing while the page variable is empty", () => {
+    for (const pageFilters of [undefined, {}, { compare: "" }, { compare: [""] }, { compare: [] }, { other: ["x"] }]) {
+      const [entry] = buildJoinOnClause({
+        join: joinWith({ op: "AND", groups: [compareLeaf([])] }),
+        externalSource,
+        pageFilters,
+      });
+      expect(entry.filterGroups).toEqual({ op: "AND", groups: [{ op: "never" }] });
+    }
+  });
+
+  it("keeps a saved value as the default while the variable is unset", () => {
+    const [entry] = buildJoinOnClause({
+      join: joinWith({ op: "AND", groups: [compareLeaf(["36001"])] }),
+      externalSource,
+      pageFilters: { compare: "" },
+    });
+    expect(entry.filterGroups.groups[0].value).toEqual(["36001"]);
+  });
+
+  it("drops an unfinished fixed condition and adds nothing when none remain", () => {
+    const [entry] = buildJoinOnClause({
+      join: joinWith({ op: "AND", groups: [{ col: "geoid", op: "filter", value: [] }] }),
+      externalSource,
+    });
+    expect(entry).not.toHaveProperty("filterGroups");
+  });
+
+  it("unwraps a DMS joined source's column", () => {
+    const [entry] = buildJoinOnClause({
+      join: joinWith({ op: "AND", groups: [{ col: "geoid", op: "filter", value: ["36"] }] }, { isDms: true }),
+      externalSource,
+    });
+    expect(entry.filterGroups.groups[0].col).toBe("q.data->>'geoid'");
+  });
+
+  it("reaches the UDA options through buildUdaConfig", () => {
+    const { options } = buildUdaConfig({
+      externalSource,
+      columns: [{ name: "geoid", show: true }],
+      filters: { op: "AND", groups: [] },
+      join: joinWith({ op: "AND", groups: [compareLeaf(["A"])] }),
+    });
+    expect(options.join.on[0].filterGroups.groups[0]).toMatchObject({ col: "q.geoid", value: ["A"] });
+  });
+
+  it("lists a section's filter trees: its own and each join's", () => {
+    const filters = { op: "AND", groups: [{ col: "geoid", op: "filter", value: ["A"] }] };
+    const jf = { op: "AND", groups: [compareLeaf([])] };
+    expect(sectionFilterTrees({ filters, join: joinWith(jf) })).toEqual([filters, jf]);
+    expect(sectionFilterTrees({ filters, join: joinWith(undefined) })).toEqual([filters]);
   });
 });
 

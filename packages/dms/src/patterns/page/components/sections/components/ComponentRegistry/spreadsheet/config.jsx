@@ -349,6 +349,9 @@ const buildControls = (theme) => ({
                 ]
             },
             { type: 'toggle', label: 'Persist Search Params', key: 'persistSearchParams', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink },
+            // the destination-aware choice: only the URL page variables the destination page declares
+            // (utils/nav.js carryPageVariables). Persist Search Params, which keeps the whole address, wins.
+            { type: 'toggle', label: 'Keep Page Variables', key: 'keepPageVariables', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink && !attribute.persistSearchParams },
         ]
 });
 

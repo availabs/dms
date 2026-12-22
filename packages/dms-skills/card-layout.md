@@ -176,6 +176,8 @@ to fetch-only, `hideHeader` trims the label (the header is real chrome):
 | `hideHeader`   | Suppresses the label line. The wrapper still occupies a grid slot. |
 | `hideValue`    | **DEPRECATED** — use `selectOnly` for loader columns. Still rendered for existing cards (suppresses the value block; the wrapper still occupies a grid slot), but the toolbar toggle only appears when it's already set. |
 | `hideIfNull`   | (display-level, not per-column) — hide the entire card when query returns no rows. |
+| `hideWhenEmpty` | Per cell, view mode only: the cell (header included) leaves the grid when a value is null or blank. `true` = its own value; a column's `normalName`/`name` = that sibling's value, which is how a static label follows the data cell beside it. A zero is a value. Column menu: **Hide when empty**. In edit mode the cell stays, so its menu is reachable. |
+| `tooltipColumn` | Per cell: another column of the row (often a `selectOnly` one) whose text shows in a hover card while the cell is hovered. Column menu: **Tooltip column**. Look: `theme.tooltip` (`ui/components/Tooltip.theme.js`). A Card with one stays live on an islands page (`cardServerStatic`). Touch screens have no hover, so never put information there that the row doesn't otherwise show. |
 
 **Crucial subtlety: `hideHeader + hideValue` ≠ "column doesn't render".** The cell's outer `<div>` still renders, still consumes one grid slot, still has padding and border. Cells you only want loaded for the data fetch (so a composite column type can read them off the row) should keep `show: true` to stay in the query, but you need to *also* think about the grid slots they occupy. Two options:
 

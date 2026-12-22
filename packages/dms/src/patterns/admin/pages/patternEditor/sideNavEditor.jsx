@@ -651,6 +651,23 @@ export default function SideNavEditor({ value, apiLoad, apiUpdate, modes = ['mai
 
           {!isHeading(it) && whoSeesIt(it, (on) => setRestricted(it.id, on), (v) => setLinkGroups(it.id, v))}
 
+          {/* a link to one of this pattern's pages can bring the reader's page variables along
+              (utils/nav.js carryPageVariables: only the URL variables that page declares) */}
+          {kindOf(it) === 'page' && (
+            <>
+              <div className={t.labelCell}><FieldLabel activeStyle="inline" text="page variables" /></div>
+              <div className={t.audienceWrap}>
+                <div className={t.segmented}>
+                  <Button activeStyle={!it.keepPageVariables ? 'segmentOn' : 'segment'} onClick={() => setField(it.id, 'keepPageVariables', undefined)}>start fresh</Button>
+                  <Button activeStyle={it.keepPageVariables ? 'segmentOn' : 'segment'} onClick={() => setField(it.id, 'keepPageVariables', true)}>keep</Button>
+                </div>
+                <p className={t.help}>{it.keepPageVariables
+                  ? 'Opens the page with the values the reader has now, for the variables that page reads from the URL.'
+                  : 'Opens the page on its defaults, except variables the page itself keeps from the previous page.'}</p>
+              </div>
+            </>
+          )}
+
           {canNest && (
             <>
               <div className={t.labelCell}><FieldLabel activeStyle="inline" text="sits under" /></div>

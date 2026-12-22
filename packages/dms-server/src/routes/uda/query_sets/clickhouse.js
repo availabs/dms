@@ -44,6 +44,12 @@ function buildCombinedWhereCH({ filter, exclude, gt, gte, lt, lte, like, filterG
   return `${filterClause} ${filterGroupsClause}`.trim();
 }
 
+// A join's own conditions, for its ON clause: no bind parameters here, so the
+// values are escaped inline like every other ClickHouse filter. `joinPresent` is
+// false on purpose — the client already qualified each column with the join's alias.
+const joinConditionsCH = (filterGroups) =>
+  handleFilterGroupsCH(filterGroups, false, false).replace(/^WHERE\s+/, '');
+
 async function simpleFilterLength(ctx, options) {
   const { db, table_schema, table_name } = ctx;
   const {
@@ -91,7 +97,7 @@ async function simpleFilterLength(ctx, options) {
     filter, exclude, gt, gte, lt, lte, like, filterGroups, joinPresent,
   });
 
-  const { joins, merges } = await buildJoin({join});
+  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH });
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
 
@@ -238,7 +244,7 @@ async function buildSimpleFilterSqlCH(ctx, options, attributes, indices = null) 
     filter, exclude, gt, gte, lt, lte, like, filterGroups, joinPresent,
   });
 
-  const { joins, merges } = await buildJoin({ join });
+  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH });
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
   let fromClause;
@@ -370,7 +376,7 @@ async function simpleFilter(ctx, options, attributes, indices) {
     (Object.keys(join.sources || {}).length > 1 ||
       (Object.keys(join.sources || {}).length === 1 && Object.keys(join.sources || {})[0] !== 'ds'));
 
-  const { joins, merges } = await buildJoin({join});
+  const { joins, merges } = await buildJoin({ join, compileFilterGroups: joinConditionsCH });
   const hasMerge = merges.length > 0;
   const hasJoin = joins.length > 0;
   let fromClause;

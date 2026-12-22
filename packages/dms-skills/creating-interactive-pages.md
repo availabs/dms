@@ -142,6 +142,29 @@ registers all four.)
 
 ---
 
+## Keeping a variable when the reader moves to another page
+
+By default a link opens its page on that page's defaults. A link can instead bring along, from the
+current address, **the URL variables its destination page declares**: never a key the destination
+doesn't read. Nothing is carried unless someone opts in, in one of two places:
+
+| Opt-in | Where | Effect |
+|---|---|---|
+| On the destination's variable: `carry: true` on the `filters` row | page editor → Filters → the variable → **Keep from the previous page** (shown when Read from URL is on) | every nav link (top nav, side nav, mobile menu) to that page carries it |
+| On one link: `keepPageVariables` | an authored nav link (Pattern Editor → Menus → the link → **page variables: keep**); a rich-text button (**Keep from this page's address → The page variables the destination reads**, stored as `keepSearchParams: 'variables'`); a Card or Spreadsheet link column (**Keep Page Variables**) | that link carries every URL variable its destination declares, marked or not |
+
+- A value already on the link wins (`/state?geoid=09` keeps its `geoid`).
+- The destination must be a page of the same pattern. A link to another pattern or site is unchanged.
+- A page with no URL variables always gets a clean link, so an About or Contact page needs no setting.
+- The older whole-address options are still there (`keepSearchParams: true` on a button, **Persist Search
+  Params** on a link column): they copy every key, whether or not the destination reads it.
+- The rule is one function, `carryPageVariables` in `utils/nav.js`, fed by `pageVariableIndex` (each
+  page's URL variables by nav path), which the page view and edit shells put on `MountContext`
+  (`ui/useCarryPageVariables.js` is the hook). Paths come from the pattern's base URL, so nothing
+  names a mount.
+- Variables a page gets only from a section (a Map's `layers`) are not in the page's `filters`.
+  Declare them on the page to mark them.
+
 ## Built-in page variable: `user_id` (the current logged-in viewer, no registration needed)
 
 One `searchKey` is special-cased and skips Step 0 entirely: **`user_id`**. Every page rendered
@@ -191,6 +214,12 @@ search param it writes:
   this is the key other sections match on and the URL param.
 - `value` is the default selection until the user changes it.
 - The picker's options come from the source's distinct values for `col`.
+- **A fixed option list instead** (`columns[i].options: [{ value, label, group }]`): the control
+  lists exactly these, in the order written, and asks the source nothing. Edit it in the
+  control's settings (**Options**, one per line: `value | label | group`; three spreadsheet
+  columns paste straight in). `group` is optional: options listed together under one group get
+  one caption above them, and search covers all of them. To make a parent selectable too, list
+  it first under its own caption (`36001 | Albany County, whole county | Albany County`).
 
 (Live: section **2173917** on page 2173915 is exactly this — the Year selector.)
 

@@ -140,3 +140,22 @@ export const convertToUrlParams = (obj, delimiter) => {
 
     return params.toString();
 };
+// ─── A filter control's fixed option list, as text ──────────────────────────
+// The control's settings edit `column.options` ([{ value, label, group }]) as one option
+// per line, `value | label | group`: label defaults to the value, and group (optional)
+// captions the options listed together under it. A spreadsheet's three columns paste
+// straight in (tabs are read as separators too).
+export const parseOptionLines = (text) =>
+    String(text || '').split('\n')
+        .map(line => line.split(/\s*[|\t]\s*/).map(part => part.trim()))
+        .filter(([value]) => value !== undefined && value !== '')
+        .map(([value, label, group]) => ({ value, label: label || value, ...(group ? { group } : {}) }));
+
+export const formatOptionLines = (options) =>
+    (Array.isArray(options) ? options : [])
+        .map(o => {
+            const value = o?.value ?? o;
+            const label = o?.label ?? value;
+            return o?.group ? `${value} | ${label} | ${o.group}` : String(label) === String(value) ? `${value}` : `${value} | ${label}`;
+        })
+        .join('\n');

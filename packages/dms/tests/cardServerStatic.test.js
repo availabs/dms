@@ -35,6 +35,12 @@ describe("a Card on an islands page", () => {
         registerColumnType("probe_chip", { ViewComp: () => null });
         expect(serverStatic(card([{ name: "c", type: "probe_chip" }]))).toBe(true);
     });
+    it("stays live with a cell that has a Tooltip column", () => {
+        expect(serverStatic(card([{ name: "a", type: "text", show: true, tooltipColumn: "tip" }, { name: "tip", selectOnly: true }]))).toBe(false);
+    });
+    it("is static with a cell hidden when empty", () => {
+        expect(serverStatic(card([{ name: "a", type: "text", hideWhenEmpty: true }]))).toBe(true);
+    });
     it("stays live with a liveEdit column", () => {
         expect(serverStatic(card([{ name: "a", type: "text", liveEdit: true }]))).toBe(false);
     });

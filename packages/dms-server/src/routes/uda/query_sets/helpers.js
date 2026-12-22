@@ -133,12 +133,14 @@ function handleFilterGroupsCH(node, hasExistingFilters = false, joinPresent = fa
 
   const buildLeafSQL = (node) => {
     const { op, value } = node;
-    const col = qualifyCol(node.col);
+    const col = qualifyCol(node.col || '');
     // `empty` / `notempty` are unary (is-null-or-blank and its inverse). They carry
     // no value, so handle them before the `value == null` guard below. `col` is used
     // verbatim, matching the sibling ops.
     if (op === 'empty') return `(${col} IS NULL OR ${col} = '')`;
     if (op === 'notempty') return `(${col} IS NOT NULL AND ${col} <> '')`;
+    // `never` matches no row (a join condition whose page variable is empty).
+    if (op === 'never') return '1 = 0';
 
     
     if (value == null) return '';

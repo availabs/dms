@@ -195,6 +195,10 @@ const mapFilterGroupCols = (node, getColumn, isDms) => {
   // carries `disabled`.
   if (node.disabled) return null;
 
+  // `never` matches no row (server: `1 = 0`). A join condition whose page variable
+  // is empty becomes one (resolveJoinFilterGroups) — it carries no column or value.
+  if (node.op === "never") return { op: "never" };
+
   // ── Blank-value drop-outs ───────────────────────────────────────────────
   // These guards are value-based and col-INDEPENDENT, so they run BEFORE the
   // `if (!col) return node` pass-through below. They must also cover leaves
@@ -1011,10 +1015,65 @@ const buildNormalFilterColumns = (
 
 // ─── Joins ────────────────────────────────────────
 
-const buildJoin = ({ join, externalSource }) => {
+/**
+ * Join conditions — `join.sources[alias].filters`, a filter tree of the same shape as a
+ * section's `filters`, written against the JOINED source's own columns (bare names).
+ * The server ANDs it into that join's ON clause and binds its values, so a page
+ * variable reaches a join the only way it reaches anything: as a leaf's value.
+ * See planning/tessera/tasks/current/dms-compare-join-filter-groups-bar-tooltips.md (dms-template).
+ */
+const joinFilterTrees = (join) =>
+  Object.keys(join?.sources || {})
+    .filter((alias) => alias !== "ds" && hasAnyFilterLeaf(join.sources[alias]?.filters))
+    .map((alias) => ({ alias, tree: join.sources[alias].filters }));
+
+/**
+ * Every filter tree of a section that can hold a `usePageFilters` leaf: its own
+ * `filters` and each join's conditions. Whatever follows page variables
+ * (usePageFilterSync, preloadSectionData) walks this list, so a new tree is
+ * followed by adding it here.
+ */
+const sectionFilterTrees = (state) =>
+  [state?.filters, ...joinFilterTrees(state?.join).map((t) => t.tree)].filter(Boolean);
+
+// A page-variable leaf with no value. In a section filter it is dropped (the query
+// widens). In a join it must match nothing, so the joined columns come back null
+// when the variable is empty — an unconstrained join would fan the base rows out.
+// A saved value on the leaf is its default, as for a section filter.
+const neverIfUnset = (node) => {
+  if (isGroup(node)) return { ...node, groups: node.groups.map(neverIfUnset) };
+  if (!node?.usePageFilters || ["empty", "notempty", "time"].includes(node.op)) return node;
+  const vals = (Array.isArray(node.value) ? node.value : node.value != null ? [node.value] : [])
+    .filter((v) => v != null && String(v).length);
+  return vals.length ? node : { op: "never" };
+};
+
+/**
+ * One join's conditions, resolved for the query: page values applied, an empty
+ * page-variable leaf turned into `never`, columns mapped to `<alias>.<col>` (or
+ * `<alias>.data->>'<col>'` for a DMS source). Returns null when nothing remains.
+ */
+const resolveJoinFilterGroups = ({ joinSource, alias, pageFilters }) => {
+  let tree = joinSource?.filters;
+  if (!hasAnyFilterLeaf(tree)) return null;
+  if (pageFilters && Object.keys(pageFilters).length) tree = applyPageFilters(tree, pageFilters);
+  tree = flattenFilterValues(applyPriorPeriodExpansion(neverIfUnset(tree)));
+
+  const joinedCols = joinSource.sourceInfo?.columns || [];
+  const getColumn = (name) => {
+    const bare = String(name).startsWith(`${alias}.`) ? String(name).slice(alias.length + 1) : name;
+    const col = joinedCols.find((c) => c.name === bare);
+    if (!col) return undefined;
+    return isCalculatedCol(col) ? col : { ...col, name: `${alias}.${col.name}` };
+  };
+  const mapped = mapFilterGroupCols(tree, getColumn, !!joinSource.sourceInfo?.isDms);
+  return isGroup(mapped) && mapped.groups.length ? mapped : null;
+};
+
+const buildJoin = ({ join, externalSource, pageFilters }) => {
   return {
     sources: buildJoinSources({ join, externalSource }),
-    on: buildJoinOnClause({ join, externalSource }),
+    on: buildJoinOnClause({ join, externalSource, pageFilters }),
   };
 };
 
@@ -1064,7 +1123,7 @@ const buildJoinSources = ({ join, externalSource }) => {
  * key against a value that only exists on a previously-joined table becomes
  * possible without the join engine itself supporting multi-hop joins.
  */
-const buildJoinOnClause = ({ join, externalSource }) => {
+const buildJoinOnClause = ({ join, externalSource, pageFilters }) => {
   const { sources, operator = "=" } = join;
   const baseIsDms = !!externalSource?.isDms;
   const accessor = (alias, col, isDmsSide) => {
@@ -1094,11 +1153,20 @@ const buildJoinOnClause = ({ join, externalSource }) => {
           )}`,
       );
 
+      // The join's own conditions ("Only rows where…"): a mapped filter tree the
+      // server ANDs into this ON clause with bound values. Joins only — a union /
+      // except merge has no ON.
+      const filterGroups = mergeStrategy === "join"
+        ? resolveJoinFilterGroups({ joinSource: sources[sourceAlias], alias: sourceAlias, pageFilters })
+        : null;
+
       return {
         type,
         mergeStrategy,
         table: sourceAlias,
         on: conditions.join(" AND "),
+        // isDms: the server casts a DMS source's text-stored numbers for gt/gte/lt/lte
+        ...(filterGroups && { filterGroups, ...(joinedIsDms && { isDms: true }) }),
       };
     });
 };
@@ -1701,7 +1769,7 @@ const buildUdaConfig = ({
   const allHaving = [...comparisonHaving, ...filterGroupHaving];
   // 8. Assemble final options
   const options = {
-    join: isJoinPresent ? buildJoin({join, externalSource}) : null,
+    join: isJoinPresent ? buildJoin({join, externalSource, pageFilters}) : null,
     filterGroups: finalFilterGroups,
     groupBy: mappedGroupBy,
     ...(Object.keys(groupByAliasExprs).length > 0 && { groupByAliasExprs }),
@@ -1880,6 +1948,9 @@ module.exports = {
   buildJoin,
   buildJoinSources,
   buildJoinOnClause,
+  joinFilterTrees,
+  sectionFilterTrees,
+  resolveJoinFilterGroups,
   isJoinComplete,
   computeOutputSourceInfo,
   buildUdaConfig,

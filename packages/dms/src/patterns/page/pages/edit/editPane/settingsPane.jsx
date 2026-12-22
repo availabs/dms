@@ -52,6 +52,14 @@ const FilterSettings = ({label, type, value, stateValue, onChange}) => {
                           className: 'self-center',
                           customTheme
                       },
+                      // nav links to this page bring the value along (utils/nav.js carryPageVariables)
+                      ...(filter.useSearchParams ? [
+                          {label: 'Keep from the previous page', type: 'Switch', enabled: !!filter.carry, size: 'small',
+                              setEnabled: e => updateFilters(i, 'carry', e || undefined),
+                              className: 'self-center',
+                              customTheme
+                          }
+                      ] : []),
                       // A derived variable takes its value from another variable on this page
                       // instead of from the author/URL — e.g. a network-vintage `year` that
                       // follows a `month` control (202501 → 2025). Leave 'Derived From' blank

@@ -2,6 +2,7 @@ import { isEqual } from "lodash-es";
 import { dmsDataLoader } from './index.js'
 import { migrateToV2 } from '../patterns/page/components/sections/components/dataWrapper/migrateToV2.js'
 import { getData } from '../patterns/page/components/sections/components/dataWrapper/getData'
+import { sectionFilterTrees } from '../patterns/page/components/sections/components/dataWrapper/buildUdaConfig.js'
 import { loadFilterOptions, filterOptionsKey, withPageFilterValues } from '../patterns/page/components/sections/components/dataWrapper/components/filters/loadFilterOptions.js'
 
 // Which sections preload, and how, is read off each section's COMPONENT — the registry entry its
@@ -121,8 +122,9 @@ export async function preloadSectionData(falcor, elementData, elementType, compo
     }
 
     // Inject page filter values into the filter tree before fetching
-    if (pageFilterMap && Object.keys(pageFilterMap).length && state.filters) {
-        injectPageFilters(state.filters, pageFilterMap)
+    // (the section's own filters and each join's conditions)
+    if (pageFilterMap && Object.keys(pageFilterMap).length) {
+        sectionFilterTrees(state).forEach(tree => injectPageFilters(tree, pageFilterMap))
     }
 
     // Create a minimal apiLoad shim

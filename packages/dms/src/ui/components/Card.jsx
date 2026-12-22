@@ -3,11 +3,13 @@ import {Link} from "react-router";
 import {getComponentTheme, ThemeContext} from '../useTheme';
 import {MountContext} from '../mountContext';
 import {resolveMountPath} from '../../utils/mountPath';
+import {carryPageVariables} from '../../utils/nav';
 import {scrollToAnchor} from '../../utils/sectionAnchor';
 import ColumnTypes from "../columnTypes";
 import NavigableMenu from "./navigableMenu";
 import CardColumnPicker from './CardColumnPicker';
 import Icon from "./Icon";
+import Tooltip from "./Tooltip";
 import FieldLabel from "./FieldLabel";
 import Textarea from "./Textarea";
 import TableHeaderCell from "./table/components/TableHeaderCell";
@@ -165,8 +167,10 @@ function buildCardColumnMenuItems({ attribute, controls, display, isEdit, setSta
                 // menu-build time — used by the Column Type control so the
                 // select reflects the live ColumnTypes registry (themes can
                 // extend it after Card.config.jsx is imported).
+                // `columns`: the card's own columns, for a control that picks a sibling
+                // column of the row (Tooltip column, Hide when empty).
                 const resolvedOptions = typeof options === 'function'
-                    ? options({ attribute, isEdit, display }) || []
+                    ? options({ attribute, isEdit, display, columns: controls?.cardColumns || [] }) || []
                     : (options || []);
                 return {
                     name: label,
@@ -428,6 +432,7 @@ const CardColumnField = ({
     const [hovered, setHovered] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const visible = hovered || isMenuOpen;
+    const cellRef = useRef(null);
     // Which pattern mount this card is rendering under, for site-absolute link
     // cells. `{}` outside the page pattern → today's behavior.
     const mount = React.useContext(MountContext);
@@ -532,6 +537,11 @@ const CardColumnField = ({
         // another pattern's path. Same treatment as TableCell's LinkComp; see
         // utils/mountPath.js.
         url = resolveMountPath(url, mount?.baseUrl, mount?.siteRootPaths);
+        // "Keep Page Variables": the link brings the URL page variables its destination page
+        // declares (utils/nav.js carryPageVariables). The link's own params win.
+        if (attr.keepPageVariables && !attr.persistSearchParams && typeof window !== 'undefined') {
+            url = carryPageVariables(url, window.location.search, mount?.pageVariables, { link: true, baseUrl: mount?.baseUrl });
+        }
     }
 
     const wrapperFlexClass = headerValueLayout === 'col' && !reverse ? theme.itemFlexCol :
@@ -612,6 +622,23 @@ const CardColumnField = ({
         : `relative ${theme.headerValueWrapper} ${wrapperFlexClass} ${wrapperViewClass}`;
     const headerVisible = !fullBleed && (!attr.hideHeader || (hasMenu && !isRowLayout));
 
+    // A row column's plain value, whatever shape the loader left it in.
+    const rowText = (key) => {
+        const v = key === undefined ? rawValue : source?.[key];
+        const plain = v && typeof v === 'object' ? (v.value ?? v.originalValue) : v;
+        return plain === undefined || plain === null ? '' : String(plain);
+    };
+
+    // Hide when empty: the cell (header included) leaves the grid when its own value, or
+    // the named sibling column's, is empty — a compared place's cells when no comparison is
+    // picked. View only: an author still needs the cell, and its menu, while editing.
+    // `true` = this cell; a string = that column (how a static label follows a data cell).
+    if (attr.hideWhenEmpty && !isEdit && !isNewItem
+        && rowText(attr.hideWhenEmpty === true ? undefined : attr.hideWhenEmpty).trim() === '') return null;
+
+    // Tooltip column: another column of the row whose text shows while the cell is hovered.
+    const tooltipText = attr.tooltipColumn && !isEdit ? rowText(attr.tooltipColumn) : '';
+
     // Row-layout width split — a hidden header/value must not reserve its share.
     const { headerMaxWidth, valueMaxWidth } = resolveHeaderValueWidths({
         isRowLayout, hideHeader: attr.hideHeader, hideValue: attr.hideValue, headerWidth, valueWidth,
@@ -630,10 +657,12 @@ const CardColumnField = ({
                 'data-cell': attr.normalName || attr.name,
                 'data-pad': describeResolvedPadding(style),
             } : {})}
+            ref={cellRef}
             onClick={onColumnClick}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => { if (!isMenuOpen) setHovered(false); }}
         >
+            {tooltipText ? <Tooltip anchorRef={cellRef} show={hovered} text={tooltipText} /> : null}
             {pickerLeft}
             {pickerRight}
             {pickerTop}
@@ -1252,7 +1281,7 @@ export default function Card ({
                             columns={columns}
                             visibleColumns={i >= orderedData.length ? addFormColumns : visibleColumns}
                             formatFunctions={formatFunctions}
-                            controls={{...controls, sourceColumns: sourceInfo.columns}}
+                            controls={{...controls, sourceColumns: sourceInfo.columns, cardColumns: columns}}
                             setState={setState}
                             isEdit={isEdit}
                             reorder={canReorder && item?.id != null && i < orderedData.length ? {

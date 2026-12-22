@@ -109,6 +109,15 @@ const handlePaste = async (attribute, setAttribute) => {
     }
 }
 
+// A row's other columns, for a control that points one cell at another column's value
+// (Tooltip column, Hide when empty). Static cells hold no row value, so they are left out.
+const rowColumnOptions = ({ attribute, columns = [] }) => {
+    const idOf = c => c.normalName || c.name;
+    return columns
+        .filter(c => c.origin !== 'static' && idOf(c) !== idOf(attribute))
+        .map(c => ({ label: c.customName || c.display_name || idOf(c), value: idOf(c) }));
+};
+
 // `buildInHeader(fontStyleOptions, imageSizeOptions)` produces the per-column
 // toolbar entries. Wrapped in a function so both option lists — the font styles
 // from `theme.textSettings` and the image sizes from `theme.dataCard` — can be
@@ -322,6 +331,19 @@ const buildInHeader = (fontStyleOptions, imageSizeOptions) => [
     { type: 'toggle', label: 'Hide Value (deprecated — use Select Only)', key: 'hideValue', isBatchUpdatable: true,
         displayCdn: ({ attribute }) => !!attribute.hideValue },
     { type: 'toggle', label: 'Select Only (no cell)', key: 'selectOnly', isBatchUpdatable: true },
+    // Hide when empty: the cell leaves the grid (view mode) when a value is empty — its own,
+    // or another column's, so a static label can follow the data cell beside it.
+    { type: 'select', label: 'Hide when empty', key: 'hideWhenEmpty',
+        options: ({ attribute, columns }) => [
+            { label: 'Never', value: undefined },
+            { label: 'This cell is empty', value: true },
+            ...rowColumnOptions({ attribute, columns }).map(o => ({ ...o, label: `${o.label} is empty` })),
+        ],
+        displayCdn: ({ isEdit }) => isEdit },
+    // Tooltip column: another column of the row (often a Select Only one) whose text shows on hover.
+    { type: 'select', label: 'Tooltip column', key: 'tooltipColumn',
+        options: ({ attribute, columns }) => [{ label: 'None', value: undefined }, ...rowColumnOptions({ attribute, columns })],
+        displayCdn: ({ isEdit }) => isEdit },
     // Compact layout (per cell) — only offered once the section sets 'Compact Below'
     // under Cells Grid. Applied while the CARD is narrower than that (a container
     // query), so a 7/12 band goes compact on a tablet even though the screen is wide.
@@ -388,6 +410,9 @@ const buildInHeader = (fontStyleOptions, imageSizeOptions) => [
         ]
     },
     { type: 'toggle', label: 'Persist Search Params', key: 'persistSearchParams', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink },
+    // the destination-aware choice: only the URL page variables the destination page declares
+    // (utils/nav.js carryPageVariables). Persist Search Params, which keeps the whole address, wins.
+    { type: 'toggle', label: 'Keep Page Variables', key: 'keepPageVariables', displayCdn: ({ attribute, isEdit }) => isEdit && attribute.isLink && !attribute.persistSearchParams },
     // Active on Search Param: when on, this link cell parses its own `location`
     // query params and applies the theme's `cellActive` style whenever the page's
     // live filters already match them (empty/`?` location = active when none of the
@@ -793,7 +818,7 @@ const buildControls = (theme) => ({
 });
 
 // A Card needs JavaScript in view when it edits, adds or deletes rows, runs component actions, has a filter
-// control cell, or has more rows than one page shows (the pager). Otherwise the server's HTML is the whole
+// control cell, a cell tooltip, or has more rows than one page shows (the pager). Otherwise the server's HTML is the whole
 // section: its rows are loaded on the server (preloadData) and its links are plain anchors. totalLength is
 // the row count when the section was last saved; a source that has grown since shows a pager that does
 // nothing until the section is saved again.
@@ -807,6 +832,8 @@ function cardServerStatic(elementData) {
     // a column the reader types into or clicks: liveEdit, or a column type that declares `interactive` (filter_control,
     // a theme's search field). Asked of the registry, never by name: a theme's or plugin's column type says so itself.
     if ((state?.columns || []).some((c) => c?.liveEdit || columnTypes[c?.type]?.interactive)) return false
+    // a cell with a Tooltip column: the hover card is drawn by script (ui/components/Tooltip.jsx)
+    if ((state?.columns || []).some((c) => c?.tooltipColumn && c?.show !== false)) return false
     if (display.usePagination !== false && !(Number(display.totalLength) <= Number(display.pageSize || 5))) return false
     return true
 }

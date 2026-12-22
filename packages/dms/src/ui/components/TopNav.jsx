@@ -5,6 +5,7 @@ import { SideNavItem } from './SideNav'
 import Icon from './Icon'
 import Button from './Button'
 import { ThemeContext, getComponentTheme } from '../useTheme'
+import { useCarryPageVariables } from '../useCarryPageVariables'
 
 const NOOP = () => { return {} }
 
@@ -133,6 +134,9 @@ const TopNavItem = ({
   const { theme: fullTheme } = React.useContext(ThemeContext);
   const theme = getComponentTheme(fullTheme, 'topnav', activeStyle);
   const navigate = useNavigate();
+  // page variables the destination accepts follow the reader (utils/nav.js carryPageVariables);
+  // `To` stays the bare path, which is what the active match compares
+  const carry = useCarryPageVariables();
   const To = React.useMemo(() => {
     if (!Array.isArray(navItem.path)) {
       return [navItem.path];
@@ -208,7 +212,7 @@ const TopNavItem = ({
             // Full URLs leave the SPA as a document load (another pattern's page
             // or another site) — navigate() only understands router paths.
             if (To[0] && isAbsolute(To[0])) return window.location.assign(To[0]);
-            if (To[0]) navigate(To[0]);
+            if (To[0]) navigate(carry(To[0], { link: !!navItem?.keepPageVariables, atClick: true }));
           }}
         >
           {/* -- Nav Item Contents */ }
@@ -283,6 +287,7 @@ const SubMenu = ({
 }) => {
   const { theme: fullTheme } = React.useContext(ThemeContext);
   const theme = getComponentTheme(fullTheme, 'topnav', activeStyle)
+  const carry = useCarryPageVariables();
 
   // if(depth === 0) {
   //  console.log('submenu parent',parent)
@@ -305,7 +310,7 @@ const SubMenu = ({
             </div>
             {parent?.path && (
               <div className='pt-8 pb-2'>
-                <Link className={theme?.subMenuParentLink} to={parent.path}>{parent.linkText || 'Explore'}</Link>
+                <Link className={theme?.subMenuParentLink} to={carry(parent.path, { link: !!parent.keepPageVariables })}>{parent.linkText || 'Explore'}</Link>
               </div>
             )}
           </div>

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Walks a section's FIVE page-filter leaf representations and patches any leaf that consumes one
+ * Walks a section's SIX page-filter leaf representations and patches any leaf that consumes one
  * of the given pattern filter searchKeys. Used by pattern-filter-sync.js.
  *
  *   1. `filters`                     — the v2 dataWrapper filter tree
@@ -13,6 +13,7 @@
  *      from `state.dataRequest.filterGroups` — the top-level `filters` key is ignored entirely.
  *      So for those sections this is the ONLY representation that reaches the query, and it must
  *      be patched, never dropped.
+ *   6. `join.sources[alias].filters` — each join's own conditions (the same tree as 1)
  *
  * See src/dms/planning/tasks/current/pattern-filter-sync.md's "Background" section for
  * the three-representation model this implements.
@@ -161,6 +162,8 @@ function clearLeaves(elementData, clearKeys) {
     if (key && keys.has(key) && node.value != null) { node.value = []; patched = true; }
   };
   walkTree(json.filters);
+  // each join's own conditions (join.sources[alias].filters)
+  for (const src of Object.values(json.join?.sources || {})) walkTree(src?.filters);
   for (const key of ['dataRequest', 'lastDataRequest']) {
     if (json[key] && json[key].filterGroups) walkTree(json[key].filterGroups);
   }
@@ -210,6 +213,15 @@ function patchSectionElementData(elementData, searchKeyMap, options = {}) {
   if (next.filters && treeHasMatchingLeaf(next.filters, searchKeyMap)) {
     next = { ...next, filters: applyPageFilters(next.filters, searchKeyMap) };
     patched = true;
+  }
+
+  // Each join's own conditions (join.sources[alias].filters): the same tree, the same leaves.
+  for (const [alias, src] of Object.entries(next.join?.sources || {})) {
+    if (src?.filters && treeHasMatchingLeaf(src.filters, searchKeyMap)) {
+      next = { ...next, join: { ...next.join, sources: { ...next.join.sources,
+        [alias]: { ...src, filters: applyPageFilters(src.filters, searchKeyMap) } } } };
+      patched = true;
+    }
   }
 
   if (Array.isArray(next.columns)) {

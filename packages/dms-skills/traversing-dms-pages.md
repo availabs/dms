@@ -154,6 +154,14 @@ own pencil, `actions.updateAttribute` is the channel that makes that possible wi
 change. Found 2026-08-19 triaging NPMRDS's QuickControls pill row (TransportNY report-authoring UX
 overhaul).
 
+**In true edit mode a Card's cells each get their own ≡ button** (the per-column menu: Column Type,
+Hide when empty, Tooltip column, Col Span…), with the same look as the section's. The section's own
+trigger is the top-most button in the section; a cell's menu is headed by the column's name, so check
+that heading before picking a setting. Close one menu (Escape, then a click on blank page) before
+opening the next: a second trigger click toggles instead. The settings popup opens to the right of a
+full-width section and is clipped in a window narrower than about 2,000px, so drive it in a wide
+viewport (2400 worked) or by DOM click. Found 2026-12-21 clicking through the join conditions editor.
+
 **Distinguish this from Publish/Discard at the bottom of the page.** Even
 after clicking "Save" on one section, that section's config change is only
 written to `draft_sections` — it isn't visible to a viewer of the published

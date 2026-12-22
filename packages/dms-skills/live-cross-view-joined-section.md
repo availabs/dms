@@ -79,6 +79,41 @@ turns that into `sources:{ meta:{view_id,env} }` +
 `on:[{type,table:'meta',on:'ds.tmc = meta.tmc'}]`. `calculateIsJoinPresent`
 flips on as soon as `sources` has a key other than `ds`.
 
+## A join's own conditions — `sources[alias].filters` ("Only rows where…")
+
+A join can carry conditions on top of its column pairs: a filter tree, the same shape as a
+section's `filters`, written against the **joined** dataset's own columns with **bare names**
+(the join knows its alias). They become part of that join's `ON`, with their values bound by
+the server:
+
+```js
+join: { operator: '=', sources: { q: {
+  source: 14963, view: 15853, type: 'left', mergeStrategy: 'join', sourceInfo: { … },
+  joinColumns: [{ dsColumn: 'year', joinSourceColumn: 'year' }],
+  filters: { op: 'AND', groups: [
+    // the place in ?compare= — a page variable, as in any section filter
+    { col: 'geoid', op: 'filter', value: [], usePageFilters: true, searchParamKey: 'compare' },
+    { col: 'geo_level', op: 'filter', value: ['cousub'] },   // a fixed condition
+  ] },
+} } }
+// → LEFT JOIN … AS q ON ds.year = q.year AND (q.geoid = ANY($1) AND q.geo_level = ANY($2))
+```
+
+- **Editor:** section menu → Dataset → Join Dataset → the joined dataset → **Only rows
+  where…**. It is the section's condition builder, listing the joined dataset's columns.
+- **This is how a page variable reaches a join.** Never write one into a join key or a
+  calculated column: only a leaf's value is bound.
+- **An empty page variable joins no row.** A `usePageFilters` condition with no value becomes
+  `1 = 0`, so the joined columns come back null (a section filter does the opposite: it stops
+  constraining). The leaf's saved `value` is its default, as in a section filter — leave it
+  empty for "no comparison until the reader picks one".
+- A WHERE filter on a joined column (below) turns a LEFT join into an inner one and, when its
+  variable is empty, lets every joined row through. For "this row beside a chosen other row",
+  use a join condition.
+- The section reloads when the variable changes, and the server's first render applies it:
+  `sectionFilterTrees(state)` in `buildUdaConfig.js` lists every tree that is followed.
+- `union` / `except` merges have no `ON`, so they take no conditions.
+
 ## Columns, filters, ordering — all alias-prefixed
 
 ```js

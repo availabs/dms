@@ -93,7 +93,13 @@ const DebouncedFieldInput = ({ value, onChange, delay = 400, ...props }) => {
 // series menu to edit a variant's filter delta with the same builder. Columns /
 // join still come from `state` (variants filter the same dataset). When omitted,
 // behavior is identical to the original `state.filters` read/write.
-export const ComplexFilters = ({ state, setState, value, onSave }) => {
+// `joinSource` (optional): edit ONE join's own conditions ("Only rows where…" in the join
+// editor) instead of the section's filters. The conditions are written against the joined
+// dataset's own columns — bare names, no table alias (the join knows its alias) — so the
+// column list is that dataset's, and the leaf settings that only mean something in a
+// section's WHERE (aggregate, normal filter, external control) are left out.
+// Pass it with `value` + `onSave`, as the comparison-series variants do.
+export const ComplexFilters = ({ state, setState, value, onSave, joinSource }) => {
     const { UI, theme: themeFromContext = {} } = useContext(ThemeContext) || {};
     const { Pill, Icon, Popup, Switch, MultiSelect, FieldLabel, ColumnTypes: {select} } = UI;
     const t = { ...complexFiltersTheme, ...getComponentTheme(themeFromContext, 'pages.complexFilters') };
@@ -104,19 +110,25 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
     const isJoinPresent = calculateIsJoinPresent(join);  //TODO MIGHT NEED TO ADD BACK IN CONDITIONAL about mergeStrat
 
 
-    const columns = [
+    const joinColumns = useMemo(
+        () => joinSource
+            ? (joinSource.sourceInfo?.columns || []).map(c => ({ ...c, source_id: joinSource.source }))
+            : null,
+        [joinSource]
+    );
+    const columns = joinColumns || [
         ...(state.columns || []).filter(c => c.systemCol),
         ...(state.externalSource?.columns || [])
     ];
     // What the value editor resolves leaves against (section columns first — see
     // filterConditionColumns); the column picker above keeps listing `columns`.
     const conditionColumns = useMemo(
-        () => filterConditionColumns(state.columns, state.externalSource?.columns),
-        [state.columns, state.externalSource?.columns]
+        () => joinColumns || filterConditionColumns(state.columns, state.externalSource?.columns),
+        [joinColumns, state.columns, state.externalSource?.columns]
     );
-    const isGrouping = (state.columns || []).some(c => c.group);
+    const isGrouping = !joinSource && (state.columns || []).some(c => c.group);
 
-    const seed = value ?? state?.filters;
+    const seed = joinSource ? value : (value ?? state?.filters);   // a join with no conditions yet starts empty
     const [filterGroups, updateFilterGroups] = useImmer(
         Object.entries(seed || {}).length ? seed : { op: 'AND', groups: [] }
     );
@@ -124,9 +136,9 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
     // Cheap dirty check: structural changes always count; value changes only for
     // conditions that don't use page filters (their values are runtime-driven).
     const isDirty = useMemo(() => {
-        const saved = state?.filters || { op: 'AND', groups: [] };
+        const saved = (joinSource ? value : state?.filters) || { op: 'AND', groups: [] };
         return !isEqual(stripPageFilterValues(filterGroups), stripPageFilterValues(saved));
-    }, [filterGroups, state?.filters]);
+    }, [filterGroups, state?.filters, joinSource, value]);
 
     const [copied, setCopied] = useState(false);
 
@@ -385,7 +397,7 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
                                             })}
                                         />
                                     </div>
-                                    <div className={t.popupRow}>
+                                    {!joinSource && <div className={t.popupRow}>
                                         <Icon icon={'Filter'} className={t.popupIcon} />
                                         <FieldLabel activeStyle="row" text="External:" />
                                         <Switch label={'External'}
@@ -393,7 +405,7 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
                                                 setEnabled={value => updateNodeAtPath(path, n => { n.isExternal = value; })}
                                                 size={'xs'}
                                         />
-                                    </div>
+                                    </div>}
                                     {node.isExternal && (
                                         <div className={t.popupRow}>
                                             <Icon icon={'Filter'} className={t.popupIcon} />
@@ -422,7 +434,7 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
                                             />
                                         </div>
                                     )}
-                                    <div className={t.popupRow}>
+                                    {!joinSource && <div className={t.popupRow}>
                                         <Icon icon={'Filter'} className={t.popupIcon} />
                                         <FieldLabel activeStyle="row" text="Normal Filter:" />
                                         <Switch label={'Normal Filter'}
@@ -438,7 +450,7 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
                                                 })}
                                                 size={'xs'}
                                         />
-                                    </div>
+                                    </div>}
                                     {node.isNormalFilter && (
                                         <div className={t.popupRow}>
                                             <Icon icon={'Filter'} className={t.popupIcon} />
@@ -475,7 +487,7 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
                     <MultiSelect
                         singleSelectOnly
                         searchable={true}
-                        value={JSON.stringify(columns.find(c => c.name === node.col && c.source_id === node.source_id))}
+                        value={JSON.stringify(columns.find(c => c.name === node.col && (joinSource || c.source_id === node.source_id)))}
                         options={[
                             { label: 'Please select a column...', value: '' },
                             ...uniqWith(columns, isEqual).map(c => {
@@ -483,7 +495,8 @@ export const ComplexFilters = ({ state, setState, value, onSave }) => {
                                 const match = isJoinPresent && tableAlias?.match(/\d+$/);
                                 const tableIdx = match ? Number(match) : 0;
                                 return {
-                                    label: `${getColumnLabel(c)}${isJoinPresent ? ` 🔗${tableIdx}` : ''}`,
+                                    // a join's own conditions list one dataset's columns: no table marker
+                                    label: `${getColumnLabel(c)}${isJoinPresent && !joinSource ? ` 🔗${tableIdx}` : ''}`,
                                     value: JSON.stringify(c),
                                 };
                             }),

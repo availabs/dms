@@ -33,6 +33,7 @@ import Card from "./components/Card";
 import NavigableMenu from "./components/navigableMenu";
 import DraggableList from "./components/DraggableList";
 import Popup from "./components/Popup";
+import Tooltip from "./components/Tooltip";
 import DndList from "./components/DndList";
 import ThemeToggle from "./components/ThemeToggle";
 import ColumnTypes from "./columnTypes/index.jsx";
@@ -64,6 +65,7 @@ const UI = {
 	Label,
 	Pill,
   Popup,
+  Tooltip,
   DndList,
   ThemeToggle,
 

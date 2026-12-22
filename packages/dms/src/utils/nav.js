@@ -76,6 +76,8 @@ export function getChildNav(item, dataItems, baseUrl = '', edit, getInPageMenuIt
         }
         // authored nav items may be gated to groups (Layout's filterNavByGroups)
         if (Array.isArray(d.groups) && d.groups.length) item.groups = d.groups
+        // an authored link's own opt-in to carry page variables (carryPageVariables below)
+        if (d.keepPageVariables) item.keepPageVariables = true
         const childrenForD = getChildNav(d, dataItems, baseUrl, edit, getInPageMenuItems) || [];
         item.subMenus = childrenForD.filter(d => d.name)
 
@@ -119,6 +121,7 @@ export function dataItemsNav(dataItems, baseUrl = '', edit = false, getInPageMen
                 item.icon = d.icon
             }
             if (Array.isArray(d.groups) && d.groups.length) item.groups = d.groups
+            if (d.keepPageVariables) item.keepPageVariables = true
             // BC passthrough: author-supplied styling for a link row (the design's
             // icon+label rows). Standard page dataItems set neither, so unaffected.
             if (d.className) item.className = d.className
@@ -167,3 +170,75 @@ export function nav2Level(items, level = 1, path, baseUrl = '', navTitle = '') {
   }
   return output || items
 }
+
+// ---------------------------------------------------------------------------------------------
+// Links that carry page variables (planning: dms-nav-keep-search-params)
+//
+// A link carries, from the current address, only the URL page variables its DESTINATION page
+// declares, and only when someone opted in:
+//   - on the destination's variable (`carry: true` on a `filters` row, "Keep from the previous
+//     page" in the Filters pane): every nav link to that page carries it;
+//   - on the link (`keepPageVariables`): that link carries every URL variable the destination
+//     declares.
+// Nothing is carried by default. The rule is written once, in carryPageVariables below.
+// ---------------------------------------------------------------------------------------------
+
+const parseFilters = (filters) => {
+    if (Array.isArray(filters)) return filters;
+    if (typeof filters !== 'string' || !filters) return [];
+    try { const parsed = JSON.parse(filters); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+};
+
+const pathKey = (pathname = '') => pathname.replace(/\/+$/, '') || '/';
+
+/**
+ * Each page's URL variables, by the page's nav path: `{ [path]: { carry: [keys], url: [keys] } }`.
+ * `url` is every variable the page reads from the address; `carry` the ones marked to follow the
+ * reader. Pages with no URL variable are left out, so a link to them stays bare.
+ */
+export const pageVariableIndex = (dataItems = [], baseUrl = '') => {
+    const index = {};
+    (dataItems || []).forEach(d => {
+        if (!d || d.nav_link) return;
+        const vars = parseFilters(d.filters).filter(f => f?.useSearchParams && f?.searchKey && !f.derivedFrom);
+        if (!vars.length) return;
+        const path = navPath(d, baseUrl, false);
+        if (ABSOLUTE_URL.test(path)) return;
+        index[pathKey(path)] = { url: vars.map(f => f.searchKey), carry: vars.filter(f => f.carry).map(f => f.searchKey) };
+    });
+    return index;
+};
+
+/**
+ * `path` with the page variables its destination accepts added from `search` (the current
+ * address's query string).
+ *   index:    pageVariableIndex's result
+ *   link:     this link opted in (`keepPageVariables`): carry every URL variable of the destination
+ *   baseUrl:  the pattern's mount, so an `/edit` link finds the same page
+ * A value already on the link wins. An absolute or unknown destination is returned unchanged.
+ */
+export const carryPageVariables = (path, search, index, { link = false, baseUrl = '' } = {}) => {
+    if (typeof path !== 'string' || !path || !index || !search || ABSOLUTE_URL.test(path)) return path;
+    const hashAt = path.indexOf('#');
+    const hash = hashAt === -1 ? '' : path.slice(hashAt);
+    const noHash = hashAt === -1 ? path : path.slice(0, hashAt);
+    const qAt = noHash.indexOf('?');
+    const pathname = qAt === -1 ? noHash : noHash.slice(0, qAt);
+    const key = pathKey(pathname);
+    const editPrefix = `${baseUrl}/edit`;
+    const entry = index[key]
+        || (key === editPrefix || key.startsWith(`${editPrefix}/`) ? index[pathKey(`${baseUrl}${key.slice(editPrefix.length)}`)] : undefined);
+    if (!entry) return path;
+    const keys = link ? entry.url : entry.carry;
+    if (!keys?.length) return path;
+    const here = new URLSearchParams(search);
+    const own = new URLSearchParams(qAt === -1 ? '' : noHash.slice(qAt + 1));
+    let added = false;
+    keys.forEach(k => {
+        const v = here.get(k);
+        if (v === null || v === '' || own.has(k)) return;
+        own.set(k, v);
+        added = true;
+    });
+    return added ? `${pathname}?${own.toString()}${hash}` : path;
+};

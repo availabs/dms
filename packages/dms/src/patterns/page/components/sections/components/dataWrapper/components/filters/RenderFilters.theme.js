@@ -64,6 +64,8 @@ export const filterTheme = {
     filterRowWrapper: 'p-1 relative text-xs',
     inlineSwitchRow: 'flex flex-wrap items-center gap-1',
     searchKeyRow: 'flex items-center gap-0.5',
+    // the fixed option list editor (a caption above a textarea)
+    optionListRow: 'flex flex-col gap-0.5 w-full',
     searchKeySelectorWrapper: 'min-w-fit w-full relative bg-white',
     searchKeyMenuWrapper: 'absolute w-full bg-white p-1 text-xs rounded-md shadow-md z-1',
     searchKeyMenuItem: 'p-1 hover:bg-blue-500/15 hover:text-blue-700 cursor-pointer rounded-md',

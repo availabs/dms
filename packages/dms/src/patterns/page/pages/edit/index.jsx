@@ -6,6 +6,8 @@ import { ThemeContext, mergeTheme, getComponentTheme as getThemeKey } from "../.
 import { errorPageTheme } from "../errorPage.theme";
 import { PageStateScreen } from "../../components/PageStatePanel";
 import { CMSContext, PageContext, DataSourceContext } from '../../context';
+import { MountContext } from '../../../../ui/mountContext';
+import { pageVariableIndex } from '../../../../utils/nav';
 import {
     sectionsEditBackill, dataItemsNav, nav2Level, mergeFilters, getPageVariableRegistry, detectNavLevel, getInPageNav,
     buildSearchString, updatePageStateFiltersOnSearchParamChange, initNavigateUsingSearchParams, getPageAuthPermissions,
@@ -66,6 +68,11 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 	// console.log('edit theme merge', fullTheme.layout, item.theme, theme.layout)
 
 	const menuItems = React.useMemo(() => dataItemsNav(dataItems,baseUrl,true), [dataItems]);
+	// each page's URL variables, so a link can carry the ones its destination accepts (ui/useCarryPageVariables.js)
+	const parentMount = React.useContext(MountContext);
+	const mountValue = React.useMemo(
+		() => ({ ...parentMount, baseUrl: parentMount?.baseUrl ?? baseUrl, pageVariables: pageVariableIndex(dataItems, baseUrl) }),
+		[parentMount, dataItems, baseUrl]);
 
 	const menuItemsSecondNav = React.useMemo(() => {
 		let items = dataItemsNav(theme?.navOptions?.secondaryNav?.navItems || [],baseUrl,true)
@@ -346,6 +353,7 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 	}
 
 	return (
+		<MountContext.Provider value={mountValue}>
 		<DataSourceContext.Provider value={dataSourceActions}>
 		<PageContext.Provider value={{
 			item,
@@ -387,6 +395,7 @@ function PageEdit ({format, item, dataItems: allDataItems, updateAttribute, attr
 			</ThemeContext.Provider>
 		</PageContext.Provider>
 		</DataSourceContext.Provider>
+		</MountContext.Provider>
 	)
 }
 

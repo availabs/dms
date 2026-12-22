@@ -102,7 +102,7 @@ function Chrome({ island, top, content, bottom }) {
     can: (op, row) => can({ user, app, rule: CHROME_RULE, owners: { 'ancestor:pattern': authPermissions, site: siteAdmins }, op, row }).allow,
   }), [app, type, siteType, baseUrl, authPermissions, siteAdmins, authBaseUrl, hasEditor, user])
   const patternAuth = React.useMemo(() => ({ app, authPermissions }), [app, authPermissions])
-  const mount = React.useMemo(() => ({ baseUrl, siteRootPaths: [] }), [baseUrl])
+  const mount = React.useMemo(() => ({ baseUrl, siteRootPaths: [], pageVariables: island.pageVariables }), [baseUrl, island.pageVariables])
   const themeValue = React.useMemo(() => ({ theme, UI, getComponentTheme }), [theme])
   const resolveNav = React.useCallback(
     (navDepth, navTitle) => nav2Level(island.navItems, navDepth, pathname, baseUrl, navTitle),
