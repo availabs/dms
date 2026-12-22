@@ -13,7 +13,9 @@
  * Sources: `server` (uncaught exception / unhandled rejection, from utils/process-safety.js), `falcor` (a route that
  * threw, from telemetry/falcor.js; a `$error` value a route returns on purpose is not an exception), `express` (an
  * error passed to next(), SSR's included: `middleware()`, mounted last; not one with a 4xx status, the client's), and
- * `client` (a browser's, sent by the tracker with its pageviews: routes/analytics; `recordClient`). `record(err, opts)`
+ * `client` (a browser's, sent by the tracker with its pageviews: routes/analytics; `recordClient`), and `graph` (a
+ * /graph request answered with a 5xx, from telemetry/http.js: its sample also keeps the caller's IP, user agent and
+ * referring page, and the method and paths it asked for, which is how a 500 from a script or a stale tab is traced). `record(err, opts)`
  * is the server's entry point, `recordClient(e, opts)` the browser's; neither throws. Recording is O(1) on a fingerprint cache hit; an error loop costs one hash per distinct
  * stack and one count per throw.
  */
@@ -32,11 +34,13 @@ T.defineTable(METRICS, {
 T.defineTable(SAMPLES, {
     kind: 'append',
     columns: ['app', 'source', 'kind', 'fingerprint', 'release', 'type', 'message', 'stack', 'route',
-        { name: 'user_id', type: 'int' }, 'browser'],
+        { name: 'user_id', type: 'int' }, 'browser',
+        // a /graph 5xx response's (source `graph`): who sent it and what it asked for
+        'client_ip', 'user_agent', 'referer', 'request'],
     retention: { raw: '90d' },
 });
 
-const MESSAGE_MAX = 500, STACK_MAX = 4096, STACK_FRAMES = 30, FP_FRAMES = 3;
+const MESSAGE_MAX = 500, REQUEST_MAX = 2000, STACK_MAX = 4096, STACK_FRAMES = 30, FP_FRAMES = 3;
 const CACHE_MAX = 1000;
 
 let enabled = true;
@@ -154,6 +158,11 @@ function scrub(s) {
         .replace(/([?&][^=\s&#]+=)[^\s&#)'"]*/g, '$1[value]')                          // query string values
         .replace(/\d{6,}/g, '[n]');                                                     // long digit runs
 }
+const cap = (v, max) => (v === null || v === undefined || v === '' ? null : String(v).slice(0, max));
+// A request's method and paths: emails and tokens out, but ids kept (they say which rows the caller wanted).
+const scrubRequest = (s) => String(s)
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[token]');
 function sampleStack(stack) {
     if (!stack) return null;
     const lines = String(stack).split('\n');
@@ -166,8 +175,9 @@ let sampledMinute = 0;
 const sampledThisMinute = new Set();
 
 /**
- * Record one error. `opts`: source ('server' | 'falcor' | 'express' | ...), kind, and optionally app, route, req,
- * user_id; whatever is missing comes from the current request (E3's request context) when there is one.
+ * Record one error. `opts`: source ('server' | 'falcor' | 'express' | 'graph' | ...), kind, and optionally app, route,
+ * req, user_id, and for a sample only client_ip, user_agent, referer, request (each capped; never read off `req` here,
+ * so only the callers that mean to keep them do); whatever is missing comes from the current request (E3's request context) when there is one.
  */
 function record(err, opts = {}) {
     if (!enabled) return null;
@@ -194,6 +204,10 @@ function record(err, opts = {}) {
                 stack: sampleStack(err && err.stack),
                 route: route ? String(route).split('?')[0] : null,
                 user_id: opts.user_id ?? (user ? (user.id ?? null) : null),
+                client_ip: cap(opts.client_ip, 64),
+                user_agent: cap(opts.user_agent, 300),
+                referer: opts.referer ? cap(scrub(String(opts.referer).split(/[?#]/)[0]), 300) : null,
+                request: opts.request ? cap(scrubRequest(opts.request), REQUEST_MAX) : null,
             });
         }
         return fp;

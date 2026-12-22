@@ -10,6 +10,11 @@ var FalcorEndpoint = module.exports = {};
 function isRefusal(err) {
     return err instanceof Error && (err.status === 401 || err.status === 403);
 }
+// A 500 answer, with why, kept on the request for telemetry/http.js: its error sample for a /graph 5xx carries it.
+function fail(req, res, body) {
+    req.telemetryGraphError = body.message && body.message !== body.error ? body.error + ': ' + body.message : body.error;
+    return res.status(500).json(body);
+}
 function refuse(res, context, err) {
     console.log('[falcor-express] refused %d %s: %s', err.status, JSON.stringify(context.callPath || context.method), err.message);
     if (!res.headersSent) res.status(err.status).json({ error: err.message });
@@ -29,23 +34,23 @@ FalcorEndpoint.dataSourceRoute = function(getDataSource) {
         } catch (e) {
             console.error('[falcor-express] getDataSource threw:', e);
             captureQueryError({ sql: 'getDataSource', error: e });
-            return res.status(500).json({ error: 'Error creating data source', message: e.message });
+            return fail(req, res, { error: 'Error creating data source', message: e.message });
         }
         if (!dataSource) {
             console.error('[falcor-express] getDataSource returned falsy value');
-            return res.status(500).json({ error: 'No data source available' });
+            return fail(req, res, { error: 'No data source available' });
         }
         var context = requestToContext(req);
         req._falcorContext = context; // for request logger
         // probably this should be sanity check function?
         if (Object.keys(context).length === 0) {
-            return res.status(500).json({ error: "Request not supported" });
+            return fail(req, res, { error: "Request not supported" });
         }
         if (typeof context.method === "undefined" || context.method.length === 0) {
-            return res.status(500).json({ error: "No query method provided" });
+            return fail(req, res, { error: "No query method provided" });
         }
         if (typeof dataSource[context.method] === "undefined") {
-            return res.status(500).json({ error: "Data source does not implement the requested method" });
+            return fail(req, res, { error: "Data source does not implement the requested method" });
         }
 
         if (context.method === "call") {
@@ -64,12 +69,12 @@ FalcorEndpoint.dataSourceRoute = function(getDataSource) {
             if (isRefusal(e)) return refuse(res, context, e);
             console.error('[falcor-express] Error creating observable:', e);
             captureQueryError({ sql: 'falcor-dispatch:' + context.method, error: e });
-            return res.status(500).json({ error: e.message });
+            return fail(req, res, { error: e.message });
         }
 
         if (!obs || typeof obs.subscribe !== 'function') {
             console.error('[falcor-express] dataSource.' + context.method + ' did not return an observable');
-            return res.status(500).json({ error: 'Internal error: no observable' });
+            return fail(req, res, { error: 'Internal error: no observable' });
         }
 
         var subscription = obs.subscribe(function(jsonGraphEnvelope) {
@@ -106,7 +111,7 @@ FalcorEndpoint.dataSourceRoute = function(getDataSource) {
                     console.error('[falcor-express] Streaming fallback failed:', streamErr.message);
                     if (streamErr.stack) console.error(streamErr.stack);
                     if (!res.headersSent) {
-                        res.status(500).json({ error: 'Response too large to serialise', message: e.message });
+                        fail(req, res, { error: 'Response too large to serialise', message: e.message });
                     } else {
                         res.end();
                     }
@@ -121,7 +126,7 @@ FalcorEndpoint.dataSourceRoute = function(getDataSource) {
             captureQueryError({ sql: 'falcor-route:' + (context.method || 'unknown'), error: err });
             // Guard against headers-already-sent (e.g., client disconnected)
             if (!res.headersSent) {
-              res.status(500).json({ error: message });
+              fail(req, res, { error: message });
             }
         });
 

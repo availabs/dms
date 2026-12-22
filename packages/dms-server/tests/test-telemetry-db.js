@@ -203,6 +203,53 @@ async function main(db, dbName = 'test-db') {
         assert.ok(!(await allTelemetryText()).includes(SECRET));
     });
 
+    await t('every statement keeps its caller: the Falcor route, the route template, the middleware before routing, a background function; a route\'s statements still count for its request; queryCallers and slow samples name it', async () => {
+        await fresh({ DMS_TELEMETRY_SLOW_MS: '100000' });
+        const [byId] = falcor.wrapRoutes([
+            { route: 'dms.data[{keys:app}].byId[{keys:ids}]', get: async function () { await db.promise(`SELECT * FROM ${probe} WHERE id = $1`, [1]); await db.promise(`SELECT * FROM ${probe} WHERE id = $1`, [2]); return []; } },
+        ]);
+        const s = await serve(app => {
+            app.use((req, res, next) => { db.promise(`SELECT name FROM ${probe} WHERE id = $1`, [9]).then(() => next(), next); });   // like the sign-in check
+            app.use('/graph', async (req, res) => {
+                req._falcorContext = { method: 'get' };
+                await db.promise(`SELECT * FROM ${probe} WHERE id = $1`, [3]);                     // in /graph, outside any route
+                await byId.get.call({ requestApp: 'siteC' }, ['dms', 'data', ['siteC'], 'byId', [1]]);
+                res.json({});
+            });
+            app.get('/plain/:id', async (req, res) => { await db.promise(`SELECT * FROM ${probe} WHERE id = $1`, [4]); res.send('ok'); });
+        });
+        try { await s.get('/graph?method=get'); await s.get('/plain/7'); } finally { await s.close(); }
+        await (async function pollTheQueue() { await db.promise(`SELECT * FROM ${probe} WHERE id = $1`, [5]); })();
+        await T.flushNow();
+        const shape = `SELECT * FROM ${probe} WHERE id = ?`;
+        const callers = (await dbRows()).filter(r => r.fingerprint === shape).map(r => [r.caller, r.calls]).sort();
+        assert.deepStrictEqual(callers, [
+            ['/graph, outside a Falcor route', 1],
+            ['/plain/:id', 1],
+            ['[background] tests/test-telemetry-db.js:pollTheQueue', 1],
+            ['falcor get dms.data[{keys:app}].byId[{keys:ids}]', 2],
+        ]);
+        const mw = (await dbRows()).filter(r => r.fingerprint === `SELECT name FROM ${probe} WHERE id = ?`).map(r => r.caller).sort();
+        assert.deepStrictEqual(mw, ['/graph, outside a Falcor route', '[before a route]']);
+        const g = (await rows('http_metrics')).find(r => r.route === '/graph:get');
+        assert.strictEqual(+g.db_queries, 4, 'the middleware, /graph and the route\'s two all count for the request');
+        const c = await read.queryCallers(db, { from: START - 60 * MIN, to: START + 60 * MIN, fingerprint: shape, now: START + MIN });
+        assert.strictEqual(c.length, 4);
+        assert.deepStrictEqual(c.map(x => x.calls).reduce((a, b) => a + b, 0), 5);
+        assert.ok(c.every(x => x.mean_ms !== null && x.p95 !== undefined), JSON.stringify(c));
+    });
+    await t('a slow sample names its caller', async () => {
+        await fresh({ DMS_TELEMETRY_SLOW_MS: '1' });
+        const slowSql = db.type === 'postgres' ? `SELECT pg_sleep(0.005) AS slept`
+            : `WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 300000) SELECT count(1) AS slept FROM n`;
+        const [route] = falcor.wrapRoutes([{ route: 'uda[{keys:env}].sources.length', get: async () => { await db.promise(slowSql); return []; } }]);
+        await route.get.call({}, ['uda', ['e'], 'sources', 'length']);
+        await T.flushNow();
+        const fp = (await dbRows()).find(r => r.slow > 0).fingerprint;
+        const samples = await read.slowSamples(db, { from: START - 60 * MIN, to: START + 60 * MIN, fingerprint: fp });
+        assert.ok(samples.length >= 1 && samples.every(x => x.caller === 'falcor get uda[{keys:env}].sources.length'), JSON.stringify(samples));
+    });
+
     console.log('\nfalcor routes:');
     await t('get, set and call keyed by pattern with paths and returned values; a throwing handler counts an error and still throws', async () => {
         await fresh();

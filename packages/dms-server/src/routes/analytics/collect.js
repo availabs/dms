@@ -11,10 +11,12 @@
  *
  *   { app, type, events: [ { name, url, referrer, title, hostname, screen, language, session_id, ts,
  *                            bot_hint?, props? }, … ],
- *     errors?: [ { kind, type, message, stack, route, host }, … ], release? }
+ *     errors?: [ { kind, type, message, stack, route, host }, … ], release?,
+ *     vitals?: { path, lcp, inp, cls, ttfb, host } }
  *
  * `errors` are the page's browser errors (plat_observability E4): recorded in the telemetry tables
- * (telemetry/errors.js recordClient), never in the analytics table.
+ * (telemetry/errors.js recordClient), never in the analytics table. `vitals` are one page load's Core Web Vitals
+ * (E9, telemetry/vitals.js), sent once, when the page is first hidden.
  */
 const net = require('net');
 
@@ -67,6 +69,11 @@ function parseBody(body) {
     events: parsed.events.filter(e => e && typeof e === 'object' && !Array.isArray(e)),
     errors,
     release: typeof parsed.release === 'string' ? parsed.release.trim().slice(0, 100) : '',
+    vitals: parsed.vitals && typeof parsed.vitals === 'object' && !Array.isArray(parsed.vitals) ? {
+      path: typeof parsed.vitals.path === 'string' ? parsed.vitals.path.slice(0, 2000) : '/',
+      host: typeof parsed.vitals.host === 'string' ? parsed.vitals.host.slice(0, 255) : '',
+      lcp: parsed.vitals.lcp, inp: parsed.vitals.inp, cls: parsed.vitals.cls, ttfb: parsed.vitals.ttfb,
+    } : null,
   };
 }
 

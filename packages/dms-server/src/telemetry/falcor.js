@@ -14,6 +14,7 @@
  */
 
 const T = require('./index');
+const dbTelemetry = require('./db');
 
 const TABLE = 'falcor_metrics';
 T.defineTable(TABLE, {
@@ -64,13 +65,16 @@ function recordCall(app, method, route, t0, paths, result, error) {
 }
 
 function wrapHandler(fn, method, route) {
+    const caller = `falcor ${method} ${route}`;
     return function timedRoute(...args) {
-        if (!enabled) return fn.apply(this, args);
+        // the route's statements are counted under it in db_metrics (E3's caller), whatever falcor_metrics' switch
+        const run = () => dbTelemetry.withCaller(caller, () => fn.apply(this, args));
+        if (!enabled) return run();
         const t0 = process.hrtime.bigint();
         const paths = method === 'get' ? pathCount(args[0]) : 1;
         const app = this && typeof this.requestApp === 'string' ? this.requestApp : '';
         let r;
-        try { r = fn.apply(this, args); } catch (e) { recordCall(app, method, route, t0, paths, null, e || new Error(String(e))); throw e; }
+        try { r = run(); } catch (e) { recordCall(app, method, route, t0, paths, null, e || new Error(String(e))); throw e; }
         if (r && typeof r.then === 'function') {
             return r.then(
                 (v) => { recordCall(app, method, route, t0, paths, v, false); return v; },

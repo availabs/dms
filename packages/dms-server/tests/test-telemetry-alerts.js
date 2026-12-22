@@ -52,7 +52,7 @@ async function main(db) {
     async function fresh(env = {}) {
         T._reset({ db, now: () => clock, env: { DMS_TELEMETRY: 'on' } });
         E._reset({ env: { DMS_TELEMETRY: 'on', DMS_RELEASE: 'r1' } });
-        A._reset({ env: { ...ENV, ...env }, mail: mailer });
+        A._reset({ env: { ...ENV, ...env }, mail: mailer, authDb: null, damaDbs: {} });
         await T.ensureTables(db);
         for (const n of ['http_metrics', 'process_metrics', 'pool_metrics', E.METRICS, E.SAMPLES]) {
             for (const p of T.physicalTables(db, T.tables.get(n))) await db.query(`DELETE FROM ${p.table}`);
@@ -314,7 +314,7 @@ async function main(db) {
         } finally { server.close(); }
     });
 
-    T._reset(); E._reset(); A._reset({ env: {} });
+    T._reset(); E._reset(); A._reset({ env: {}, authDb: null, damaDbs: {} });
     console.log(`\n${pass} passed, ${fail} failed`);
     return fail;
 }

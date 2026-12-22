@@ -3,10 +3,12 @@ import { useLocation, useSearchParams } from 'react-router'
 import { AdminContext } from '../context'
 import { ThemeContext, getComponentTheme } from '../../../ui/useTheme'
 import { siteHoldsNamed, ALL_SITES } from '../../../dms-manager/auth/admin'
-import { dmsTelemetry, dmsTelemetryTestAlert } from '../../../api'
+import { dmsTelemetry, dmsTelemetryTestAlert, dmsTelemetryWrite } from '../../../api'
 import { opsPageTheme } from './ops.theme'
 import { OpsTimeChart, OpsSpark } from './opsTimeChart'
 import { fillBuckets, stepFor, windowLabel, change, MINUTE } from './opsChart'
+import { num, short, ms, pct, when, clock, level, PILL } from './opsFormat'
+import { OpsSiteHealth, OpsReleases, OpsObjectives, OpsJobs, OpsSecurity, OpsVitals, OpsCapacity, OpsEvidence } from './opsCards'
 
 // The admin's Ops page (plat_observability E6; src/dms/planning/tasks/current/observability-e6-ops-page.md; mockup
 // design_system_v6/pages/admin-ops.html): how the server is doing, from the telemetry dms-server records (E1–E5, E8).
@@ -15,6 +17,9 @@ import { fillBuckets, stepFor, windowLabel, change, MINUTE } from './opsChart'
 // minute while open, since rows are written once a minute.
 // E6b (observability-e6b-ops-dashboard-improvements.md): one filter for the whole page, kept in the URL: a range or a
 // window narrowed from a chart (`from` / `to`), and an app, set from the picker or by clicking an app anywhere.
+// E9 (observability-e9-ops-dashboard-round-2.md): objectives, release markers, every site worst first, a narrowed
+// window's evidence, last week's line, background jobs, sign-in security, page speed, capacity, and alerts that can be
+// acknowledged and silenced, with what to do and a history.
 
 const RANGES = [
     { key: '1h', minutes: 60, series: 'minute', days: 1 },
@@ -24,39 +29,9 @@ const RANGES = [
 ]
 const ALL_APPS = '_all'
 const RELOAD_MS = 60 * 1000
-
-// ── formatting ─────────────────────────────────────────────────────────────────────────────────────
-const num = (v) => (v === null || v === undefined || Number.isNaN(+v) ? '–' : (+v).toLocaleString())
-const short = (v) => {
-    if (v === null || v === undefined) return '–'
-    const n = +v
-    if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`
-    if (n >= 1e4) return `${Math.round(n / 1e3)}k`
-    if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`
-    return String(Math.round(n * 100) / 100)
-}
-const ms = (v) => {
-    if (v === null || v === undefined) return '–'
-    const n = +v
-    if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)} s`
-    if (n >= 10) return `${Math.round(n)} ms`
-    return `${n.toFixed(1)} ms`
-}
-const pct = (v, digits = 1) => (v === null || v === undefined ? '–' : `${(+v).toFixed(digits)}%`)
-const when = (iso) => {
-    if (!iso) return '–'
-    const d = new Date(iso)
-    const ago = (Date.now() - d.getTime()) / 1000
-    if (ago < 60) return 'just now'
-    if (ago < 3600) return `${Math.round(ago / 60)} min ago`
-    if (ago < 86400) return `${Math.round(ago / 3600)} h ago`
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
-const clock = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–')
-
-// A level against an alert threshold (E8's): over it 'bad', over half of it 'warn'.
-const level = (v, limit) => (v === null || v === undefined || !limit ? 'na' : v > limit ? 'bad' : v > limit / 2 ? 'warn' : 'good')
-const PILL = { good: ['status_good', 'fine'], warn: ['status_warn', 'watch'], bad: ['status_bad', 'act'], na: ['status_na', '–'] }
+const WEEK = 7 * 24 * 60 * MINUTE
+const EVIDENCE_MAX = 3 * 60 * MINUTE      // a narrowed window this short lists its samples
+const SILENCES = [[60, '1 h'], [240, '4 h'], [1440, '1 day']]
 
 export default function OpsPage() {
     const { API_HOST, app, user, authPermissions, subdomain } = React.useContext(AdminContext) || {}
@@ -102,11 +77,18 @@ export default function OpsPage() {
     const [openError, setOpenError] = React.useState(null)
     const [errorSamples, setErrorSamples] = React.useState(null)
     const [slowRows, setSlowRows] = React.useState(null)     // the opened query's samples
+    const [callerRows, setCallerRows] = React.useState(null) // the opened query's callers
     const [pgRows, setPgRows] = React.useState(null)         // pg_stat_statements, read only while that view is shown
     const [people, setPeople] = React.useState({})           // { usage, cohorts }
     const [peopleError, setPeopleError] = React.useState({})
     const [testMail, setTestMail] = React.useState('')
     const [querySource, setQuerySource] = React.useState('server')   // dms-server's view or Postgres's
+    const [slo, setSlo] = React.useState({})                  // { report, error }
+    const [capacity, setCapacity] = React.useState({})        // { report, error }
+    const [evidence, setEvidence] = React.useState({ slow: null, errors: null })
+    const [showHistory, setShowHistory] = React.useState(false)
+    const [history, setHistory] = React.useState(null)
+    const [alertBusy, setAlertBusy] = React.useState('')
     const latest = React.useRef(0)
     const latestPeople = React.useRef(0)
 
@@ -117,6 +99,8 @@ export default function OpsPage() {
     const userId = user?.id
     const read = React.useCallback((path, query) => dmsTelemetry({ API_HOST, user: userRef.current, app, path, query }),
         [API_HOST, app, userId]) // eslint-disable-line react-hooks/exhaustive-deps
+    const write = React.useCallback((path, body) => dmsTelemetryWrite({ API_HOST, user: userRef.current, app, path, body }),
+        [API_HOST, app, userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const load = React.useCallback(async () => {
         if (!allowed) return
@@ -126,6 +110,8 @@ export default function OpsPage() {
         // the same span just before, for each tile's change
         const to = narrowed ? narrowed.to : Date.now()
         const prev = { from: to - 2 * spanMs, to: to - spanMs, app: scope.app }
+        // the same window a week before, for the charts' faint line (up to a week long: a longer one would overlap it)
+        const ghost = spanMs <= WEEK ? { from: to - spanMs - WEEK, to: to - WEEK, app: scope.app } : null
         // Process stats come from the by=all reads and the series (its per-bucket stats feed the tile trends); the
         // other golden reads skip them (saturation=0). Queries and Postgres statements aren't recorded by app.
         const reads = {
@@ -141,6 +127,13 @@ export default function OpsPage() {
             sync: () => read('health', { ...scope, section: 'sync' }),
             queries: () => read('health', { ...win, section: 'queries', limit: 15 }),
             errs: () => read('health', { ...scope, section: 'errors', limit: 25, detail: 1 }),
+            // E9
+            prevByApp: () => read('health', { from: prev.from, to: prev.to, by: 'app', saturation: 0 }),
+            ghost: () => (ghost ? read('health', { ...ghost, by: seriesBy, saturation: 0 }) : Promise.resolve(null)),
+            releases: () => read('releases', win),
+            jobs: () => read('jobs', win),
+            security: () => read('security', { ...win, by: seriesBy }),
+            vitals: () => read('vitals', { ...scope, limit: 25 }),
         }
         const names = Object.keys(reads)
         const answers = await Promise.allSettled(names.map(n => reads[n]()))
@@ -188,16 +181,63 @@ export default function OpsPage() {
             .then(r => live && setPgRows(r.rows || [])).catch(e => live && setPgRows({ error: e.message }))
         return () => { live = false }
     }, [allowed, read, querySource, win, loadedAt])
-    // an opened query's slowest samples, when its row is opened
+    // an opened query's callers and slowest samples, when its row is opened
     React.useEffect(() => {
-        setSlowRows(null)
+        setSlowRows(null); setCallerRows(null)
         if (!openQuery) return
         let live = true
-        read('health', { ...win, section: 'slow', limit: 500, app: appFilter === ALL_APPS ? undefined : appFilter })
-            .then(r => live && setSlowRows((r.rows || []).filter(x => x.fingerprint === openQuery).slice(0, 5)))
+        read('health', { ...win, section: 'callers', fingerprint: openQuery, limit: 10 })
+            .then(r => live && setCallerRows(r.error ? { error: r.error } : (r.rows || [])))
+            .catch(e => live && setCallerRows({ error: e.message }))
+        read('health', { ...win, section: 'slow', fingerprint: openQuery, limit: 5, app: appFilter === ALL_APPS ? undefined : appFilter })
+            .then(r => live && setSlowRows(r.rows || []))
             .catch(e => live && setSlowRows({ error: e.message }))
         return () => { live = false }
     }, [openQuery, win, appFilter, read])
+    // objectives: 30 days whatever the filter, so read on open and after a change, and with the minute reload
+    const loadSlo = React.useCallback(() => {
+        if (!allowed) return
+        read('slo').then(report => setSlo({ report })).catch(e => setSlo(x => ({ ...x, error: e.message })))
+    }, [allowed, read])
+    React.useEffect(() => { loadSlo() }, [loadSlo, loadedAt])
+    const saveSlo = async (body) => { await write('slo', body); loadSlo() }
+    const removeSlo = async (a) => { await write('slo/remove', { app: a }); loadSlo() }
+    // capacity: sizes don't move by the minute: read on open and when asked
+    // one address's or one account's failed sign-ins, when its row is opened in Sign-in security
+    const loadAttempts = React.useCallback((q) => read('security/attempts', { ...win, ...q }), [read, win])
+    const loadCapacity = React.useCallback(() => {
+        if (!allowed) return
+        setCapacity(c => ({ report: c.report, error: null }))
+        read('capacity').then(report => setCapacity({ report })).catch(e => setCapacity(x => ({ ...x, error: e.message })))
+    }, [allowed, read])
+    React.useEffect(() => { loadCapacity() }, [loadCapacity])
+    // a short narrowed window: its error samples and slow queries, listed
+    const evidenceOn = narrowed && spanMs <= EVIDENCE_MAX
+    React.useEffect(() => {
+        if (!allowed || !evidenceOn) return
+        let live = true
+        setEvidence({ slow: null, errors: null })
+        const scopeApp = appFilter === ALL_APPS ? undefined : appFilter
+        read('health', { ...win, section: 'slow', limit: 100, app: scopeApp })
+            .then(r => live && setEvidence(x => ({ ...x, slow: r.rows || [] }))).catch(() => live && setEvidence(x => ({ ...x, slow: [] })))
+        read('health', { ...win, section: 'samples', limit: 100, app: scopeApp })
+            .then(r => live && setEvidence(x => ({ ...x, errors: r.rows || [] }))).catch(() => live && setEvidence(x => ({ ...x, errors: [] })))
+        return () => { live = false }
+    }, [allowed, evidenceOn, win, appFilter, read])
+    // the alerts' history, while it is open: the page's window, or the last 7 days with a range shorter than that
+    React.useEffect(() => {
+        if (!allowed || !showHistory) return
+        let live = true
+        const to = narrowed ? narrowed.to : Date.now()
+        read('alerts/history', { from: to - Math.max(spanMs, WEEK), to, limit: 100 })
+            .then(r => live && setHistory(r.rows || [])).catch(e => live && setHistory({ error: e.message }))
+        return () => { live = false }
+    }, [allowed, showHistory, winKey, loadedAt, read]) // eslint-disable-line react-hooks/exhaustive-deps
+    const alertAction = async (path, body) => {
+        setAlertBusy('saving…')
+        try { await write(path, body); setAlertBusy(''); load() } catch (e) { setAlertBusy(e.message) }
+    }
+
     // the sidenav's section links are anchors on this page: scroll once the sections exist
     const loaded = loadedAt !== null
     React.useEffect(() => {
@@ -240,7 +280,7 @@ export default function OpsPage() {
     const latencySeries = ['p50', 'p95', 'p99'].map((k, i) => ({ key: k, label: k, color: t.seriesColors[i], value: (r) => r[k], format: ms }))
     const requestSeries = [
         { key: 'ok', label: 'answered', color: t.requestColors[0], value: (r) => Math.max(0, (+r.requests || 0) - (+r.errors || 0) - (+r.refused || 0)), format: num },
-        { key: 'refused', label: 'refused (4xx)', color: t.requestColors[1], value: (r) => +r.refused || 0, format: num },
+        { key: 'refused', label: 'refused (401/403)', color: t.requestColors[1], value: (r) => +r.refused || 0, format: num },
         { key: 'errors', label: 'server errors (5xx)', color: t.requestColors[2], value: (r) => +r.errors || 0, format: num },
     ]
     const perBucket = bucketMin === 1 ? 'minute' : 'hour'
@@ -257,7 +297,7 @@ export default function OpsPage() {
     const kpis = [
         { label: 'Requests', value: all ? short(all.rate_per_min) : '–', unit: '/min', note: all ? `${num(all.requests)} in range` : '', lvl: 'na',
             spark: trend(buckets, r => r.requests / bucketMin), chg: change(all?.rate_per_min, prevAll?.rate_per_min) },
-        { label: 'Server errors', value: all ? (all.error_rate * 100).toFixed(2) : '–', unit: '%', note: all ? `${num(all.refused)} refused (4xx)` : '', lvl: all ? level(all.error_rate, thresholds.errorRate) : 'na',
+        { label: 'Server errors', value: all ? (all.error_rate * 100).toFixed(2) : '–', unit: '%', note: all ? `${num(all.refused)} refused (401/403)` : '', lvl: all ? level(all.error_rate, thresholds.errorRate) : 'na',
             spark: trend(buckets, r => r.error_rate * 100), chg: change(all?.error_rate, prevAll?.error_rate) },
         { label: 'Response p95', value: all ? ms(all.p95).split(' ')[0] : '–', unit: all ? ms(all.p95).split(' ')[1] : '', note: all ? `p99 ${ms(all.p99)}` : '', lvl: all ? level(all.p99, thresholds.p99Ms) : 'na',
             spark: trend(buckets, r => r.p95), chg: change(all?.p95, prevAll?.p95) },
@@ -268,6 +308,18 @@ export default function OpsPage() {
         { label: 'DB pool waits', value: poolWait === null ? '–' : poolWait, unit: '%', note: 'of samples, busiest pool', lvl: level(poolWait, thresholds.poolWaitingPct),
             spark: trend(satBuckets, r => r.pool_waiting_pct), chg: change(poolWait, poolOf(prevSat)) },
     ]
+
+    // ── E9: last week's line, the server starts on the charts ──
+    const ghostBuckets = data.ghost ? fillBuckets(data.ghost.golden || [], { from: winFrom - WEEK, to: winTo - WEEK, step: stepMs, now: Infinity }) : null
+    const latencyGhost = ghostBuckets ? { buckets: ghostBuckets, label: 'last week', value: (r) => r.p95, format: ms } : null
+    const requestGhost = ghostBuckets ? { buckets: ghostBuckets, label: 'last week', value: (r) => +r.requests || 0, format: num } : null
+    const starts = data.releases?.rows || []
+    const markers = starts.map(s => ({
+        at: Date.parse(s.at), changed: !!s.changed,
+        title: `${clock(s.at)} · ${s.changed ? `new release ${s.release || ''}` : s.changed === false ? `restart (${s.release || 'same release'})` : `started (${s.release || 'no release name'})`} on ${s.host}. Click to show the hour either side.`,
+    }))
+    const narrowToStart = (m) => narrow(m.at - 60 * MINUTE, Math.min(Date.now(), m.at + 60 * MINUTE))
+    const appsForSlo = [...new Set((data.byApp?.golden || []).map(r => r.app).filter(Boolean))].sort()
 
     // ── requests by app ──
     const byApp = (data.byApp?.golden || []).slice().sort((a, b) => b.requests - a.requests)
@@ -401,19 +453,59 @@ export default function OpsPage() {
                             </span>
                             {data.alerts?.enabled && <Button activeStyle='small' onClick={sendTest}>Send a test email</Button>}
                             {testMail && <span className={t.cardNote}>{testMail}</span>}
+                            <Button activeStyle='small' onClick={() => setShowHistory(v => !v)}>{showHistory ? 'Hide history' : 'History'}</Button>
                         </div>
                         {failedNote('alerts')}
+                        {alertBusy && <div className={t.error}>{alertBusy}</div>}
                         {alerts.map(a => (
                             <div key={a.key} className={t.alertRow}>
-                                {pill(a.firing ? 'bad' : 'good')}
+                                {pill(a.firing ? 'bad' : a.event ? 'warn' : 'good')}
                                 <span className={t.alertTitle}>{a.title || a.key}</span>
+                                {a.acked_by && a.firing && <span className={t.alertMeta}>{`seen by ${a.acked_by}, ${clock(a.acked_at)}`}</span>}
+                                {a.silenced_until && <span className={t.alertMeta}>{`silenced until ${clock(a.silenced_until)}`}</span>}
                                 <span className={t.alertWhen}>
                                     {a.firing ? `firing since ${clock(a.since)}` : a.event ? clock(a.at) : `resolved ${clock(a.resolved_at)}`}
                                 </span>
+                                {(a.firing || !a.event) && (
+                                    <span className={t.alertActions}>
+                                        {a.firing && !a.acked_by && <button type='button' className={t.linkButton} onClick={() => alertAction('alerts/ack', { key: a.key })}>{"I'm on it"}</button>}
+                                        {a.silenced_until
+                                            ? <button type='button' className={t.linkButton} onClick={() => alertAction('alerts/silence', { key: a.key, minutes: 0 })}>unsilence</button>
+                                            : SILENCES.map(([m, label]) => (
+                                                <button key={m} type='button' className={t.linkButton} title={`No email for this alert for ${label}; it still shows here`}
+                                                    onClick={() => alertAction('alerts/silence', { key: a.key, minutes: m })}>{`silence ${label}`}</button>
+                                            ))}
+                                    </span>
+                                )}
+                                {a.firing && a.runbook && <span className={t.alertRunbook}>{`What to do: ${a.runbook}`}{data.alerts.runbookUrl && <> <a className={t.linkButton} href={data.alerts.runbookUrl} target='_blank' rel='noreferrer'>runbook</a></>}</span>}
                             </div>
                         ))}
                         {data.alerts && !alerts.length && <div className={t.empty}>No alerts.</div>}
+                        {showHistory && (
+                            <div className={t.cardFoot}>
+                                {history === null ? 'loading…' : history.error ? history.error : !history.length ? 'Nothing in the alerts\' history for this span.' : (
+                                    <div className={t.bars}>
+                                        {history.map((h, i) => (
+                                            <div key={i} className={t.evidenceRow}>
+                                                <span className={t.alertWhen}>{clock(h.at)}</span>
+                                                <span className={h.change === 'firing' ? t.hot : h.change === 'resolved' ? t.good : t.warm}>{h.change === 'event' ? 'new' : h.change}</span>
+                                                <span className={t.alertTitle}>{h.title}</span>
+                                                {h.silenced && <span className={t.alertMeta}>silenced, not emailed</span>}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
+                </div>
+            </div>
+
+            {/* objectives (E9) */}
+            {section('objectives', 'Are we keeping our promise?', 'Each objective over the last 30 days, whatever the range above.')}
+            <div className={t.grid}>
+                <div className={t.full}>
+                    <OpsObjectives report={slo.report} error={slo.error} apps={appsForSlo} onSave={saveSlo} onRemove={removeSlo} />
                 </div>
             </div>
 
@@ -438,11 +530,14 @@ export default function OpsPage() {
             <div className={t.grid}>
                 <div className={t.wide}>
                     <div className={t.stack}>
+                        {evidenceOn && <OpsEvidence slow={evidence.slow} errors={evidence.errors} windowText={windowText} />}
                         <OpsTimeChart title='Response time · ms' buckets={buckets} step={stepMs} series={latencySeries} scaleToggle
+                            markers={markers} onMarker={narrowToStart} ghost={latencyGhost}
                             threshold={thresholds.p99Ms ? { value: thresholds.p99Ms, label: `p99 alert ${ms(thresholds.p99Ms)}` } : null}
                             hover={hover} onHover={setHover} onNarrow={narrow} tickFormat={(v) => num(v)}
                             tooltipFoot={(r) => `${num(r.requests)} requests · ${pct(r.error_rate * 100, 2)} errors`} />
                         <OpsTimeChart title={`Requests per ${perBucket}`} kind='bars' buckets={buckets} step={stepMs} series={requestSeries}
+                            markers={markers} onMarker={narrowToStart} ghost={requestGhost}
                             hover={hover} onHover={setHover} onNarrow={narrow} tickFormat={short}
                             tooltipFoot={(r) => `${num(r.requests)} in all · ${pct(r.error_rate * 100, 2)} server errors`} />
                     </div>
@@ -468,6 +563,15 @@ export default function OpsPage() {
                         </div>
                         {nothing(byApp)}
                     </div>
+                </div>
+                <div className={t.full}>
+                    {failedNote('byApp')}
+                    <OpsSiteHealth rows={data.byApp?.golden || []} prevRows={data.prevByApp?.golden || []} thresholds={thresholds}
+                        appFilter={appFilter} allApps={ALL_APPS} onApp={toggleApp} prevText={prevText} />
+                </div>
+                <div className={t.full}>
+                    {failedNote('releases')}
+                    <OpsReleases rows={starts} onNarrow={narrow} />
                 </div>
                 <div className={t.full}>
                     <div className={t.card}>
@@ -639,10 +743,32 @@ export default function OpsPage() {
                                                         </tr>
                                                         {open && (
                                                             <tr><td colSpan={7} className={t.tdDetail}>
+                                                                <p className={t.detailLabel}>Called from</p>
+                                                                {callerRows === null ? <p className={t.detailLine}>loading…</p>
+                                                                    : callerRows.error ? <p className={t.detailLine}>{callerRows.error}</p>
+                                                                    : callerRows.length ? (
+                                                                        <table className={t.table}>
+                                                                            <thead><tr>
+                                                                                <th className={t.th}>caller</th><th className={t.thRight}>calls</th><th className={t.thRight}>mean</th>
+                                                                                <th className={t.thRight}>p95</th><th className={t.thRight}>slow</th><th className={t.thRight}>total time</th>
+                                                                            </tr></thead>
+                                                                            <tbody>
+                                                                                {callerRows.map((c, i) => (
+                                                                                    <tr key={i} className={t.tr}>
+                                                                                        <td className={t.tdCode}>{c.caller || 'not recorded (before callers were kept)'}</td>
+                                                                                        <td className={t.tdRight}>{short(c.calls)}</td><td className={t.tdRight}>{ms(c.mean_ms)}</td>
+                                                                                        <td className={t.tdRight}>{ms(c.p95)}</td><td className={t.tdRight}>{num(c.slow)}</td>
+                                                                                        <td className={t.tdRight}>{ms(c.total_ms)}</td>
+                                                                                    </tr>
+                                                                                ))}
+                                                                            </tbody>
+                                                                        </table>
+                                                                    ) : <p className={t.detailLine}>No calls in this range.</p>}
+                                                                <p className={t.detailLabel}>Slowest samples</p>
                                                                 {slowRows === null ? <p className={t.detailLine}>loading…</p>
                                                                     : slowRows.error ? <p className={t.detailLine}>{slowRows.error}</p>
                                                                     : slowRows.length ? slowRows.map((s, i) => (
-                                                                    <p key={i} className={t.detailLine}>{clock(s.ts)} · {ms(s.ms)} · {s.rows ?? '–'} rows · {s.route || '–'} · {s.app || 'no app'} · {s.host} pid {s.pid}</p>
+                                                                    <p key={i} className={t.detailLine}>{clock(s.ts)} · {ms(s.ms)} · {s.rows ?? '–'} rows · {s.caller || s.route || '–'} · {s.app || 'no app'} · {s.host} pid {s.pid}</p>
                                                                 )) : <p className={t.detailLine}>No samples over the slow threshold in this range.</p>}
                                                             </td></tr>
                                                         )}
@@ -653,7 +779,7 @@ export default function OpsPage() {
                                     </table>
                                     {nothing(queries)}
                                 </div>
-                                <div className={t.cardFoot}>Click a row for its slowest samples. Literals are replaced by ?, so one row is one query shape.</div>
+                                <div className={t.cardFoot}>Click a row for the code that runs it and its slowest samples. Literals are replaced by ?, so one row is one query shape.</div>
                             </>
                         ) : (
                             <>
@@ -724,6 +850,10 @@ export default function OpsPage() {
                                                                     <div key={i}>
                                                                         <pre className={t.pre}>{s.stack || `${s.type}: ${s.message}`}</pre>
                                                                         <p className={t.detailLine}>{clock(s.ts)} · {s.route || '–'} · {s.app || 'no app'} · {s.source === 'client' ? (s.browser || 'browser') : (s.user_id ? `user ${s.user_id}` : 'no user')} · {s.release || '–'} · {s.source === 'client' ? `received by ${s.host}` : `${s.host} pid ${s.pid}`}</p>
+                                                                        {(s.client_ip || s.user_agent || s.referer) && (
+                                                                            <p className={t.detailLine}>Sent by {s.client_ip || 'an unknown address'} · {s.user_agent || 'no user agent'}{s.referer ? ` · from ${s.referer}` : ''}</p>
+                                                                        )}
+                                                                        {s.request && <pre className={t.pre}>{s.request}</pre>}
                                                                     </div>
                                                                 ))}
                                                     </td></tr>
@@ -737,6 +867,31 @@ export default function OpsPage() {
                         </div>
                     </div>
                 </div>
+            </div>
+
+            {/* background jobs (E9) */}
+            {section('jobs', 'Are the background jobs running?', 'The DAMA task queue and schedules of every DAMA database this server knows: loads, publishes, scheduled updates. Read live, not recorded.')}
+            {notByApp('Background jobs')}
+            <div className={t.grid}>
+                <div className={t.full}><OpsJobs report={data.jobs} error={errors.jobs} /></div>
+            </div>
+
+            {/* sign-in security (E9) */}
+            {section('security', 'Is anyone trying to get in?', 'Failed sign-ins from the auth database: every site together, since a failure happens before the site is known.')}
+            {notByApp('Sign-in failures')}
+            <OpsSecurity report={data.security} error={errors.security} hover={hover} onHover={setHover} onNarrow={narrow}
+                threshold={thresholds.failedLogins} refusedTotal={all ? all.refused : null} loadAttempts={loadAttempts} />
+
+            {/* page speed (E9) */}
+            {section('speed', 'How fast do pages feel?', 'Measured in visitors\' browsers, once per page load: what they waited for, not only what the server took.')}
+            <div className={t.grid}>
+                <div className={t.full}><OpsVitals report={data.vitals} error={errors.vitals} onApp={toggleApp} showApp={appFilter === ALL_APPS} /></div>
+            </div>
+
+            {/* capacity (E9) */}
+            {section('capacity', 'Will we run out of room?', 'Database sizes and this machine\'s disk, whatever the range above.')}
+            <div className={t.grid}>
+                <div className={t.full}><OpsCapacity report={capacity.report} error={capacity.error} onRefresh={loadCapacity} /></div>
             </div>
 
             {/* people, one app at a time (E5) */}

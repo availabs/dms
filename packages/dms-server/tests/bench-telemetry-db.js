@@ -45,20 +45,29 @@ const report = (label, base, withT) => {
     console.log(`${label.padEnd(30)} added µs  p50 ${row(0.5)}  p99 ${row(0.99)}  (plain p99 ${pct(base, 0.99).toFixed(2)})`);
 };
 
+// a request as the middleware sees it: a /graph get, its statements inside a Falcor route (the common case), so each
+// statement names its caller from the route the way production does; background statements are timed apart
+const fakeReq = () => ({ originalUrl: '/graph?method=get', url: '/graph?method=get', method: 'GET', headers: {}, query: {}, _falcorContext: { method: 'get' } });
+const inRequest = (fn) => TDB.context(fakeReq(), () => TDB.withCaller('falcor get dms.data[{keys:app}].byId[{keys:ids}]', fn));
 const N = 200000;
 // warm up both paths and the cache
-for (let i = 0; i < 50000; i++) { plain._execute(SHAPES[i % 200], []); TDB.context(null, () => timed._execute(SHAPES[i % 200], [])); }
+for (let i = 0; i < 50000; i++) { plain._execute(SHAPES[i % 200], []); inRequest(() => timed._execute(SHAPES[i % 200], [])); }
 
 console.log(`per statement (${N.toLocaleString()} each):`);
-const ctxRun = (fn) => (i) => TDB.context(null, () => fn(i));
+const ctxRun = (fn) => (i) => inRequest(() => fn(i));
 report('cache hit, in a request', timeEach(N, ctxRun(i => plain._execute(SHAPES[i % 200], []))), timeEach(N, ctxRun(i => timed._execute(SHAPES[i % 200], []))));
 const unique = (i) => `SELECT * FROM data_items WHERE id = ${i} AND data->>'title' = 'title number ${i}' AND app = 'site_${i % 50}'`;
 const miss = timeEach(N / 4, i => timed._execute(unique(i + 1e6), []));
 const missBase = timeEach(N / 4, i => plain._execute(unique(i + 2e6), []));
 report('cache miss (literals inlined)', missBase, miss);
 
+// outside any request: the caller is read off the stack, once per statement
+report('background (stack read)', timeEach(N / 10, i => plain._execute(SHAPES[i % 200], [])), timeEach(N / 10, i => timed._execute(SHAPES[i % 200], [])));
+// in a request but outside a Falcor route: the caller from the route, each statement
+report('in a request, no route', timeEach(N / 4, i => TDB.context(fakeReq(), () => plain._execute(SHAPES[i % 200], []))), timeEach(N / 4, i => TDB.context(fakeReq(), () => timed._execute(SHAPES[i % 200], []))));
+
 const R = 20000;
-const req = (ad) => (r) => TDB.context(null, () => { for (let q = 0; q < PER_REQUEST; q++) ad._execute(SHAPES[(r * 7 + q) % 200], []); });
+const req = (ad) => (r) => inRequest(() => { for (let q = 0; q < PER_REQUEST; q++) ad._execute(SHAPES[(r * 7 + q) % 200], []); });
 const base = timeEach(R, req(plain)), withT = timeEach(R, req(timed));
 const addedP99 = pct(withT, 0.99) - pct(base, 0.99);
 console.log(`\nper request, ${PER_REQUEST} statements (${R.toLocaleString()} requests):`);

@@ -17,6 +17,14 @@
  * to its query count and DB ms, which `http_metrics` records at `finish`. A statement outside any request (jobs,
  * startup) counts in `db_metrics` only.
  *
+ * Caller: every statement is counted under who ran it (`callerOf`), so a query shape can be traced to its code:
+ *  - inside a Falcor route: `falcor <method> <route pattern>` (telemetry/falcor.js runs each route in `withCaller`);
+ *  - elsewhere in a request: the route template, as http_metrics keys it (`/graph, outside a Falcor route` for the
+ *    sign-in check and router set-up of a /graph request; `[before a route]` for any other middleware);
+ *  - outside any request (task polling, schedules, retention, startup): `[background] <file:function>`, the first
+ *    frame on the stack outside the database layer. That costs one stack read per such statement; background
+ *    statements are few next to requests'.
+ *
  * Slow statements (≥ DMS_TELEMETRY_SLOW_MS, default 500) are sampled into `slow_queries` with the request's route and
  * app, at most DMS_TELEMETRY_SLOW_MAX (default 100) a minute per process; `db_metrics.slow` counts them all.
  */
@@ -27,7 +35,7 @@ const T = require('./index');
 
 T.defineTable('db_metrics', {
     kind: 'aggregate',
-    key: ['db', 'fingerprint', 'op'],
+    key: ['db', 'fingerprint', 'op', 'caller'],
     measures: ['calls', 'errors', 'rows', { name: 'total_ms', type: 'real' }, 'slow'],
     histograms: ['duration'],
     retention: { raw: '30d', hourly: '1y' },
@@ -35,7 +43,7 @@ T.defineTable('db_metrics', {
 
 T.defineTable('slow_queries', {
     kind: 'append',
-    columns: ['db', 'fingerprint', 'op', { name: 'ms', type: 'real' }, { name: 'rows', type: 'int' }, 'app', 'kind', 'route'],
+    columns: ['db', 'fingerprint', 'op', { name: 'ms', type: 'real' }, { name: 'rows', type: 'int' }, 'app', 'kind', 'route', 'caller'],
     retention: { raw: '30d' },
 });
 
@@ -105,6 +113,42 @@ const context = (req, fn) => als.run({ queries: 0, dbMs: 0, req }, fn);
 const QUIET = Object.freeze({ quiet: true });
 const quiet = (fn) => als.run(QUIET, fn);
 const currentContext = () => als.getStore();
+/** Run `fn` with its statements counted under `caller` (still adding to the enclosing request's query count). */
+function withCaller(caller, fn) {
+    const parent = als.getStore();
+    if (parent === QUIET) return fn();
+    return als.run({ root: (parent && (parent.root || parent)) || null, req: parent ? parent.req : null, caller: String(caller).slice(0, CALLER_MAX) }, fn);
+}
+
+const CALLER_MAX = 200;
+let http = null;
+function callerOf(ctx) {
+    if (ctx && ctx.caller) return ctx.caller;
+    if (ctx && ctx.req) {
+        if (!http) http = require('./http');
+        const { kind, route } = http.routeOf(ctx.req);
+        if (kind === 'graph') return '/graph, outside a Falcor route';
+        if (kind === 'unmatched') return '[before a route]';
+        return String(route).slice(0, CALLER_MAX);
+    }
+    return `[background] ${backgroundFrame()}`;
+}
+// The first frame outside the database layer, telemetry and node_modules, as `dir/file.js:function`.
+const SKIP_FRAME = /\/(telemetry|db\/adapters|node_modules)\/|\/db\/index\.js:|^node:|\(node:|internal\//;
+function backgroundFrame() {
+    const limit = Error.stackTraceLimit;
+    Error.stackTraceLimit = 12;
+    const stack = new Error().stack || '';
+    Error.stackTraceLimit = limit;
+    for (const line of stack.split('\n').slice(1)) {
+        if (SKIP_FRAME.test(line)) continue;
+        const m = /^\s*at (?:async )?(?:(.*?) \()?(.*?):\d+:\d+\)?\s*$/.exec(line);
+        if (!m) continue;
+        const file = m[2].replace(/^file:\/\//, '').split(/[\\/]/).slice(-2).join('/');
+        return `${file}:${String(m[1] || '?').replace(/^Object\./, '').replace(/^new /, '')}`.slice(0, CALLER_MAX - 13);
+    }
+    return 'unknown';
+}
 
 let slowMinute = 0, slowTaken = 0;
 
@@ -116,9 +160,10 @@ function record(dbName, sql, ms, rows, error) {
         const f = fingerprint(text);
         if (f.skip) return;
         const slow = ms >= slowMs;
-        const key = { db: dbName, fingerprint: f.fp, op: f.op };
+        const key = { db: dbName, fingerprint: f.fp, op: f.op, caller: callerOf(ctx) };
         T.tally('db_metrics', key, { calls: 1, errors: error ? 1 : 0, rows: +rows || 0, total_ms: ms, slow: slow ? 1 : 0 }, { duration: ms });
-        if (ctx) { ctx.queries++; ctx.dbMs += ms; }
+        const counts = ctx && (ctx.root === undefined ? ctx : ctx.root);
+        if (counts) { counts.queries++; counts.dbMs += ms; }
         if (slow) sample(key, ms, rows, ctx);
     } catch { /* telemetry never breaks a query */ }
 }
@@ -130,7 +175,7 @@ function sample(key, ms, rows, ctx) {
     slowTaken++;
     let app = null, kind = null, route = null;
     if (ctx && ctx.req) {
-        const http = require('./http');
+        if (!http) http = require('./http');
         ({ kind, route } = http.routeOf(ctx.req));
         app = http.appOf(ctx.req, Date.now()) || null;
     }
@@ -194,4 +239,4 @@ function _reset({ env = null } = {}) {
     slowMinute = 0; slowTaken = 0;
 }
 
-module.exports = { instrument, fingerprint, normalize, context, currentContext, quiet, configure, cacheStats, _reset };
+module.exports = { instrument, fingerprint, normalize, context, currentContext, withCaller, callerOf, quiet, configure, cacheStats, _reset };

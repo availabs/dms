@@ -208,6 +208,8 @@ require('./telemetry').activate();
 require('./telemetry/jobs').start();
 require('./telemetry/process').start();     // the 10 s saturation sampler (E2); DMS_TELEMETRY_PROCESS=off stops it
 require('./telemetry/alerts').start();      // E8: email to DMS_ALERT_EMAILS on thresholds over the telemetry; off without it
+// E9: this start and its release, for the Ops page's release markers (after the tables exist; never blocks startup)
+setTimeout(() => require('./telemetry/releases').noteStart(), 5000).unref();
 
 // Format declarations — what scripts/register-formats.js registered for a site, read-only (routes/auth/formats.js)
 require('./routes/auth/formats').registerFormatRoutes(app);

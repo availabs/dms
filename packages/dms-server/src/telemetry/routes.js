@@ -72,7 +72,7 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
     // The golden signals (E2 §4): ?minutes=60 (≤ 1 year) or &from= &to= (windowOf) &app= &kind= &route=
     //   &by=route|app|kind|status|all|minute|hour (a series also answers step_ms)
     //   (&saturation=0 leaves out the process and pool stats, for a caller that reads them from another request)
-    //   or one E3 / E4 section: &section=queries|falcor|load|sync|slow|pg|errors (errors: &detail=1 adds seen_before, trend)
+    //   or one E3 / E4 section: &section=queries|callers|falcor|load|sync|slow|pg|errors|samples (errors: &detail=1 adds seen_before, trend)
     app.get('/dms-admin/_telemetry/health', platformOnly(async (req, d) => {
         const read = require('./read');
         const q = req.query || {};
@@ -87,15 +87,20 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
             falcor: () => read.topFalcor(d, { from, to, app: str(q.app), by: str(q.by) || 'total', limit: q.limit }),
             load: () => read.requestLoad(d, { from, to, app: str(q.app), limit: q.limit }),
             sync: () => read.syncLoad(d, { from, to, app: str(q.app) }),
-            slow: () => read.slowSamples(d, { from, to, app: str(q.app), limit: q.limit }),
+            slow: () => read.slowSamples(d, { from, to, app: str(q.app), fingerprint: str(q.fingerprint), limit: q.limit }),
+            // one query shape's callers: &fingerprint= (required) &db=
+            callers: () => read.queryCallers(d, { from, to, fingerprint: str(q.fingerprint), dbName: str(q.db), by: str(q.by) || 'total', limit: q.limit }),
             pg: () => read.pgStatements(d, { from, to, dbName: str(q.db), by: str(q.by) || 'total', limit: q.limit }),
             // E4: error groups (&app= &source= &release=), or one group's samples with &fingerprint=
+            // E9: every error sample in the window, newest first (&app=), for the narrowed window's evidence
+            samples: () => read.recentErrorSamples(d, { from, to, app: str(q.app), limit: q.limit }),
             errors: () => (str(q.fingerprint)
                 ? read.errorSamples(d, { from, to, fingerprint: str(q.fingerprint), limit: q.limit })
                 : read.topErrors(d, { from, to, app: str(q.app), source: str(q.source), release: str(q.release), limit: q.limit, detail: q.detail === '1' })),
         };
         if (q.section !== undefined) {
             if (!SECTIONS[q.section]) return { ...range, error: `section must be one of ${Object.keys(SECTIONS).join(', ')}` };
+            if (q.section === 'callers' && !str(q.fingerprint)) return { ...range, error: 'section=callers needs a fingerprint' };
             return { ...range, section: q.section, rows: await SECTIONS[q.section]() };
         }
         const by = ['route', 'app', 'kind', 'status', 'all', 'minute', 'hour'].includes(q.by) ? q.by : 'route';
@@ -122,6 +127,43 @@ function registerTelemetryRoutes(app, { holdsAllSites = null, db = null, emailOf
     // E8 alerts: settings, the last tick and every alert's state; and one test email to DMS_ALERT_EMAILS
     app.get('/dms-admin/_telemetry/alerts', platformOnly((req, d) => require('./alerts').status(d)));
     app.post('/dms-admin/_telemetry/alerts/test', platformOnly(() => require('./alerts').sendTest()));
+
+    // ── E9 (observability-e9-ops-dashboard-round-2.md) ──
+    const who = (req) => (req.availAuthContext && req.availAuthContext.user && req.availAuthContext.user.email) || null;
+    const body = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
+    const windowed = (fn, opts) => platformOnly(async (req, d) => {
+        const q = req.query || {};
+        const win = windowOf({ from: q.from, to: q.to, minutes: q.minutes }, opts);
+        if (win.error) return { error: win.error };
+        return { from: new Date(win.from).toISOString(), to: new Date(win.to).toISOString(), ...await fn(d, win, q, req) };
+    });
+    // alert history (&from= &to= or &minutes=, default 7 days), acknowledging a firing alert, silencing one ({ key, minutes }; 0 lifts it)
+    app.get('/dms-admin/_telemetry/alerts/history', windowed(async (d, w, q) => ({ rows: await require('./alerts').history(d, { ...w, limit: q.limit }) }), { defaultMinutes: 7 * 1440 }));
+    app.post('/dms-admin/_telemetry/alerts/ack', platformOnly((req, d) => require('./alerts').ack(d, { key: body(req).key, by: who(req) })));
+    app.post('/dms-admin/_telemetry/alerts/silence', platformOnly((req, d) => require('./alerts').silence(d, { key: body(req).key, minutes: body(req).minutes, by: who(req) })));
+    // server starts in the window, each with its release and the hour before and after it
+    app.get('/dms-admin/_telemetry/releases', windowed(async (d, w) => ({ rows: await require('./releases').starts(d, w) })));
+    // objectives: each over 30 days with its burn rates; set one ({ app, target, latency_ms }), remove one ({ app })
+    app.get('/dms-admin/_telemetry/slo', platformOnly((req, d) => require('./slo').report(d)));
+    app.post('/dms-admin/_telemetry/slo', platformOnly((req, d) => require('./slo').set(d, body(req), { by: who(req) })));
+    app.post('/dms-admin/_telemetry/slo/remove', platformOnly((req, d) => require('./slo').remove(d, body(req).app)));
+    // the DAMA task queues and schedules (every DAMA database this server knows)
+    app.get('/dms-admin/_telemetry/jobs', windowed((d, w) => require('./damaTasks').report(w)));
+    // failed sign-ins from the auth database (&by=minute|hour picks the series' bucket, as /health)
+    app.get('/dms-admin/_telemetry/security', windowed((d, w, q) => {
+        const read = require('./read');
+        const authDb = require('../db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite');
+        return require('./security').report(authDb, { ...w, step: read.seriesStep(q.by === 'hour' ? 'hour' : 'minute', w.from, w.to) });
+    }));
+    // one address's or one real account's failed sign-ins (&ip= | &account=, &from= &to= or &minutes=)
+    app.get('/dms-admin/_telemetry/security/attempts', windowed((d, w, q) => {
+        const authDb = require('../db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite');
+        return require('./security').attempts(authDb, { ...w, ip: q.ip || null, account: q.account || null, limit: q.limit });
+    }));
+    // Core Web Vitals from visitors' browsers (&app=)
+    app.get('/dms-admin/_telemetry/vitals', windowed((d, w, q) => require('./vitals').report(d, { ...w, app: typeof q.app === 'string' && q.app.length <= 200 ? q.app : null, limit: q.limit })));
+    // database and disk sizes now, their daily history and growth
+    app.get('/dms-admin/_telemetry/capacity', platformOnly((req, d) => require('./capacity').report(d)));
 }
 
 module.exports = { registerTelemetryRoutes, readStatus, windowOf };

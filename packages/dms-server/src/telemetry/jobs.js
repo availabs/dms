@@ -14,6 +14,7 @@
  *  - pg_stat_statements: each tick, a snapshot of every open Postgres database that has the extension
  *    (pgStatements.js; E3).
  *  - Usage (E5): each closed UTC day's anonymous totals from user_events (usage.js dailyTotals).
+ *  - Capacity (E9): once a day, every database's size and the disk's (capacity.js snapshot).
  *  - Retention: rows older than the table's period are deleted in batches of BATCH, with a pause between batches,
  *    so no delete holds a long lock. A table holding a user id is never kept longer than DMS_TELEMETRY_USER_ID_DAYS
  *    (90; D7, owner 2026-12-19).
@@ -24,6 +25,9 @@ const T = require('./index');
 const pgStatements = require('./pgStatements');   // defines its table before any tick ensures and prunes tables
 require('./errors');                              // E4: its tables rolled up and pruned with the rest
 const usage = require('./usage');                 // E5: user_events, and the daily totals step
+require('./vitals');                              // E9: web_vitals, rolled up and pruned with the rest
+const capacity = require('./capacity');           // E9: capacity_daily, a snapshot once a day
+require('./alerts');                              // E9: alert_events, pruned with the rest
 
 const TICK_MS = 10 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
@@ -160,9 +164,13 @@ async function pruneTable(db, table, timeCol, cutoff) {
 
 /**
  * One tick. `force` runs retention even if it ran within the day. Resolves to a summary; never rejects.
- * `db`, `now` and `pgDatabases` ([[config name, adapter]] for the pg_stat_statements snapshot) are for tests.
+ * `db`, `now` and `pgDatabases` ([[config name, adapter]] for the pg_stat_statements snapshot) are for tests, and
+ * `capacity` ({ dbs: { name: adapter } }): the databases the daily capacity snapshot measures.
  */
-function runJobs({ db = null, now = Date.now(), force = false, pgDatabases = null } = {}) {
+function runJobs({ db = null, now = Date.now(), force = false, pgDatabases = null, capacity: capacityOpts = null } = {}) {
+    // a caller that passes its own db (a test) gets no capacity snapshot unless it says which databases to measure:
+    // the default is every configured database, which on a dev machine can be production
+    const measure = capacityOpts || (db ? null : {});
     if (running) return running;
     running = require('./db').quiet(async () => {     // untimed: telemetry's own statements
         const summary = { at: iso(now), lease: false, rolled: {}, pruned: {}, pg: {}, error: null };
@@ -179,6 +187,15 @@ function runJobs({ db = null, now = Date.now(), force = false, pgDatabases = nul
             }
             summary.pg = await pgStatements.snapshot({ databases: pgDatabases, now });
             summary.usage = await usage.dailyTotals(db, now);
+            // E9: database and disk sizes, once a day
+            const snap = await getState(db, 'capacity:last');
+            if (measure && (force || !snap || now - ms(snap) >= DAY)) {
+                try {
+                    const c = await capacity.snapshot(measure);
+                    summary.capacity = c.databases.length;
+                } catch (e) { console.warn(`[telemetry] capacity snapshot failed: ${e.message}`); }
+                await setState(db, db, 'capacity:last', iso(now));
+            }
             const last = await getState(db, 'retention:last');
             if (force || !last || now - ms(last) >= DAY) {
                 for (const def of T.tables.values()) {

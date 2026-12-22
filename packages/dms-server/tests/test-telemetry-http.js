@@ -139,6 +139,42 @@ async function main(db) {
         one(list, r => r.route === '[static image]', 'ssr image');
     });
 
+    await t('a /graph 5xx keeps a sample with the reason, client IP, user agent, referring page and paths; a 200 keeps none', async () => {
+        await fresh();
+        const errors = require('../src/telemetry/errors');
+        errors._reset({ env: { DMS_TELEMETRY: 'on' } });
+        for (const n of ['error_samples', 'error_metrics']) await db.query(`DELETE FROM ${tbl(n)}`);
+        const falcorExpress = require('../src/utils/falcor-express/src');
+        const observable = (fail) => ({ subscribe: (ok, bad) => { if (fail) bad(new Error('relation "dms_x.data_items" does not exist')); else ok({ jsonGraph: {} }); return { dispose() {} }; } });
+        const s = await serve(app => app.use('/graph', falcorExpress.dataSourceRoute(() => ({
+            get: (paths) => observable(JSON.stringify(paths).includes('broken')),
+        }))));
+        const paths = (p) => encodeURIComponent(JSON.stringify(p));
+        const ua = { 'user-agent': 'curl/8.5.0', referer: 'https://site.test/docs/page?token=abc' };
+        try {
+            await s.get(`/graph?method=get&paths=${paths([['dms', 'data', 'broken+page', 'byIndex', { from: 0, to: 9 }, 'id']])}`, ua);
+            await s.get('/graph', ua);                                                        // no method: a 500 from falcor-express itself
+            await s.get(`/graph?method=get&paths=${paths([['dms', 'data', 'fine+page', 'length']])}`, ua);   // 200: no sample
+        } finally { await s.close(); }
+        await T.flushNow();
+        const samples = (await rows('error_samples', `WHERE source = 'graph'`)).sort((a, b) => String(a.kind).localeCompare(String(b.kind)));
+        assert.deepStrictEqual(samples.map(r => [r.type, r.kind, r.route]), [['HTTP 500', 'get', '/graph'], ['HTTP 500', 'unknown', '/graph']]);
+        const [routeErr, noMethod] = samples;
+        assert.strictEqual(noMethod.message, 'Request not supported');
+        assert.match(noMethod.request, /^GET \/graph$/);
+        assert.match(routeErr.message, /^relation .* does not exist$/);
+        assert.strictEqual(routeErr.request, 'get {"paths":[["dms","data","broken+page","byIndex",{"from":0,"to":9},"id"]]}');
+        for (const r of samples) {
+            assert.strictEqual(r.client_ip, '127.0.0.1');                                    // ::ffff: dropped
+            assert.strictEqual(r.user_agent, 'curl/8.5.0');
+            assert.strictEqual(r.referer, 'https://site.test/docs/page');                     // no query string
+            assert.strictEqual(r.stack, null);
+        }
+        const counts = await rows('error_metrics', `WHERE source = 'graph'`);
+        assert.strictEqual(counts.reduce((n, r) => n + +r.count, 0), 2);
+        assert.strictEqual((await rows('error_samples', `WHERE source <> 'graph'`)).length, 0);
+    });
+
     await t('status classes: errors = 5xx, refused = 401/403, timeouts = 408; a client abort counts once', async () => {
         await fresh();
         let closed;

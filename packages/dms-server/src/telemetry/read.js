@@ -11,7 +11,8 @@
  *   topFalcor(db, { from, to, app?, by: 'total'|'calls'|'p95' })              falcor_metrics by route pattern
  *   requestLoad(db, { from, to, app? })        http_metrics routes by p95 queries per request, with DB-time share
  *   syncLoad(db, { from, to, app? })           sync_metrics by app and op
- *   slowSamples(db, { from, to, app? })        slow_queries, slowest first
+ *   slowSamples(db, { from, to, app?, fingerprint? })  slow_queries, slowest first
+ *   queryCallers(db, { from, to, fingerprint, dbName? })  one query shape's callers, by total time
  *   pgStatements(db, { from, to, dbName? })    pg_statements deltas by statement (empty without the extension)
  *
  * `from` / `to`: ms or anything Date parses; `to` exclusive. A window within the raw period and up to 48 hours
@@ -262,6 +263,18 @@ async function topQueries(db, { from, to, by = 'total', dbName = null, limit = 5
     return take(list, by, limit);
 }
 
+/** One query shape's callers (db_metrics' `caller`), by total time: calls, errors, rows, total, mean and p95 each.
+ *  Rows from before the caller was recorded come back as caller null. */
+async function queryCallers(db, { from, to, fingerprint, dbName = null, by = 'total', limit = 20, now = Date.now() } = {}) {
+    from = toMs(from); to = toMs(to);
+    const where = ['fingerprint = ?'], params = [fingerprint];
+    if (dbName) { where.push('db = ?'); params.push(dbName); }
+    const { rows } = await rowsOf(db, 'db_metrics', { from, to, where, params, now });
+    const list = groupRows(rows, ['caller'], { sums: ['calls', 'errors', 'rows', 'total_ms', 'slow'] })
+        .map(o => strip({ ...o, caller: o.caller ?? null, mean_ms: o.calls ? round(o.total_ms / o.calls) : null }));
+    return take(list, by, limit);
+}
+
 async function topFalcor(db, { from, to, app = null, by = 'total', limit = 50, now = Date.now() } = {}) {
     from = toMs(from); to = toMs(to);
     const where = [], params = [];
@@ -302,12 +315,13 @@ async function syncLoad(db, { from, to, app = null, now = Date.now() } = {}) {
     return take(groupRows(rows, ['app', 'op'], { sums: ['calls', 'changes', 'too_large'], maxes: ['changes_max', 'behind_max'] }).map(strip), 'calls', 1000);
 }
 
-async function slowSamples(db, { from, to, app = null, limit = 100 } = {}) {
+async function slowSamples(db, { from, to, app = null, fingerprint = null, limit = 100 } = {}) {
     from = toMs(from); to = toMs(to);
     await T.ensureTables(db);
     const params = [iso(from), iso(to)];
-    let sql = `SELECT ts, host, pid, db, fingerprint, op, ms, rows, app, kind, route FROM ${T.tableOf(db, 'slow_queries')} WHERE ts >= $1 AND ts < $2`;
-    if (app !== null && app !== undefined) { sql += ' AND app = $3'; params.push(app); }
+    let sql = `SELECT ts, host, pid, db, fingerprint, op, ms, rows, app, kind, route, caller FROM ${T.tableOf(db, 'slow_queries')} WHERE ts >= $1 AND ts < $2`;
+    if (app !== null && app !== undefined) { params.push(app); sql += ` AND app = $${params.length}`; }
+    if (fingerprint) { params.push(fingerprint); sql += ` AND fingerprint = $${params.length}`; }
     sql += ` ORDER BY ms DESC LIMIT ${Math.max(1, Math.min(1000, +limit || 100))}`;
     const { rows } = await db.query(sql, params);
     return rows.map(r => ({ ...r, ms: +r.ms, rows: r.rows === null ? null : +r.rows, pid: +r.pid }));
@@ -326,7 +340,7 @@ async function pgStatements(db, { from, to, dbName = null, by = 'total', limit =
 
 // ── E4 ────────────────────────────────────────────────────────────────────────────────────────────
 
-const SAMPLE_COLS = 'ts, host, pid, app, source, kind, fingerprint, release, type, message, stack, route, user_id, browser';
+const SAMPLE_COLS = 'ts, host, pid, app, source, kind, fingerprint, release, type, message, stack, route, user_id, browser, client_ip, user_agent, referer, request';
 const sampleRow = (r) => ({ ...r, pid: +r.pid, user_id: r.user_id === null || r.user_id === undefined ? null : +r.user_id });
 
 /**
@@ -406,5 +420,17 @@ async function errorSamples(db, { from, to, fingerprint, limit = 50 } = {}) {
     return rows.map(sampleRow);
 }
 
-module.exports = { seriesStep, golden, saturation, rowsOf, topQueries, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements,
+/** Every error sample in [from, to), newest first: what happened in a narrowed window. */
+async function recentErrorSamples(db, { from, to, app = null, limit = 50 } = {}) {
+    from = toMs(from); to = toMs(to);
+    await T.ensureTables(db);
+    const params = [iso(from), iso(to)];
+    let sql = `SELECT ${SAMPLE_COLS} FROM ${T.tableOf(db, 'error_samples')} WHERE ts >= $1 AND ts < $2`;
+    if (app !== null && app !== undefined) { sql += ' AND app = $3'; params.push(app); }
+    sql += ` ORDER BY ts DESC LIMIT ${Math.max(1, Math.min(500, +limit || 50))}`;
+    const { rows } = await db.query(sql, params);
+    return rows.map(sampleRow);
+}
+
+module.exports = { recentErrorSamples, seriesStep, golden, saturation, rowsOf, topQueries, queryCallers, topFalcor, requestLoad, syncLoad, slowSamples, pgStatements,
     topErrors, errorSamples };

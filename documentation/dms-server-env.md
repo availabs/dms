@@ -141,7 +141,8 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_TELEMETRY_USER_ID_DAYS` | `90` | Days any telemetry row holding a user id is kept (`user_events`, `error_samples`, any table keyed by `user_id`, its hourly rollup included). Anonymous totals are kept 1 year (D7, owner 2026-12-19). |
 | `DMS_ALERT_EMAILS` | — | Comma list of addresses for E8 alerts (`telemetry/alerts.js`). Alerts are off without it or without SMTP (`SMTP_HOST`, `SMTP_FROM`). |
 | `DMS_ALERTS` | `on` | `off` stops alerts (so does `DMS_TELEMETRY=off`). |
-| `DMS_ALERT_NAME` | host name | The server's name in alert subjects. |
+| `DMS_ALERT_NAME` | `DMS_SERVER_NAME`, else the host name | The server's name in alert subjects. |
+| `DMS_SERVER_NAME` | `DMS_ALERT_NAME`, else the host name | The server's name across restarts and deploys: the Ops page's release markers compare a start with the last one of the same name (E9, `telemetry/releases.js`). `deploy/hub_deploy.sh` passes the hub's name (`DMS_HUB`), since every deploy's new container has a new host name. |
 | `DMS_ALERT_ERROR_RATE` | `0.05` | 5xx share of requests over 5 minutes that fires `error_rate`. |
 | `DMS_ALERT_MIN_REQUESTS` | `50` | Requests in the 5 minutes below which `error_rate` and `latency` don't fire. |
 | `DMS_ALERT_P99_MS` | `5000` | p99 (ms) of `api` / `graph` / `sync` / `ssr` requests that fires `latency`. |
@@ -151,7 +152,12 @@ The observability writer (`src/telemetry`, `documentation/telemetry.md`; initiat
 | `DMS_ALERT_RESTARTS` | `unclean` | `unclean`: alert a restart after a crash / kill / OOM; `all`: also after a clean SIGTERM; `off`. |
 | `DMS_ALERT_COOLDOWN` | `30m` | A condition firing again within this of its last "firing" mail waits. |
 | `DMS_ALERT_MAX_PER_HOUR` | `12` | Alert emails an hour from one server, at most. |
-| `DMS_RELEASE` | version + commit | The release errors are recorded under. Default: `package.json`'s version plus `git rev-parse --short HEAD` when the server runs from a git checkout. A deploy can set a build id. |
+| `DMS_ALERT_FAILED_LOGINS` | `30` | Failed sign-ins in 5 minutes, all sites together, that fire `failed_logins` (E9; read from the auth database, `failed_logins`). |
+| `DMS_ALERT_TASK_STUCK` | `6h` | A DAMA task running longer than this is mailed once as `task_stuck` and listed under Ops → Background jobs (E9, `telemetry/damaTasks.js`). |
+| `DMS_ALERT_TASK_QUEUED` | `30m` | The oldest queued DAMA task waiting longer than this fires `task_queue:<pgEnv>`. |
+| `DMS_ALERT_SCHEDULE_LATE` | `15m` | A DAMA schedule this far past its `next_fire_at` is mailed once as `schedule_missed`. |
+| `DMS_ALERT_RUNBOOK_URL` | — | A page of your own on what to do; added under each alert mail's built-in "What to do" lines and on the Ops page. |
+| `DMS_RELEASE` | version + commit | The release errors and server starts are recorded under. Default: `package.json`'s version plus `git rev-parse --short HEAD` when the server runs from a git checkout; a container has no `.git`, so `deploy/hub_deploy.sh` passes `<dms-template commit>+<dms commit>` (7 characters each, as the browser builds do). |
 | `DMS_TELEMETRY_FALCOR` | `on` | `off` stops timing Falcor routes (`falcor_metrics`, `telemetry/falcor.js`). |
 | `DMS_TELEMETRY_PROCESS` | `on` | `off` stops the 10-second process sampler (`process_metrics`, `pool_metrics`, `telemetry/process.js`). |
 

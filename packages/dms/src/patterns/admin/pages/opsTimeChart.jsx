@@ -6,10 +6,12 @@ import { yScale, xOf, labelIndexes, tickLabel, bucketLabel } from './opsChart'
 // The Ops page's time charts (observability-e6b-ops-dashboard-improvements.md): buckets placed by time with gaps
 // where nothing was recorded, lines (with a linear / log choice) or stacked bars, an alert line, a crosshair the page
 // shares between charts, a click or a drag to narrow the page's window, and a table of the same numbers.
+// E9 (observability-e9-ops-dashboard-round-2.md): `markers` (server starts: a release or a restart) placed by time, and
+// `ghost`: one faint dashed line for the same time a week before, read from its own buckets, aligned by index.
 
 export function OpsTimeChart({
     title, note, buckets, step, kind = 'lines', series, threshold = null, scaleToggle = false,
-    hover = null, onHover, onNarrow, tickFormat = String, tooltipFoot,
+    hover = null, onHover, onNarrow, tickFormat = String, tooltipFoot, markers = [], onMarker, ghost = null,
 }) {
     const { theme: themeFromContext = {} } = React.useContext(ThemeContext) || {}
     const t = { ...opsPageTheme, ...getComponentTheme(themeFromContext, 'admin.opsPage') }
@@ -25,7 +27,9 @@ export function OpsTimeChart({
     const all = kind === 'bars'
         ? buckets.map(b => (b.row ? series.reduce((sum, s) => sum + (+s.value(b.row) || 0), 0) : null))
         : buckets.flatMap(b => series.map(s => valueOf(s, b.row)))
-    const y = yScale(isLog ? 'log' : 'linear', all, { include: threshold && isLog ? [threshold.value] : [] })
+    const ghostAt = (i) => (ghost && ghost.buckets[i]?.row ? ghost.value(ghost.buckets[i].row) : null)
+    const ghostVals = ghost ? buckets.map((_, i) => ghostAt(i)) : []
+    const y = yScale(isLog ? 'log' : 'linear', all.concat(ghostVals), { include: threshold && isLog ? [threshold.value] : [] })
     const thresholdY = threshold ? y.of(threshold.value) : null
     const thresholdOn = thresholdY !== null && thresholdY >= 0
     const hi = hover !== null && hover < n ? hover : null
@@ -78,6 +82,19 @@ export function OpsTimeChart({
         if (cur.length) out.push(cur)
         return out
     }
+    const ghostSegs = () => {
+        const out = []
+        let cur = []
+        ghostVals.forEach((v, i) => {
+            const yy = y.of(v)
+            if (yy === null) { if (cur.length > 1) out.push(cur); cur = [] } else cur.push(`${xOf(i, n)},${yy}`)
+        })
+        if (cur.length > 1) out.push(cur)
+        return out
+    }
+    // a marker's x: by its time within the buckets' span (they cover [first bucket, last bucket + step))
+    const markerX = (at) => (n ? ((at - buckets[0].t) / (n * step)) * 100 : null)
+    const shownMarkers = markers.map(m => ({ ...m, x: markerX(m.at) })).filter(m => m.x !== null && m.x >= 0 && m.x <= 100)
     const barW = n ? (100 / n) * (n <= 120 ? 0.72 : 1) : 0
     const tipRows = [...series].reverse()   // top of the chart first: p99 over p50, the top of a stack first
     const dragLo = drag ? Math.min(drag.a, drag.b) : null
@@ -103,6 +120,8 @@ export function OpsTimeChart({
                             <span className={kind === 'bars' ? t.legendBox : t.legendSwatch} style={{ background: s.color }} />{s.label}
                         </span>
                     ))}
+                    {ghost && <span className={t.legendItem}><span className={t.legendGhost} />{ghost.label}</span>}
+                    {shownMarkers.length > 0 && <span className={t.legendItem} title='Server starts: ▲ a new release, · a restart'><span className={t.legendMarker} />starts</span>}
                 </span>
                 <span className={t.spacer} />
                 {scaleToggle && view === 'chart' && seg(scale, [['linear', 'linear'], ['log', 'log']], setScale)}
@@ -155,6 +174,14 @@ export function OpsTimeChart({
                                     <polyline key={`${s.key}${j}`} points={p.map(([x, yy]) => `${x},${yy}`).join(' ')} fill='none' stroke={s.color}
                                         strokeWidth='2' strokeLinejoin='round' vectorEffect='non-scaling-stroke' />
                                 )))}
+                                {ghost && ghostSegs().map((p, j) => (
+                                    <polyline key={`g${j}`} points={p.join(' ')} fill='none' className={t.ghostLine} strokeWidth='1.5'
+                                        strokeDasharray='3 3' strokeLinejoin='round' vectorEffect='non-scaling-stroke' />
+                                ))}
+                                {shownMarkers.map(m => (
+                                    <line key={`m${m.at}`} x1={m.x} x2={m.x} y1='0' y2='100' className={m.changed ? t.markerLineDeploy : t.markerLine}
+                                        strokeWidth='1' strokeDasharray={m.changed ? undefined : '2 3'} vectorEffect='non-scaling-stroke' />
+                                ))}
                                 {thresholdOn && (
                                     <line x1='0' x2='100' y1={thresholdY} y2={thresholdY} className={t.thresholdLine} strokeWidth='1.5'
                                         strokeDasharray='5 4' vectorEffect='non-scaling-stroke' />
@@ -183,6 +210,13 @@ export function OpsTimeChart({
                                                 <span className={t.chartTipLabel}>{s.label}</span>
                                             </div>
                                         )) : <div className={t.chartTipLabel}>Nothing recorded</div>}
+                                        {ghost && ghostAt(hi) !== null && (
+                                            <div className={t.chartTipRow}>
+                                                <span className={t.chartTipGhost} />
+                                                <span className={t.chartTipValue}>{ghost.format(ghostAt(hi))}</span>
+                                                <span className={t.chartTipLabel}>{ghost.label}</span>
+                                            </div>
+                                        )}
                                         {buckets[hi].row && tooltipFoot && <div className={t.chartTipFoot}>{tooltipFoot(buckets[hi].row)}</div>}
                                         {onNarrow && n > 1 && <div className={t.chartTipHint}>{`Click to narrow to this ${unit}, drag for a span`}</div>}
                                     </div>}
@@ -190,6 +224,10 @@ export function OpsTimeChart({
                             )}
                             <div className={t.chartHit} tabIndex={0} role='img'
                                 aria-label={`${title}. Arrow keys step through the ${unit}s, Enter narrows the page to one.`} {...handlers} />
+                            {shownMarkers.map(m => (
+                                <button key={`f${m.at}`} type='button' className={m.changed ? t.markerFlagDeploy : t.markerFlag} style={{ left: `${m.x}%` }}
+                                    title={m.title} aria-label={m.title} onClick={() => onMarker && onMarker(m)}>{m.changed ? '▲' : '·'}</button>
+                            ))}
                         </div>
                     </div>
                     <div className={t.chartX}>

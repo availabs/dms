@@ -9,7 +9,8 @@
  *
  * Keys are never raw URLs:
  *  - a matched Express route: its template, `(req.baseUrl) + req.route.path` (kind `api`, or `sync` for /sync/…);
- *  - `/graph`: `/graph:<falcor method>` (the paths inside are E3's);
+ *  - `/graph`: `/graph:<falcor method>` (the paths inside are E3's); a /graph 5xx is also an error sample, with the
+ *    caller's IP, user agent, referring page and the paths it asked for (`graphFault`, below);
  *  - a middleware that serves without a route marks the request: `req.telemetryRoute = { kind, route }`
  *    (documentation/extension-points.md). `static` / `site` / `ssr` paths with a file extension are keyed by the
  *    extension's class (`[static js]`), never the file;
@@ -143,7 +144,39 @@ function record(req, res, t0, aborted, ctx) {
         });
         T.observe(TABLE, key, 'duration', ms);
         T.observe(TABLE, key, 'db_queries', ctx.queries);
+        if (kind === 'graph' && !aborted && status >= 500) graphFault(req, status, key);
     } catch { /* telemetry never breaks a request */ }
+}
+
+// A /graph answered with a 5xx: one error group per reason (source `graph`, kind the Falcor method), and a sample
+// a minute per group with who sent it and what it asked for. The reason is what utils/falcor-express put on the
+// request; a route's own throw is also its `falcor` group, with the stack.
+const REQUEST_SHOWN = 2000;
+function graphRequest(req) {
+    const c = req._falcorContext;
+    if (c && c.method) {
+        const what = c.method === 'call' ? { callPath: c.callPath }
+            : c.method === 'set' ? { paths: c.jsonGraph && c.jsonGraph.paths }
+            : { paths: c.paths };
+        let text;
+        try { text = JSON.stringify(what); } catch { text = '(unreadable paths)'; }
+        return `${c.method} ${String(text).slice(0, REQUEST_SHOWN)}`;
+    }
+    // unparsed (the paths weren't JSON, or no method): the request as sent
+    const body = req.method === 'POST' && req.body && typeof req.body === 'object' ? ` ${JSON.stringify(req.body).slice(0, REQUEST_SHOWN)}` : '';
+    return `${req.method} ${String(req.originalUrl || req.url || '').slice(0, REQUEST_SHOWN)}${body}`;
+}
+function graphFault(req, status, key) {
+    const err = new Error(typeof req.telemetryGraphError === 'string' && req.telemetryGraphError ? req.telemetryGraphError : `HTTP ${status}`);
+    err.name = `HTTP ${status}`;
+    err.stack = '';   // the fingerprint is the status and the reason; the stack here is only telemetry's own
+    require('./errors').record(err, {
+        source: 'graph', kind: key.route.replace(/^\/graph:/, ''), app: key.app, route: '/graph', req,
+        client_ip: String(req.clientIp || req.ip || (req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '') || null,
+        user_agent: req.headers['user-agent'] || null,
+        referer: req.headers.referer || req.headers.origin || null,
+        request: graphRequest(req),
+    });
 }
 
 function middleware() {

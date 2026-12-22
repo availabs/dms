@@ -18,6 +18,19 @@
  *  - The mail carries route templates, app names, host names and scrubbed error messages: no stacks, no user ids.
  *
  * The server being down can't be alerted from inside it: the external uptime monitor on /_dms/health (E7) covers that.
+ *
+ * E9 (observability-e9-ops-dashboard-round-2.md) adds:
+ *  - `slo:<app>`: an objective (slo.js) burning its error budget, on the SRE workbook's pairs (1 h and 5 min over 14.4,
+ *    or 6 h and 30 min over 6); with at least DMS_ALERT_MIN_REQUESTS requests in the hour.
+ *  - `failed_logins`: more than DMS_ALERT_FAILED_LOGINS (30) failed sign-ins in the 5 minutes (security.js), with the
+ *    busiest addresses; `task_queue:<db>`: a DAMA task waiting longer than DMS_ALERT_TASK_QUEUED (30m).
+ *  - Events: `task_stuck:<db>:<id>` (running longer than DMS_ALERT_TASK_STUCK, 6h), `task_failed:<db>:<id>` (folded
+ *    like new errors past 10), `schedule_missed:<db>:<id>:<due>` (DMS_ALERT_SCHEDULE_LATE, 15m) (damaTasks.js).
+ *  - Silences: `silence:<key>` in job_state until a time; a silenced alert's changes are still recorded, not emailed.
+ *    Acknowledgement: the person and time on the alert's state, until it resolves or fires again.
+ *  - History: every change (firing, resolved, new; silenced or not) appended to `alert_events` (kept a year).
+ *  - What to do: one line per kind of alert (RUNBOOK), in the email and on the Ops page; DMS_ALERT_RUNBOOK_URL, when
+ *    set, is linked after it.
  */
 
 const os = require('os');
@@ -39,6 +52,30 @@ const LATENCY_KINDS = new Set(['api', 'graph', 'sync', 'ssr']);
 const MAX_NEW_ERRORS = 10;
 const TOP = 5;
 
+T.defineTable('alert_events', {
+    kind: 'append',
+    columns: ['key', 'change', 'title', { name: 'silenced', type: 'int' }],
+    retention: { raw: '365d' },
+});
+
+// What to do first, by kind of alert: the key up to its first ':'. Shown in the email and on the Ops page.
+const RUNBOOK = {
+    error_rate: 'Open Ops → What is breaking? for the error groups in the window; a new group after a release points at the deploy (Ops → the release markers). Roll back if the release is the cause.',
+    latency: 'Ops → Where is the time going?: the routes by total time and the slow queries. A slow query shape is in Database queries; a busy pool shows as DB pool waits.',
+    loop: 'The event loop is blocked: a long synchronous job (a big JSON parse, a sync file read, a large export). Ops → Processes names the process; its slow routes are in Routes. Restart it if it stays blocked.',
+    heap: 'Memory near the limit: a restart frees it, but find the growth first (Processes, over 7 days). Raise --max-old-space-size only if the load grew, not if memory only climbs.',
+    pool: 'Requests wait for a database connection: look for long queries holding them (Database queries, as Postgres sees them) before raising the pool size.',
+    restart: 'The process stopped without a clean shutdown: check the host log for an out-of-memory kill or a crash around that time, and Ops → What is breaking? for uncaught errors.',
+    new_error: 'A new error group: open it in Ops → What is breaking? for its stack and the route; it is new since this release if the release markers show a deploy just before.',
+    slo: 'An objective is spending its error budget fast: Ops → Objectives shows which, then What is breaking? (5xx) or Where is the time going? (slow). A fast burn is worth action now; a slow one, today.',
+    failed_logins: 'Many failed sign-ins: Ops → Sign-in security lists the addresses. The lockout already stops each address and account after 5 tries; block an address that keeps going at the firewall.',
+    task_queue: 'A DAMA task has waited too long to start: is a worker host running (Ops → Background jobs, running now)? A task stuck running holds its place.',
+    task_stuck: 'A DAMA task has run far longer than usual: check its log in the DataManager task view; cancel it if its worker is gone.',
+    task_failed: 'A DAMA task failed: its error is in the DataManager task view; a scheduled one runs again at its next time.',
+    schedule_missed: 'A schedule did not fire: the scheduler runs in the DAMA host process; check it is up and the schedule is enabled.',
+};
+const runbookOf = (key) => RUNBOOK[String(key).split(':')[0]] || null;
+
 const iso = (ms) => new Date(ms).toISOString();
 const toMs = (v) => (v instanceof Date ? v.getTime() : typeof v === 'number' ? v : Date.parse(v));
 const round = (v, d = 2) => (v === null || v === undefined ? null : Math.round(v * 10 ** d) / 10 ** d);
@@ -55,7 +92,7 @@ function configure(env = process.env) {
     cfg = {
         off: String(env.DMS_ALERTS || 'on').toLowerCase() === 'off' || String(env.DMS_TELEMETRY || 'on').toLowerCase() === 'off',
         emails: String(env.DMS_ALERT_EMAILS || '').split(',').map(s => s.trim()).filter(s => /^[^\s@]+@[^\s@]+$/.test(s)),
-        name: env.DMS_ALERT_NAME || os.hostname(),
+        name: env.DMS_ALERT_NAME || env.DMS_SERVER_NAME || os.hostname(),
         errorRate: num(env.DMS_ALERT_ERROR_RATE, 0.05),
         minRequests: num(env.DMS_ALERT_MIN_REQUESTS, 50),
         p99Ms: num(env.DMS_ALERT_P99_MS, 5000),
@@ -65,6 +102,8 @@ function configure(env = process.env) {
         cooldownMs,
         maxPerHour: Math.max(1, num(env.DMS_ALERT_MAX_PER_HOUR, 12)),
         restarts: ['all', 'off', 'unclean'].includes(restarts) ? restarts : 'unclean',
+        failedLogins: num(env.DMS_ALERT_FAILED_LOGINS, 30),
+        runbookUrl: /^https?:\/\//.test(env.DMS_ALERT_RUNBOOK_URL || '') ? env.DMS_ALERT_RUNBOOK_URL : null,
     };
     return cfg;
 }
@@ -76,6 +115,12 @@ let mailer = {
     send: (to, subject, text, html) => require('../auth/utils/email').sendEmail(to, subject, text, html),
 };
 const enabled = () => !cfg.off && cfg.emails.length > 0 && mailer.configured();
+
+// The auth database (failed sign-ins) and the DAMA databases (tasks). Tests replace them.
+let sources = {
+    authDb: () => require('../db').getDb(process.env.DMS_AUTH_DB_ENV || 'auth-sqlite'),
+    damaDbs: null,
+};
 
 // ── job_state ──────────────────────────────────────────────────────────────────────────────────────
 const stateTable = (db) => T.tableOf(db, 'job_state');
@@ -162,6 +207,70 @@ async function conditions(db, from, to, now) {
             detail: [],
         });
     }
+
+    // E9: objectives burning their budget
+    const slo = require('./slo');
+    for (const b of await slo.burns(db, await slo.list(db), { now })) {
+        const enough = b.requests_1h >= cfg.minRequests;
+        const which = b.fast ? 'fast' : 'slow';
+        out.push({
+            key: `slo:${b.app}`, firing: enough && (b.fast || b.slow), value: b.burn_1h,
+            title: `Objective ${b.app === '*' ? 'for every app' : b.app}: error budget burning ${which} (${b.burn_1h}× over 1 h, ${b.burn_6h}× over 6 h; target ${b.target * 100}% within ${b.latency_ms} ms)`,
+            detail: [`${b.bad_1h} of ${b.requests_1h} requests in the last hour were server errors or slower than ${b.latency_ms} ms`],
+        });
+    }
+    // E9: failed sign-ins (the auth database; no condition when it can't be read)
+    try {
+        const sec = await require('./security').recent(sources.authDb(), { minutes: WINDOW_MIN, now: to });
+        out.push({
+            key: 'failed_logins', firing: sec.failed > cfg.failedLogins, value: sec.failed,
+            title: `Failed sign-ins: ${sec.failed} in ${WINDOW_MIN} minutes from ${sec.addresses} address${sec.addresses === 1 ? '' : 'es'}, ${sec.accounts} account${sec.accounts === 1 ? '' : 's'} tried (threshold ${cfg.failedLogins})`,
+            detail: sec.top_addresses.slice(0, TOP).map(a => `${a.failed} from ${a.ip} (${a.accounts} account${a.accounts === 1 ? '' : 's'}; ${Object.entries(a.reasons).map(([k, v]) => `${k} ${v}`).join(', ')})`),
+        });
+    } catch (e) { /* no auth database to read */ }
+    // E9: a DAMA queue that isn't moving
+    for (const d of (await damaRead(from, to, now)).databases) {
+        if (d.error) continue;
+        const limit = require('./damaTasks').limits().queuedMs;
+        out.push({
+            key: `task_queue:${d.env}`, firing: d.oldest_queued_s !== null && d.oldest_queued_s * 1000 > limit, value: d.oldest_queued_s,
+            title: `DAMA tasks waiting on ${d.env}: ${d.queued} queued, the oldest for ${Math.round((d.oldest_queued_s || 0) / 60)} min (threshold ${Math.round(limit / 60000)} min); ${d.running} running`,
+            detail: [],
+        });
+    }
+    return out;
+}
+
+// One read of the DAMA databases per tick, shared by the queue condition and the task events.
+let damaCache = null;
+async function damaRead(from, to, now) {
+    if (damaCache && damaCache.at === to) return damaCache.value;
+    const value = await require('./damaTasks').report({ from, to, now, dbs: sources.damaDbs });
+    damaCache = { at: to, value };
+    return value;
+}
+
+/** E9: DAMA tasks stuck or failed in the window, schedules that didn't fire: [{ key, title, detail }]. */
+async function taskEvents(from, to, now) {
+    const out = [];
+    for (const d of (await damaRead(from, to, now)).databases) {
+        if (d.error) continue;
+        for (const s of d.stuck) out.push({
+            key: `task_stuck:${d.env}:${s.task_id}`,
+            title: `DAMA task ${s.task_id} on ${d.env} running for ${Math.round(s.running_s / 3600)} h: ${s.worker_path}`,
+            detail: [`host ${s.host}${s.source_id === null ? '' : `, source ${s.source_id}`}`],
+        });
+        for (const f of d.failures) out.push({
+            key: `task_failed:${d.env}:${f.task_id}`,
+            title: `DAMA task ${f.task_id} on ${d.env} failed: ${f.worker_path}${f.scheduled ? ' (scheduled)' : ''}`,
+            detail: [f.error || '(no error message)'].concat(f.source_id === null ? [] : [`source ${f.source_id}`]),
+        });
+        for (const m of d.missed) out.push({
+            key: `schedule_missed:${d.env}:${m.schedule_id}:${m.due.slice(0, 16)}`,
+            title: `Schedule ${m.schedule_id} on ${d.env} didn't fire: ${m.worker_path} (${m.cron}), due ${Math.round(m.late_s / 60)} min ago`,
+            detail: m.source_id === null ? [] : [`source ${m.source_id}`],
+        });
+    }
     return out;
 }
 
@@ -238,9 +347,12 @@ function compose(notes, window) {
     for (const n of notes) {
         lines.push(`${label[n.change]}  ${n.title}`);
         for (const d of n.detail || []) lines.push(`    ${d}`);
+        const what = n.change !== 'resolved' && runbookOf(n.key);
+        if (what) lines.push(`    What to do: ${what}`);
         lines.push('');
     }
-    lines.push('Details: GET /dms-admin/_telemetry/health (all-sites). Thresholds: DMS_ALERT_* (documentation/dms-server-env.md).');
+    lines.push('Details: the admin\'s Ops page, or GET /dms-admin/_telemetry/health (all-sites). Thresholds: DMS_ALERT_* (documentation/dms-server-env.md).');
+    if (cfg.runbookUrl) lines.push(`Runbook: ${cfg.runbookUrl}`);
     const text = lines.join('\n');
     const esc = (s) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     return { subject, text, html: `<pre style="font: 13px/1.4 monospace">${esc(text)}</pre>` };
@@ -294,15 +406,17 @@ function evaluate({ db = null, now = Date.now(), owner = `${T.HOST}:${T.PID}`, d
             // a condition no longer reported (its process went away, traffic stopped): resolved
             for (const [name, s] of states) {
                 const key = name.slice('alert:'.length);
-                if (!s.value || !s.value.firing || evaluated.has(key) || /^(restart|new_error):/.test(key)) continue;
+                if (!s.value || !s.value.firing || evaluated.has(key) || /^(restart|new_error|task_stuck|task_failed|schedule_missed):/.test(key)) continue;
                 if (!s.value.held) notes.push({ change: 'resolved', key, title: `${key}: no longer reported`, detail: [] });
                 writes.push([name, { ...s.value, firing: false, held: false, resolved_at: now }]);
             }
-            const events = [...await restarts(db, from, to), ...await newErrors(db, from, to, now)]
+            const events = [...await restarts(db, from, to), ...await newErrors(db, from, to, now), ...await taskEvents(from, to, now)]
                 .filter(e => !states.has(`alert:${e.key}`));
+            const failedTasks = events.filter(e => e.key.startsWith('task_failed:'));
             const errorEvents = events.filter(e => e.key.startsWith('new_error:'));
             for (const e of events) {
-                if (e.key.startsWith('new_error:') && errorEvents.indexOf(e) >= MAX_NEW_ERRORS) {
+                if ((e.key.startsWith('new_error:') && errorEvents.indexOf(e) >= MAX_NEW_ERRORS)
+                    || (e.key.startsWith('task_failed:') && failedTasks.indexOf(e) >= MAX_NEW_ERRORS)) {
                     writes.push([`alert:${e.key}`, { event: true, at: now, folded: true, title: e.title }]);
                     continue;
                 }
@@ -312,22 +426,33 @@ function evaluate({ db = null, now = Date.now(), owner = `${T.HOST}:${T.PID}`, d
             if (errorEvents.length > MAX_NEW_ERRORS) {
                 notes.push({ change: 'event', key: 'new_error:more', title: `…and ${errorEvents.length - MAX_NEW_ERRORS} more new error groups`, detail: [] });
             }
-            summary.notes = notes;
+            if (failedTasks.length > MAX_NEW_ERRORS) {
+                notes.push({ change: 'event', key: 'task_failed:more', title: `…and ${failedTasks.length - MAX_NEW_ERRORS} more failed DAMA tasks`, detail: [] });
+            }
+            // silenced alerts: recorded in the history and their state, never emailed
+            const silences = await activeSilences(db, now);
+            const silencedNote = (n) => silences.has(n.key);
+            summary.silenced = notes.filter(silencedNote).map(n => n.key);
+            const history = notes.map(n => ({ key: n.key, change: n.change, title: n.title, silenced: silencedNote(n) ? 1 : 0 }));
+            summary.notes = notes.filter(n => !silencedNote(n));
+            if (!dryRun && !summary.notes.length) for (const h of history) T.append('alert_events', h);
 
-            if (notes.length && !dryRun) {
+            if (summary.notes.length && !dryRun) {
                 if (!enabled()) { summary.error = 'alerts off: no DMS_ALERT_EMAILS, no SMTP, or DMS_ALERTS=off'; return summary; }
                 const sentLog = ((await readStates(db, 'alerts:sent')).get('alerts:sent')?.value || []).filter(t => now - t < HOUR);
                 if (sentLog.length >= cfg.maxPerHour) { summary.error = `hourly cap (${cfg.maxPerHour}) reached; waiting`; return summary; }
-                const mail = compose(notes, summary);
+                const mail = compose(summary.notes, summary);
                 const ok = await mailer.send(cfg.emails.join(', '), mail.subject, mail.text, mail.html);
                 if (!ok) { summary.error = 'send failed; retried next tick'; return summary; }
                 summary.sent = true;
                 await setState(db, 'alerts:sent', [...sentLog, now], now);
+                for (const h of history) T.append('alert_events', h);
             }
             if (dryRun) return summary;
             for (const [name, value] of writes) await setState(db, name, value, now);
             // events and stop markers are kept a week, then dropped
-            await db.query(`DELETE FROM ${stateTable(db)} WHERE (name LIKE 'alert:restart:%' OR name LIKE 'alert:new_error:%' OR name LIKE 'stopped:%') AND updated_at < $1`,
+            await db.query(`DELETE FROM ${stateTable(db)} WHERE (name LIKE 'alert:restart:%' OR name LIKE 'alert:new_error:%' OR name LIKE 'stopped:%'
+                OR name LIKE 'alert:task_stuck:%' OR name LIKE 'alert:task_failed:%' OR name LIKE 'alert:schedule_missed:%') AND updated_at < $1`,
                 [iso(now - EVENT_KEEP_MS)]);
         } catch (e) {
             summary.error = e.message;
@@ -361,15 +486,68 @@ async function sendTest() {
     return { sent: !!ok, recipients: cfg.emails.length, error: ok ? null : 'SMTP refused or failed (see the server log)' };
 }
 
+/** Silences in force: Map key → { until, by }. */
+async function activeSilences(db, now = Date.now()) {
+    const out = new Map();
+    for (const [name, s] of await readStates(db, 'silence:')) {
+        if (s.value && +s.value.until > now) out.set(name.slice('silence:'.length), s.value);
+    }
+    return out;
+}
+
+const KEY_RE = /^[A-Za-z0-9_.:*@/ -]{1,300}$/;
+/** Silence an alert key for `minutes` (1 min to 7 days); 0 lifts it. */
+async function silence(db, { key, minutes, by = null, now = Date.now() } = {}) {
+    if (typeof key !== 'string' || !KEY_RE.test(key)) return { error: 'key must be an alert key' };
+    const m = +minutes;
+    if (!Number.isFinite(m) || m < 0 || m > 7 * 24 * 60) return { error: 'minutes must be between 0 and 10080 (7 days)' };
+    await T.ensureTables(db);
+    if (m === 0) {
+        await db.query(`DELETE FROM ${stateTable(db)} WHERE name = $1`, [`silence:${key}`]);
+        return { ok: true, key, until: null };
+    }
+    const until = now + m * MINUTE;
+    await setState(db, `silence:${key}`, { until, by }, now);
+    // an expired silence is cleaned by the next silence call: they are few
+    await db.query(`DELETE FROM ${stateTable(db)} WHERE name LIKE 'silence:%' AND updated_at < $1`, [iso(now - 8 * DAY)]);
+    return { ok: true, key, until: iso(until) };
+}
+
+/** Acknowledge a firing alert: the person and the time, kept until it resolves or fires again. */
+async function ack(db, { key, by = null, now = Date.now() } = {}) {
+    if (typeof key !== 'string' || !KEY_RE.test(key)) return { error: 'key must be an alert key' };
+    await T.ensureTables(db);
+    const s = (await readStates(db, `alert:${key}`)).get(`alert:${key}`);
+    if (!s || !s.value || !s.value.firing) return { error: 'that alert is not firing' };
+    await setState(db, `alert:${key}`, { ...s.value, acked_by: by, acked_at: now }, now);
+    return { ok: true, key };
+}
+
+/** The alerts' history in a window, newest first. */
+async function history(db, { from, to, limit = 200 } = {}) {
+    await T.ensureTables(db);
+    const { rows } = await db.query(
+        `SELECT ts, key, change, title, silenced FROM ${T.tableOf(db, 'alert_events')} WHERE ts >= $1 AND ts < $2 ORDER BY ts DESC LIMIT ${Math.max(1, Math.min(1000, +limit || 200))}`,
+        [iso(from), iso(to)]);
+    return rows.map(r => ({ at: iso(toMs(r.ts)), key: r.key, change: r.change, title: r.title, silenced: !!+r.silenced }));
+}
+
 /** Settings, the last tick and every alert's state, for the route. */
-async function status(db) {
+async function status(db, now = Date.now()) {
     const states = await readStates(db, 'alert:');
+    const silences = await activeSilences(db, now);
     return {
         enabled: enabled(), recipients: cfg.emails.length, name: cfg.name, restarts: cfg.restarts,
         thresholds: { errorRate: cfg.errorRate, minRequests: cfg.minRequests, p99Ms: cfg.p99Ms, loopMs: cfg.loopMs,
-            heapPct: cfg.heapPct, poolWaitingPct: cfg.poolWaitingPct },
+            heapPct: cfg.heapPct, poolWaitingPct: cfg.poolWaitingPct, failedLogins: cfg.failedLogins },
+        runbookUrl: cfg.runbookUrl,
+        silences: [...silences].map(([key, v]) => ({ key, until: iso(+v.until), by: v.by || null })),
         cooldownMs: cfg.cooldownMs, maxPerHour: cfg.maxPerHour, lastRun,
-        alerts: [...states].map(([name, s]) => ({ key: name.slice('alert:'.length), ...s.value, updated: iso(s.updated) })),
+        alerts: [...states].map(([name, s]) => {
+            const key = name.slice('alert:'.length);
+            const sil = silences.get(key);
+            return { key, ...s.value, updated: iso(s.updated), runbook: runbookOf(key), silenced_until: sil ? iso(+sil.until) : null };
+        }),
     };
 }
 
@@ -398,11 +576,14 @@ function stop() {
 }
 
 // tests
-function _reset({ env = null, mail = null } = {}) {
+function _reset({ env = null, mail = null, authDb = undefined, damaDbs = undefined } = {}) {
     stop();
     configure(env || process.env);
-    running = null; lastRun = null;
+    running = null; lastRun = null; damaCache = null;
     if (mail) mailer = mail;
+    if (authDb !== undefined) sources.authDb = typeof authDb === 'function' ? authDb : () => { if (!authDb) throw new Error('no auth db'); return authDb; };
+    if (damaDbs !== undefined) sources.damaDbs = damaDbs;
 }
 
-module.exports = { evaluate, markStopped, sendTest, status, start, stop, configure, compose, lastRun: () => lastRun, _reset };
+module.exports = { evaluate, markStopped, sendTest, status, silence, ack, history, activeSilences, start, stop, configure, compose, RUNBOOK,
+    lastRun: () => lastRun, _reset };

@@ -164,8 +164,8 @@ What makes a page or a route expensive, by statement, Falcor route and sync call
 (`planning/tasks/current/observability-e3-inefficiencies.md`).
 
 **`db_metrics`** (`telemetry/db.js`): every statement run through a DMS or DAMA adapter, keyed by `db` (the
-config name), `fingerprint` and `op` (SELECT / INSERT / UPDATE / DELETE / DDL / OTHER; a CTE that writes counts as
-its write), with `calls`, `errors`, `rows`, `total_ms`, `slow` and a `duration` histogram. `db/index.js getDb`
+config name), `fingerprint`, `op` (SELECT / INSERT / UPDATE / DELETE / DDL / OTHER; a CTE that writes counts as
+its write) and `caller` (below), with `calls`, `errors`, `rows`, `total_ms`, `slow` and a `duration` histogram. `db/index.js getDb`
 instruments each adapter once: SQLite's `_execute` (the adapter and a transaction both end there), Postgres
 `query`, `promise` and a transaction handle's `query`. A **fingerprint** is the statement with comments, string
 and number literals and `$N` parameters made `?`, `IN (…)` / `ARRAY[…]` / `VALUES` lists collapsed to one, a
@@ -175,12 +175,26 @@ Fingerprints are cached by statement text (5,000, oldest out). Telemetry's own s
 writer, its table setup and the jobs run inside `db.quiet()`, and a statement naming a `telemetry.` /
 `telemetry_` table is skipped.
 
+**Caller** (`callerOf`, since 2026-12-21): the code that ran the statement, so a query shape traces to its source:
+- inside a Falcor route, `falcor <method> <route pattern>` (`telemetry/falcor.js` runs each route in
+  `db.withCaller`, so a statement after an `await` keeps it, while still counting for the request);
+- elsewhere in a request, the route template as `http_metrics` keys it; `/graph, outside a Falcor route` for a
+  /graph request's sign-in check and router setup (and a route whose work starts only when its Observable is
+  subscribed), `[before a route]` for other middleware;
+- outside any request, `[background] <dir/file.js>:<function>`: the first stack frame outside the database layer,
+  telemetry and `node_modules` (`?` for an anonymous function). One stack read per such statement, about 15 µs
+  (`bench:telemetry-db`'s background line); a request's statements read none.
+
+Rows from before then have no caller, and the Ops page says "not recorded". The Ops page's Database queries row
+opens on its callers (`health?section=callers&fingerprint=…[&db=]`: calls, mean, p95, slow and total time per
+caller, by total time) and its slowest samples (`section=slow&fingerprint=…`).
+
 **Per request**: `http_metrics` gains `db_queries`, `db_ms` and a `db_queries` histogram (its `_max` is the worst
 request in the minute). Statements are counted through the request's AsyncLocalStorage context, so concurrent
 requests keep their own counts; work outside a request (jobs, workers, startup) counts in `db_metrics` only.
 
 **`slow_queries`** (append): a statement over `DMS_TELEMETRY_SLOW_MS` (500) with its fingerprint, `ms`, `rows`
-and, inside a request, `app`, `kind` and `route`; at most `DMS_TELEMETRY_SLOW_MAX` (100) per process a minute.
+and `caller`, and, inside a request, `app`, `kind` and `route`; at most `DMS_TELEMETRY_SLOW_MAX` (100) per process a minute.
 `db_metrics.slow` counts all of them, so `slow` − samples is what the cap dropped.
 
 **`falcor_metrics`** (`telemetry/falcor.js`): each route definition's `get` / `set` / `call`, wrapped once before
@@ -231,13 +245,18 @@ and the Falcor router are skipped.
 **`error_samples`** (append, 90 d): at most one per fingerprint per process a minute: `type`, `message` (≤ 500
 characters) and `stack` (≤ 30 frames, ≤ 4 KB), both **scrubbed** (emails, JWTs and bearer tokens, URL query values,
 digit runs of 6+ replaced), `route` (the template or Falcor pattern, never a raw URL) and `user_id` (blanked by
-`DMS_TELEMETRY_USER_IDS=off`).
+`DMS_TELEMETRY_USER_IDS=off`). A `graph` sample also keeps who sent the request and what it asked for: `client_ip`
+(`::ffff:` dropped), `user_agent` (≤ 300), `referer` (the Referer or Origin, without its query string) and `request`
+(the Falcor method and its `paths`, or a call's `callPath` without its arguments, ≤ 2,000 characters, emails and
+tokens out but ids kept; a request whose paths didn't parse is kept as sent). These four are empty for every other
+source.
 
 | `source` | `kind` | Recorded by |
 |---|---|---|
 | `server` | `uncaughtException`, `unhandledRejection` | `utils/process-safety.js`'s `onFault` hook (the process stays up as before) |
 | `falcor` | the method (`get`, `set`, `call`) | E3's route wrapper (`telemetry/falcor.js`), keyed by route pattern. A failed route answers 200 with a `$error` value, so E2's 5xx counts never see it. A `$error` a route *returns* on purpose isn't recorded |
 | `express` | `route`, or `ssr` for a server render | the error middleware mounted last in `src/index.js` (`next(err)`); an error with a 4xx status (a malformed body, a refusal) is the client's and isn't recorded |
+| `graph` | the method (`get`, `set`, `call`, `unknown`) | `telemetry/http.js`, for a `/graph` request answered with a 5xx: falcor-express's own failures (no method, paths that aren't JSON, a data source that couldn't be made) and an observable that errored. The message is the reason falcor-express answered with (`req.telemetryGraphError`), so each reason is one group; the stack is empty. A route's own throw is also its `falcor` group, with the stack |
 | `client` | `onerror`, `rejection`, `render`, `route` | the page tracker (`public/analytics.js`): uncaught errors and unhandled rejections, and React Router's render / loader / action errors, which DmsSite passes it (`RouterProvider onError`; a 4xx response a loader throws on purpose is left out). Sent with the next batch to the analytics collector, which calls `recordClient` |
 
 `release` is `DMS_RELEASE`, else the server's version plus `git rev-parse --short HEAD` when the checkout has one.
@@ -334,6 +353,51 @@ empty, SMTP isn't configured, or `DMS_ALERTS=off`; the start log says which.
 - `GET /dms-admin/_telemetry/alerts` (settings, last tick, each alert's state with its `title`, the line the mail
   said) and `POST /dms-admin/_telemetry/alerts/test` (one test mail to the list), both `all-sites`.
 
+## Ops round 2 (E9)
+
+`planning/tasks/current/observability-e9-ops-round-2.md`. All routes `all-sites`, under `/dms-admin/_telemetry/`.
+
+- **Releases** (`telemetry/releases.js`): each process notes its start 5 s after boot (`job_state`
+  `start:<host>:<started_ms>`, release and pid, kept a year). `GET releases` lists the starts in the window, each a
+  new release or a restart of the same one, with the hour before and after (requests, 5xx, p95). The Ops charts
+  draw them as markers (▲ a new release). A start is compared with the last one of the same server name
+  (`DMS_SERVER_NAME`, else `DMS_ALERT_NAME`, else the host name), never the host: each deploy's container has a new
+  host name. `deploy/hub_deploy.sh` passes the hub's name and `DMS_RELEASE=<template commit>+<dms commit>`.
+- **Objectives** (`telemetry/slo.js`): per app or `*`, "target share of requests succeed within latency_ms" over 30
+  days. A bad request is a 5xx or slower than the limit (from the duration histogram; the limit must be one of its
+  bounds ≥ 250 ms), never more than the row's requests; `api` / `graph` / `sync` / `ssr` only. Burn rate = bad
+  share / allowed share over 5 m, 30 m, 1 h, 6 h; the alert `slo:<app>` fires when 1 h and 5 m are both > 14.4, or
+  6 h and 30 m both > 6 (the SRE workbook's pairs). `GET slo`, `POST slo` {app, target, latency_ms}, `POST slo/remove`.
+  E8's static `error_rate` / `latency` stay as a backstop.
+- **Background jobs** (`telemetry/damaTasks.js`): read live from every DAMA config's `data_manager.tasks` and
+  `task_schedules` (nothing recorded): queued, running, oldest waiting, stuck (> `DMS_ALERT_TASK_STUCK`), done /
+  failed in the window by worker (median, longest), the last 10 failures, late schedules. Ages are the database's
+  own clock. Alerts: `task_queue:<env>` (condition), `task_stuck:` / `task_failed:` / `schedule_missed:` (events,
+  once each). `GET jobs`.
+- **Sign-in security** (`telemetry/security.js`): the auth database's `failed_logins`, by reason and bucket, the
+  busiest addresses with their reasons, "accounts under attack" (the accounts tried most that exist in `users`;
+  anything else typed in the email box is only counted, since people type a password there by mistake), whether the
+  lockout holds each address / account now (its own rule, mirrored), sign-ins. Alert `failed_logins` over
+  `DMS_ALERT_FAILED_LOGINS` in 5 minutes. `GET security`; `GET security/attempts?ip=|account=` lists one address's
+  or one real account's failures, newest first (200 at most; an unknown account is refused, and in an address's
+  list shows as null).
+- **Page speed** (`telemetry/vitals.js`, table `web_vitals`): `public/analytics.js` watches LCP, INP, CLS and TTFB
+  with buffered `PerformanceObserver`s (no polling, no library) and sends them once, with the page-hidden beacon;
+  the collector applies the error drops (crawlers, dev hosts, foreign hosts) and 60 a minute per IP. A value the
+  browser didn't measure is not stored. Pages fold ids like E2's routes; devices `mobile` / `desktop`. `GET vitals`:
+  p75 with Google's verdicts, overall, per page, per device.
+- **Capacity** (`telemetry/capacity.js`, append table `capacity_daily`, 400 days): database sizes (Postgres
+  `pg_database_size` and the 10 largest tables, the telemetry schema; SQLite file + WAL), each physical database once,
+  and the server's disk (`statfs` of its working folder). Snapshot once a day by the jobs; `GET capacity` measures
+  now (the Ops page asks on opening and on "Measure again", not each minute), with growth a day and days until the
+  disk is full.
+- **Alert actions**: `POST alerts/ack` {key} ("I'm on it", firing alerts only), `POST alerts/silence` {key, minutes}
+  (0 unsilences): a silenced alert is still evaluated and recorded, not mailed. `GET alerts/history`: every
+  change, from the append table `alert_events`. Each condition carries "What to do" lines (`RUNBOOK`) in the mail and
+  on the page, plus `DMS_ALERT_RUNBOOK_URL`.
+- The health route gains `section=samples` (error samples in a window), which the Ops page's "What happened" card
+  shows when narrowed to 3 hours or less, beside the slow queries.
+
 ## The Ops page (E6)
 
 The admin pattern's **Ops** entry (`patterns/admin/pages/ops.jsx`; `planning/tasks/current/observability-e6-ops-page.md`)
@@ -347,7 +411,7 @@ but the alert test mail.
 `DMS_TELEMETRY`, `DMS_TELEMETRY_USER_IDS`, `DMS_TELEMETRY_MAX_KEYS`, `DMS_TELEMETRY_MAX_APPEND`,
 `DMS_TELEMETRY_FLUSH_MS`, `DMS_TELEMETRY_HTTP`, `DMS_TELEMETRY_PROCESS`, `DMS_TELEMETRY_DB`,
 `DMS_TELEMETRY_SLOW_MS`, `DMS_TELEMETRY_SLOW_MAX`, `DMS_TELEMETRY_FALCOR`, `DMS_LOG_GRAPH`, `DMS_TELEMETRY_ERRORS`,
-`DMS_RELEASE`, E5's `DMS_TELEMETRY_USAGE`, `DMS_TELEMETRY_USER_ID_DAYS`, and E8's `DMS_ALERTS`, `DMS_ALERT_*`:
+`DMS_RELEASE`, E5's `DMS_TELEMETRY_USAGE`, `DMS_TELEMETRY_USER_ID_DAYS`, and E8's and E9's `DMS_ALERTS`, `DMS_ALERT_*`:
 `documentation/dms-server-env.md`.
 
 **An `int` measure is rounded when written**: Postgres stores it as `BIGINT`, and one fraction would fail the whole
@@ -360,5 +424,6 @@ Server health: `npm run test:telemetry-http` (in `npm test`), `npm run test:pg:t
 `npm run bench:telemetry-http`. Inefficiencies: `npm run test:telemetry-db` (in `npm test`),
 `npm run test:pg:telemetry-db`, `npm run bench:telemetry-db`. Errors: `npm run test:telemetry-errors` (in `npm test`),
 `npm run test:pg:telemetry-errors`. Alerts: `npm run test:telemetry-alerts` (in `npm test`),
-`npm run test:pg:telemetry-alerts`. Product events: `npm run test:telemetry-usage` (in `npm test`),
+`npm run test:pg:telemetry-alerts`. Ops round 2 (E9): `npm run test:telemetry-ops` (in `npm test`),
+`npm run test:pg:telemetry-ops`. Product events: `npm run test:telemetry-usage` (in `npm test`),
 `npm run test:pg:telemetry-usage`.

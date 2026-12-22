@@ -484,7 +484,8 @@ const getMenuItems = (baseUrl, authPath, user, { app, authPermissions, isMultiTe
       name: "Ops",
       path: `${baseUrl}/ops`,
       icon: 'Zap',
-      subMenus: [['Servers', 'servers'], ['Where time goes', 'time'], ['Errors', 'errors'], ['People per app', 'users'], ['Telemetry', 'writer']]
+      subMenus: [['Objectives', 'objectives'], ['Servers', 'servers'], ['Where time goes', 'time'], ['Errors', 'errors'], ['Background jobs', 'jobs'],
+        ['Sign-in security', 'security'], ['Page speed', 'speed'], ['Capacity', 'capacity'], ['People per app', 'users'], ['Telemetry', 'writer']]
         .map(([name, id]) => ({ name, path: `${baseUrl}/ops#${id}` })),
     }] : []),
     // {

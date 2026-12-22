@@ -55,6 +55,8 @@ const fail = (res, e) => res.status(e.status || 500).json({ error: e.message });
 const limiter = collect.createRateLimiter({ max: parseInt(process.env.DMS_ANALYTICS_RATE_PER_MIN, 10) || 120 });
 // browser errors (E4) have their own, smaller budget per IP: a page in an error loop sends 10 at most, but many tabs can
 const errorLimiter = collect.createRateLimiter({ max: 30 });
+// Core Web Vitals (E9): one set per page load
+const vitalsLimiter = collect.createRateLimiter({ max: 60 });
 
 function clientIp(req) {
   return collect.normalizeIp(req.ip || (req.socket && req.socket.remoteAddress));
@@ -70,9 +72,9 @@ function originHost(req) {
 async function collectEvents(req) {
   let payload;
   try { payload = collect.parseBody(req.body); } catch (e) { return { status: 400, body: { ok: false, error: e.message } }; }
-  const { app, type, events, errors } = payload;
+  const { app, type, events, errors, vitals } = payload;
   const drop = (reason) => ({ status: 202, body: { ok: false, inserted: 0, dropped: events.length, ...(errors.length ? { errors: 0 } : {}), reason } });
-  if (!events.length && !errors.length) return { status: 200, body: { ok: true, inserted: 0, dropped: 0 } };
+  if (!events.length && !errors.length && !vitals) return { status: 200, body: { ok: true, inserted: 0, dropped: 0 } };
   if (!APP_NAME.test(app) || !TYPE_NAME.test(type)) return drop('app and type are required');
 
   const { siteId, types, settings } = await store.readSettings(app);
@@ -88,7 +90,8 @@ async function collectEvents(req) {
   const userAgent = req.get('user-agent') || '';
   const fromOrigin = originHost(req);
   const recordedErrors = errors.length ? await collectErrors(payload, { app, ip, userAgent, fromOrigin, settings }) : 0;
-  const withErrors = (body) => (errors.length ? { ...body, errors: recordedErrors } : body);
+  const recordedVitals = vitals ? await collectVitals(payload, { app, ip, userAgent, fromOrigin, settings }) : false;
+  const withErrors = (body) => ({ ...body, ...(errors.length ? { errors: recordedErrors } : {}), ...(vitals ? { vitals: recordedVitals } : {}) });
   if (!events.length) return { status: 200, body: withErrors({ ok: true, inserted: 0, dropped: 0 }) };
   const newestChrome = await store.newestChromeFor(app);
   const now = new Date();
@@ -139,6 +142,23 @@ async function collectErrors({ errors, release }, { app, ip, userAgent, fromOrig
     if (errorsModule.recordClient(e, { app, release, browser: major ? `${browser} ${major}` : browser })) recorded++;
   }
   return recorded;
+}
+
+/**
+ * One page load's Core Web Vitals (plat_observability E9) → telemetry/vitals.js; whether they were recorded. The same
+ * drops as browser errors, and at most 60 a minute from one IP (a page sends one set per load).
+ */
+async function collectVitals({ vitals }, { app, ip, userAgent, fromOrigin, settings }) {
+  if (collect.isBotAgent(userAgent)) return false;
+  const host = fromOrigin || String(vitals.host || '').toLowerCase();
+  if (!host) return false;
+  if (collect.isDevHost(host)) { if (!allowDevHosts()) return false; }
+  else {
+    const { belongs, known } = await hosts.hostBelongs(app, host, settings.allowed_hosts);
+    if (!belongs && known) return false;
+  }
+  if (!vitalsLimiter.allow(ip || 'unknown', 1)) return false;
+  return require('../../telemetry/vitals').record(vitals, { app, userAgent });
 }
 
 function registerAnalyticsCollector(app, { sitesDir } = {}) {
