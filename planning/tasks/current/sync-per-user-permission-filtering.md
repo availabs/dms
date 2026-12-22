@@ -1,8 +1,35 @@
 # Sync: bootstrap, delta, push and WebSocket apply no per-user permissions
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** next · **Created by:** shaunak.sangdod@gmail.com · **Edited by:** —
+**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** doing · **Created by:** shaunak.sangdod@gmail.com · **Edited by:** amuro@albany.edu
 
 **Project:** DMS library (`src/dms` submodule) · **Topics:** dms-server (sync), api (client sync)
+
+> **2026-12-22 — built, waiting on a commit and a deploy.** Sync reads, broadcasts and live-edit rooms now follow the
+> same grants as the Falcor reads and the saves.
+>
+> - **Server reads:** `/sync/bootstrap` and `/sync/delta` judge every row (`routes/auth` `readableItems`), always
+>   enforced. A section follows its page. With `stubs=1` a blocked page or pattern goes out as the stand-in Falcor
+>   serves (`routes/auth/noAccess.js`, one copy for both). Judging 20,000 rows took about 0.3 s.
+> - **Socket:** a client says who it is (`auth` message). A change's contents go only to who may read the row; everyone
+>   else gets a notice. Joining a room needs read, changing it needs what a save needs; a refusal is said.
+> - **Browser:** the local copy belongs to one identity and is fetched again when someone signs in or out; rows the
+>   server keeps back are removed; a grant change brings a full fetch. A page room that was refused, or never
+>   answered, is no longer used to save the page's section list.
+> - **CLI:** room sync sends its token and app.
+> - **Tests:** `tests/test-sync-access.js` (12, on SQLite and Postgres), `packages/dms/tests/syncAccess.test.js` (9).
+>
+> **Deploy order: sites first or together, then servers.** An older open tab on an updated server keeps working, but
+> after signing in without a reload it may miss pages it couldn't see before, until its site is updated.
+>
+> **Still open:**
+> - [ ] `DMS_SYNC_ROOMS=enforce` on each server, once every site runs the new client. It extends the room checks to
+>   older clients, whose page editor can't be told no and could save an empty section list. `unidentifiedRoomJoins` in the `[sync-stats]` line should stay at zero first.
+> - [x] A section shared by an open and a restricted page follows either one, whichever saved it last (2026-12-22, with
+>   [section-reads-follow-their-page.md](../completed/section-reads-follow-their-page.md)).
+> - [ ] Not tried in a real browser: signing in and out with a page open, on a sync-enabled site.
+> - The same rule for sections on the Falcor side is its own task:
+>   [section-reads-follow-their-page.md](../completed/section-reads-follow-their-page.md).
+> - Rooms of two apps whose rows share an id: [sync-rooms-cross-app-item-id-collision.md](./sync-rooms-cross-app-item-id-collision.md).
 
 > Found 2026-09-30 while implementing
 > [admin-granular-permissions.md](../completed/admin-granular-permissions.md), which widened the Falcor pattern read
@@ -47,10 +74,7 @@ origin, shared by every user of that browser. Logout (`auth/pages/authLogout.jsx
 
 ## How this causes problems
 
-1. **Restricted content can be read directly.** Anyone who can reach the server (any logged-in user
-   with `DMS_SYNC_AUTH=1`) can `curl /sync/bootstrap?app=<app>&pattern=<doc_type>` and get every page
-   of a restricted pattern, drafts and unpublished pages included. It works even on a site that doesn't
-   turn sync on in its client, because the endpoint is always mounted. Also exposed:
+1. **Restricted content could be read directly**, on any server, whether or not its site turns sync on. Also exposed:
    - each pattern's `authPermissions` (group names, user ids)
    - its `filters`, `config` (the fields the Falcor stub deliberately withholds) and its `dmsEnvId`
 2. **Restricted content persists in the browser.** With sync on, a user whose view is restricted still
@@ -104,37 +128,38 @@ Things a naive "filter rows in bootstrap/delta" would break:
 
 ### Phase 0 — Measure
 - [ ] List which deployments run with `VITE_DMS_SYNC=1` and which servers set `DMS_SYNC_AUTH=1`.
-- [ ] Reproduce on a scratch sqlite server (see memory `reference_local_browser_repro_setup`): a
-  restricted pattern and page, anonymous `curl /sync/bootstrap?app=…&pattern=…` returns both in full.
-  Keep it as a server test that must flip once Phase 1 lands.
+- [x] Reproduced on a scratch server, and kept as a test (2026-12-22).
 
 ### Phase 1 — Server read filtering
-- [ ] Extract the row-visibility logic from `dms.route.js` `dataByIdResponse` into a shared helper, e.g.
+- [x] Extract the row-visibility logic from `dms.route.js` `dataByIdResponse` into a shared helper, e.g.
   `canReadRow({ user, row, subdomain, patternAuthCache, controller })` → `'full' | 'stub' | 'hidden'`, used
   by both Falcor and sync.
-- [ ] `/sync/bootstrap` and `/sync/delta`: restricted pattern rows → the same stub fields; restricted
+- [x] `/sync/bootstrap` and `/sync/delta`: restricted pattern rows → the same stub fields; restricted
   pages and components → dropped. Resolve `user` from `req.availAuthContext` even when `DMS_SYNC_AUTH` is
   off.
-- [ ] Decide: does the subdomain come from a query param or the `Host` header? Falcor resolves
+- [x] Decide: does the subdomain come from a query param or the `Host` header? Falcor resolves
   subdomain-keyed grants per subdomain.
 
 ### Phase 2 — Client store per user
-- [ ] Namespace IndexedDB by user id (and `anon`), e.g. `dms-sync:<userId|anon>`.
-- [ ] On logout or user switch: close, then switch or delete the store, and clear pending mutations.
-- [ ] On login: bootstrap into the user's own store.
+
+(Done differently: one store, re-fetched on a change of identity, instead of one database per user.)
+
+- [x] Namespace IndexedDB by user id (and `anon`), e.g. `dms-sync:<userId|anon>`.
+- [x] On logout or user switch: close, then switch or delete the store, and clear pending mutations.
+- [x] On login: bootstrap into the user's own store.
 
 ### Phase 3 — Visibility changes
-- [ ] When a delta touches a pattern row's `authPermissions` or a page's, or when the user's groups
+- [x] When a delta touches a pattern row's `authPermissions` or a page's, or when the user's groups
   change (the token refreshes with different groups), re-bootstrap the affected scope.
-- [ ] Server-side removals: consider a `hidden` change type in delta, so revoked rows are deleted locally.
+- [x] Server-side removals: consider a `hidden` change type in delta, so revoked rows are deleted locally.
 
 ### Phase 4 — WebSocket
-- [ ] Authenticate the WS connection (token on connect or in `subscribe`).
-- [ ] Filter `change` broadcasts per client with the Phase 1 helper.
-- [ ] `join-room`: require read access to join, and edit access to relay `yjs-update`.
+- [x] Authenticate the WS connection (token on connect or in `subscribe`).
+- [x] Filter `change` broadcasts per client with the Phase 1 helper.
+- [x] `join-room`: require read access to join, and edit access to relay `yjs-update`.
 
 ### Phase 5 — Writes
-- [ ] `/sync/push` per-row authorization. Do this **together with defect B**
+- [x] `/sync/push` per-row authorization. Do this **together with defect B**
   ([auth-permission-chain-and-unguarded-writes.md](./auth-permission-chain-and-unguarded-writes.md)) so
   Falcor and sync writes use one rule. Don't solve it twice.
 

@@ -12,7 +12,6 @@
 const {
   sanitizeName,
   getResponseColumnName,
-  quoteAlias,
   getValuesExceptNulls,
   getValuesFromGroup,
   handleHaving,
@@ -20,7 +19,9 @@ const {
   handleOrderBy,
   buildCombinedWhere,
   buildJoin,
+  fromTable,
   offsetPlaceholders,
+  selectColumn,
   restoreLongColumnNames
 } = require('../utils');
 const { typeCast } = require('#db/query-utils.js');
@@ -76,7 +77,7 @@ async function cacheScope(ctx, join) {
 }
 
 async function simpleFilterLength(ctx, options) {
-  const { isDms, db, app, type, table_schema, table_name } = ctx;
+  const { isDms, db, app, type } = ctx;
 
   let {
     filter = {}, exclude = {},
@@ -121,7 +122,7 @@ async function simpleFilterLength(ctx, options) {
   ];
   // A join's own conditions bind their values right after the flat filters', so
   // everything numbered after `oldValues` (the filter tree, each fan-out arm) follows.
-  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type });
+  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type, reader: ctx.reader });
   oldValues.push(...joinValues);
   const newValues = getValuesFromGroup(filterGroups);
   const values = [...oldValues, ...newValues];
@@ -147,14 +148,14 @@ async function simpleFilterLength(ctx, options) {
 
   let fromClause;
   if (hasMerge) {
-    fromClause = `(SELECT * FROM ${table_schema}.${table_name} ${merges}) AS ds`;
+    fromClause = `(SELECT * FROM ${fromTable(ctx)} ${merges}) AS ds`;
     if (hasJoin) {
       fromClause += ` ${joins}`;
     }
   } else {
     //default case for no merge
     //could have 1 or more joins
-    fromClause = `${table_schema}.${table_name} ${hasJoin ? ' as ds ' : ''} ${joins}`;
+    fromClause = `${fromTable(ctx, hasJoin ? 'ds' : '')} ${joins}`;
   }
 
   // GroupBy entries.
@@ -254,7 +255,7 @@ async function buildSimpleFilterSql(ctx, options, attributes, indices = null) {
   // absent.
   const hasLimit = indices && Number.isFinite(indices.from) && Number.isFinite(indices.to);
   const num = hasLimit ? indices.to - indices.from + 1 : null;
-  const { isDms, db, app, type, table_schema, table_name, dmsAttributes } = ctx;
+  const { isDms, db, app, type, dmsAttributes } = ctx;
 
   let sanitizedAttrs = sanitizeName(attributes).filter((f) => f);
   if (!sanitizedAttrs.length) {
@@ -304,7 +305,7 @@ async function buildSimpleFilterSql(ctx, options, attributes, indices = null) {
   ];
   // A join's own conditions bind their values right after the flat filters', so
   // everything numbered after `oldValues` (the filter tree, each fan-out arm) follows.
-  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type });
+  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type, reader: ctx.reader });
   oldValues.push(...joinValues);
   const newValues = getValuesFromGroup(filterGroups);
   const values = [...oldValues, ...newValues];
@@ -326,18 +327,18 @@ async function buildSimpleFilterSql(ctx, options, attributes, indices = null) {
 
   let fromClause;
   if (hasMerge) {
-    fromClause = `(SELECT * FROM ${table_schema}.${table_name} ${merges}) AS ds`;
+    fromClause = `(SELECT * FROM ${fromTable(ctx)} ${merges}) AS ds`;
     if (hasJoin) {
       fromClause += ` ${joins}`;
     }
   } else {
     //default case for no merge
     //could have 1 or more joins
-    fromClause = `${table_schema}.${table_name} ${hasJoin ? ' as ds ' : ''} ${joins}`;
+    fromClause = `${fromTable(ctx, hasJoin ? 'ds' : '')} ${joins}`;
   }
 
   const sql = `
-    SELECT ${sanitizedAttrs.map((c) => quoteAlias(columnNameMap[c] || c)).join(', ')}
+    SELECT ${sanitizedAttrs.map((c) => selectColumn(columnNameMap[c] || c)).join(', ')}
     FROM ${fromClause}
     ${combinedWhere}
     ${handleGroupBy(groupBy)}
@@ -354,7 +355,7 @@ async function buildSimpleFilterSql(ctx, options, attributes, indices = null) {
 
 async function simpleFilter(ctx, options, attributes, indices) {
   const num = indices.to - indices.from + 1;
-  const { isDms, db, app, type, table_schema, table_name, dmsAttributes } = ctx;
+  const { isDms, db, app, type, dmsAttributes } = ctx;
 
   const {
     filter = {}, exclude = {},
@@ -405,7 +406,7 @@ async function simpleFilter(ctx, options, attributes, indices) {
   ];
   // A join's own conditions bind their values right after the flat filters', so
   // everything numbered after `oldValues` (the filter tree, each fan-out arm) follows.
-  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type });
+  const { joins, merges, values: joinValues } = await buildJoin({ join, startIndex: oldValues.length, dbType: db.type, reader: ctx.reader });
   oldValues.push(...joinValues);
   const newValues = getValuesFromGroup(filterGroups);
   const values = [...oldValues, ...newValues];
@@ -427,14 +428,14 @@ async function simpleFilter(ctx, options, attributes, indices) {
 
   let fromClause;
   if (hasMerge) {
-    fromClause = `(SELECT * FROM ${table_schema}.${table_name} ${merges}) AS ds`;
+    fromClause = `(SELECT * FROM ${fromTable(ctx)} ${merges}) AS ds`;
     if (hasJoin) {
       fromClause += ` ${joins}`;
     }
   } else {
     //default case for no merge
     //could have 1 or more joins
-    fromClause = `${table_schema}.${table_name} ${hasJoin ? ' as ds ' : ''} ${joins}`;
+    fromClause = `${fromTable(ctx, hasJoin ? 'ds' : '')} ${joins}`;
   }
 
   // Sanitize each groupBy entry individually (mirrors simpleFilterLength).
@@ -497,7 +498,7 @@ async function simpleFilter(ctx, options, attributes, indices) {
       const armSelect = [
         ...sanitizedAttrs
           .filter((c) => getResponseColumnName(c) !== seriesKey)
-          .map((c) => quoteAlias(columnNameMap[c] || c)),
+          .map((c) => selectColumn(columnNameMap[c] || c)),
         `${safeLabel} as "${seriesKey}"`,
       ].join(', ');
       const armSql = `
@@ -523,7 +524,7 @@ async function simpleFilter(ctx, options, attributes, indices) {
   }
 
   const sql = `
-    SELECT ${sanitizedAttrs.map((c) => quoteAlias(columnNameMap[c] || c)).join(', ')}
+    SELECT ${sanitizedAttrs.map((c) => selectColumn(columnNameMap[c] || c)).join(', ')}
     FROM ${fromClause}
     ${combinedWhere}
     ${groupByExprs.length ? `GROUP BY ${groupByExprs.join(', ')}` : ''}
@@ -653,7 +654,7 @@ async function dataById(ctx, ids, attributes) {
   const idxCol = isDms
     ? await resolvePrimaryKey(db, table_schema, table_name)
     : await resolveFeatureIdColumn(db, table_schema, table_name, featureIdColumn);
-  const sql = `SELECT ${idxCol} AS id, ${sanitizedAttrs.map((c) => quoteAlias(c)).join(', ')} FROM ${table_schema}.${table_name} WHERE ${idxCol} = ANY($1)`;
+  const sql = `SELECT ${idxCol} AS id, ${sanitizedAttrs.map(selectColumn).join(', ')} FROM ${table_schema}.${table_name} WHERE ${idxCol} = ANY($1)`;
   const { rows } = await db.query(sql, [ids.map((id) => +id)]);
   return rows;
 }

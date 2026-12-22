@@ -79,7 +79,7 @@ the original host: a fixed public URL would make every tenant's bare `/mcp` the 
 
 ## Permissions rollout
 
-**One flag.** `DMS_AUTH_MODE` is the only auth variable (`routes/auth/settings.js`). Every decision is
+**One mode.** `DMS_AUTH_MODE` decides for every guard (`routes/auth/settings.js`); `DMS_AUTH_ANON` can tighten it for signed-out callers. Every decision is
 made by `routes/auth` `authorize` (pure) and turned into an allow or a refusal by `applyMode`
 (`report.js`), the one place a refusal is logged. Two things a call site may say about itself, because
 the history is real: DMS reads were enforced before the mode existed and stay so (`mode: 'enforce'`);
@@ -91,7 +91,11 @@ they refuse everything but what the blank-row rule alone refuses. Background:
 | Variable | Default | What it does |
 |---|---|---|
 | `DMS_AUTH_MODE` | `log` | `log` allows, and records every would-deny in the console and the access log; `enforce` refuses. One mode for EVERY guard — `dms.data.*` writes, dataset source routes, dataset reads, the auth row, uploads and datatype routes. Move to `enforce` only once the access-log page is clean for the site. Exception: a data type registered with `registerDatatype(name, def, { authMode: 'enforce' })` (plugins installed at run time) has its routes judged under `enforce` whatever this says (`withEnforcedAuth`). |
-| `DMS_SYNC_AUTH` | unset | `1` requires a signed-in user on the sync endpoints (`/sync/*`). |
+| `DMS_AUTH_ANON` | unset | `enforce` refuses a signed-out caller wherever the rules do, even under `DMS_AUTH_MODE=log`. Before setting it, look in the access log for signed-out would-deny rows: anything meant to work signed out (a public form) needs its `public` grant. |
+| `DMS_AUTH_SECTIONS` | unset (refuses) | Sections are as private as the pages that list them (admin-permissions.md, "Sections follow their pages"). `log` serves a section, a dataset query over a site's own rows and an edit's reply even when they should be refused, and records each as a would-deny: the quick way back if a page loses a section it should show. Needs a restart. Sync is not affected by it. |
+| `DMS_QUERY_TEXT` | unset (refuses) | The columns, filters, joins, grouping and sorting a page's query spells out may only compute on the columns of the datasets it names (`routes/uda/queryText.js`). A refused query answers empty, a refused column arrives empty, a refused map tile answers 400, and the server log says why (`[query text] refused: …`). `log` runs them and logs `would refuse` instead: the quick way back if a page loses a section it should show. Needs a restart. A function that only computes and is missing from the list belongs in that file. |
+| `DMS_SYNC_AUTH` | unset | `1` requires a signed-in user on the sync endpoints (`/sync/*`), public pages included. Not needed to protect restricted rows: sync reads follow the rows' grants. |
+| `DMS_SYNC_ROOMS` | unset | `enforce` applies the live-edit room checks to older clients too. Set it once every site on the server has been redeployed with a build from 2026-12-22 or later and `unidentifiedRoomJoins` in the `[sync-stats]` log line stays at zero. |
 | `DMS_STALE_WRITES` | `log` | The stale-write guard on `/sync/push` (`routes/sync/rowTag.js`, `planning/tasks/current/sync-stale-write-guard.md`). Every synced row is served with a `tag` (a hash of its data); a push onto a stored row names the tag it was made on as `base`. A base that isn't the row's current tag is always refused (409 `DMS_STALE_BASE`, with the current row). A push that names no base is allowed and logged under `log`, refused under `enforce` (428 `DMS_BASE_REQUIRED`, with the current row). Set `enforce` once every client in use sends a base (a build with the guard); old open tabs then can't save until they reload. `dms.data.edit` takes an optional base and refuses a stale one under both. |
 | `DMS_CHILD_SWEEP_MODE` | `delete` | Deleting child rows a page / pattern no longer lists, or whose owner is deleted: `delete` (default since 2026-11-16), `log` (report only), `off`. A row is deleted only when its `data.parent_id` names the page that dropped it (or was deleted) and no other row in the app still lists it in a declared list (`sections`, `draft_sections`, …), in any pattern. Orphans left before the switch are not cleaned up. |
 

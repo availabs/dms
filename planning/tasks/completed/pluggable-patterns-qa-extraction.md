@@ -228,7 +228,7 @@ unchanged and set by `Dockerfile`.
 - **A direct load of a Pattern Editor URL can render blank** (e.g. `/list/manage_pattern/251/configure`): the
   admin nav loses Sites/Themes and the editor shows nothing. Moving to another page and back fixes it.
   - Cause: defect 2 of
-    [`route-auth-check-judges-placeholder-user.md`](../current/route-auth-check-judges-placeholder-user.md), where the
+    [`route-auth-check-judges-placeholder-user.md`](./route-auth-check-judges-placeholder-user.md), where the
     admin case is logged. `EditWrapper` caches the route without `user`.
 - **The Theme tab's Save writes a full layout override.** On 2860547 it wrote a side-nav layout. After picking
   a theme for a new install, check the layout.

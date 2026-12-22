@@ -3,7 +3,7 @@
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Release:** commit — not yet committed; the stamp backfill and the deletion of `rules.js` wait on the owner · **Created by:** amuro@albany.edu · **Edited by:** —
 
 Follows [unified-auth-api.md](./unified-auth-api.md) and the row-auth deletion of 2026-11-04 (hub:
-[server-side-auth-general.md](./server-side-auth-general.md)). Design reports: "Verbs in the rows, one
+[server-side-auth-general.md](../completed/server-side-auth-general.md)). Design reports: "Verbs in the rows, one
 merge function" (https://claude.ai/artifact/QKmF4GyzboVHSAVRwJvaCv), "How DMS Auth Decides"
 (https://claude.ai/artifact/9JAi1HxJ3FAWYmGsNwuW7k), "Auth Folder Dependency Map"
 (https://claude.ai/artifact/9zhXnKroVUZUoYjskTh3ry). Assessment that produced this task: session of

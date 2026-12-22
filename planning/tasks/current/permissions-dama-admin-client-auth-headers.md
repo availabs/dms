@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** built · **Release:** commit — 42b79799 / root e09d25ef, not pushed · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). **Ship before any REST dataset
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub). **Ship before any REST dataset
 route starts enforcing**, or uploads, downloads and duplicates break for everyone. Client only, no behaviour change.
 
 ## Objective
@@ -86,7 +86,7 @@ and pass-through of other statuses. `test-source-auth` still passes (48; `reques
 - [x] A small helper (in `utils/`, since patterns can't import each other; see Built) next to the datasets API utils, e.g. `damaFetch(url, { user, ...opts })`, that adds
   `Authorization: user.token` and parses the JSON `{error}` shape. Use it at every call above.
 - [x] Keep sending body `user_id` for now (the server ignores it once
-  [permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md) lands); remove it in
+  [permissions-server-source-auth-core.md](../completed/permissions-server-source-auth-core.md) lands); remove it in
   [permissions-remove-auth-levels.md](../completed/permissions-remove-auth-levels.md)' cleanup.
 - [x] Show a 401/403 from these routes as a message ("You don't have permission to …"), not a silent failure.
 

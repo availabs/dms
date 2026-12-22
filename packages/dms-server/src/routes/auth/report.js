@@ -10,7 +10,7 @@
  * No surface keeps an older rule: `strict` (a source's own grants refusing under `log`, as the datasets
  * writes did before the mode) went with the pgEnv mirror on 2026-11-05.
  */
-const { authMode } = require('./settings');
+const { authMode, anonEnforced } = require('./settings');
 const accessLog = require('../../access-log');
 
 const DEDUPE_MS = 10 * 60 * 1000;
@@ -35,6 +35,7 @@ function applyMode(decision, ctx) {
   // So does a refusal the judge marks `enforced` (a server-only row kind, routes/auth/index.js).
   let mode = decision && (decision.reachLimited || decision.enforced) ? 'enforce'
     : ctx.mode === 'log' || ctx.mode === 'enforce' ? ctx.mode : authMode();
+  if (mode === 'log' && ctx.mode !== 'log' && !ctx.user && anonEnforced()) mode = 'enforce';
   const reason = (decision && decision.reason) || 'refused';
   const { guard = 'data', kind = '', target = '', perms = [], user = null, app = '' } = ctx;
   const outcome = mode === 'log' ? 'would-deny' : 'refused';

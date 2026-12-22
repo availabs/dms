@@ -1,6 +1,6 @@
 # Auth: forgot password mails a code and changes nothing until it is used
 
-**Initiatives:** [shared_server_security](../../../../../planning/initiatives/shared_server_security.md) · **Status:** in_progress · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) · **Status:** in_progress · **Created by:** amuro@albany.edu · **Edited by:** —
 
 **Project:** DMS library (`src/dms` submodule) · **Topic:** dms-server + patterns/auth · **Filed:** 2026-12-10
 

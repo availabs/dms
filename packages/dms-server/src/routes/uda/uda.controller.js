@@ -4,8 +4,11 @@ const {
   quoteAlias,
   dmsMainTable,
   getEssentials,
+  scopeRows,
+  readableRowIds,
   getSitePatterns,
   getSiteSources,
+  assertJoinRead,
 } = require('./utils');
 const { jsonMerge } = require('#db/query-utils.js');
 const { parseSplitDataType } = require('#db/type-utils.js');
@@ -13,6 +16,7 @@ const { refusesRowWrites, notEditableError } = require('../dms/sourceEditable');
 const { resolveTable, sanitize } = require('#db/table-resolver.js');
 const { getInstance } = require('#db/type-utils.js');
 const querySets = require('./query_sets');
+const { checkQuery, usableColumns, orEmpty, isKeyName } = require('./queryText');
 // Env settings live with the tasks controller (same `data_manager.settings` /
 // `dms.settings` read); it doesn't require this module, so there's no cycle.
 const { getSettings } = require('./uda.tasks.controller');
@@ -236,7 +240,7 @@ async function getSourceById(env, ids, attributes) {
   const { isDms, db, app, splitMode } = await getEssentials({ env });
 
   // Filter out 'value' — it's a Falcor internal property from $ref resolution, not a real column
-  const requestedAttrs = sanitizeName(attributes).filter(f => f && f !== 'value');
+  const requestedAttrs = sanitizeName(attributes).filter(f => f && f !== 'value' && isKeyName(f));
   if (!requestedAttrs.length) return [];
 
   const derivedAttrs = requestedAttrs.filter(a => a in METADATA_DERIVED_ATTRS);
@@ -644,7 +648,7 @@ async function getViewById(env, ids, attributes) {
   const { isDms, db, app, splitMode } = await getEssentials({ env });
 
   // Filter out 'value' — it's a Falcor internal property from $ref resolution, not a real column
-  const sanitizedAttrs = sanitizeName(attributes).filter(f => f && f !== 'value');
+  const sanitizedAttrs = sanitizeName(attributes).filter(f => f && f !== 'value' && isKeyName(f));
   if (!sanitizedAttrs.length) return [];
 
   if (isDms) {
@@ -840,9 +844,17 @@ async function createSourceView(env, { source_id, version, copy_from_view_id, us
 // Postgres/SQLite, 'ch' for ClickHouse); the corresponding query set knows
 // how to build and execute SQL for that backend.
 
-async function simpleFilterLength(env, view_id, options) {
-  const ctx = await getEssentials({ env, view_id, options });
-  return querySets[ctx.dbType].simpleFilterLength(ctx, options);
+//
+// `reader` (`{ user, subdomain }`): who is asking. It matters when the rows are in the site's main table
+// (utils.js scopeRows); a caller that passes none reads what a signed-out visitor may.
+async function simpleFilterLength(env, view_id, options, reader = null) {
+  return orEmpty(0, async () => {
+    const essentials = await getEssentials({ env, view_id, options });
+    checkQuery(JSON.parse(options), [], essentials.dbType);
+    const ctx = await scopeRows(essentials, reader);
+    ctx.reader = reader;
+    return querySets[ctx.dbType].simpleFilterLength(ctx, options);
+  });
 }
 
 // External (DAMA) sources can have a primary key on any column, not necessarily one
@@ -872,8 +884,17 @@ async function resolveIdAttribute(ctx, attributes) {
   return resolved;
 }
 
-async function simpleFilter(env, view_id, options, attributes, indices) {
-  const ctx = await getEssentials({ env, view_id, options });
+async function simpleFilter(env, view_id, options, attributes, indices, reader = null) {
+  return orEmpty([], () => runSimpleFilter(env, view_id, options, attributes, indices, reader));
+}
+
+async function runSimpleFilter(env, view_id, options, attributes, indices, reader) {
+  const essentials = await getEssentials({ env, view_id, options });
+  attributes = usableColumns(attributes, essentials.dbType);
+  if (!attributes.length) return [];
+  checkQuery(JSON.parse(options), [], essentials.dbType);
+  const ctx = await scopeRows(essentials, reader);
+  ctx.reader = reader;
   const resolvedAttributes = await resolveIdAttribute(ctx, attributes);
   const rows = await querySets[ctx.dbType].simpleFilter(ctx, options, resolvedAttributes, indices);
 
@@ -881,14 +902,18 @@ async function simpleFilter(env, view_id, options, attributes, indices) {
   // re-enter simpleFilter (which will dispatch via its own getEssentials).
   const { meta = {} } = JSON.parse(options);
   if (Object.keys(meta).length) {
-    return applyMeta(rows, meta, env, ctx.isDms, options);
+    return applyMeta(rows, meta, env, ctx.isDms, options, reader);
   }
   return rows;
 }
 
-async function dataById(env, view_id, ids, attributes) {
+async function dataById(env, view_id, ids, attributes, reader = null) {
   const ctx = await getEssentials({ env, view_id, options: { isDama: false } });
-  return querySets[ctx.dbType].dataById(ctx, ids, attributes);
+  ids = await readableRowIds(ctx, reader, ids);
+  if (!ids.length) return [];
+  attributes = usableColumns(attributes, ctx.dbType);
+  if (!attributes.length) return [];
+  return orEmpty([], () => querySets[ctx.dbType].dataById(ctx, ids, attributes));
 }
 
 // ================================================= Meta Lookups ===================================================
@@ -901,7 +926,7 @@ const mapFn = {
 const assign = (originalValue, newValue, keepId) =>
   keepId ? `${newValue} (${originalValue})` : newValue;
 
-async function applyMeta(rows, meta, env, isDms, options) {
+async function applyMeta(rows, meta, env, isDms, options, reader = null) {
   const metaData = await Object.keys(meta).reduce(async (acc, metaColName) => {
     const prev = await acc;
     const metaColPart0 = getResponseColumnName(metaColName, 0);
@@ -924,6 +949,9 @@ async function applyMeta(rows, meta, env, isDms, options) {
     if (!currViewId) {
       return { ...prev, [metaColPart1]: rest || {} };
     }
+    // names from a dataset the reader may not read: the column keeps its stored values
+    const readable = currViewId === '__' || await orEmpty(false, async () => { await assertJoinRead(reader, metaEnv, currViewId); return true; });
+    if (!readable) return prev;
 
     const currAttributes = isMetaDms
       ? [keyAttribute, valueAttribute].map(c => c.includes('->>') ? quoteAlias(c) : `data->>'${c}' as ${quoteAlias(c)}`)
@@ -970,7 +998,7 @@ async function applyMeta(rows, meta, env, isDms, options) {
     const dataWithMeta = await simpleFilter(
       metaEnv, currViewId === '__' ? undefined : currViewId,
       currOptions, currAttributes,
-      { from: 0, to: uniqData?.length }
+      { from: 0, to: uniqData?.length }, reader
     ).then(tmpData => {
       return tmpData.reduce((tmpDataAcc, row) => {
         const valueAttrFormatted = (isDms || isMetaDms) && valueAttribute.includes('data->>')

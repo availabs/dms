@@ -34,7 +34,7 @@
  *   settings.js    the one flag, and the `NO_CHANGE` sentinel
  */
 const { isEqual } = require('lodash');
-const { getKind, isSplitType } = require('#db/type-utils.js');
+const { getKind, getParent, isSplitType } = require('#db/type-utils.js');
 const { parseJson, holds, hasGrants, isAppAdmin, resolveAuthPermissions, reachOf, carryReach, storedGrants, GRANT_KEYS, EXPLICIT_VERBS, holdsNamed, namedFor } = require('./grants');
 const RULES = require('./rules');
 const { noteGrantsChange } = require('./summary');
@@ -42,7 +42,8 @@ const owners = require('./owners');
 const { appSnapshot, grantsAt, ruleFor, mapsFor, sourceOfView, clearSnapshots, isDmsEnv } = owners;
 const { judge, verbsFor, ownersIn, STRUCTURAL } = require('./judge');
 const { applyMode, refuse } = require('./report');
-const { authMode, NO_CHANGE } = require('./settings');
+const { authMode, sectionsMode, NO_CHANGE } = require('./settings');
+const { childRefsOf } = require('./vocabulary');
 const { requireUser, requireUserOrOpen, requireFalcorUser, refusal, requestApp, ANON_CALLER } = require('./requestUser');
 const { getSubdomain } = require('../../utils/subdomain');
 
@@ -232,7 +233,8 @@ async function authorize({ row, env, sourceId, viewId, patternId, verb = 'read',
     });
     return mark(d.allow ? { ...d, write } : d);
   } catch (e) {
-    return mark(deny(`lookup failed: ${e.message}`));
+    // a rule that can't be used refuses its own rows; it is not an outage (readableItems throws on those)
+    return mark(deny(`${e.code === 'DMS_BAD_RULE' ? 'unusable rule' : 'lookup failed'}: ${e.message}`));
   }
 }
 
@@ -374,8 +376,7 @@ async function siteCan(app, user, perms, subdomain = '') {
 
 /**
  * Whether a DMS row's `reach` is limited (on itself or a row above it). `row`: `{ id, app, type, data }`.
- * Cheap: one cached snapshot, one walk. Readers that hand out rows without judging them (sync, the
- * live socket) ask this first and judge only the rows it names.
+ * Cheap: one cached snapshot, one walk. For readers that hand out rows without judging them.
  */
 async function reachLimited(row, { app, subdomain = '' } = {}) {
   const a = app || (row && row.app);
@@ -387,20 +388,154 @@ async function reachLimited(row, { app, subdomain = '' } = {}) {
   try { return owners.reachFor(snap, r, { subdomain }).limited; } catch { return true; }
 }
 
+/** The page pattern's `childRefs`, for a site that has registered none and a pattern row with no stamp (as rules.js). */
+const BUILT_IN_CHILD_REFS = { page: { sections: 'component', draft_sections: 'component', history: 'page-edit' } };
+
 /**
- * The items of a bulk read (sync bootstrap / delta) this user may have, in order. The sync routes
- * judge no reads (`DMS_SYNC_AUTH` asks only for a session), and an item whose row has no `reach` on
- * itself or above passes exactly as before. A reach-limited one is judged as a Falcor read of it is,
- * enforced. `rowOf(item)` → `{ id, app, type, data }`; an item with no data (a delete) passes.
+ * Which attributes of which kinds list other rows, and the kinds they list: every `childRefs` the site declares
+ * (`formats`, or a pattern row's stamp) and the built-in. → `[{ kind, attribute, child }]`
  */
-async function reachableRows(items, { app, user = null, subdomain = '', rowOf = (x) => x } = {}) {
-  const out = [];
-  for (const item of items) {
-    const row = rowOf(item);
-    if (!row || row.data == null || !(await reachLimited(row, { app, subdomain }))) { out.push(item); continue; }
-    const d = await authorize({ row: { ...row, data: parseJson(row.data) }, verb: 'read', user, app, subdomain });
-    if (applyMode(d, { guard: 'read', kind: `read ${getKind(row.type)}`, target: `${row.id} ${row.type}`, user, app, dedupe: true })) out.push(item);
+function listingsOf(snap) {
+  const maps = [BUILT_IN_CHILD_REFS];
+  for (const f of snap.formats ? snap.formats.byKey.values() : []) if (f.childRefs) maps.push(f.childRefs);
+  for (const r of snap.byId.values()) { const c = r.kind === 'pattern' && childRefsOf(r); if (c) maps.push(c); }
+  const seen = new Map();
+  for (const m of maps) {
+    for (const [kind, attrs] of Object.entries(m)) {
+      for (const [attribute, child] of Object.entries(attrs || {})) seen.set(`${kind}.${attribute}`, { kind, attribute, child });
+    }
   }
+  return [...seen.values()];
+}
+
+/**
+ * Is `row` as private as the page that holds it? Kinds some row lists that say nothing about reads themselves: a
+ * section, a page's edit history. (`cms-section`: a section from before the type refactor.)
+ */
+const followsItsPage = (snap, row, listings) => {
+  const kind = getKind(row.type || '');
+  if (!(kind === 'cms-section' || listings.some(l => l.child === kind))) return false;
+  return !owners.saysWhoReads(snap, owners.wrap(row, snap.app));
+};
+
+/**
+ * Which items of a read (Falcor by id, a dataset query over page rows, sync bootstrap / delta / broadcast) this
+ * user may have: an array of booleans, in order. Each row is judged as a read. `rowOf(item)` →
+ * `{ id, app, type, data, created_by }`; an item with no data (a delete) passes.
+ *
+ * A row whose kind has no `read` rule of its own (a page's section) is as private as what holds it. It is readable
+ * when any of these is, and they are asked cheapest first:
+ *   1. a page in the same batch that lists it;
+ *   2. its recorded parent (`parent_id`: the page that last saved it);
+ *   3. a page of its own pattern that lists it (a section can be on several pages);
+ *   4. only when its parent is unknown and no page of its own pattern lists it: a page of another pattern that does.
+ *      A section its own pattern uses is never opened from outside, or listing a row would be a way to read it.
+ * A row none of them settles follows its nearest container with a read rule (the pattern).
+ *
+ * `loadRows` / `loadListers`: routes/sync/grantRows.js `rowLookups`. `current: false`: the batch holds older versions
+ * of its rows (a delta), so what a page lists now is looked up, not read from the batch.
+ *
+ * Throws when a lookup fails: an outage must not read as "nothing here for you".
+ */
+async function readableItems(items, { app, user = null, subdomain = '', rowOf = (x) => x, loadRows = async () => [], loadListers = async () => new Map(), current = true } = {}) {
+  if (!items.length) return [];
+  const snap = await appSnapshot(app);
+  const read = async (row) => {
+    const d = await authorize({ row, verb: 'read', user, app, subdomain });
+    if (!d.allow && /^lookup failed/.test(d.reason || '')) throw new Error(d.reason);
+    return d.allow;
+  };
+  const hasReadRule = (r) => owners.saysWhoReads(snap, r);
+  const listings = listingsOf(snap);
+  const rows = items.map((item) => {
+    const row = rowOf(item);
+    return row && row.data != null ? { ...row, app, data: parseJson(row.data) || {} } : null;
+  });
+  const out = new Array(items.length).fill(true);
+  const listed = new Set();     // `<container>/<id>` the readable rows of this batch list
+  const verdicts = new Map();   // row id → may read it
+  let held = [];                // rows that follow what holds them
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row) continue;
+    out[i] = await read(row);
+    const r = (row.id != null && snap.byId.get(String(row.id))) || owners.wrap(row, app);
+    if (!hasReadRule(r)) {
+      const within = getParent(row.type || '');
+      const parent = /^\d+$/.test(String(row.data.parent_id ?? '')) ? String(row.data.parent_id) : null;
+      if (out[i]) held.push({ i, id: String(row.id), within, parent, holder: owners.readOwner(snap, r), listable: followsItsPage(snap, row, listings) });
+      continue;
+    }
+    verdicts.set(String(row.id), out[i]);
+    if (!out[i] || !current) continue;
+    for (const { kind, attribute } of listings) {
+      if (kind !== r.kind) continue;
+      for (const x of [].concat(row.data[attribute] ?? [])) { const id = x && typeof x === 'object' ? x.id : x; if (id != null) listed.add(`${getParent(row.type)}/${id}`); }
+    }
+  }
+
+  const judgeRows = async (ids) => {
+    const missing = [...new Set(ids)].filter(id => id && !verdicts.has(id));
+    for (const row of missing.length ? await loadRows(missing) : []) {
+      if (row.app && row.app !== app) continue;
+      const r = { ...row, app, data: parseJson(row.data) || {} };
+      if (hasReadRule(owners.wrap(r, app))) verdicts.set(String(r.id), await read(r));
+    }
+  };
+  // 1, 2
+  held = held.filter(h => !listed.has(`${h.within}/${h.id}`));
+  await judgeRows(held.map(h => h.parent));
+  held = held.filter(h => !(h.parent && verdicts.get(h.parent)));
+  // 3, 4
+  const listers = listings.map(({ kind, attribute }) => ({ kind, attribute }));
+  const lookUp = async (some, within) => {
+    if (!some.length) return;
+    const found = await loadListers(listers, [...new Set(some.map(h => h.id))], within);
+    for (const h of some) {
+      const all = found.get(h.id) || [];
+      const own = all.filter(p => p.within === h.within);
+      h.pages = (own.length || (h.parent && verdicts.has(h.parent)) ? own : all).map(p => p.id);
+    }
+  };
+  const listable = held.filter(h => h.listable);
+  if (listable.length > 1000) await lookUp(listable, null);     // a whole site: one pass over every page's lists
+  else {
+    for (const within of new Set(listable.map(h => h.within).filter(Boolean))) await lookUp(listable.filter(h => h.within === within), within);
+    await lookUp(listable.filter(h => !(h.pages && h.pages.length) && !(h.parent && verdicts.has(h.parent))), null);
+  }
+  await judgeRows(held.flatMap(h => h.pages || []));
+
+  const holders = new Map();
+  for (const { i, parent, pages = [], holder } of held) {
+    const known = [parent, ...pages].filter(id => id && verdicts.has(id));
+    if (known.length) { out[i] = known.some(id => verdicts.get(id)); continue; }
+    if (!holder) continue;
+    if (!holders.has(holder)) holders.set(holder, await read({ id: holder.id, app, type: holder.type, data: holder.data }));
+    out[i] = holders.get(holder);
+  }
+  return out;
+}
+
+/**
+ * `readableItems` for the reads that were open until 2026-12-22 (a section by id, page rows through the dataset
+ * routes, an edit's reply), with `DMS_AUTH_SECTIONS` applied: a refusal bites unless it is `log`, and is recorded either way.
+ */
+async function readableRows(rows, { app, user = null, subdomain = '', kind = 'section', ...lookups }) {
+  const ok = await readableItems(rows, { app, user, subdomain, ...lookups });
+  return ok.map((allow, i) => allow || applyMode({ allow, reason: 'its page is not readable' }, {
+    guard: 'read', kind: `read ${kind}`, target: `${rows[i].id} ${rows[i].type}`, user, app, mode: sectionsMode(), dedupe: true,
+  }));
+}
+
+/** `readableRows` for the sections among `rows` (a Falcor by-id answer); every other kind passes: its own rule judges it. */
+async function readableSections(rows, opts) {
+  const snap = await appSnapshot(opts.app);
+  const listings = listingsOf(snap);
+  const at = rows.map((r, i) => (r.type && followsItsPage(snap, r, listings) ? i : -1)).filter(i => i >= 0);
+  const out = new Array(rows.length).fill(true);
+  if (!at.length) return out;
+  const ok = await readableRows(at.map(i => rows[i]), opts);
+  at.forEach((i, n) => { out[i] = ok[n]; });
   return out;
 }
 
@@ -435,6 +570,6 @@ async function readableSources({ env, sourceIds, user, app, subdomain = '', kind
 
 module.exports = {
   authorize, planEdit, applyMode, refuse, assertDataWrite, requireCan, assertCan, canRead, readableSources,
-  siteCan, siteHoldsNamed, patternRow, envRowFor, sourceOfView, clearSnapshots, reachLimited, reachableRows,
+  siteCan, siteHoldsNamed, patternRow, envRowFor, sourceOfView, clearSnapshots, reachLimited, readableItems, readableRows, readableSections,
   authMode, NO_CHANGE, isAppAdmin, holds, hasGrants, resolveAuthPermissions,
 };

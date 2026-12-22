@@ -3,7 +3,7 @@
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary), [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) · **Status:** built · **Release:** commit — uncommitted on `permissions_move` (2026-11-02); live rig check of the dialogs still open · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
 Found by the 2026-10-27 deploy review of `permissions_move` (hub
-[auth-levels-to-permissions.md](./auth-levels-to-permissions.md), "Deploy-order constraints").
+[auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md), "Deploy-order constraints").
 
 ## Objective
 

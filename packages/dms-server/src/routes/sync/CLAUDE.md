@@ -9,7 +9,7 @@ Real-time sync system providing REST endpoints for data bootstrapping/deltas, a 
 
 ## REST API
 
-All endpoints are Express routes (not Falcor). Auth is enforced when `DMS_SYNC_AUTH=1`.
+All endpoints are Express routes (not Falcor). Reads follow the rows' grants (see Auth).
 
 ### `GET /sync/bootstrap?app=X`
 
@@ -117,11 +117,15 @@ Index: `idx_change_log_app_rev` on `(app, revision)`.
 
 Set `DMS_SYNC_AUTH=1` to require JWT authentication on all sync endpoints. Checks `req.availAuthContext.user` (populated by upstream auth middleware). Returns 401 if missing.
 
-No other read is judged here, **except for rows whose `reach` is limited** (`reach: { inherit: false }` or `{ override: false }` on the row or a row above it; `routes/auth` `reachLimited` / `reachableRows`, task `planning/tasks/current/auth-reach.md`):
+**Every read is judged like a Falcor read, and always enforced** (`routes/auth` `readableItems`; tests: `tests/test-sync-access.js`):
 
-- `/sync/bootstrap` and `/sync/delta` drop the items such a row would refuse the caller (judged like a Falcor read, enforced under every mode). A delta's change is judged on the row's grants and parent as they are NOW (`withoutUnreachable`), so a row made private later stops handing out older versions.
-- `notifyChange` (ws.js) sends such a row's change as a notification only — `item` without `data`, with `dataOmitted: true, reachLimited: true` — because the socket knows no user. The client refetches through `/sync/delta`. Broadcasts go through a per-app promise chain, so the async check never reorders an app's messages.
-- Not covered: the Yjs collab rooms (`join-room`) are not judged.
+- `/sync/bootstrap` and `/sync/delta` leave out what the caller may not read and report how many (`withheld`). A row with no read rule of its own (a section) follows the pages that list it, as on the Falcor routes (documentation/admin-permissions.md, "Sections follow their pages"). A delta's change is judged on the row's grants and parent as they are NOW (`onlyReadable`).
+- `POST /sync/push` sends the stored row back only to someone who could read it before the save; anyone else gets `item` without contents (`dataOmitted: true`), or a 409 / 428 with no `current`.
+- `?stubs=1`: a blocked page or pattern goes out as Falcor's stand-in (`routes/auth/noAccess.js`, `noAccess: true`, no tag), so the client can say "no access". Current clients always ask for it.
+- **Socket identity:** the client's first message is `{ type: 'auth', token }` (empty: signed out), sent again when someone signs in or out. The user is looked up on each use, so an expired token stops working.
+- **Broadcast:** contents go to who may read the row; everyone else gets `item` with `dataOmitted: true` and re-checks through the delta. One promise chain per app keeps the order.
+- **Rooms:** `join-room` needs read, `yjs-update` / `yjs-sync-response` / `yjs-awareness` need a signed-in user and what a save needs. A refusal is answered with `room-refused`. Messages carry `app`. One room's messages from one socket run in order.
+- **`DMS_SYNC_ROOMS=enforce`**: the room checks for clients from before `auth` too. Off by default: an older page editor reads the silence as an empty page. `unidentifiedRoomJoins` in `[sync-stats]` counts them.
 
 ## Compaction
 

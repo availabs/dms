@@ -4,6 +4,7 @@ const { resolveTable, parseType, isSplitType, ensureSequence, ensureTable, getSe
 const { parseSplitDataType, getKind } = require('#db/type-utils.js');
 const { extractTimeFilterValues, buildTimeFilterSQL } = require('./time-filter.js');
 const { resultCache } = require('./resultCache.js');
+const { checkText, refuseText } = require('./queryText.js');
 
 /**
  * Resolve the fully-qualified main table name for DMS content (non-split items).
@@ -76,9 +77,16 @@ function quoteAlias(nameOrExpr) {
   const asMatch = nameOrExpr.match(/^(.+\s+as\s+)(\S+)$/i);
   if (asMatch) {
     const [, prefix, alias] = asMatch;
-    return /^\d/.test(alias) ? `${prefix}"${alias}"` : nameOrExpr;
+    return /^\d[^"\\]*$/.test(alias) ? `${prefix}"${alias}"` : nameOrExpr;
   }
-  return /^\d/.test(nameOrExpr) ? `"${nameOrExpr}"` : nameOrExpr;
+  return /^\d[^"\\]*$/.test(nameOrExpr) ? `"${nameOrExpr}"` : nameOrExpr;
+}
+
+/** A requested column as it goes into the SELECT list. Checked here, after every rewrite of its text. */
+function selectColumn(attr) {
+  const column = quoteAlias(attr);
+  checkText('A column', column, 'pg');
+  return column;
 }
 
 // ============================================= DMS source lookup ===============================================
@@ -251,6 +259,64 @@ async function getEssentials({ env, view_id, options = {} }) {
     db = getChDb(env);
   }
   return { isDms, db, app: null, type: null, table_schema, table_name, dmsAttributes: undefined, featureIdColumn, dbType, isEditable };
+}
+
+/**
+ * A dataset query whose rows sit in the app's MAIN table, where every page, section and settings row of the site
+ * is too: which of them it may see. Sets `ctx.rowsSql`, the relation every query on `ctx` then reads
+ * (`fromTable`): the rows of this `app` + `type` only, and, for a row kind of the site (`docs|page`), only those
+ * `reader` may read (routes/auth readableRows). A dataset's own split table, and an external one, are untouched.
+ * `reader`: `{ user, subdomain }`; none is a signed-out reader.
+ */
+const isMainRows = (ctx) => ctx.isDms && !isSplitType(ctx.type || '');
+const sqlText = (v) => {
+  // these go into SQL that is renumbered and rewritten later (`$1`, `?`), so they can hold neither
+  if (/[$?\\\0]/.test(String(v))) throw new Error('Not a dataset: unexpected characters in its name');
+  return `'${String(v).replace(/'/g, "''")}'`;
+};
+
+async function scopeRows(ctx, reader) {
+  if (!isMainRows(ctx)) return ctx;
+  const { db, app, type } = ctx;
+  const table = `${ctx.table_schema}.${ctx.table_name}`;
+  let ids = null;
+  if (/[|:]/.test(type || '')) {
+    const { loadGrantRowsOfType } = require('../sync/grantRows');
+    const rows = await loadGrantRowsOfType(db, table, app, type);
+    const ok = await mayReadRows(ctx, reader, rows);
+    if (ok.includes(false)) ids = rows.filter((_, i) => ok[i]).map((r) => Number(r.id));
+  }
+  ctx.rowsSql = `(SELECT * FROM ${table} WHERE app = ${sqlText(app)} AND type = ${sqlText(type)}${ids ? ` AND id IN (${ids.join(',') || 'NULL'})` : ''})`;
+  return ctx;
+}
+
+function mayReadRows({ db, app, table_schema, table_name }, reader, rows) {
+  const { readableRows } = require('../auth');
+  const { rowLookups } = require('../sync/grantRows');
+  return readableRows(rows, {
+    app, user: (reader && reader.user) || null, subdomain: (reader && reader.subdomain) || '', kind: 'dataset row',
+    ...rowLookups(db, `${table_schema}.${table_name}`, app),
+  });
+}
+
+/** Of `ids`, those a by-id dataset read may answer: in the main table, this app's rows `reader` may read. */
+async function readableRowIds(ctx, reader, ids) {
+  if (!isMainRows(ctx)) return ids;
+  const { loadGrantRows } = require('../sync/grantRows');
+  const rows = (await loadGrantRows(ctx.db, `${ctx.table_schema}.${ctx.table_name}`, ids.map(Number).filter(Number.isSafeInteger)))
+    .filter((r) => r.app === ctx.app);
+  // a dataset's rows from before split tables (`{doc_type}-{view}`) are no kind of site row: open, as they were
+  const site = rows.filter((r) => /[|:]/.test(r.type || ''));
+  const ok = await mayReadRows(ctx, reader, site);
+  const closed = new Set(site.filter((_, i) => !ok[i]).map((r) => String(r.id)));
+  return rows.map((r) => r.id).filter((id) => !closed.has(String(id)));
+}
+
+/** What a query on `ctx` reads FROM. Main-table rows that were never scoped are a bug, and are not served. */
+function fromTable(ctx, alias = '') {
+  if (ctx.rowsSql) return `${ctx.rowsSql} AS ${alias || 'data_items'}`;
+  if (isMainRows(ctx)) throw new Error('dataset query on unscoped site rows');
+  return `${ctx.table_schema}.${ctx.table_name}${alias ? ` as ${alias}` : ''}`;
 }
 
 /**
@@ -650,9 +716,9 @@ function handleOrderBy(orders, dmsAttributes) {
     const expr = aliasedDmsCol.test(col) || aliasedDamaCol.test(col) || isBareExpression
       ? col
       : getResponseColumnName(col);
-    return dataType
-      ? `(${expr})::${dataType} ${orders[col]}`
-      : `${expr} ${orders[col]}`;
+    const sortBy = dataType ? `(${expr})::${dataType}` : expr;
+    checkText('Order by', sortBy, 'pg');   // the text above was cut out of the key, so it is checked as it is used
+    return `${sortBy} ${orders[col]}`;
   });
   return sanitized.length ? `ORDER BY ${orderMap.join(', ')}` : '';
 }
@@ -681,8 +747,36 @@ function buildCombinedWhere({ filter, exclude, gt, gte, lt, lte, like, filterGro
  * back in `values` for the caller to place at that position in its own list. A
  * query set without bind parameters (ClickHouse) passes `compileFilterGroups`,
  * which returns the condition with its values escaped inline.
+ * `reader`: who is asking (`{ user, subdomain, app }`): a joined dataset is read under the same rule as the one it
+ * is joined to (routes/auth canRead).
  */
-const buildJoin = async ({ join, startIndex = 0, dbType, compileFilterGroups }) => {
+async function assertJoinRead(reader, env, viewId) {
+  if (viewId == null) return;
+  const { canRead } = require('../auth');
+  const { user = null, subdomain = '', app = null, mode } = reader || {};
+  if (!await canRead({ env, viewId, user, subdomain, app, kind: 'data', mode })) {
+    throw Object.assign(new Error(`Query refused: no access to the joined dataset ${viewId}`), { code: 'DMS_QUERY_TEXT' });
+  }
+}
+
+// A join straight to a Postgres table (`pgFederated`) may name only a dataset's table: one a view of that DAMA
+// config records, or one named after a view (`s<source>_v<view>_…`). Its view then decides who may read it.
+async function assertFederatedTable({ pgEnv, schema, table }, reader) {
+  const name = `${pgEnv}/${schema}.${table}`;
+  if (![schema, table].every((n) => /^\w+$/.test(String(n)))) refuseText('A join', 'that table', name);
+  if (![].concat(loadConfig(pgEnv).role).includes('dama')) refuseText('A join', 'a table outside the datasets', name);
+  const named = Number(/^s\d+_v(\d+)(?:_|$)/.exec(table)?.[1]) || null;
+  const { rows } = await getDb(pgEnv).query(
+    `SELECT view_id FROM data_manager.views
+     WHERE (table_schema = $1 AND table_name = $2) OR view_id = $3
+     ORDER BY (table_name = $2) DESC NULLS LAST LIMIT 1`,
+    [schema, table, named]
+  );
+  if (!rows.length) return refuseText('A join', 'a table no dataset records', name);
+  await assertJoinRead(reader, pgEnv, rows[0].view_id);
+}
+
+const buildJoin = async ({ join, startIndex = 0, dbType, compileFilterGroups, reader = null, checkFederated = assertFederatedTable }) => {
   const isJoinPresent =
     !!join &&
     (Object.keys(join.sources || {}).length > 1 ||
@@ -712,11 +806,13 @@ const buildJoin = async ({ join, startIndex = 0, dbType, compileFilterGroups }) 
       if (!sanitizedTable || !sanitizedSchema) {
         throw new Error(`pgFederated join source has an invalid table/schema name: ${pgTable}/${pgSchema}`);
       }
+      await checkFederated({ pgEnv, schema: sanitizedSchema, table: sanitizedTable }, reader);
       fromExpr = `(SELECT * FROM postgresql('${host}:${port}', '${database}', '${sanitizedTable}', '${user}', '${password}', '${sanitizedSchema}'))`;
     } else {
       const { view_id, env: sourceEnv } = joinSource;
-      const { table_schema, table_name } = await getEssentials({ view_id, env: sourceEnv });
-      fromExpr = `${table_schema}.${table_name}`;
+      await assertJoinRead(reader, sourceEnv, view_id);
+      const joined = await scopeRows(await getEssentials({ view_id, env: sourceEnv }), reader);
+      fromExpr = joined.rowsSql || `${joined.table_schema}.${joined.table_name}`;
     }
 
     if (singleJoinOnConfig.mergeStrategy === 'union') {
@@ -830,8 +926,13 @@ module.exports = {
   sanitizeName,
   getResponseColumnName,
   quoteAlias,
+  selectColumn,
+  assertJoinRead,
   dmsMainTable,
   getEssentials,
+  scopeRows,
+  readableRowIds,
+  fromTable,
   getDataTableFromViewId,
   getSitePatterns,
   getSiteSources,

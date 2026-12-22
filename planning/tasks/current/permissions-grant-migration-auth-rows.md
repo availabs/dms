@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) · **Status:** doing (owner approved the 5 grants 2026-11-04; prod write needs its own go-ahead) · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Companion to [permissions-grant-migration.md](./permissions-grant-migration.md). Read-only dry run of
+Companion to [permissions-grant-migration.md](../completed/permissions-grant-migration.md). Read-only dry run of
 2026-11-03 (`dms-server/src/scripts/migrate-auth-grants.js --dms-db=dms-sqlite --auth-db=auth-sqlite`, dms3 +
 avail_auth). **Nothing has been written.** Every group linked to each site's project is listed, with
 its level, members, what it holds on the auth row today, what a straight level conversion would add, and the
@@ -56,7 +56,7 @@ write, and read back from the DB after. To undo a row: `dms raw update <id> --ap
 Levels count only in the auth server and in two client spots. **No pattern guard (page, datasets, admin) and
 no dataset route reads a level**, so no pattern needs a grant *from a level*. What patterns and datasets do need
 comes from the end of "signed in is enough" (legacy / blank rows), which is the
-[access diff audit](./permissions-access-diff-audit.md)'s job, not this file's.
+[access diff audit](../completed/permissions-access-diff-audit.md)'s job, not this file's.
 
 | Where | What the level decides | After levels go |
 |---|---|---|

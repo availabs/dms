@@ -184,7 +184,7 @@ Deviations and details beyond the plan above:
 
 ## Related
 
-- [expired-session-shows-no-permission.md](expired-session-shows-no-permission.md): an expired session
+- [expired-session-shows-no-permission.md](../completed/expired-session-shows-no-permission.md): an expired session
   lands on "no permission" instead of the login page. Rarer once sessions renew, still worth fixing.
 - [ssr-session-cookie.md](ssr-session-cookie.md): the `dms_session` cookie this task re-syncs.
 - [login-token-password-stamp.md](login-token-password-stamp.md): the stamp this task extends. Deploy

@@ -11,7 +11,7 @@ Two changes to the external (DAMA) row writes `uda.data.create/edit/delete`:
 
 1. **Close the gap.** Today these writes only need a sign-in (`routes/uda/uda.route.js`, the three `if (!this.user)`
    checks). After this change they need **`edit-source-data` on the source**. That is the owner's 2026-10-29 direction
-   in [row-auth-uda.md](./row-auth-uda.md) ("`metadata.isEditable` becomes a permission"). `${app} Admin` passes as
+   in [row-auth-uda.md](../completed/row-auth-uda.md) ("`metadata.isEditable` becomes a permission"). `${app} Admin` passes as
    everywhere else. The refusal goes through `applyMode`, so a `DMS_AUTH_MODE=log` server only logs it.
 2. **Row ownership, a new base feature.** A source may declare which column names a row's owner. A signed-in user
    without `edit-source-data` may then **edit** a row whose owner column holds their auth `users.id`, changing only

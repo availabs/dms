@@ -16,7 +16,12 @@ const { createController } = require('../dms/dms.controller.js');
 // KIND auth (routes/dms/dataAuth.js) — left in place, not deleted. Put this line back and
 // comment the next one out to move this surface back onto it.
 // Authorization comes from the switch, never from a named implementation. See routes/auth/index.js.
-const { assertDataWrite, reachableRows } = require('../auth');
+const { assertDataWrite, readableItems, readableRows } = require('../auth');
+const { parseJson } = require('../auth/grants');
+const { AUTH_DATA_KEYS } = require('../auth/owners');
+const { noAccessData } = require('../auth/noAccess');
+const { loadGrantRows, rowLookups } = require('./grantRows');
+const { getKind } = require('#db/type-utils.js');
 const { getSubdomain } = require('../../utils/subdomain');
 const syncTelemetry = require('../../telemetry/sync');   // payload counts per app (plat_observability E3)
 const {
@@ -200,44 +205,50 @@ function createSyncRoutes(dbName) {
    * Mirrors the controller's mainTable() — resolves per-app tables when splitMode='per-app'.
    */
   /**
-   * `reach` (routes/auth): drop the items a reach-limited row would refuse this caller. The sync
-   * routes judge no other read; an item whose row has no reach on itself or above passes untouched.
-   * A delta's items are change_log entries, whose `data` is the row as it WAS: each is judged on the
-   * row's grants and parent as they are NOW (one small read), so a row made private later stops
-   * handing out its older versions too.
+   * The items this caller may read, in order, judged as the Falcor reads are and always enforced
+   * (routes/auth readableItems). A blocked row is left out. With `stubs` (`?stubs=1`, a client that knows
+   * them) a blocked row that has a read rule of its own goes out as the stand-in Falcor serves, so the page
+   * can say "no access" instead of "not found"; a blocked page's sections are always left out.
+   *
+   * A delta's items are change_log entries, whose `data` is the row as it WAS: each is judged on the row's
+   * grants and parent as they are NOW (one small read), so a row made private later stops handing out its
+   * older versions too.
+   *
+   * Returns `{ items, withheld }`.
    */
-  async function withoutUnreachable(app, req, items, { changes = false } = {}) {
-    if (!items.length) return items;
+  async function onlyReadable(app, req, items, { changes = false } = {}) {
+    if (!items.length) return { items, withheld: 0 };
     const user = req.availAuthContext?.user || null;
-    const subdomain = getSubdomain(req);
-    const parse = (v) => (typeof v === 'string' ? (() => { try { return JSON.parse(v); } catch { return null; } })() : v);
+    const stubs = req.query.stubs === '1';
+    const table = await mainTable(app);
     let current = new Map();
     if (changes) {
       const ids = [...new Set(items.filter(c => c.data != null && isValidItemId(c.item_id)).map(c => Number(c.item_id)))];
-      if (ids.length) {
-        const table = await mainTable(app);
-        const rows = await dms_db.promise(
-          `SELECT id, ${jsonExtract('data', 'authPermissions', dbType, false)} AS ap, ${jsonExtract('data', 'auth_permissions', dbType, false)} AS ap2,
-                  ${jsonExtract('data', 'parent_id', dbType, false)} AS parent_id
-           FROM ${table} WHERE id IN (${ids.map((_, i) => `$${i + 1}`).join(',')})`,
-          ids
-        );
-        current = new Map(rows.map(r => [String(r.id), r]));
-      }
+      current = new Map((await loadGrantRows(dms_db, table, ids)).map(r => [String(r.id), r]));
     }
     const rowOf = (item) => {
-      if (!changes) return { id: item.id, app, type: item.type, data: item.data };
-      const data = parse(item.data);
-      if (data == null) return null;
+      if (!changes) return item;
+      if (item.data == null) return null;
+      const was = { id: item.item_id, type: item.type, data: parseJson(item.data) || {} };
       const now = current.get(String(item.item_id));
-      if (!now) return { id: item.item_id, app, type: item.type, data };
-      const nowData = { ...data };
-      for (const [k, col] of [['authPermissions', 'ap'], ['auth_permissions', 'ap2'], ['parent_id', 'parent_id']]) {
-        if (now[col] != null) nowData[k] = parse(now[col]); else delete nowData[k];
-      }
-      return { id: item.item_id, app, type: item.type, data: nowData };
+      if (!now) return was;
+      const data = { ...was.data };
+      for (const k of AUTH_DATA_KEYS) if (now.data[k] != null) data[k] = now.data[k]; else delete data[k];
+      return { ...was, created_by: now.created_by, data };
     };
-    return reachableRows(items, { app, user, subdomain, rowOf });
+    const ok = await readableItems(items, {
+      app, user, subdomain: getSubdomain(req), rowOf, ...rowLookups(dms_db, table, app), current: !changes,
+    });
+    const out = [];
+    let withheld = 0;
+    items.forEach((item, i) => {
+      if (ok[i]) { out.push(item); return; }
+      withheld++;
+      if (stubs && !['component', 'page-edit', 'data'].includes(getKind(item.type || ''))) {
+        out.push({ ...item, data: noAccessData(item.type, parseJson(item.data)), noAccess: true });
+      }
+    });
+    return { items: out, withheld };
   }
 
   async function mainTable(app) {
@@ -375,7 +386,8 @@ function createSyncRoutes(dbName) {
         items = allItems.filter(item => !isSyncExcluded(item.type));
       }
 
-      items = await withoutUnreachable(app, req, items);
+      let withheld;
+      ({ items, withheld } = await onlyReadable(app, req, items));
 
       const scope = skeleton ? `skeleton=${skeleton}` : pattern ? `pattern=${pattern}` : type ? `type=${type}` : 'full-app';
       const durationMs = Date.now() - t0;
@@ -386,11 +398,11 @@ function createSyncRoutes(dbName) {
       let byteLen = 0;
       for (let i = 0; i < items.length; i++) {
         if (i > 0) res.write(',');
-        const chunk = JSON.stringify(withTag(items[i]));
+        const chunk = JSON.stringify(items[i].noAccess ? items[i] : withTag(items[i]));
         byteLen += chunk.length + (i > 0 ? 1 : 0);
         res.write(chunk);
       }
-      res.write(`],"revision":${Number(revision)}}`);
+      res.write(`],"revision":${Number(revision)},"withheld":${withheld}}`);
       byteLen += 30; // envelope overhead
       res.end();
 
@@ -529,11 +541,12 @@ function createSyncRoutes(dbName) {
         changes = changes.filter(c => !isSyncExcluded(c.type));
       }
 
-      changes = await withoutUnreachable(app, req, changes, { changes: true });
+      let withheld;
+      ({ items: changes, withheld } = await onlyReadable(app, req, changes, { changes: true }));
       // each change carries the tag of the row it left behind (the stale-write guard's version, rowTag.js)
-      changes = changes.map(withTag);
+      changes = changes.map(c => (c.noAccess ? c : withTag(c)));
 
-      const response = { changes, revision: Number(revision) };
+      const response = { changes, revision: Number(revision), withheld };
       const payload = JSON.stringify(response);
       const scope = pattern ? `pattern=${pattern}` : type ? `type=${type}` : 'full-app';
       const payloadKB = +(payload.length / 1024).toFixed(1);
@@ -595,6 +608,12 @@ function createSyncRoutes(dbName) {
       const changeLogReady = await hasChangeLog();
 
       let outcome;
+      // May the caller be sent the row back? Whoever could read it before this save (as the Falcor edit's reply,
+      // dms.route.js); asked only once there is an answer to send, not on each attempt.
+      const mayShow = async (row) => !row || (await readableRows([row], {
+        app: item.app, user, subdomain: getSubdomain(req), kind: 'edit reply', ...rowLookups(dms_db, pushTable, item.app),
+      }))[0];
+      let before = null;
       for (let attempt = 0; ; attempt++) {
         // The same permission check as the dms.data.* Falcor writes (routes/dms/dataAuth.js). U and D
         // are judged on the stored row; an I with an id that already exists updates it (ON CONFLICT
@@ -639,18 +658,19 @@ function createSyncRoutes(dbName) {
         // A different version means the row changed since, so the write would undo a change the client never
         // saw: refused with 409. No base at all: allowed and logged, or refused with 428 under
         // DMS_STALE_WRITES=enforce. Both answers carry the current row, so the client can correct itself.
-        // Checked after the permission guard: only someone who may edit the row is shown it.
+        // Checked after the permission guard, and shown only to someone who may read the row.
         if (stored) {
           const { data_text: _text, ...row } = stored;
-          const current = withTag(row);
+          before = row;
+          const { tag: storedTag } = withTag(row);
           if (item.base == null) {
             if (staleWritesMode() === 'enforce') {
-              return res.status(428).json({ error: 'This edit names no version of the row it was made against; it was not saved', code: 'DMS_BASE_REQUIRED', current });
+              return res.status(428).json({ error: 'This edit names no version of the row it was made against; it was not saved', code: 'DMS_BASE_REQUIRED', current: await mayShow(row) ? withTag(row) : undefined });
             }
             console.warn(`[sync/push] ${action} app=${item.app} id=${item.id} names no base (DMS_STALE_WRITES=log: allowed)`);
-          } else if (item.base !== current.tag) {
-            console.warn(`[sync/push] ${action} app=${item.app} id=${item.id} refused: stale base ${item.base}, current ${current.tag}`);
-            return res.status(409).json({ error: 'This row was changed since this edit was made; it was not saved', code: 'DMS_STALE_BASE', current });
+          } else if (item.base !== storedTag) {
+            console.warn(`[sync/push] ${action} app=${item.app} id=${item.id} refused: stale base ${item.base}, current ${storedTag}`);
+            return res.status(409).json({ error: 'This row was changed since this edit was made; it was not saved', code: 'DMS_STALE_BASE', current: await mayShow(row) ? withTag(row) : undefined });
           }
         }
 
@@ -806,7 +826,10 @@ function createSyncRoutes(dbName) {
         createSyncRoutes._notifyChange(resultItem.app, broadcastMsg);
       }
 
-      res.json({ item: tagged, revision: Number(revision) });
+      const { data: _data, tag: _tag, ...bare } = tagged;
+      // the save is done: a check that fails here only withholds the row from the answer
+      const shown = action === 'D' || await mayShow(before).catch(() => false);
+      res.json({ item: shown ? tagged : { ...bare, dataOmitted: true }, revision: Number(revision) });
       syncTelemetry.record(resultItem.app, 'push', { changes: 1, ms: Date.now() - t0 });
     } catch (err) {
       console.error('[sync/push] error:', err.message);

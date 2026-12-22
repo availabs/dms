@@ -2,6 +2,8 @@
 
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** next · **Created by:** amuro@albany.edu · **Edited by:** —
 
+> **2026-12-22: half of this is done.** Login tokens now carry a stamp, not the password hash ([login-token-password-stamp.md](./login-token-password-stamp.md)). Still open: a server started without `JWT_SECRET` signs with the default string in `auth/utils/crypto.js`, which is public.
+
 ## Objective
 
 Stop putting the user's password hash in login JWTs, without losing the property it currently
@@ -103,3 +105,9 @@ token: the token expires in 6h (`JWT_EXPIRY`), but the hash stays valid until th
       Phase 1, and is rejected after Phase 3.
 - [ ] A token with a wrong `pwv` is rejected.
 - [ ] The server exits at startup in production mode with `JWT_SECRET` unset, and starts with a warning in dev.
+
+## 2026-12-22: the server says when its secret is missing or public
+
+At startup the server warns when `JWT_SECRET` is unset, is the development default, or is shorter than 16 characters
+(`auth/utils/crypto.js secretProblem`). It still starts: stopping would take a live server down, and changing a secret
+signs everyone out, so both stay the owner's call. The example value in `.env.bak` is blanked.

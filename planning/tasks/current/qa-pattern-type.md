@@ -55,7 +55,7 @@ is ported later.
   - Open: a Postgres test run (`scratchpad/qa_test/run_change_history_pg.sh`). Needs Docker, which Claude
     sessions can't reach; the owner runs it. Only SQLite has run (16/16).
   - Open: whether to keep Datasets pattern 194 on `qa_test`, added to reach the Admin tab.
-  - Logged, not started: [`change-history-growth.md`](./change-history-growth.md) (history tables have no
+  - Logged, not started: [`change-history-growth.md`](../completed/change-history-growth.md) (history tables have no
     retention and no JSON indexes).
 - **Built and committed (2026-10-09, `9377c626`): the Overview's Recent activity feed** and history on create,
   Open work §4. Test ticket row 210 is still on `qa_test` for review.
@@ -351,7 +351,7 @@ is ported later.
     - flush a pending save on `pagehide`. Not a plain listener: falcor sends with XMLHttpRequest, which browsers
       abort while unloading, so it needs a keepalive request in the api layer;
     - stamp dates in the editor's bulk branch.
-  - **Growth:** logged separately, [`change-history-growth.md`](./change-history-growth.md) (owner, 2026-10-09).
+  - **Growth:** logged separately, [`change-history-growth.md`](../completed/change-history-growth.md) (owner, 2026-10-09).
 - [x] **Overview: Recent activity feed (owner, 2026-10-09). Built, live-checked on `qa_test`, committed `9377c626`.**
   Replaced the "planned" placeholder. Reads the change history. Works on any theme; MNY's look is the
   deliverable (owner, live: "looks pretty good").
@@ -791,9 +791,9 @@ section 2:
 - [ ] A plain `Check` icon is missing from the library set. Adding it changes the Spreadsheet's add-row button,
   which shows a fallback shield today.
 - [ ] Route auth judges the placeholder user while sign-in loads. QA works around it:
-  [`route-auth-check-judges-placeholder-user.md`](./route-auth-check-judges-placeholder-user.md).
+  [`route-auth-check-judges-placeholder-user.md`](../completed/route-auth-check-judges-placeholder-user.md).
 - [ ] After a sign-in without a refresh, `/qa` shows "isn't set up yet": the routes keep the signed-out boot's
-  pattern stub. Logged, not scheduled: [`routes-keep-pre-login-pattern-stubs.md`](./routes-keep-pre-login-pattern-stubs.md).
+  pattern stub. Logged, not scheduled: [`routes-keep-pre-login-pattern-stubs.md`](../completed/routes-keep-pre-login-pattern-stubs.md).
 - Not checked live: Configure's datasets-missing state and its overlap refusal (both unit-tested).
 
 ### 9. Owner requests (2026-10-29)

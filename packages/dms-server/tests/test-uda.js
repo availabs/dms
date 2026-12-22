@@ -1958,6 +1958,7 @@ async function testBuildJoinConditions() {
   console.log('\n--- Unit: buildJoin join conditions ---');
   const { buildJoin } = require('../src/routes/uda/utils');
   const { handleFilterGroupsCH } = require('../src/routes/uda/query_sets/helpers');
+  const checkFederated = () => {};   // which tables may be named: tests/test-query-text.js
   const src = { pgFederated: { pgEnv: 'dms-postgres-test', table: 'places', schema: 'gis_datasets' } };
   const entry = (table, filterGroups) => ({ table, type: 'left', mergeStrategy: 'join', on: `ds.year = ${table}.year`, filterGroups });
   const hostile = "x' OR '1'='1";
@@ -1969,7 +1970,7 @@ async function testBuildJoinConditions() {
       entry('c', { op: 'AND', groups: [{ col: 'c.geoid', op: 'filter', value: ['36001'] }, { col: 'c.pop', op: 'gt', value: 2500 }] }),
     ],
   };
-  const { joins, values } = await buildJoin({ join, startIndex: 2, dbType: 'postgres' });
+  const { joins, values } = await buildJoin({ checkFederated, join, startIndex: 2, dbType: 'postgres' });
   assert(joins.includes('as q ON ds.year = q.year AND ( q.geoid = ANY($3))') || /as q ON ds\.year = q\.year AND \(\s*q\.geoid = ANY\(\$3\)\)/.test(joins),
     `first join's condition is numbered from startIndex + 1: ${joins}`);
   assert(/as c ON ds\.year = c\.year AND \(\s*c\.geoid = ANY\(\$4\) and c\.pop > \$5\)/.test(joins),
@@ -1978,16 +1979,17 @@ async function testBuildJoinConditions() {
   assert(JSON.stringify(values) === JSON.stringify([[hostile], ['36001'], 2500]), `values come back in placeholder order: ${JSON.stringify(values)}`);
   pass('join conditions are bound, numbered after startIndex, across several joins');
 
-  const never = await buildJoin({ join: { sources: { ds: {}, q: src }, on: [entry('q', { op: 'AND', groups: [{ op: 'never' }] })] }, startIndex: 0, dbType: 'postgres' });
+  const never = await buildJoin({ checkFederated, join: { sources: { ds: {}, q: src }, on: [entry('q', { op: 'AND', groups: [{ op: 'never' }] })] }, startIndex: 0, dbType: 'postgres' });
   assert(never.joins.endsWith('ON ds.year = q.year AND (1 = 0)'), `never matches no row: ${never.joins}`);
   assert(never.values.length === 0, 'never binds nothing');
   pass('an empty page variable (never) joins no row and binds nothing');
 
-  const plain = await buildJoin({ join: { sources: { ds: {}, q: src }, on: [entry('q', undefined)] } });
+  const plain = await buildJoin({ checkFederated, join: { sources: { ds: {}, q: src }, on: [entry('q', undefined)] } });
   assert(plain.joins.endsWith('ON ds.year = q.year') && plain.values.length === 0, 'a join without conditions is unchanged');
   pass('a join without conditions is unchanged');
 
   const ch = await buildJoin({
+    checkFederated,
     join: { sources: { ds: {}, q: src }, on: [join.on[0]] },
     compileFilterGroups: (fg) => handleFilterGroupsCH(fg, false, false).replace(/^WHERE\s+/, ''),
   });
@@ -2027,7 +2029,7 @@ async function testBuildJoinPgFederated() {
     }],
   };
 
-  const { joins, merges } = await buildJoin({ join });
+  const { joins, merges } = await buildJoin({ join, checkFederated: () => {} });
   assert(merges === '', 'no merges generated for a plain join');
   assert(
     joins === "inner JOIN (SELECT * FROM postgresql('localhost:5499', 'dms_test', 's2001_v3490_map_21_extended', 'dms_test', 'dms_test', 'gis_datasets')) as pm3 ON ds.tmc = pm3.travel_time_code",
@@ -2047,7 +2049,7 @@ async function testBuildJoinPgFederated() {
   };
   let threw = false;
   try {
-    await buildJoin({ join: maliciousJoin });
+    await buildJoin({ join: maliciousJoin, checkFederated: () => {} });
   } catch (e) {
     threw = true;
   }

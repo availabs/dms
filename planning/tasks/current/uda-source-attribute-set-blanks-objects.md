@@ -1,6 +1,6 @@
 # Setting an object-valued source attribute silently blanks it
 
-**Initiatives:** [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
+**Initiatives:** [mny_county_plan_transcription](../../../../../planning/initiatives/mny_county_plan_transcription.md) · **Status:** doing · **Created by:** amuro@albany.edu · **Edited by:** —
 
 **Created:** 2026-08-13
 **Topic:** dama

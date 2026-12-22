@@ -2,8 +2,8 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md), [dms_datasets_manager](../../../../../planning/initiatives/dms_datasets_manager.md) · **Status:** built + verified (2026-10-26), uncommitted; `enforce` waits for each site's would-deny log · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Depends on
-[permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md) and on defect A of
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub). Depends on
+[permissions-server-source-auth-core.md](../completed/permissions-server-source-auth-core.md) and on defect A of
 [auth-permission-chain-and-unguarded-writes.md](./auth-permission-chain-and-unguarded-writes.md) (route checks
 must merge down the chain, or the client `view-sources` gate means "logged in"). **Do this last of the datasets
 tasks**: it's the one most likely to blank pages that work today.

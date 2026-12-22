@@ -16,7 +16,8 @@
  * resolve, for rows stamped with them. Nothing here names a pattern type (rule 2,
  * planning/tasks/current/auth-grants-on-the-owner-row.md).
  *
- * `read`: what earns a read of the row. A kind with no `read` op is open on read. `{ blank: owner }`
+ * `read`: what earns a read of the row. A kind with no `read` op is open on read, except one a page lists (a section),
+ * which follows its page (index.js readableItems). `{ blank: owner }`
  * says a row is readable when that owner grants nothing (a row with no grants is read-only, owner
  * 2026-10-29); a source is narrowed only by something ON THE SOURCE, so its clause names `self`.
  *

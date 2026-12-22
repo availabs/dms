@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub; design questions 1–3). **Every
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub; design questions 1–3). **Every
 auth-handler task depends on this one.** Server only.
 
 ## Objective
@@ -56,7 +56,7 @@ Lenient as decided, wcdb and avail would let any signed-in user of their project
 
 ## Prod change list for wcdb and avail
 
-Moved to [permissions-grant-migration.md](./permissions-grant-migration.md), "Required: wcdb and avail auth rows"
+Moved to [permissions-grant-migration.md](../completed/permissions-grant-migration.md), "Required: wcdb and avail auth rows"
 (owner 2026-10-24: groups added once every task is done, so no level; before or at the release).
 
 ## Decisions as originally asked

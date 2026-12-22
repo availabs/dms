@@ -1,6 +1,10 @@
 # Sync rooms and Yjs state are keyed by item id alone: apps share them
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** todo · **Created by:** ssangdod@albany.edu · **Edited by:** —
+**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** blocked:decision · **Created by:** ssangdod@albany.edu · **Edited by:** amuro@albany.edu
+
+> **2026-12-22:** the clients now send `app` on every room message, and the server checks the person's rights on that
+> app's row before letting them in (sync-per-user-permission-filtering.md), which is step 3 below. The rooms and
+> `yjs_states` are still keyed by id alone: that waits for the owner's answers to the 2026-11-16 questions.
 
 ## Objective
 

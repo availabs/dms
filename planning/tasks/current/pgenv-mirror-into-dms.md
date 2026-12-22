@@ -186,7 +186,7 @@ column definitions, statistics, table locations and data rows keep coming from t
 - [auth-layer-simplification.md](./auth-layer-simplification.md) — built; left the external branch in place.
 - [format-declarations-server-side.md](./format-declarations-server-side.md) — companion: the env row's
   vocabulary and the source rule come from the `formats` table, not a stamp.
-- [row-auth-uda-unify-api.md](./row-auth-uda-unify-api.md) Phase 2 — created the env row per pgEnv
+- [row-auth-uda-unify-api.md](../completed/row-auth-uda-unify-api.md) Phase 2 — created the env row per pgEnv
   (`ensure-pgenv-rows.js`), the first half of this.
 
 ## Progress

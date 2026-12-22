@@ -180,6 +180,14 @@ function healRoomDuplicates(room) {
     return arr.toArray();
 }
 
+// The room once it is ready, or null when it can't be trusted to hold the page's list (no sync, or the server
+// refused it or never answered): the save then goes the plain-array way.
+async function usableRoom(room) {
+    if (!room) return null;
+    await room.ready;
+    return room.usable() ? room : null;
+}
+
 // The room holds bare `{id, ref}` stubs (see save()'s comment for why), but the
 // page's own state must not: rendering stubs blanks every section until the
 // loader revalidates with resolved content — a visible flash on each save/
@@ -312,7 +320,7 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
     const save = async () => {
         const trackingId = crypto.randomUUID();
         let action = ''
-        const room = roomRef.current;
+        const room = await usableRoom(roomRef.current);
 
         // --- sync active: apply as a real Y.Array op, merges losslessly with
         // any concurrent peer op instead of overwriting them. See
@@ -333,7 +341,6 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
         // category of bug entirely — every entry in the array is always
         // safe for any peer to read and re-send.
         if (room) {
-            await room.ready;
             // See page-structure-provider.js's `reseedIfEmpty` doc comment: the
             // mount-time seed can have locked in a stale/empty snapshot if
             // sync's bootstrap/catch-up was still in flight at mount — this is
@@ -414,10 +421,9 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
 
     const remove = async (i) => {
         const action = `removed section ${edit?.value?.title ? `${edit?.value?.title} ${edit.index+1}` : edit.index+1}`
-        const room = roomRef.current;
+        const room = await usableRoom(roomRef.current);
 
         if (room) {
-            await room.ready;
             room.reseedIfEmpty(value); // see save()'s identical comment above
             const arr = room.sectionsArray;
             const targetId = edit.type === 'update' ? edit.value?.id : value?.[i]?.id;
@@ -452,7 +458,7 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
     }
 
     async function moveItem(from, dir) {
-        const room = roomRef.current;
+        const room = await usableRoom(roomRef.current);
         let to = from + dir
 
         // Known limitation (documented in the fix design in
@@ -463,7 +469,6 @@ const Edit = ({ value, onChange, attr, group, siteType }) => {
         // reordering overlapping items can still surprise (a well-known hard
         // case for array CRDTs generally, not specific to this codebase).
         if (room) {
-            await room.ready;
             room.reseedIfEmpty(value); // see save()'s identical comment above
             const arr = room.sectionsArray;
             if(to < 0 || to >= arr.length){

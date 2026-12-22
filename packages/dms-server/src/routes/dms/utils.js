@@ -1,3 +1,4 @@
+const { checkText } = require('../uda/queryText');
 
 const handleFiltersType = (id_col, id_vals, index, type, dbType = 'postgres') => {
   const typeToKeywordMapping = {
@@ -60,7 +61,7 @@ const handleFilters = ({filter, exclude, gt, gte, lt, lte, like, filterRelation 
     ...mapConditions(notLike, 'notLike'),
   ];
 
-  return clauses.length ? `WHERE ${clauses.join(` ${filterRelation.toLowerCase() === 'or' ? 'or' : 'and'} `)}` : '';
+  return clauses.length ? `WHERE (${clauses.join(` ${filterRelation.toLowerCase() === 'or' ? 'or' : 'and'} `)})` : '';
 }
 
 const handleGroupBy = (groups) =>
@@ -73,7 +74,11 @@ const cleanColName = (colName, part= 0) =>
 
 const handleOrderBy = (orders) =>
     Object.keys(orders).length && !Array.isArray(orders) ?
-        `ORDER BY ${Object.keys(orders).map(col => `${cleanColName(col, 1)} ${orders[col]}`).join(', ')}` : ``;
+        `ORDER BY ${Object.keys(orders).map(col => {
+            const sortBy = cleanColName(col, 1);
+            checkText('Order by', sortBy, 'pg');
+            return `${sortBy} ${orders[col]}`;
+        }).join(', ')}` : ``;
 
 // gets values to pass to sql, excluding null and not null.
 const getValuesExceptNulls = (conditions) =>

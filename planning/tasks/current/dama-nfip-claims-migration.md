@@ -462,7 +462,7 @@ Legacy used `${table_name}:${EVENT}` (e.g., `nfip_claims_enhanced:INITIAL`). The
 
 Once this lands, each of the following is its own task using this guide as the template:
 
-- [`map21`](./dama-map21-migration.md) — already drafted (Part 3); ports the PM3 / HPMS TTM pipeline
+- [`map21`](../completed/dama-map21-migration.md) — already drafted (Part 3); ports the PM3 / HPMS TTM pipeline
 - `nri` — NRI dataset publish (utils/ subdir with extra helpers)
 - `sheldus` — SHELDUS dataset
 - `disaster_loss_summary` — multi-source fusion

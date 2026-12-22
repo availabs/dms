@@ -65,7 +65,7 @@ TRAVEL_TIME_VALUE_EXPR = TRAVEL_TIME_EXPR.rsplit(" as ", 1)[0] + " as value"
 # avg_speedlimit, aadt, faciltype, congestion_level, directionality,
 # f_system); the weighting joins aadt_distributions (source
 # 2056/view 3524 — see calculated-join-key notes in
-# planning/tasks/current/old-reports-conversion.md) via a computed dist_key.
+# planning/tasks/completed/old-reports-conversion.md) via a computed dist_key.
 # This is the "travel_time_all" dataColumn variant (AADT = table1.aadt
 # directly, no truck/passenger split, no overrides.aadt — that override is
 # still a gap).
@@ -246,7 +246,7 @@ DIST_KEY_EXPR = AADT_DIST_JOIN["joinColumns"][0]["dsColumn"]
 # speed→emission-factor regression (separate car/truck coefficient tables) and
 # divide by 1e6 (matches getCo2Emissions.js's `sum / 1000000`). No
 # overrides.aadt or overrides.baseSpeed support yet — both still-open gaps
-# (see planning/tasks/current/old-reports-conversion.md), same treatment as
+# (see planning/tasks/completed/old-reports-conversion.md), same treatment as
 # the weighted-delay column's overrides.aadt gap. Report 751 only exercises
 # the travel_time_truck/travel_time_passenger variants (its 4 route comps are
 # 2 passenger + 2 truck, no travel_time_all comps) — a travel_time_all variant

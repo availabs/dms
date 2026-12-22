@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary) · **Status:** built · **Created by:** amuro@albany.edu · **Edited by:** —
 
-Part of [server-side-auth-general.md](./server-side-auth-general.md) (hub). Depends on [row-auth-resolver.md](./row-auth-resolver.md) for the shape it feeds.
+Part of [server-side-auth-general.md](../completed/server-side-auth-general.md) (hub). Depends on [row-auth-resolver.md](./row-auth-resolver.md) for the shape it feeds.
 
 ## Objective
 

@@ -73,7 +73,7 @@ function sameStubs(a, b) {
  * Join a room and resolve once its current state is known.
  * Resolves `{ ws, doc, empty }`; the caller must call `leave(ws, id)`.
  */
-function joinRoom(wsUrl, itemId) {
+function joinRoom(wsUrl, itemId, { app, authToken } = {}) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
     const doc = new Y.Doc();
@@ -94,14 +94,20 @@ function joinRoom(wsUrl, itemId) {
       STEP_TIMEOUT_MS,
     );
 
-    ws.on('open', () => ws.send(JSON.stringify({ type: 'join-room', itemId })));
+    ws.on('open', () => {
+      // who we are, then which site's row (dms-server ws.js roomAllowed); an older server ignores both
+      if (authToken) ws.send(JSON.stringify({ type: 'auth', token: authToken }));
+      ws.send(JSON.stringify({ type: 'join-room', app, itemId }));
+    });
     ws.on('error', (err) => finish(new Error(`sync WebSocket error: ${err.message}`)));
     ws.on('close', () => finish(new Error('sync WebSocket closed before room state arrived')));
     ws.on('message', (raw) => {
       let msg;
       try { msg = JSON.parse(raw); } catch { return; }
       if (msg.itemId !== itemId) return;
-      if (msg.type === 'yjs-sync-step1') {
+      if (msg.type === 'room-refused') {
+        finish(new Error(authToken ? 'this account may not open the page' : 'not signed in'));
+      } else if (msg.type === 'yjs-sync-step1') {
         const sv = Y.decodeStateVector(Buffer.from(msg.stateVector, 'base64'));
         // Same "never written" test as page-structure-provider.js's knownEmpty.
         // Non-empty: step2 follows immediately with the content.
@@ -117,10 +123,10 @@ function joinRoom(wsUrl, itemId) {
   });
 }
 
-function leave(ws, itemId) {
+function leave(ws, itemId, app) {
   return new Promise((resolve) => {
     try {
-      ws.send(JSON.stringify({ type: 'leave-room', itemId }));
+      ws.send(JSON.stringify({ type: 'leave-room', app, itemId }));
       ws.once('close', () => resolve());
       ws.close();
       setTimeout(() => { try { ws.terminate(); } catch {} resolve(); }, 1000);
@@ -158,20 +164,20 @@ export async function syncPageRoom(config, pageId, opts = {}) {
     wsUrl = wsUrlFor(config.host);
     const dbStubs = await readDbStubs(config, pageId);
 
-    const first = await joinRoom(wsUrl, itemId);
+    const first = await joinRoom(wsUrl, itemId, config);
     if (first.empty) {
-      await leave(first.ws, itemId);
+      await leave(first.ws, itemId, config.app);
       return { status: 'no_room', db_count: dbStubs.length };
     }
 
     const arr = first.doc.getArray(ARRAY_NAME);
     const roomStubs = arr.toArray();
     if (sameStubs(roomStubs, dbStubs)) {
-      await leave(first.ws, itemId);
+      await leave(first.ws, itemId, config.app);
       return { status: 'in_sync', db_count: dbStubs.length, room_count: roomStubs.length };
     }
     if (opts.check) {
-      await leave(first.ws, itemId);
+      await leave(first.ws, itemId, config.app);
       return { status: 'stale', db_count: dbStubs.length, room_count: roomStubs.length };
     }
 
@@ -182,17 +188,17 @@ export async function syncPageRoom(config, pageId, opts = {}) {
     });
     const update = Y.encodeStateAsUpdate(first.doc, before);
     first.ws.send(JSON.stringify({
-      type: 'yjs-update', itemId, update: Buffer.from(update).toString('base64'),
+      type: 'yjs-update', app: config.app, itemId, update: Buffer.from(update).toString('base64'),
     }));
     await new Promise((r) => setTimeout(r, SETTLE_MS));
-    await leave(first.ws, itemId);
+    await leave(first.ws, itemId, config.app);
 
     // Verify from a fresh join — confirms the server applied AND (when we
     // were the last member) persisted it, since an empty room reloads from
     // yjs_states on the next join.
-    const check = await joinRoom(wsUrl, itemId);
+    const check = await joinRoom(wsUrl, itemId, config);
     const after = check.empty ? [] : check.doc.getArray(ARRAY_NAME).toArray();
-    await leave(check.ws, itemId);
+    await leave(check.ws, itemId, config.app);
     if (!sameStubs(after, dbStubs)) {
       return {
         status: 'failed', db_count: dbStubs.length, room_count: after.length,

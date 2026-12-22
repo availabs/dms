@@ -25,7 +25,7 @@
 //
 // dms-server mirrors this in src/utils/subdomain.js (hand mirror; dms-server
 // never imports the client package). Keep the two in step.
-// See planning/tasks/current/tenant-external-domains.md (Phases A and B).
+// See planning/tasks/completed/tenant-external-domains.md (Phases A and B).
 
 let ROOT_DOMAIN = '';
 // verified alias domain → tenant subdomain; tenant subdomain → primary domain ('' = its default domain)

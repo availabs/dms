@@ -2,8 +2,8 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** done · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](../current/auth-levels-to-permissions.md) (hub). Read-only. Every other task
-in the move uses its numbers; [permissions-access-diff-audit.md](../current/permissions-access-diff-audit.md) turns them into
+Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Read-only. Every other task
+in the move uses its numbers; [permissions-access-diff-audit.md](./permissions-access-diff-audit.md) turns them into
 the level × source loss check.
 
 ## Objective
@@ -28,7 +28,7 @@ what today, so each later task can show "nobody lost an operation".
 - [x] **Datasets grants, per pgEnv and DMS env** (external: `hazmit_dama` and `npmrds2`):
   - Sources with `auth_permissions` null/`{}`, and envs where the column is missing (these are open today
     because `isUserAuthedForSource` fails open, see
-    [permissions-server-source-auth-core.md](../current/permissions-server-source-auth-core.md)).
+    [permissions-server-source-auth-core.md](./permissions-server-source-auth-core.md)).
   - Every datasets pattern's `authPermissions`: who holds `update-source`, `create-view`, `delete-source`,
     `manage-downloads` at pattern level.
   - Who has actually uploaded, published, created downloads or scheduled in the last ~6 months

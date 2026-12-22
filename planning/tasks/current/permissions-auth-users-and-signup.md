@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_permissions_move](../../../../../planning/initiatives/dms_permissions_move.md) (primary), [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) · **Status:** built · **Created by:** ssangdod@albany.edu · **Edited by:** ssangdod@albany.edu
 
-Part of [auth-levels-to-permissions.md](./auth-levels-to-permissions.md) (hub). Depends on
+Part of [auth-levels-to-permissions.md](../completed/auth-levels-to-permissions.md) (hub). Depends on
 [permissions-auth-server-permission-source.md](./permissions-auth-server-permission-source.md). Coordinate with
 [auth-invite-link-and-reset-hardening.md](./auth-invite-link-and-reset-hardening.md), which rewrites
 `signupAssignGroup` and the invite flow: write its checks in this task's "permission or level" form.

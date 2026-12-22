@@ -38,7 +38,7 @@ dev warning (below). Project themes keep their look through `src/themes/_legacy/
   … → UI components; also holds the items carried over from this effort ("Carried over" there).
 - [ui-primitives-default-theme.md](../completed/ui-primitives-default-theme.md): the UI primitives that still
   hardcode colours.
-- [default-theme-color-variant.md](../current/default-theme-color-variant.md): a more colourful default
+- [default-theme-color-variant.md](./default-theme-color-variant.md): a more colourful default
   (deferred by the owner).
 
 **How to verify (all local; never touch the owner's :5173 dev server, never start dms-server with its default

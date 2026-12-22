@@ -4,7 +4,7 @@
 
 Carries the exposure left open by
 [row-auth-dms-reads.md](../completed/row-auth-dms-reads.md) (task 4 of
-[server-side-auth-general.md](./server-side-auth-general.md)), so that closing task 4 does not
+[server-side-auth-general.md](../completed/server-side-auth-general.md)), so that closing task 4 does not
 archive it.
 
 ## Objective

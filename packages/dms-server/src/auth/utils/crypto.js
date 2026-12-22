@@ -2,7 +2,14 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dms-dev-secret-change-in-production';
+const DEV_SECRET = 'dms-dev-secret-change-in-production';
+const JWT_SECRET = process.env.JWT_SECRET || DEV_SECRET;
+
+/** What is wrong with this server's signing secret, or null. Said at startup (index.js); it never stops the server. */
+const secretProblem = (secret = process.env.JWT_SECRET) =>
+  !secret || secret === DEV_SECRET ? 'JWT_SECRET is not set: sign-ins are signed with the development default, which is public'
+    : secret.length < 16 ? 'JWT_SECRET is shorter than 16 characters'
+    : null;
 // 30 days: a session renews every time the client checks it (POST /auth signs a fresh token), so this is how long
 // a device stays signed in UNUSED. Sign-out-everywhere bumps users.session_version (auth-sessions-renew-on-use.md).
 const JWT_EXPIRY = process.env.JWT_EXPIRY || '30d';
@@ -100,6 +107,7 @@ const passwordGen = () => {
 };
 
 module.exports = {
+  secretProblem,
   hashPassword,
   comparePassword,
   signToken,

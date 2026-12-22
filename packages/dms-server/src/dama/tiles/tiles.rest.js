@@ -7,7 +7,7 @@
  *
  * Query params:
  *   cols   — comma-separated column names to include
- *   filter — SQL WHERE clause filter (use with caution)
+ *   filter — a condition on the view's columns, as SQL text (checked: routes/uda/queryText.js)
  *   join   — urlencoded JSON {viewId, localKey, joinKey, options, attributes,
  *            tileCols}: LEFT JOINs a second view's (filtered/aggregated) rows
  *            onto the geometry by key, server-side, so joined columns become
@@ -21,6 +21,7 @@ const { canRead } = require('../../routes/auth');
 const { getSubdomain } = require('../../utils/subdomain');
 const { getDb } = require('../../db');
 const { getEssentials } = require('../../routes/uda/utils');
+const { checkText, checkQuery, isKeyName, isRefusedText } = require('../../routes/uda/queryText');
 const { buildSimpleFilterSql } = require('../../routes/uda/query_sets/postgres');
 const { buildSimpleFilterSqlCH, chResultToRecordset } = require('../../routes/uda/query_sets/clickhouse');
 
@@ -121,7 +122,7 @@ async function getTileData(pgEnv, viewId, z, x, y, columns, filter) {
         wkb_geometry,
         ST_Transform(ST_TileEnvelope($1, $2, $3), srid)
       )
-      ${filter ? ` AND ${filter}` : ''}
+      ${filter ? ` AND (${filter})` : ''}
     )
     SELECT ST_AsMVT(mvtgeom.*, 'view_${+viewId}', 4096, 'geom', 'ogc_fid') AS mvt
     FROM mvtgeom
@@ -149,6 +150,7 @@ async function getJoinedTileData(pgEnv, viewId, z, x, y, columns, filter, join) 
     view_id: join.viewId,
     options: join.options || {},
   });
+  joinCtx.reader = { mode: 'log' };   // a tile request carries no sign-in: see serveTile
 
   // Per-dbType construction of the joined_cte body; the tile_geo / LEFT JOIN /
   // ST_AsMVT shell below is shared. PG: the join subquery runs inline in the
@@ -185,7 +187,7 @@ async function getJoinedTileData(pgEnv, viewId, z, x, y, columns, filter, join) 
         geo.wkb_geometry,
         ST_Transform(ST_TileEnvelope($1, $2, $3), srid)
       )
-      ${filter ? ` AND ${filter}` : ''}
+      ${filter ? ` AND (${filter})` : ''}
         AND geo.${quoteIdentifier(localKey)} IS NOT NULL
     `;
     let keys;
@@ -269,7 +271,7 @@ async function getJoinedTileData(pgEnv, viewId, z, x, y, columns, filter, join) 
         geo.wkb_geometry,
         ST_Transform(ST_TileEnvelope($1, $2, $3), srid)
       )
-      ${filter ? ` AND ${filter}` : ''}
+      ${filter ? ` AND (${filter})` : ''}
     ),
     tile_keys AS${materialized} (
       SELECT DISTINCT join_value
@@ -347,12 +349,32 @@ async function serveTile(req, res) {
     }
   }
 
+  // the text the request supplies for the query: its filter, and the joined view's own query
+  try {
+    if (filter) checkText('A map filter', filter, 'pg');
+    if (join) {
+      checkQuery(join.options, join.attributes);
+      if (![].concat(join.localKey, join.joinKey || join.linkedKey, join.tileCols || []).every(isKeyName)) {
+        return res.status(400).json({ error: 'Invalid join columns' });
+      }
+    }
+  } catch (e) {
+    if (isRefusedText(e)) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+
   const joinedColumnList = (cols?.split(',') || [])
     .map((col) => String(col || '').trim())
     .filter(Boolean);
-  const mvt = join
-    ? await getJoinedTileData(pgEnv, view_id, +z, +x, +y, joinedColumnList, filter, join)
-    : await getTileData(pgEnv, view_id, +z, +x, +y, cols?.split(',') || [], filter);
+  let mvt;
+  try {
+    mvt = join
+      ? await getJoinedTileData(pgEnv, view_id, +z, +x, +y, joinedColumnList, filter, join)
+      : await getTileData(pgEnv, view_id, +z, +x, +y, cols?.split(',') || [], filter);
+  } catch (e) {
+    if (isRefusedText(e)) return res.status(400).json({ error: e.message });
+    throw e;
+  }
 
   if (!mvt || mvt.length === 0) {
     return res.status(204).send();

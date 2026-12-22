@@ -3,7 +3,7 @@
 **Initiatives:** [tes_chat_pattern](../../../../../planning/initiatives/tes_chat_pattern.md) · **Status:** built · **Release:** commit — `src/dms` submodule (uncommitted in the working tree) · **Created by:** amuro@albany.edu · **Edited by:** —
 
 **For:** the chat pattern's Slack importer
-([`chat-slack-import.md`](../../../../../planning/tessera/tasks/current/chat-slack-import.md)), the first
+([`chat-slack-import.md`](../../../../../planning/tessera/tasks/completed/chat-slack-import.md)), the first
 consumer of the library's Markdown transformers outside the editor.
 
 ## Objective

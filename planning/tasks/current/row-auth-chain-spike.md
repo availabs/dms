@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary) · **Status:** built · **Created by:** amuro@albany.edu · **Edited by:** —
 
-Part of [server-side-auth-general.md](./server-side-auth-general.md) (hub). **Read-only.** Runs before task 1 so the resolver is designed against measured
+Part of [server-side-auth-general.md](../completed/server-side-auth-general.md) (hub). **Read-only.** Runs before task 1 so the resolver is designed against measured
 numbers rather than assumed ones.
 
 ## Objective

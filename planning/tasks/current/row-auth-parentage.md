@@ -2,9 +2,9 @@
 
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary) · **Status:** built · **Created by:** amuro@albany.edu · **Edited by:** —
 
-Part of [server-side-auth-general.md](./server-side-auth-general.md) (hub). Depends on
+Part of [server-side-auth-general.md](../completed/server-side-auth-general.md) (hub). Depends on
 [row-auth-schema.md](./row-auth-schema.md) and [row-auth-vocabulary.md](./row-auth-vocabulary.md).
-Prerequisite for [row-auth-dms-writes.md](./row-auth-dms-writes.md) (task 5).
+Prerequisite for [row-auth-dms-writes.md](../completed/row-auth-dms-writes.md) (task 5).
 
 ## Objective
 
@@ -575,5 +575,5 @@ a component resolves through the type path, which reaches its pattern and **skip
 page's own restriction does not reach its sections. Silent, and open in the dangerous direction.
 
 The runbook, the entry criteria, what is reversible and what is not, and prod's measured starting
-numbers are in **[row-auth-production-cutover.md](./row-auth-production-cutover.md)**. Work on this
+numbers are in **[row-auth-production-cutover.md](../completed/row-auth-production-cutover.md)**. Work on this
 file stays on `rowauth-test`.

@@ -2,7 +2,7 @@
 
 **Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary) · **Status:** built · **Release:** commit — on `permissions_move`, uncommitted · **Created by:** amuro@albany.edu · **Edited by:** —
 
-Part of [server-side-auth-general.md](../current/server-side-auth-general.md) (hub). Depends on tasks 1–3.
+Part of [server-side-auth-general.md](./server-side-auth-general.md) (hub). Depends on tasks 1–3.
 
 ## Objective
 

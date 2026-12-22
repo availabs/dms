@@ -1,6 +1,6 @@
 # Auth: invite-link add-user flow + password-reset hardening
 
-**Initiatives:** [dms_data_safety](../../../../../planning/initiatives/dms_data_safety.md) (primary), [tes_self_service_signup](../../../../../planning/initiatives/tes_self_service_signup.md) · **Status:** blocked:decision (was: "NOT STARTED — design under review (user thinking it over, 2026-09-24)") · **Created by:** ssangdod@albany.edu · **Edited by:** shaunak.sangdod@gmail.com, amuro@albany.edu
+**Initiatives:** [mny_its_security_remediation](../../../../../planning/initiatives/mny_its_security_remediation.md) (primary), [tes_self_service_signup](../../../../../planning/initiatives/tes_self_service_signup.md) · **Status:** blocked:decision (was: "NOT STARTED — design under review (user thinking it over, 2026-09-24)") · **Created by:** ssangdod@albany.edu · **Edited by:** shaunak.sangdod@gmail.com, amuro@albany.edu
 
 ## Status: NOT STARTED — design under review (user thinking it over, 2026-09-24)
 

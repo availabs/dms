@@ -10,7 +10,7 @@ import { resolveHost, primaryDomainOf, getRootDomain } from './hostResolver';
 // if an alias breaks), and /.well-known/. The server does this first (dms-server
 // utils/primaryRedirect.js, in front of the SSR handler, hand mirror); this is the fallback
 // for SPA-only builds, applied like the retired-subdomain redirect (utils/retiredSubdomain.js).
-// See planning/tasks/current/tenant-external-domains.md (Phase B, 7).
+// See planning/tasks/completed/tenant-external-domains.md (Phase B, 7).
 
 // The absolute URL to send this request to, or null to serve it. Pure.
 export function resolvePrimaryRedirect({
